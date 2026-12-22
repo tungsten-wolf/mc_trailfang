@@ -381,7 +381,7 @@ final class Pack implements Listener {
    if(s.evasion.swim(c,s,p,here,pf,t,hazard))return true;
    if(!urgent && hazard==null && h.disengage.move(c,s,p,here,pf,t,visible))return true;
   }else if(s.evasion.react(c,s,p,here,pf,t,hazard,visible&&!wet&&!urgent&&hazard==null?role.pincer:null,
-          urgent||c.resolve.presses(t)&&!role.lane.covers(here,t)&&NarrowLane.unsafe(here)?null:h.disengage,visible))return true;
+          urgent ? null : h.disengage,visible))return true;
   if(!wet && !urgent && hazard==null && d>bite && d<=14 && NarrowLane.backFromPost(c,s,p,here,pf,t))return true;
   // Do not replace a checked upward step with a lateral goal in mid-jump.
   if(!wet && !urgent && hazard==null && d>bite && Routes.landing(c,s,pf,t))return true;

@@ -1,16 +1,23 @@
-# TrailFang 3.44.2
+# TrailFang 3.44.3
 
 Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와 평판을 다루는 플러그인입니다. 3.44.0의 공유 지형 지도를 바탕으로 늑대가 지나갈 수 있는 길과 싸우기 좋은 자리를 구분합니다. 이동에는 바닐라 길찾기와 보행을 사용합니다.
 
-[설치용 JAR](releases/TrailFang-3.44.2.jar) · [전체 프로젝트 ZIP](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.44.2/TrailFang-3.44.2-full.zip) · [변경 내역과 비교 결과](docs/RELEASE-3.44.2.md) · [검사 방법](tests/paper/README.md)
+[설치용 JAR](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.44.3/TrailFang-3.44.3.jar) · [SHA-256](releases/TrailFang-3.44.3.jar.sha256) · [전체 프로젝트 ZIP](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.44.3/TrailFang-3.44.3-full.zip) · [변경 내역과 비교 결과](docs/RELEASE-3.44.3.md) · [검사 방법](tests/paper/README.md)
 
 ### 설치
 
 1. 서버를 저장하고 종료합니다. 월드와 `plugins/TrailFang/`을 백업합니다.
-2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.44.2.jar` 한 개를 넣습니다.
-3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.44.2`가 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
+2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.44.3.jar` 한 개를 넣습니다.
+3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.44.3`가 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
 
 3.43.0 이하에서 올릴 때는 아래의 광물 갑옷 전환 안내를 먼저 읽어 주세요. 예전 버전으로 되돌릴 때는 월드와 플러그인 데이터도 함께 복원해야 합니다. `/guard`는 대련 도구 GuardLab의 명령입니다. TrailFang 자체를 설치할 때 GuardLab은 필요하지 않습니다.
+
+## 3.44.3 변경 사항
+
+- **독서대와 낮은 점적석**에 바짝 붙어 뛴 뒤 제자리로 떨어지는 경우를 줄였습니다. 실제 점프가 시작됐고 착지할 곳이 안전하면 공중에서도 기존 보행을 이어 갑니다. 다른 명령, 새로운 길, 피격과 바닥 변화를 다시 확인합니다.
+- **유리 외길의 세로 엔드 막대** 앞에서는 착지면과 멈출 공간을 먼저 확인합니다. 막대가 상대를 가릴 때는 안전한 쪽으로 몸을 돌려 살피고, 검이 향한 곳으로 무작정 뛰어들지 않습니다.
+- **계단 위를 지키는 상대**가 보이면 한꺼번에 뛰어오르지 않습니다. 같은 주인의 늑대끼리 착지할 자리를 비워 주고, 상대가 등을 보이거나 평지로 내려오면 다시 공격할 기회를 찾습니다.
+- 기존 평판, 주인의 명령, 인챈트 수치와 전투 능력치는 그대로 유지했습니다. [판정 기준과 남은 한계](docs/RELEASE-3.44.3.md)에서 버전별 대련 결과를 비교할 수 있습니다.
 
 ## 3.44.2 변경 사항
 
@@ -254,7 +261,8 @@ gradle fetchDeps
 ```bash
 python scripts/build.py
 ```
-- 결과물: `releases/TrailFang-<버전>.jar` (및 `build/TrailFang-<버전>.jar`)
+- `releases/TrailFang-<버전>.jar`와 `build/TrailFang-<버전>.jar`에 같은 파일을 만듭니다.
+- 3.44.3부터 위 Python 빌드는 공백이나 `#`이 있는 경로를 처리하고 JAR 내부 파일의 순서와 시각을 고정합니다. 같은 환경에서 같은 입력으로 재빌드한 파일을 `releases/`의 SHA-256과 대조할 수 있습니다. JDK, 압축 라이브러리나 빌드 도구가 다르면 값이 달라질 수 있습니다.
 - 버전은 `src/main/resources/paper-plugin.yml` 한 곳에서만 바꾸면 두 빌드에 모두 반영됩니다.
 - Gradle 은 `gradle build` 로 실행합니다. Gradle 8.14 는 JDK 25 위에서 돌지 않으므로 `JAVA_HOME` 은 JDK 21 로 두고, 컴파일용 JDK 25 는 따로 설치해 두세요.
 - 광물 갑옷 텍스처 리소스팩: `resources/TrailFang-3.6.0-Armor.zip`
@@ -274,9 +282,9 @@ python scripts/test.py
 | `WolfBehaviorTest` | 3.37.0 부터 바꾼 행동: 추종 거리와 속도, 수영, 도약 조건, 후퇴 판단, 화살 회피, 물속 추격, 외길에서 쫓기와 따라가기, 외길에서 함께 들어가기, 활 든 적에게 달려들기, 설정 이전. 화살과 추격은 바닐라 이동 공식으로 늑대를 움직여 확인 |
 | `YieldTest` | 3.41.0 의 비켜 주기: 앉은 자리 옮기기, 건축 중 클릭, 늑대에 막힌 공격, 전투 중 설치, 신뢰한 친구, 꽉 찬 탈것, 쉬는 자리. 공격 쿨다운, 클라이언트 예측, 실제 하차 위치는 확인하지 않음 |
 | `RuntimeGuardTest` | 시간 측정이 빠지거나 중복되지 않는지, 오류가 한 늑대·한 단계에만 머무는지 |
-| `PackRouteTest` | 외길 입구, 느린 바닥, 사격 엄폐와 추격 전환, 무리 경고, 실제 경로 탐색 횟수와 목표 발판 검사 |
+| `PackRouteTest` | 외길 입구, 연속 계단과 가려진 시야, 느린 바닥, 사격 엄폐와 추격 전환, 무리 경고, 실제 경로 탐색 횟수와 목표 발판 검사 |
 
-모의 전투는 그 120판에서 실제로 일어난 판단만 비교하므로, 드문 상황의 변화는 놓칠 수 있습니다. 실제 Paper에서 실행하는 검사는 별도입니다. [격리 서버 실행법](tests/paper/README.md)과 [3.44.2 비교 결과](docs/RELEASE-3.44.2.md)를 참고하세요.
+모의 전투는 그 120판에서 실제로 일어난 판단만 비교하므로, 드문 상황의 변화는 놓칠 수 있습니다. 실제 Paper에서 실행하는 검사는 별도입니다. [격리 서버 실행법](tests/paper/README.md)과 [3.44.3 비교 결과](docs/RELEASE-3.44.3.md)를 참고하세요.
 
 전투 행동을 **일부러** 바꿨다면 `CombatScenarioTest` 가 실패하는 것이 정상입니다. `--dump 폴더` 로 바뀐 명령을 확인한 뒤 `--update` 로 기록을 갱신하세요.
 

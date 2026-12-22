@@ -109,6 +109,105 @@ public final class PackRouteTest {
         check(!plan.covers(onDeck,mate.app.time), "release after a turn");
     }
 
+    private static void stairs() throws Exception {
+        Lane lane = duel(Way.BRIDGE, 2.5);
+        var map = lane.stage.game.blocks;
+        Location top = lane.walker.at.clone().subtract(3,0,0);
+        check(!StairExit.below(top,true,-1), "a flat bank is not a stair");
+        map.put(CombatScenarioTest.cell(3,63,0), Material.AIR);
+        check(!StairExit.below(top,true,-1), "one low block is not a staircase");
+        map.put(CombatScenarioTest.cell(2,63,0), Material.AIR);
+        map.put(CombatScenarioTest.cell(2,62,0), Material.AIR);
+        check(StairExit.below(top,true,-1), "the two adjacent steps are supported");
+        check(NarrowLane.crest(top,true,-1)!=null, "last block after leaving the bridge");
+        check(NarrowLane.crest(top,true,1)==null, "an enemy looking back has left the entry clear");
+        check(NarrowLane.crest(top,false,-1)==null, "a perpendicular line does not block a flank");
+        var first=top.clone().subtract(1,1,0);
+        check(NarrowLane.crest(first,true,-1)==null, "one step below the enemy is not enough");
+        for(int y=61;y<=63;y++)map.put(CombatScenarioTest.cell(1,y,0),Material.AIR);
+        map.put(CombatScenarioTest.cell(1,60,0),Material.STONE);
+        check(NarrowLane.crest(first,true,-1)!=null, "the enemy stepped down one tread from the bridge");
+        map.put(CombatScenarioTest.cell(4,63,0),Material.TNT);
+        check(NarrowLane.crest(first,true,-1)==null, "fragile blocks cannot extend a bank");
+        map.put(CombatScenarioTest.cell(4,63,0),Material.STONE);
+        map.put(CombatScenarioTest.cell(4,64,0),Material.COBWEB);
+        check(NarrowLane.crest(first,true,-1)==null, "a blocked lip disconnects the bridge");
+        map.put(CombatScenarioTest.cell(4,64,0),Material.AIR);
+        Companion wolf=lane.stage.pet();
+        var lower=top.clone().subtract(2,2,0);
+        lane.stage.wolf().at.set(lower.getX(),lower.getY(),lower.getZ());
+        var foe=(Player)lane.walker.entity;
+        lane.walker.at.set(top.getX(),top.getY(),top.getZ());
+        lane.walker.at.setYaw((float)WEST);
+        lane.walker.at.setPitch(55);
+        var role=new Pack.Role();
+        var id=wolf.wolf.getUniqueId();
+        role.positions.add(new Pack.Role.Member(id,lower));
+        var west=new Vector(-1,0,0);
+        role.lane.plan(List.of(wolf),role,foe,foe.getLocation(),west,101);
+        check(role.lane.covers(lower,101),"the next jump would enter the watched crest");
+        check(!role.lane.covers(lower.clone().add(0,0,3),101),"the warning does not include a different route");
+        check(!role.lane.covers(lower.clone().subtract(0,1,0),101),"an unrelated level is not included");
+        check(!role.lane.covers(lower,106),"stale stair warning");
+        lane.walker.at.setYaw((float)EAST);
+        role.lane.plan(List.of(wolf),role,foe,foe.getLocation(),new Vector(1,0,0),102);
+        check(!role.lane.covers(lower,102),"turning away opens the stairs");
+        lane.walker.at.setYaw((float)WEST);
+        role.lane.plan(List.of(wolf),role,foe,foe.getLocation(),west,103);
+        check(role.lane.covers(lower,103),"watch resumes after the player looks back");
+        // Seen again, then hidden by the lip. Keep only the last known
+        // warning briefly and never keep renewing it from hidden movement.
+        lane.walker.at.setX(6.5);
+        check(!wolf.wolf.hasLineOfSight(foe),"the top actually hides the enemy");
+        for (int t=104;t<=115;t++) role.lane.plan(List.of(wolf),role,foe,foe.getLocation(),west,t);
+        check(role.lane.covers(lower,115) && !role.lane.together(115),"an occluded guard can wait, not rush");
+        check(!role.lane.covers(lower,116),"a stale warning cannot extend itself");
+        role.lane.plan(List.of(wolf),role,foe,foe.getLocation(),west,116);
+        check(!role.lane.covers(lower,116),"stop waiting after twelve ticks");
+        lane.walker.at.setX(top.getX());
+        role.lane.plan(List.of(wolf),role,foe,foe.getLocation(),west,117);
+        check(role.lane.covers(lower,117),"fresh sight after an occlusion");
+        map.put(CombatScenarioTest.cell(2,61,0),Material.LAVA);
+        role.lane.plan(List.of(wolf),role,foe,foe.getLocation(),west,118);
+        check(!role.lane.covers(lower,118),"recheck after the last stair is lost");
+        check(!StairExit.below(top,true,-1),"lava cannot support a retreat");
+        map.put(CombatScenarioTest.cell(2,61,0),Material.STONE);
+        map.put(CombatScenarioTest.cell(3,63,0),Material.COBWEB);
+        check(!StairExit.below(top,true,-1),"a webbed stair is not an exit");
+    }
+
+    private static void briefTurn() throws Exception {
+        Lane lane = duel(Way.BRIDGE, 2.5);
+        lane.step(7.5, .5, EAST);
+        var c=lane.stage.pet();
+        var foe=(Player)lane.walker.entity;
+        var id=foe.getUniqueId();
+        var from=c.wolf.getLocation();
+        check(c.wolf.getTarget()==foe,"the test has a pursuit target");
+        var pause=new Resolve();
+        for(int t=1;t<=9;t++)pause.tick(c,t);
+        check(!pause.showingBack(id,from,9),"a quick turn in place may bait a jump");
+        pause.tick(c,10);
+        check(pause.showingBack(id,from,10),"a sustained opening permits the crossing");
+        check(!pause.showingBack(c.wolf.getUniqueId(),from,10),"do not transfer a sighting to another opponent");
+        check(!pause.showingBack(id,from,13),"discard a stale view");
+        lane.walker.at.setYaw((float)WEST);
+        pause.tick(c,11);
+        check(!pause.showingBack(id,from,11),"the blade now covers the exit");
+        lane.walker.at.setYaw((float)EAST);
+        for(int t=12;t<=16;t++){
+            lane.walker.at.add(.2,0,0);
+            pause.tick(c,t);
+        }
+        check(pause.showingBack(id,from,16),"follow a player actively leaving sooner");
+        var side=new Resolve();
+        for(int t=1;t<=5;t++){
+            lane.walker.at.add(0,0,.15);
+            side.tick(c,t);
+        }
+        check(!side.showingBack(id,from,5),"sideways movement is not a retreat");
+    }
+
     private static void arrows() throws Exception {
         Lane lane = duel(Way.BRIDGE, 8.15);
         Location target = lane.walker.at.clone();
@@ -160,6 +259,19 @@ public final class PackRouteTest {
         WolfBehaviorTest.hurt(lane.stage, lane.walker, wolves.get(0), DamageCause.ENTITY_ATTACK);
         WolfBehaviorTest.hurt(lane.stage, lane.walker, wolves.get(1), DamageCause.ENTITY_SWEEP_ATTACK);
         check(!role.lane.losing(now), "one swing was counted twice");
+        var self=first.wolf.getUniqueId();
+        var other=lane.stage.pack.get(1).wolf.getUniqueId();
+        check(!role.habits.hitMate(self,now), "the victim cannot claim another wolf was hit");
+        check(role.habits.hitMate(other,now), "the direct blow leaves a brief opening for another wolf");
+        check(!role.habits.hitMate(other,now+1), "no opening without a fresh sighting");
+        var observations=new Habits();
+        var west=new Vector(-1,0,0);
+        observations.observe(foe,foe.getLocation(),west,false,14);
+        observations.hurt(self,14);
+        observations.observe(foe,foe.getLocation(),west,false,19);
+        check(observations.hitMate(other,19), "a recent blow at a visible opponent");
+        observations.observe(foe,foe.getLocation(),west,false,20);
+        check(!observations.hitMate(other,20), "a stale blow is not an opening");
         lane.step(7.5, 0.5, WEST);
         WolfBehaviorTest.hurt(lane.stage, lane.walker, wolves.get(1), DamageCause.ENTITY_ATTACK);
         check(role.lane.losing(first.app.time), "a second hit on another wolf shares the warning");
@@ -290,6 +402,8 @@ public final class PackRouteTest {
         unsupported();
         signals();
         slowFloor();
+        stairs();
+        briefTurn();
         arrows();
         entrance();
         bait();

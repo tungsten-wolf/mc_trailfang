@@ -10,6 +10,7 @@ build/TrailFang-<version>.jar and releases/TrailFang-<version>.jar.
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -43,7 +44,10 @@ def run_javac(sources: list[Path], classpath: str) -> None:
         "-cp", classpath,
     ]
     lines.extend(str(p) for p in sources)
-    argfile.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    # javac tokenizes @files on whitespace and treats # as a comment.
+    # Quote each token, escaping embedded quotes and Windows backslashes.
+    args = (json.dumps(token, ensure_ascii=False) for token in lines)
+    argfile.write_text("\n".join(args) + "\n", encoding="utf-8")
 
     proc = subprocess.run(
         ["javac", "-J-Duser.language=en", "-J-Dfile.encoding=UTF-8", f"@{argfile}"],
@@ -64,20 +68,27 @@ def package_jar(target: Path) -> str:
     target.parent.mkdir(parents=True, exist_ok=True)
     seen: set[str] = set()
     with zipfile.ZipFile(target, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
-        zf.writestr("META-INF/MANIFEST.MF", "Manifest-Version: 1.0\nCreated-By: TrailFang Pure-Java Builder\n")
-        seen.add("META-INF/MANIFEST.MF")
+        def add(name: str, content: bytes) -> None:
+            # Stable metadata, including for the manifest. A later extraction or
+            # recompilation can change mtimes without changing a single byte.
+            info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+            info.create_system = 3
+            info.external_attr = 0o100644 << 16
+            zf.writestr(info, content, compress_type=zipfile.ZIP_DEFLATED, compresslevel=6)
+            seen.add(name)
+
+        add("META-INF/MANIFEST.MF", b"Manifest-Version: 1.0\nCreated-By: TrailFang Pure-Java Builder\n")
 
         for base in (CLASSES_DIR, RES_DIR):
             if not base.exists():
                 continue
-            for path in sorted(base.rglob("*")):
+            for path in sorted(base.rglob("*"), key=lambda item: item.relative_to(base).as_posix()):
                 if path.is_dir():
                     continue
                 rel = path.relative_to(base).as_posix()
                 if rel in seen:
                     raise SystemExit(f"Duplicate JAR entry detected: {rel}")
-                seen.add(rel)
-                zf.write(path, rel)
+                add(rel, path.read_bytes())
 
     sha = hashlib.sha256(target.read_bytes()).hexdigest()
     return sha

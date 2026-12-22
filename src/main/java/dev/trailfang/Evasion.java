@@ -236,13 +236,22 @@ final class Evasion {
     }
     boolean react(Companion c,Pack.State s,Player focus,Location from,Pathfinder nav,long t,
                   Location hazard,Pincer order,Disengage lost,boolean visible) {
+        boolean pressing = lost!=null && c.resolve.presses(t) && !Pack.role(focus,c.ownerId).lane.covers(from,t)
+                && NarrowLane.unsafe(from);
         if(c.motion.airborne() || c.diving.active || !c.wolf.isOnGround() || c.wolf.getFireTicks()>0) {
             rush.release(c,s,nav);
-            return hazard==null && lost!=null && (s.survey.window.over(c,s,focus,from,nav,t) ||
+            // Committing to a chase suppresses withdrawal, not the walking input
+            // for a jump that has already taken off and still has a safe landing.
+            return hazard==null && lost!=null && (!pressing && s.survey.window.over(c,s,focus,from,nav,t) ||
                     s.footstep.crossing.follow(c,s,focus,from,t));
         }
         Player p=shooter(c,focus,from);
         if(rush.dodge(c,s,focus,from,nav,t,hazard,false)) {active=local=false;return true;}
+        if(lost!=null && hazard==null && (p==null || p==focus) &&
+                s.footstep.crossing.exposed(c,s,focus,from,t,visible)){
+            active=local=false;return true;
+        }
+        if(pressing) lost=null;
         // shooter() also reports an aimed melee weapon. Only a different
         // attacker or a ranged threat takes precedence over disengaging.
         if(hazard==null && lost!=null && (p==null || p==focus &&
@@ -267,7 +276,7 @@ final class Evasion {
         if(hazard==null && lost!=null && (p==null || p==focus &&
                 !projectile(p.getInventory().getItemInMainHand().getType()) &&
                 !projectile(p.getInventory().getItemInOffHand().getType())) &&
-                (visible && NarrowLane.screen(c,s,focus,from,nav,t) ||
+                (NarrowLane.screen(c,s,focus,from,nav,t) ||
                  visible && s.footwork.choose(c,s,focus,from,nav,t) ||
                  NarrowLane.avoid(c,s,focus,from,nav,t) || visible && s.support.idle(c,s,focus,from,nav,t))){
             active=local=false;return true;

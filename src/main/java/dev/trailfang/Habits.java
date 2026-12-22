@@ -98,6 +98,9 @@ final class Habits {
         focus=t-hit<80 && id.equals(victim)?Math.min(4,focus+1):1;
         victim=id;hit=t;
     }
+    boolean hitMate(UUID self,long now) {
+        return seen==now && now>=hit && now-hit<=5 && victim!=null && !self.equals(victim);
+    }
     boolean focused(UUID wolf,long t) {
         return seen==t && focus>=2 && wolf.equals(victim) && t-hit<36;
     }

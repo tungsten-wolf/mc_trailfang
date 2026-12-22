@@ -22,6 +22,20 @@ final class StairExit {
                 box.getMaxZ()==1 && box.getMaxY()==1 && box.getMinY()==0;
     }
 
+    // Is the bridge mouth also the top of a flight of stairs? Spotting a
+    // watched ascent grants no movement; choose() still sweeps every exit.
+    static boolean below(Location bank, boolean alongX, int away){
+        if(!Traversal.loaded(bank) || bank.getY()<bank.getWorld().getMinHeight()+3 ||
+                !full(bank.getBlock().getRelative(org.bukkit.block.BlockFace.DOWN)))return false;
+        var step=bank.clone();
+        for(int i=0;i<2;i++){
+            step.add(alongX?away:0,-1,alongX?0:away);
+            if(!Traversal.loaded(step) || !step.getBlock().getType().isAir() ||
+                    !full(step.getBlock().getRelative(org.bukkit.block.BlockFace.DOWN)))return false;
+        }
+        return true;
+    }
+
     private static boolean under(Location a,double half,int x,int z){
         return Math.abs(a.getX()-x-.5)<.5+half && Math.abs(a.getZ()-z-.5)<.5+half;
     }
@@ -87,33 +101,60 @@ final class StairExit {
         return true;
     }
 
+    static Location side(Companion c,Pack.State s,Player p,Location a,Location mouth,boolean alongX,int direction,long now){
+        var eye=Evasion.visible(c,p) ? p.getEyeLocation() : mouth.clone().add(0,1.6,0);
+        double reach=BiteWindow.reach(p)+.14;
+        for(int turn:new int[]{direction,-direction}){
+            int dx=alongX?0:turn, dz=alongX?turn:0;
+            var q=a.toBlockLocation().add(.5+dx*.74,0,.5+dz*.74);
+            if(q.distanceSquared(a)<.16 || !landing(c,s,p,a,q) ||
+                    !Footing.clear(a,q) || Traversal.walk(c,a,q,true)==null)continue;
+            var brake=q.clone().add(dx*.56,0,dz*.56);
+            if(landing(c,s,p,q,brake) && Traversal.walk(c,q,brake,true)!=null &&
+                    Evasion.crowd(c,q,now)<.50 && BiteWindow.gap(c,eye,q)>reach &&
+                    BiteWindow.gap(c,eye,brake)>reach)return q;
+        }
+        return null;
+    }
+
     static Location choose(Companion c,Pack.State s,Player p,Location a,Location b,boolean web){
+        return choose(c,s,p,a,b,web,false);
+    }
+    static Location choose(Companion c,Pack.State s,Player p,Location a,Location b,boolean web,boolean moveOver){
         var w=c.wolf;
         if(a.getWorld()!=b.getWorld() || !Traversal.loaded(a) || a.getY()!=a.getBlockY() ||
-                !AfterRetreat.ready(c,s,p,a,c.app.time) || !Stride.inside(c,p,b) ||
-                !Perch.guardRoom(c,a) || !w.hasLineOfSight(p) || w.getWidth()>.72 ||
+                !(web ? AfterRetreat.ready(c,s,p,a,c.app.time) : AfterRetreat.laneReady(c,s,p,a,c.app.time)) || !Stride.inside(c,p,b) ||
+                !Perch.guardRoom(c,a) || !moveOver && !w.hasLineOfSight(p) || w.getWidth()>.72 ||
                 w.getWidth()<.2 || w.getHeight()>1 || w.getVelocity().getY()>.12 ||
                 !web && (c.hazardAt(a) || GuardDuty.webbed(a,w.getWidth()*.5) ||
                         PursuitPolicy.ranged(p,c) || PvpTactics.aimedHazardBlock(p)!=null))return null;
-        var eye=p.getEyeLocation();
+        var eye=moveOver?b.clone().add(0,1.6,0):p.getEyeLocation();
         double gap=BiteWindow.gap(c,eye,a),radius=BiteWindow.reach(p);
-        if(!web && (gap>radius+1.42 || s.survey.trap(a,a) || Landing.touchesSculk(a)))return null;
+        if(!web && (gap>radius+1.42 && !Pack.role(p,c.ownerId).lane.atSteps(a,c.app.time)
+                || s.survey.trap(a,a) || Landing.touchesSculk(a)))return null;
         Location best=null;
+        boolean stagger=!web && Pack.role(p,c.ownerId).lane.atSteps(a,c.app.time);
         double half=w.getWidth()*.5-.00001,value=Double.NEGATIVE_INFINITY;
         for(int x=Location.locToBlock(a.getX()-half);x<=Location.locToBlock(a.getX()+half);x++)
             for(int z=Location.locToBlock(a.getZ()-half);z<=Location.locToBlock(a.getZ()+half);z++){
                 if(!a.getWorld().isChunkLoaded(x>>4,z>>4))return null;
                 var lip=a.getWorld().getBlockAt(x,a.getBlockY()-1,z);
                 if(!full(lip))continue;
-                for(int i=0;i<4;i++){
-                    int dx=i==0?1:i==1?-1:0,dz=i==2?1:i==3?-1:0;
+                // A packmate can occupy the straight landing. Check a
+                // neighbouring tread only when the direct descent failed.
+                for(int i=0;i<(stagger?12:4);i++){
+                    if(i==4 && best!=null)break;
+                    int way=i%4;
+                    int dx=way==0?1:way==1?-1:0,dz=way==2?1:way==3?-1:0;
+                    double offset=i<4?0:i<8?.9:-.9;
                     double tx=x+.5+dx*.93,tz=z+.5+dz*.93;
-                    if(dx==0)tx=Math.clamp(a.getX(),x+.40,x+.60);
-                    if(dz==0)tz=Math.clamp(a.getZ(),z+.40,z+.60);
+                    if(dx==0)tx=Math.clamp(a.getX(),x+.40,x+.60)+offset;
+                    if(dz==0)tz=Math.clamp(a.getZ(),z+.40,z+.60)+offset;
                     if(!BiteWindow.outward(a.getX()-b.getX(),a.getZ()-b.getZ(),tx-a.getX(),
                             tz-a.getZ(),radius+.5))continue;
                     var q=new Location(a.getWorld(),tx,a.getY(),tz);
                     if(!Traversal.loaded(q) || q.distanceSquared(a)>2.5)continue;
+                    if(offset!=0 && (tx-a.getX())*dx+(tz-a.getZ())*dz<.48)continue;
                     boolean drop=!full(q.getBlock().getRelative(org.bukkit.block.BlockFace.DOWN));
                     if(drop)q.subtract(0,1,0);
                     if(!drop && !web || !landing(c,s,p,a,q))continue;
@@ -121,6 +162,10 @@ final class StairExit {
                     if(gain<(web?-.01:.10))continue;
                     var brake=q.clone().add(dx*.21,0,dz*.21);
                     if(!landing(c,s,p,q,brake))continue;
+                    if(offset!=0){
+                        var coast=q.clone().add(dx==0?.82*offset:0,0,dz==0?.82*offset:0);
+                        if(!landing(c,s,p,q,coast) || Traversal.walk(c,q,coast,true)==null)continue;
+                    }
                     if(web){
                         if(!web(c,a,q,lip,half))continue;
                     }else{

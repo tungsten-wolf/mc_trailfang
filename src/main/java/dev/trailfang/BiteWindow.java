@@ -245,7 +245,7 @@ final class BiteWindow {
         return Math.abs(centre)<=.5*height*Math.abs(u)+width*Math.abs(v)+.30+.04*ahead;
     }
 
-    private static boolean weapon(Companion c,Pack.State s,Player p,Location a,Location b,long t){
+    static boolean weapon(Companion c,Pack.State s,Player p,Location a,Location b,long t){
         if(p.isBlocking() || Evasion.consuming(p) || Math.abs(a.getY()-b.getY())>.95 ||
                 !Evasion.opponent(c,p,a) || !p.hasLineOfSight(c.wolf))return false;
         var item=p.getInventory().getItemInMainHand();

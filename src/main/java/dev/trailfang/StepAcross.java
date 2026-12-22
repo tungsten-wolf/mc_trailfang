@@ -15,12 +15,14 @@ final class StepAcross {
     private Location from,end;
     private BoundingBox face;
     private UUID foe;
-    private long began,asked=-100,sent=-100,commanded=-100,retry;
-    private boolean escaping,confirmed,obscured;
+    private long began,asked=-100,sent=-100,commanded=-100,retry,peek;
+    private boolean escaping,confirmed,obscured,post;
     private int dx,dz;
+    private UUID watched;
+    private Location screen;
 
     private static double flat(Location a,Location b){return OwnerIntent.horizontalSquared(a,b);}
-    private static boolean eligible(Companion c,Player p,Location a){
+    private static boolean mobile(Companion c){
         var w=c.wolf;
         return w.isValid() && w.isAware() && w.hasAI() && !w.isDead() && !w.isSitting() &&
                 w.getWidth()<=1 && w.getHeight()<=1 && !w.isInsideVehicle() && w.getPassengers().isEmpty() &&
@@ -28,9 +30,12 @@ final class StepAcross {
                 !c.restricted && !c.transferring && !c.emergencyRescue && !c.motion.airborne() &&
                 !c.diving.active && c.kite==null && c.escape==null && c.intercept==null && c.app.time>=c.recallUntil &&
                 !c.retreating && !c.returningHome && !c.returningToOwner && !c.onUrgentMission() && c.free() &&
-                !c.ownerSneaking() && c.canFight() && PursuitPolicy.chasing(c,p) &&
+                !c.ownerSneaking() && Precision.controlled(w);
+    }
+    private static boolean eligible(Companion c,Player p,Location a){
+        return mobile(c) && c.canFight() && PursuitPolicy.chasing(c,p) &&
                 !p.isInWater() && Evasion.threat(c,p,a) && !PursuitPolicy.ranged(p,c) &&
-                Stride.inside(c,p,a) && !GuardDuty.needsExit(c,p,a) && Precision.controlled(w);
+                Stride.inside(c,p,a) && !GuardDuty.needsExit(c,p,a);
     }
 
     private static boolean footing(Companion c,Location q){
@@ -71,6 +76,10 @@ final class StepAcross {
         return null;
     }
 
+    static boolean ahead(Companion c,Location a,boolean alongX,int sign){
+        return face(c,a,alongX?sign:0,alongX?0:sign,false)!=null;
+    }
+
     private Location ahead(double length){
         return new Location(from.getWorld(),dx==0?from.getBlockX()+.5:from.getX()+dx*length,
                 from.getBlockY(),dz==0?from.getBlockZ()+.5:from.getZ()+dz*length);
@@ -81,14 +90,14 @@ final class StepAcross {
         var mid=from.toBlockLocation().add(.5,0,.5);
         var at=new Location(from.getWorld(),face.getCenterX(),from.getBlockY(),face.getCenterZ());
         if(!footing(c,mid) || !footing(c,at) || !footing(c,end) ||
-                !face.equals(face(c,from,dx,dz,escaping)) || !Footing.clear(from,end) ||
+                !face.equals(face(c,from,dx,dz,post)) || !Footing.clear(from,end) ||
                 Traversal.surface(c,end,.01,.01)==null || !LowStep.overhead(c,from,end,top) ||
                 !c.motion.safeCombatPath(from,end) || GuardDuty.webbed(end,c.wolf.getWidth()*.5))return false;
         // Allow coasting beyond the landing, but not a drop into a hole.
         var extra=end.clone().add(dx*.72,0,dz*.72);
         if(!footing(c,extra) || !c.motion.safeCombatPath(end,extra) || Traversal.hazard(c,extra) || GuardDuty.webbed(extra,c.wolf.getWidth()*.5))
             return false;
-        if(!escaping){
+        if(!post){
             Location reached=Traversal.across(c,from,end);
             return reached!=null && reached.distanceSquared(end)<.0001;
         }
@@ -101,18 +110,22 @@ final class StepAcross {
     // Measure beyond the far edge, including room for the back paw. Try
     // the middle first; two offset points can leave only a short gap.
     boolean plan(Companion c,Location a,Location b,boolean back){
+        return plan(c,a,b,back,back);
+    }
+
+    private boolean plan(Companion c,Location a,Location b,boolean back,boolean upright){
         if(a.getWorld()!=b.getWorld() || !Traversal.loaded(a) || !Traversal.loaded(b) ||
                 Math.abs(a.getY()-a.getBlockY())>.50 || c.wolf.getWidth()>1)return false;
         double x=b.getX()-a.getX(),z=b.getZ()-a.getZ();
         boolean first=Math.abs(x)>=Math.abs(z);
-        from=a.clone();end=null;escaping=back;
+        from=a.clone();end=null;escaping=back;post=upright;
         for(int i=0;i<2;i++){
             boolean along=i==0?first:!first;
             double delta=along?x:z;
-            if(Math.abs(delta)<.8 || i==1 && (back || Math.abs(delta)<1.24))continue;
+            if(Math.abs(delta)<.8 || i==1 && (post || Math.abs(delta)<1.24))continue;
             int sign=(delta>0?1:-1)*(back?-1:1);
             dx=along?sign:0;dz=along?0:sign;
-            face=face(c,a,dx,dz,back);
+            face=face(c,a,dx,dz,post);
             if(face==null)continue;
             double middle=along?face.getCenterX():face.getCenterZ();
             double axis=along?a.getX():a.getZ();
@@ -171,7 +184,7 @@ final class StepAcross {
     }
 
     void clear(){
-        from=end=null;face=null;foe=null;confirmed=obscured=false;sent=asked=commanded=-100;
+        from=end=null;face=null;foe=null;post=confirmed=obscured=false;sent=asked=commanded=-100;
     }
     private boolean valid(Companion c,Pack.State s,Player p,Location a,Location b,long t){
         if(end==null || end.getWorld()!=a.getWorld() || end.getWorld()!=b.getWorld() ||
@@ -180,12 +193,22 @@ final class StepAcross {
                 PvpTactics.aimedHazardBlock(p)!=null || s.survey.trap(from,end) ||
                 s.enemy(p.getUniqueId()).tactics.trapCost(end,t)>0 || !safe(c))return false;
         if(escaping)return flat(end,b)>flat(from,b) && flat(a,b)>1;
-        if(obscured && (Hunt.inReach(c,p,end,.46) ||
+        if(obscured && post && early(c,p,from,end))return false;
+        if(obscured && !backTurnedFrom(c,p,b,end) && (Hunt.inReach(c,p,end,.46) ||
                 Hunt.inReach(c,p,end.clone().add(dx*.72,0,dz*.72),.10)))return false;
         double bite=Tactics.meleeReach(c.wolf.getWidth(),p.getWidth());
         return flat(a,b)>bite*bite && flat(end,b)<flat(from,b) && !s.evasion.pressured(t) &&
                 !s.enemy(p.getUniqueId()).disengage.active(t,b,true) &&
                 !s.survey.window.vulnerable(c,s,p,from,b,end,t,bite);
+    }
+
+    // A lectern may hide both eyes right at the lip. Only relax the blind
+    // approach once the wolf actually sees the opponent facing away again.
+    private static boolean backTurnedFrom(Companion c,Player p,Location b,Location end){
+        var look=b.getDirection();
+        double x=b.getX()-end.getX(), z=b.getZ()-end.getZ();
+        double dot=x*look.getX()+z*look.getZ();
+        return dot>0 && dot*dot>.36*(x*x+z*z) && Evasion.visible(c,p);
     }
 
     // Only called for an uncancelled EntityJumpEvent without a native path.
@@ -207,6 +230,10 @@ final class StepAcross {
             var facing=a.getDirection();
             if(facing.getX()*dx+facing.getZ()*dz<-.05){clear();return;}
         }
+        if(requested && !escaping && !Evasion.visible(c,p)){
+            began=t;obscured=true;
+            return;
+        }
         if(!valid(c,s,p,a,p.getLocation(),t)){clear();return;}
         confirmed=true;foe=p.getUniqueId();began=t;sent=commanded=-100;
     }
@@ -214,9 +241,87 @@ final class StepAcross {
     // The only voluntary jump here reuses LowStep's existing button,
     // release and delay. Wait until the shoulders clear the rod to turn.
     boolean prepared(Companion c,Location a,Location target){
-        return end!=null && escaping && target==end && !confirmed && c.app.time>=asked &&
+        return end!=null && post && target==end && !confirmed && c.app.time>=asked &&
                 c.app.time-asked<=1 && a.getWorld()==from.getWorld() && from.distanceSquared(a)<.012 &&
                 c.wolf.getTarget()!=null && c.wolf.getTarget().getUniqueId().equals(foe) && safe(c);
+    }
+
+    // A momentary glance away is enough to bait a native jump. If
+    // the landing exposes the wolf before it can bite, wait for the
+    // same sustained opening used for an ordinary chase.
+    static boolean early(Companion c,Player p,Location a,Location next){
+        double bite=Tactics.meleeReach(c.wolf.getWidth(),p.getWidth());
+        var b=p.getLocation();
+        if(next.distanceSquared(b)<=bite*bite || !Hunt.inReach(c,p,next,.42) ||
+                Hunt.inReach(c,p,a,.02) || !Hunt.inReach(c,p,a,.82) || !Evasion.visible(c,p))return false;
+        var s=Pack.data.get(c);
+        return s!=null && BiteWindow.weapon(c,s,p,a,b,c.app.time) &&
+                (!backTurnedFrom(c,p,b,next) || !c.resolve.showingBack(p.getUniqueId(),a,c.app.time));
+    }
+
+    // On a single exposed rod, the first tick of a turn can send the wolf
+    // sideways over the edge. Approach along the centre, not around the post.
+    boolean exposed(Companion c,Pack.State s,Player p,Location a,long t,boolean visible){
+        if(!Traversal.loaded(a) || a.getY()-a.getBlockY()>.5 || !c.wolf.isOnGround())return false;
+        var b=p.getLocation();
+        double x=b.getX()-a.getX(),z=b.getZ()-a.getZ();
+        boolean along=Math.abs(x)>=Math.abs(z);
+        if(Math.abs(along?z:x)>.78 || Math.abs(a.getY()-b.getY())>.6 || flat(a,b)<6.25 || flat(a,b)>100)return false;
+        int sign=(along?x:z)>0 ? 1 : -1;
+        var q=a.toBlockLocation().add(.5,0,.5);
+        if(!rod(q.getBlock()) && !NarrowLane.lowObstacle(q.getBlock()))q.add(along?sign:0,0,along?0:sign);
+        if(!Traversal.loaded(q))return false;
+        boolean low=NarrowLane.lowObstacle(q.getBlock());
+        if(!(low ? NarrowLane.blockedSides(q,along) : NarrowLane.exposedPost(q,along)) || !eligible(c,p,a) ||
+                !Stride.inside(c,p,b) || PvpTactics.aimedHazardBlock(p)!=null || s.evasion.pressured(t) ||
+                s.enemy(p.getUniqueId()).disengage.active(t,b,visible))return false;
+        double gap=sign*(along?q.getX()-a.getX():q.getZ()-a.getZ());
+        if(gap<(low?.16:.42) || gap>1.46)return false;
+        var next=q.clone().add(along?sign:0,0,along?0:sign);
+        var nav=c.wolf.getPathfinder();
+        if(!Traversal.loaded(next) || !footing(c,next) || GuardDuty.webbed(next,c.wolf.getWidth()*.5)
+                || Traversal.hazard(c,next) || !LowStep.overhead(c,a,next,q.getY()+1))
+            return s.support.guard(c,s,p,a,null,nav,t);
+        if(visible && Hunt.inReach(c,p,next,.42) && !backTurnedFrom(c,p,b,next)
+                && !Hunt.inReach(c,p,a,.02))
+            return s.support.guard(c,s,p,a,null,nav,t);
+        if(visible && early(c,p,a,next))return s.support.guard(c,s,p,a,null,nav,t);
+        if(low)return false;
+        if(!next.getBlock().getType().isAir())return false;
+        // If a quick look over the rod was inconclusive, let the wolf
+        // turn toward dry ground. The turn itself can reveal the other
+        // side of the post. Do not reverse on a broken or occupied deck.
+        if(!visible && t<peek && p.getUniqueId().equals(watched) && screen!=null &&
+                screen.isWorldLoaded() && q.getWorld()==screen.getWorld()
+                && q.distanceSquared(screen)<.001){
+            var away=q.clone().subtract(along?sign*1.20:0,0,along?0:sign*1.20);
+            var brake=away.clone().subtract(along?sign*.70:0,0,along?0:sign*.70);
+            if(gap<.72 && footing(c,away) && footing(c,brake) && AfterRetreat.pad(c,s,p,a,away,t) &&
+                    AfterRetreat.pad(c,s,p,away,brake,t) && Traversal.walk(c,a,away,true)!=null &&
+                    Traversal.walk(c,away,brake,true)!=null && Evasion.crowd(c,away,t)<.5)
+                return s.support.guard(c,s,p,a,away,nav,t);
+            return s.support.guard(c,s,p,a,null,nav,t);
+        }
+        if(gap>.56){
+            var start=q.clone().subtract(along?sign*.46:0,0,along?0:sign*.46);
+            if(Traversal.walk(c,a,start,true)==null || !AfterRetreat.pad(c,s,p,a,start,t))return false;
+            return s.support.guard(c,s,p,a,start,nav,t);
+        }
+        var v=c.wolf.getVelocity();
+        if(Math.abs(along?v.getZ():v.getX())>.045 || Math.abs(along?a.getZ()-q.getZ():a.getX()-q.getX())>.32)
+            return s.support.guard(c,s,p,a,null,nav,t);
+        if(!plan(c,a,next,false,true) || s.survey.trap(a,end) ||
+                s.enemy(p.getUniqueId()).tactics.trapCost(end,t)>0 || visible && !valid(c,s,p,a,b,t))
+            return s.support.guard(c,s,p,a,null,nav,t);
+        Pack.hold(s,nav);
+        asked=t;foe=p.getUniqueId();confirmed=obscured=false;
+        if(!Precision.steer(c.wolf,visible?end:a,1.2)){clear();return false;}
+        s.footstep.approach(c,a,end);
+        if(!visible && s.footstep.requested(c,a,end)){
+            screen=q;watched=p.getUniqueId();peek=t+40;
+        }
+        s.stride.reset();s.precision.fine.clearGuide();s.goal=end;s.controlling=true;s.avoiding=s.flank=false;
+        s.next=0;return true;
     }
 
     private Location stuck;
@@ -257,7 +362,7 @@ final class StepAcross {
             if(t==began || a.getY()-from.getY()<.30 || !Evasion.visible(c,p))return false;
             var b=p.getLocation();
             var facing=from.getDirection();
-            if(flat(from,b)>196 || !plan(c,from,b,false) ||
+            if(flat(from,b)>196 || !(post ? safe(c) : plan(c,from,b,false)) ||
                     facing.getX()*dx+facing.getZ()*dz<.25){
                 clear();return false;
             }
@@ -268,23 +373,43 @@ final class StepAcross {
         return true;
     }
 
-    private boolean move(Companion c,Pack.State s,Player p,Location a,long t){
-        if(!confirmed)return false;
+    // A different path, sideways shove, early touchdown or missed input
+    // invalidates the same jump for both ordinary walking and pursuit.
+    private boolean interrupted(Companion c,Location a,long t){
         var w=c.wolf;
-        var h=s.enemy(p.getUniqueId());
-        boolean own=s.goal==end && s.controlling;
         var v=w.getVelocity();
         double dy=a.getY()-from.getY();
-        if(!foe.equals(p.getUniqueId()) || t<began || t-began>18 || w.getPathfinder().hasPath() ||
-                !own && sent>=began || h.direct>=began || h.pushed>=began ||
+        return t<began || t-began>18 || w.getPathfinder().hasPath() ||
                 sent>=began && t-sent>2 || sent<began && t-began>3 ||
                 v.getX()*dx+v.getZ()*dz<-.035 || Math.abs(dx*v.getZ()-dz*v.getX())>.16 ||
                 a.getWorld()!=end.getWorld() || dy<-.01 || dy>1.31 || flat(a,end)<.18 ||
                 flat(a,end)>flat(from,end)+.05 || Math.abs(dx*(a.getZ()-end.getZ())-dz*(a.getX()-end.getX()))>(obscured?.50001:.49) ||
                 (end.getX()-a.getX())*dx+(end.getZ()-a.getZ())*dz<=0 ||
                 v.getX()*v.getX()+v.getZ()*v.getZ()>.49*.49 || v.getY()>.43 || v.getY()<-.49 ||
-                !valid(c,s,p,a,p.getLocation(),t) || !w.hasLineOfSight(p) && !escaping ||
-                w.isOnGround() && (dy<.05 || t-began<5) && t>began){
+                w.isOnGround() && (dy<.05 || t-began<5) && t>began;
+    }
+
+    boolean startWalk(Companion c,Location a,Location goal){
+        if(!mobile(c) || !plan(c,a,goal,false) || flat(end,goal)>=flat(a,goal))return false;
+        began=c.app.time;
+        return true;
+    }
+
+    boolean walk(Companion c,Location a,double speed){
+        long t=c.app.time;
+        if(c.wolf.getTarget()!=null || c.sitHome!=null || c.pushedAt>=began || c.pvpKnockbackTick>=began ||
+                interrupted(c,a,t) || !mobile(c) || !safe(c) || !Precision.steer(c.wolf,end,speed))return false;
+        sent=t;
+        return true;
+    }
+
+    private boolean move(Companion c,Pack.State s,Player p,Location a,long t){
+        if(!confirmed)return false;
+        var w=c.wolf;
+        var h=s.enemy(p.getUniqueId());
+        boolean own=s.goal==end && s.controlling;
+        if(!foe.equals(p.getUniqueId()) || !own && sent>=began || h.direct>=began || h.pushed>=began ||
+                interrupted(c,a,t) || !valid(c,s,p,a,p.getLocation(),t) || !w.hasLineOfSight(p) && !escaping){
             if(own){s.goal=null;s.avoiding=s.controlling=false;s.next=0;}
             clear();return false;
         }
@@ -298,11 +423,12 @@ final class StepAcross {
     // Turning inside the slot throws the wolf sideways. Wait for the
     // shoulders to clear the rod before resuming ordinary steering.
     private boolean drive(Companion c,Location at,long elapsed){
-        return escaping && elapsed<=8 && at.getY()-from.getY()<1 ||
+        return post && elapsed<=8 && at.getY()-from.getY()<1 ||
                 Precision.steer(c.wolf,end,1.2);
     }
 
     void carry(Companion c,long t){
+        if(screen!=null && (t>=peek || t<peek-40)){screen=null;watched=null;}
         if(!confirmed)return;
         if(t<began || t-began>18 || c.wolf.getPathfinder().hasPath()){clear();return;}
         // At most one tick between combat updates. A carry must not renew itself.

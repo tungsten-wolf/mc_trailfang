@@ -180,6 +180,16 @@ final class Resolve {
         return false;
     }
 
+    // A pack rush or a timed push is not evidence that this particular
+    // opponent has kept its back turned.
+    boolean showingBack(UUID id, Location from, long now) {
+        if (!id.equals(foe) || now<lastAt || now-lastAt>2 || back<SIGNS ||
+                last==null || last.getWorld()!=from.getWorld()) return false;
+        if (back>=2*SIGNS) return true;
+        double x=last.getX()-from.getX(), z=last.getZ()-from.getZ();
+        return x*drift.getX()+z*drift.getZ()>LEAVING*Math.hypot(x,z);
+    }
+
     /** Whether the wolf stays on the enemy, even between two bites. */
     boolean presses(long now) {
         return now < this.chaseUntil || now < this.rushUntil || now < this.pushUntil;

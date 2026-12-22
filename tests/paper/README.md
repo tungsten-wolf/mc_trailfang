@@ -4,7 +4,7 @@ TrailFang 자체의 빌드와 오프라인 검사는 저장소 루트에서 `pyt
 
 ## 준비
 
-- Java 25의 `java`, `javac`와 Python 3을 사용했습니다. 비교한 서버는 Paper 26.4 빌드 64입니다.
+- Java 25의 `java`, `javac`와 Python 3.10 이상을 사용합니다. 비교한 서버는 Paper 26.4 빌드 64입니다.
 - 이미 이용 약관을 확인하고 한 번 구동한 로컬 Paper 폴더를 지정합니다. `server.jar`, `eula.txt`, `versions/`, `libraries/`, `cache/`가 있어야 합니다.
 - 모의 플레이어 대련은 별도 실험용 플러그인 `plugins/GuardLab.jar` 1.9.8에 의존합니다. 이 저장소는 그 플러그인과 개인 서버 데이터를 배포하지 않습니다. `--shapes`와 오프라인 검사는 GuardLab 없이도 실행할 수 있습니다.
 - 실행기는 비어 있는 임시 월드에 필요한 실행 파일만 복사합니다. 게임과 관리 포트를 외부에 열지 않으며, 로컬 주소와 임의 포트, 화이트리스트로 실행합니다. 기존 월드와 플레이어 데이터는 사용하지 않습니다. 결과 경로는 실행마다 새 폴더로 지정하세요. 검사 플러그인을 실제 서버에 넣으면 안 됩니다. 검사를 끝낼 때 서버를 종료합니다.
@@ -14,15 +14,25 @@ TrailFang 자체의 빌드와 오프라인 검사는 저장소 루트에서 `pyt
 아래의 `PAPER_DIR`을 Paper 폴더 경로로 바꿉니다. 원본과 비교할 때는 JAR 버전과 결과 폴더 이름을 함께 바꿉니다.
 
 ```text
-python tests/paper/lanes.py PAPER_DIR releases/TrailFang-3.44.2.jar out/bridge --rate 20 --repeat 3
-python tests/paper/lanes.py PAPER_DIR releases/TrailFang-3.44.2.jar out/rim --rate 20 --repeat 3 --rim
-python tests/paper/lanes.py PAPER_DIR releases/TrailFang-3.44.2.jar out/bolts --rate 20 --repeat 3 --bolts
-python tests/paper/lanes.py PAPER_DIR releases/TrailFang-3.44.2.jar out/rails --rate 20 --repeat 3 --rails
-python tests/paper/lanes.py PAPER_DIR releases/TrailFang-3.44.2.jar out/shapes --shapes
-python tests/paper/report.py
+python tests/paper/lanes.py PAPER_DIR releases/TrailFang-3.44.3.jar out/bridge --rate 20 --repeat 3
+python tests/paper/lanes.py PAPER_DIR releases/TrailFang-3.44.3.jar out/rim --rate 20 --repeat 3 --rim
+python tests/paper/lanes.py PAPER_DIR releases/TrailFang-3.44.3.jar out/bolts --rate 20 --repeat 3 --bolts
+python tests/paper/lanes.py PAPER_DIR releases/TrailFang-3.44.3.jar out/rails --rate 20 --repeat 3 --rails
+python tests/paper/lanes.py PAPER_DIR releases/TrailFang-3.44.3.jar out/obstacles --rate 20 --repeat 3 --obstacles
+python tests/paper/lanes.py PAPER_DIR releases/TrailFang-3.44.3.jar out/posts --rate 20 --repeat 3 --posts
+python tests/paper/lanes.py PAPER_DIR releases/TrailFang-3.44.3.jar out/stairs --rate 20 --repeat 3 --stairs
+python tests/paper/lanes.py PAPER_DIR releases/TrailFang-3.44.3.jar out/turns --rate 20 --repeat 3 --turns
+python tests/paper/lanes.py PAPER_DIR releases/TrailFang-3.44.3.jar out/level --rate 20 --repeat 10 --level
+python tests/paper/lanes.py PAPER_DIR releases/TrailFang-3.44.3.jar out/cross --rate 20 --repeat 10 --cross
+python tests/paper/lanes.py PAPER_DIR releases/TrailFang-3.44.3.jar out/shapes --shapes
+python tests/paper/report.py --compare
 ```
 
-`report.py`는 저장소에 포함한 [측정값](../results/3.44.2)을 요약합니다. 한 파일을 보려면 명령 뒤에 `out/bridge/results.csv`와 같이 경로를 넣습니다.
+`report.py --compare`는 [이전 기록](../results/3.44.2)과 [이번 기록](../results/3.44.3)을 읽어 3.44.2와 3.44.3을 비교합니다. 기존 네 모드는 이전 기록에 저장된 3.44.2 결과를 재사용합니다. 새 여섯 모드는 두 버전 모두 다시 실행했습니다. `--level`과 `--cross`는 특정 조건을 집중해서 보는 추가 실험이라 각각 10회, 나머지 대련 모드는 각 조건을 3회씩 반복했습니다. 장면 수와 시작 조건, 첫 피해 시점, 상황이 바뀐 뒤의 물기 시점과 블록 이동 조합을 확인합니다. 저장된 결과만 읽으므로 이 명령에는 서버가 필요 없습니다.
+
+누락된 장면과 모순된 시간 기록, 중복된 블록 검사를 걸러내는지 확인하려면 `python tests/paper/test_report.py`를 실행하세요.
+
+`report.py`를 인수 없이 실행하면 이번 기록에 들어 있는 CSV를 파일별로 요약합니다. 새로 실행한 결과는 `python tests/paper/report.py out/bridge/results.csv`처럼 경로를 넣습니다. 표의 `—`는 그 항목을 측정하지 않았다는 뜻입니다.
 
 ## 무엇을 측정했나
 
@@ -34,8 +44,22 @@ python tests/paper/report.py
 | `--rim` | 4마리와 네더라이트 검. 계단, 유리, 나뭇잎과 꿀 블록을 놓고 다리 안쪽 4곳에서 버티기, 등 돌리기, 유리 끝까지 걸어 나오기 |
 | `--bolts` | 온전한 다리에서 4마리로 3장면, 퇴비통이 4개 이어진 다리에서 2마리로 1장면. 늑대 수가 다르므로 같은 장면끼리 버전을 비교 |
 | `--rails` | 4마리. 유리 외길 위 연속 엔드 막대 4장면과 평지의 단일 막대 1장면. 플레이어는 공격하지 않음 |
+| `--cross` | `--rails`에서 세로 막대와 가로 막대가 만나는 모서리 2장면만 반복. 두 경우 모두 상대는 같은 위치에 서서 공격하지 않음. 이전 기록과 호환되도록 `depth` 2.63은 네더라이트 검, 2.64는 쇠뇌를 뜻함 |
+| `--obstacles` | 경비 늑대 1마리와 철검. 점적석과 독서대 14장면, 세로 엔드 막대 8장면, 세 장애물에서 조건을 바꾼 21장면 |
+| `--posts` | 세로 엔드 막대 뒤 늑대가 물러날 한 칸을 비워 놓고, 세 시작 위치에서 정면 경계, 등 돌리기, 다시 겨누기를 조합한 9장면 |
+| `--stairs` | 4마리와 네더라이트 검. 유리 턱에서 멈추기, 한 단 내려서기, 평지까지 내려오기, 턱에서 돌아서기, 꿀 다리로 달아나기까지 5장면 |
+| `--turns` | 북쪽으로 이어지는 외길에서 1마리와 철검. 점적석 세 위치, 독서대, 세로 엔드 막대 앞에서 다시 겨누기와 등 돌리기를 각각 확인하는 10장면 |
+| `--level` | `--stairs`의 다섯 조건 중 평지까지 접근하는 경우만 반복하는 1장면 |
 | `--shapes` | 플레이어 없이 블록 16종과 접근 14종을 조합한 224장면. 기본 20 TPS로 한 번 실행 |
 
 `wolfHitsReceived`와 `playerHitsReceived`는 실제로 피해가 들어간 횟수입니다. 휩쓸기로 두 마리가 맞으면 통계에는 두 번으로 잡히며 무리의 경고에는 한 틱에 한 번만 반영됩니다. `firstAfterMove`는 상대의 이동 변경부터 첫 물기 피해까지 걸린 틱이며 `-1`은 관찰 시간 안에 없었다는 뜻입니다. `exposedTicks`는 검 실험에서 사거리에 노출된 틱 수이고, 화살 실험에서는 발사 가능 시점 이후 표적이 보인 틱 수입니다. `falls`는 한 장면에서 Y가 78 아래로 떨어진 늑대의 수입니다. 강제 패배나 실제 사망 횟수를 뜻하지 않습니다.
+
+### 새로 추가한 조건
+
+- `--obstacles`, `--posts`, `--turns`는 최대 110틱 동안 진행합니다. 모든 늑대가 사라지면 일찍 종료됩니다. `depth`는 장애물의 충돌면에서 시작점까지의 거리를 소수 둘째 자리로 표시합니다. 실제 시작 좌표는 [Obstacle.java](Obstacle.java)에 있습니다. `offset`은 다리 폭 방향의 시작 좌표입니다. 중앙은 0.5입니다.
+- `CHASE`에서는 상대가 등을 보입니다. 유리 평지와 외길에서 점적석 세 위치와 독서대 네 방향을 봅니다. 엔드 막대는 외길에서 거리와 좌우 위치를 바꾼 일곱 조건과 평지를 봅니다. `ROOF`, `HOLE`, `LAVA`는 각각 천장, 세 칸의 빈 착지면, 용암으로 막은 경우입니다. `REOPEN`은 44틱에 천장을 걷습니다.
+- `WATCH`는 검을 겨누고, `TURN_AWAY`는 44틱에 등을 보이고, `TURN_BACK`은 7틱에 다시 겨눕니다. 상대가 보이는 동안 시야를 맞춥니다. `firstAfterMove`는 `REOPEN`과 `TURN_AWAY`에서 44틱 이후부터 측정합니다. `enteredTicks`는 늑대의 중심이 장애물 칸을 0.3칸 이상 넘어간 시간입니다. `jumps`와 `cancelled`는 허용한 점프와 취소한 점프 이벤트를 따로 셉니다.
+- `--turns`는 북쪽 방향으로 새로 배치한 블록의 실제 충돌면에서 거리를 잽니다. 같은 점적석도 설치 위치에 따라 충돌면이 달라집니다.
+- `--stairs`의 `turn`은 순서대로 `-2`부터 `-6`입니다. 335틱 중 처음 세 조건은 100틱에 늑대 쪽으로 움직이기 시작한 때부터, 뒤의 두 조건은 222틱에 돌아선 때부터 첫 물기까지 잽니다. 실험의 종료 시점은 사용자가 직접 하는 대련에 영향을 주지 않습니다.
 
 `ShapeMotion`은 Paper가 주는 충돌 상자와 실제 보행을 기록합니다. 직접 블록을 바꿨을 때는 일반 설치 이벤트가 발생하지 않으므로 천장 설치, 바닥 제거, 복원은 다른 틱에서 확인합니다. `roof`와 `hole`은 각각 막힌 천장이나 사라진 착지면을 승인한 적이 있는지를 나타냅니다. `goal=-1`은 도착하지 않은 경우입니다. 안전 검사를 통과해도 모든 이동 명령이 성공하는 것은 아닙니다.

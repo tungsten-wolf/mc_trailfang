@@ -98,6 +98,20 @@ final class NarrowLane {
 
     record Mouth(Location bank, boolean slow) {}
 
+    // A player who reaches the very first block of the bank still covers
+    // the jump up the last stair. Recheck the bridge and stairs in place.
+    static Location crest(Location target,boolean x,int direction){
+        if(!Traversal.loaded(target))return null;
+        Location q=center(target);
+        if(width(q,x)!=0 || !StairExit.below(q,x,direction))return null;
+        var back=shift(q,x,-direction);
+        if(thin(back,x))return q;
+        // The sword still covers the same climb one tread farther down.
+        back.add(0,1,0);
+        return StairExit.below(back,x,direction) && back.getBlock().getType().isAir()
+                && thin(shift(back,x,-direction),x) ? q : null;
+    }
+
     private static boolean slows(Location q) {
         var m = q.getBlock().getRelative(BlockFace.DOWN).getType();
         return m == Material.HONEY_BLOCK || m == Material.SOUL_SAND || m == Material.MUD;
@@ -150,14 +164,52 @@ final class NarrowLane {
         return null;
     }
 
+    static boolean exposedPost(Location q,boolean x) {
+        return Traversal.loaded(q) && StepAcross.rod(q.getBlock())
+            && (ledge(shift(q,!x,-1)) || ledge(shift(q,!x,1)));
+    }
+
+    static boolean blockedSides(Location q,boolean x) {
+        return ledge(shift(q,!x,1)) && ledge(shift(q,!x,-1));
+    }
+
+    static boolean lowObstacle(Block b) {
+        return b.getType()==Material.LECTERN || LowStep.point(b);
+    }
+
+    private static boolean unplanned(Companion c,Player p,Location a) {
+        if (!Traversal.loaded(a) || a.getY()-a.getBlockY()>.5)return false;
+        var b=p.getLocation();
+        boolean x=Math.abs(b.getX()-a.getX())>=Math.abs(b.getZ()-a.getZ());
+        int dir=(x?b.getX()-a.getX():b.getZ()-a.getZ())>=0?1:-1;
+        var v=c.wolf.getVelocity();
+        if((x?v.getX():v.getZ())*dir<-.04)return false;
+        Location q=center(a);
+        for(int i=0;i<2;i++,q=shift(q,x,dir)){
+            if(!Traversal.loaded(q))break;
+            var block=q.getBlock();
+            if(StepAcross.rod(block)){
+                if(!exposedPost(q,x))continue;
+                var state=Pack.data.get(c);
+                return state==null || !state.footstep.crossing.prepared(c,a,state.goal);
+            }
+            // Paper can initiate a jump of its own after a route was
+            // rejected. Do not jump sideways off a one-wide approach.
+            if(lowObstacle(block) && blockedSides(q,x) && StepAcross.ahead(c,a,x,dir))
+                return StepAcross.early(c,p,a,shift(q,x,dir)) || !new StepAcross().plan(c,a,b,false);
+        }
+        return false;
+    }
+
     // Only a pursuit jump. Water, rescue, following an owner and a verified
     // isolated obstacle with a real landing keep the ordinary movement.
     static boolean unsafeJump(Companion c) {
         var w=c.wolf;
         return w.getTarget() instanceof Player p && !w.isInWater() && !w.isInLava()
             && w.getFireTicks()<=0 && !w.isLeashed() && !w.isInsideVehicle() && !w.isSitting()
-            && !c.diving.active && !c.emergencyRescue && c.kite==null && c.intercept==null
-            && PursuitPolicy.chasing(c,p) && fencedIn(w.getLocation())!=null;
+            && !c.diving.active && !c.emergencyRescue && c.kite==null && c.intercept==null && c.escape==null
+            && !c.retreating && !c.returningHome && !c.returningToOwner && c.app.time>=c.recallUntil
+            && PursuitPolicy.chasing(c,p) && (fencedIn(w.getLocation())!=null || unplanned(c,p,w.getLocation()));
     }
 
     static boolean backFromPost(Companion c, Pack.State s, Player p, Location a, Pathfinder nav, long now) {
@@ -212,25 +264,44 @@ final class NarrowLane {
     static boolean screen(Companion c, Pack.State s, Player p, Location a, Pathfinder nav, long t) {
         Pack.Role role = Pack.role(p, c.ownerId);
         LaneWatch lane = role.lane;
-        if (!lane.covers(a,t) || !AfterRetreat.laneReady(c,s,p,a,t) || !Evasion.visible(c,p)
+        if (!lane.covers(a,t) || !AfterRetreat.laneReady(c,s,p,a,t)
             || PursuitPolicy.ranged(p,c) || !Perch.guardRoom(c,a) || c.hazardAt(a)
             || GuardDuty.webbed(a,c.wolf.getWidth()*.5) || s.survey.trap(a,a)
-            || !Traversal.loaded(a) || Traversal.surface(c,a,.02,.02,true,true)==null) return false;
+            || !Traversal.loaded(a)) return false;
+        if(!Evasion.visible(c,p)) {
+            // A packmate can see over the lip for us. Wait in cover without
+            // starting an attack, or following an unseen player through it.
+            return lane.onSteps(a) && Traversal.surface(c,a,.02,.02)!=null &&
+                    s.support.guard(c,s,p,a,lane.makeRoom(c,s,p,a,role,t),nav,t);
+        }
         Location b = p.getLocation();
         double gap = Math.sqrt(OwnerIntent.horizontalSquared(a,b));
         double reach = BiteWindow.reach(p);
         boolean lead = lane.lead(c);
         boolean back = !lead && lane.losing(t);
         boolean strip = lane.onStrip(a);
-        double keep = lane.clearance(reach + (lead ? 1.25 : back ? 4.75 : 2.3),lead);
-        if (gap > Math.max(reach + (lead ? 2.8 : 5.0),keep+1.25) || gap <= Tactics.meleeReach(c.wolf.getWidth(),p.getWidth())
+        boolean steps=lane.atSteps(a,t);
+        double keep = lane.clearance(reach + (lead ? (steps?2:1.25) : back ? 4.75 : 2.3),lead);
+        if (gap > Math.max(reach + (lead ? 2.8 : 5.0),keep+1.25) || a.distance(b) <= Tactics.meleeReach(c.wolf.getWidth(),p.getWidth())
             || !Stride.inside(c,p,b) || role.watch.warning(c,p,b,role,t,false) != null) return false;
         boolean x = Math.abs(b.getX()-a.getX()) >= Math.abs(b.getZ()-a.getZ());
         double dir = Math.copySign(1,x ? a.getX()-b.getX() : a.getZ()-b.getZ());
-        Location exit = gap < keep ? out(c,s,p,a,b,x,dir,strip,t,reach,keep) : null;
+        boolean supported = Traversal.surface(c,a,.02,.02,true,true)!=null;
+        if (lane.onSteps(a)) {
+            if(supported && lane.counter(c,s,p,a,b,role,t))return true;
+            double room = BiteWindow.gap(c,p.getEyeLocation(),a) - reach;
+            Location down = room < (b.getY()-a.getY()>1.5 ? .16 : 1.6) ? StairExit.choose(c,s,p,a,b,false) : null;
+            if (!supported && down == null) return false;
+            if (down==null && room>.3) down=lane.makeRoom(c,s,p,a,role,t);
+            c.resolve.watching(t);
+            return s.support.guard(c,s,p,a,down,nav,t);
+        }
+        if (lead && steps && supported && !strip && lane.lineUp(c,s,p,a,nav,t,reach))return true;
+        Location exit = supported && gap < keep ? out(c,s,p,a,b,x,dir,strip,t,reach,keep) : null;
         if (exit == null && !strip && gap < keep) exit = StairExit.choose(c,s,p,a,b,false);
+        if (!supported && exit == null) return false;
         c.resolve.watching(t);
-        if (exit == null && !strip && gap >= keep && s.support.move(c,s,p,a,b,nav,t,reach,back)) return true;
+        if (exit == null && !strip && !steps && gap >= keep && s.support.move(c,s,p,a,b,nav,t,reach,back)) return true;
         return s.support.guard(c,s,p,a,exit,nav,t);
     }
 

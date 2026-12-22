@@ -266,7 +266,12 @@ final class LowStep {
                 c.intercept!=null || c.app.time<c.recallUntil || w.getWidth()>1 || w.getHeight()>1)return;
         var nav=w.getPathfinder();
         var path=nav.hasPath()?nav.getCurrentPath():null;
-        if(path==null){crossing.lift(c);return;}
+        if(path==null){
+            crossing.lift(c);
+            var state=Pack.data.get(c);
+            if(state!=null && w.getTarget()==null)state.precision.fine.takeoff(c,this);
+            return;
+        }
         crossing.clear();
         Location a=w.getLocation(),b=PathNodes.next(c,path);
         if(b==null || a.getWorld()!=b.getWorld() || b.getY()-a.getY()<=.60 ||

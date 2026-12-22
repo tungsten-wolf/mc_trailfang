@@ -363,13 +363,32 @@ final class FineRoute {
         issued=c.app.time;
         return true;
     }
-    void clearGuide(){turn=target=null;guided=false;}
+    private StepAcross jump;
+
+    // Only a real, uncancelled takeoff for our own most recent walk.
+    // No player target or path may be borrowed by a different controller.
+    void takeoff(Companion c,LowStep step){
+        jump=null;
+        if(turn==null || target==null || guided || leaving || chasing!=null || c.sitHome!=null ||
+                c.app.time<issued || c.app.time-issued>1 || c.wolf.getTarget()!=null)return;
+        var a=c.wolf.getLocation();
+        if(!step.requested(c,a,turn))return;
+        var attempt=new StepAcross();
+        if(attempt.startWalk(c,a,target))jump=attempt;
+    }
+
+    void clearGuide(){turn=target=null;jump=null;guided=false;}
     void brake(Companion c,Location here){
         clearGuide();
         Precision.steer(c.wolf,here,1.2);
     }
 
     boolean move(Companion c,Location from,Location end,double speed){
+        if(jump!=null){
+            if(target!=null && target.getWorld()==end.getWorld() && target.distanceSquared(end)<.25 &&
+                    jump.walk(c,from,speed))return true;
+            jump=null;
+        }
         if(guided){turn=target=null;guided=false;anchor=null;}
         long now=c.app.time;
         var w=c.wolf;
