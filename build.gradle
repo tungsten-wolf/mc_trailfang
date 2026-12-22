@@ -39,19 +39,29 @@ dependencies {
 }
 
 // Fills deps/ and tests/lib/ for the offline Python scripts, which do not download anything.
+// The runtime variant of paper-api leaves out jars that only the compiler needs, such as
+// org.jetbrains:annotations. javac reads those too, so both variants are copied.
 configurations {
-    fetchApi
+    fetchApi {
+        attributes { attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage, Usage.JAVA_API)) }
+    }
+    fetchRuntime
     fetchTest
 }
 dependencies {
     fetchApi 'io.papermc.paper:paper-api:26.4.build.64-alpha'
+    fetchRuntime 'io.papermc.paper:paper-api:26.4.build.64-alpha'
     fetchTest 'org.objenesis:objenesis:3.4'
 }
 tasks.register('fetchDeps') {
     group = 'build setup'
     description = 'Downloads the Paper API and test library jars into deps/ and tests/lib/.'
     doLast {
-        copy { from configurations.fetchApi; into 'deps' }
+        copy {
+            from configurations.fetchApi, configurations.fetchRuntime
+            into 'deps'
+            duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+        }
         copy { from configurations.fetchTest; into 'tests/lib' }
     }
 }
