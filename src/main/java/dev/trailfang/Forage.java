@@ -344,6 +344,7 @@ final class Forage implements Listener {
 
                     if (controllable(pet, player)) {
                         boolean sit = !wolf.isSitting();
+                        int level = SitLevel.of(wolf);
                         Location center = wolf.getLocation();
                         this.app.syncingPack = true;
 
@@ -351,17 +352,29 @@ final class Forage implements Listener {
                             for (Companion other : List.copyOf(this.app.pets.values())) {
                                 Wolf otherWolf = other.wolf;
                                 if (controllable(other, player) && !(otherWolf.getLocation().distanceSquared(center) > 144.0)) {
+                                    // The clicked wolf always obeys. A posted wolf ignores orders meant for the resting pack.
+                                    if (other != pet && (sit ? SitLevel.onDuty(other) : SitLevel.of(otherWolf) > level)) {
+                                        continue;
+                                    }
+
                                     if (!sit && other.sitHome != null) {
                                         other.clearSitHome();
                                     }
 
                                     if (otherWolf.isSitting() == sit) {
-                                        if (sit) {
+                                        if (!sit) {
+                                            SitLevel.clear(otherWolf);
+                                        } else {
                                             PackRelations.lowerNearby(other);
                                         }
                                     } else {
+                                        boolean posted = sit && SitLevel.onDuty(other);
                                         otherWolf.setSitting(sit);
                                         if (otherWolf.isSitting() == sit) {
+                                            if (!posted) {
+                                                SitLevel.clear(otherWolf);
+                                            }
+
                                             if (sit) {
                                                 other.sit();
                                             } else {

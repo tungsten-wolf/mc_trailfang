@@ -42,6 +42,8 @@ final class DummyCommand implements BasicCommand {
 
     private final TrailFang app;
     private final Map<UUID, PendingTransfer> pendingTransfers = new HashMap<>();
+    /** Sender name and mode of a reputation wipe that was announced, with the tick at which the offer ends. */
+    private final Map<String, Long> pendingWipes = new HashMap<>();
 
     DummyCommand(TrailFang app) {
         this.app = app;
@@ -147,7 +149,7 @@ final class DummyCommand implements BasicCommand {
             }
             case "cleanup" -> {
                 if (!requireAdmin(sender)) return;
-                executeCleanup(sender, args.length >= 2 ? args[1] : "all");
+                executeCleanup(sender, args.length >= 2 ? args[1] : "");
             }
             case "dummy" -> {
                 if (!requireAdmin(sender)) return;
@@ -182,7 +184,9 @@ final class DummyCommand implements BasicCommand {
 
     private String wolfStateLabel(Companion c, Player owner) {
         Wolf w = c.wolf;
-        if (w.isSitting()) return LocaleText.msg("앉음", "Sitting");
+        if (w.isSitting()) {
+            return SitLevel.of(w) == SitLevel.POST ? LocaleText.msg("앉음·자리 지킴", "Sitting·Posted") : LocaleText.msg("앉음", "Sitting");
+        }
         if (w.getTarget() != null || c.focus != null) return LocaleText.msg("전투", "Combat");
         if (c.seekingOwnerForCare(owner)) return LocaleText.msg("부상(도움 요청)", "Low HP");
         if (c.sitHome != null) return LocaleText.msg("경비 대기", "Guarding");
@@ -582,9 +586,19 @@ final class DummyCommand implements BasicCommand {
             capLine += " (" + String.join(", ", fallbacks) + ")";
         }
         sender.sendMessage(Component.text(capLine, fallbackCaps > 0 ? NamedTextColor.YELLOW : NamedTextColor.GREEN));
+        this.reportConfigProblems(sender);
     }
 
     private void executeReload(CommandSender sender) {
+        String error = this.app.configError();
+        if (error != null) {
+            sender.sendMessage(Component.text(
+                LocaleText.msg(
+                    "config.yml 문법 오류로 불러오지 못했습니다 (" + error + " 근처). 지금 설정을 그대로 씁니다. 고친 뒤 다시 /tf reload 하세요.",
+                    "config.yml has a syntax error near " + error + " and was not loaded. The current settings stay. Fix it and run /tf reload again."
+                ), NamedTextColor.RED));
+            return;
+        }
         int synced = this.app.reloadPluginConfig();
         sender.sendMessage(Component.text(
             LocaleText.msg(
@@ -593,9 +607,21 @@ final class DummyCommand implements BasicCommand {
             ), NamedTextColor.GREEN));
         sender.sendMessage(Component.text(
             LocaleText.msg(
-                "안내: 커스텀 인챈트/조용한 소리 변형 레지스트리 등록명 변경은 서버 재시작 시 완전히 반영됩니다.",
-                "Note: Registry-level changes (custom enchantments / quiet voice variant registration) take full effect on server restart."
+                "안내: 커스텀 인챈트/조용한 소리 변형 레지스트리 등록명과 visuals 변경은 서버 재시작 시 완전히 반영됩니다.",
+                "Note: Registry-level changes (custom enchantments / quiet voice variant registration) and visuals take full effect on server restart."
             ), NamedTextColor.GRAY));
+        this.reportConfigProblems(sender);
+    }
+
+    private void reportConfigProblems(CommandSender sender) {
+        List<String> problems = this.app.cfg == null ? null : this.app.cfg.problems;
+        if (problems == null || problems.isEmpty()) return;
+        sender.sendMessage(Component.text(
+            LocaleText.msg("config.yml 에서 확인할 값 " + problems.size() + "개:", problems.size() + " value(s) to check in config.yml:"),
+            NamedTextColor.YELLOW));
+        for (String problem : problems) {
+            sender.sendMessage(Component.text(" - " + problem, NamedTextColor.YELLOW));
+        }
     }
 
     private void reportFaults(CommandSender sender) {
@@ -673,10 +699,23 @@ final class DummyCommand implements BasicCommand {
         if (!CLEANUP_MODES.contains(mode)) {
             sender.sendMessage(Component.text(
                 LocaleText.msg(
-                    "사용법: /tf cleanup [all|attributes|standing]",
-                    "Usage: /tf cleanup [all|attributes|standing]"
+                    "사용법: /tf cleanup <attributes|standing|all>  (attributes: 늑대에 남은 임시 속성 정리, standing: 접속 중인 플레이어의 평판 삭제, all: 둘 다)",
+                    "Usage: /tf cleanup <attributes|standing|all>  (attributes: temporary wolf attributes, standing: reputation of online players, all: both)"
                 ), NamedTextColor.YELLOW));
             return;
+        }
+        if (!"attributes".equals(mode)) {
+            long now = this.app.time;
+            this.pendingWipes.values().removeIf(until -> until < now);
+            if (this.pendingWipes.remove(sender.getName() + " " + mode) == null) {
+                this.pendingWipes.put(sender.getName() + " " + mode, now + 300L);
+                sender.sendMessage(Component.text(
+                    LocaleText.msg(
+                        "접속 중인 플레이어 " + Bukkit.getOnlinePlayers().size() + "명의 평판이 지워지며 되돌릴 수 없습니다. 15초 안에 /tf cleanup " + mode + " 을(를) 한 번 더 입력하면 지웁니다.",
+                        "This erases the reputation of " + Bukkit.getOnlinePlayers().size() + " online player(s) and cannot be undone. Run /tf cleanup " + mode + " again within 15s to confirm."
+                    ), NamedTextColor.YELLOW));
+                return;
+            }
         }
         TrailFang.CleanupResult res = this.app.cleanup(mode);
         sender.sendMessage(Component.text(
@@ -862,8 +901,8 @@ final class DummyCommand implements BasicCommand {
         if (isAdmin(sender)) {
             sender.sendMessage(Component.text(
                 LocaleText.msg(
-                    "사용법: /tf <wolves | trust <add|remove|list> [플레이어] | transfer <플레이어> | status | reload | diagnostics | cleanup [all|attributes|standing] | dummy ...>",
-                    "Usage: /tf <wolves | trust <add|remove|list> [player] | transfer <player> | status | reload | diagnostics | cleanup [all|attributes|standing] | dummy ...>"
+                    "사용법: /tf <wolves | trust <add|remove|list> [플레이어] | transfer <플레이어> | status | reload | diagnostics | cleanup <attributes|standing|all> | dummy ...>",
+                    "Usage: /tf <wolves | trust <add|remove|list> [player] | transfer <player> | status | reload | diagnostics | cleanup <attributes|standing|all> | dummy ...>"
                 ), NamedTextColor.YELLOW));
         } else {
             sender.sendMessage(Component.text(

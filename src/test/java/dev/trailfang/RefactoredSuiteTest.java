@@ -497,6 +497,38 @@ public final class RefactoredSuiteTest {
         }
     }
 
+    private static void testConfigProblems() throws Exception {
+        check(new Settings(loadYaml(Files.readString(Path.of("src/main/resources/config.yml")))).problems.isEmpty(), "The shipped config has no problems");
+        check(new Settings(loadYaml("combat:\n  arrow-dodge-mode: off\ninteraction:\n  sit-block-mode: OFF\n")).problems.isEmpty(), "YAML's bare off is a valid word");
+        Settings bad = new Settings(loadYaml("""
+            combat:
+              arrow-dodge-mode: offf
+            food:
+              capacity: many
+              heal:
+                COD: 5
+            movement:
+              dive: maybe
+              max-drop: 50
+            """));
+        List<String> found = bad.problems;
+        check(found.size() == 5, "Each unusable value is reported once: " + found);
+        for (String key : List.of("combat.arrow-dodge-mode", "food.capacity", "food.heal.COD", "movement.dive", "movement.max-drop")) {
+            check(found.stream().anyMatch(p -> p.startsWith(key + ": ")), "Reports " + key);
+        }
+        check(bad.capacity == 32 && bad.maxDrop == 5 && !bad.dive && bad.arrowDodgeMode == Settings.ArrowDodgeMode.AWARE, "Unusable values fall back as before");
+
+        TrailFang app = OBJENESIS.newInstance(TrailFang.class);
+        Path dir = Files.createTempDirectory("tf-config");
+        setField(app, "dataFolder", dir.toFile());
+        check(app.configError() == null, "A missing file is not an error");
+        Files.writeString(dir.resolve("config.yml"), "food:\n  capacity: 8\n");
+        check(app.configError() == null, "A readable file is not an error");
+        Files.writeString(dir.resolve("config.yml"), "food:\n  capacity: 8\n\tbroken: [\n");
+        check(String.valueOf(app.configError()).startsWith("3번째 줄"), "The broken line is named: " + app.configError());
+        System.out.println("[PASS] testConfigProblems");
+    }
+
     private static void testReputationAndStandingConfig() throws Exception {
         TrailFang app = OBJENESIS.newInstance(TrailFang.class);
         World spawnWorld = proxy(World.class, (m, a) -> "getName".equals(m) ? "world_spawn" : null);
@@ -733,7 +765,17 @@ public final class RefactoredSuiteTest {
             check(diagText.contains("TrailFang Diagnostics") && diagText.contains("CollisionPlane") && diagText.contains("EXTENDED_NAV"),
                     "/tf diagnostics outputs English report");
 
-            // /tf cleanup all
+            // /tf cleanup erases nothing until the mode is named, and reputation only on the second call
+            sent.clear();
+            cmd.execute(opStack, new String[]{"cleanup"});
+            check(sent.size() == 1 && sent.getFirst().contains("Usage") && !speedMods.isEmpty(), "/tf cleanup alone only explains itself");
+            sent.clear();
+            cmd.execute(opStack, new String[]{"cleanup", "standing"});
+            cmd.execute(opStack, new String[]{"cleanup", "all"});
+            check(sent.size() == 2 && sent.getLast().contains("again within 15s") && !speedMods.isEmpty(), "One mode does not confirm another");
+            app.time += 301L;
+            cmd.execute(opStack, new String[]{"cleanup", "all"});
+            check(!speedMods.isEmpty(), "A late second call asks again");
             sent.clear();
             cmd.execute(opStack, new String[]{"cleanup", "all"});
             String cleanText = String.join("\n", sent);
@@ -855,7 +897,8 @@ public final class RefactoredSuiteTest {
             for (Material usable : List.of(Material.BOW, Material.CROSSBOW, Material.TRIDENT, Material.SHIELD,
                     Material.GOLDEN_APPLE, Material.BREAD, Material.POTION, Material.SPLASH_POTION,
                     Material.ENDER_PEARL, Material.WIND_CHARGE, Material.GOAT_HORN, Material.WATER_BUCKET,
-                    Material.FISHING_ROD, Material.SPYGLASS)) {
+                    Material.FISHING_ROD, Material.SPYGLASS,
+                    Material.WOODEN_SPEAR, Material.COPPER_SPEAR, Material.NETHERITE_SPEAR)) {
                 check(guard.shouldBlockInteraction(owner, wolf, stack(usable), stack(Material.AIR), false),
                         "Blocks usable item: " + usable);
             }
@@ -891,6 +934,14 @@ public final class RefactoredSuiteTest {
             state[1] = true;
             check(!guard.shouldBlockInteraction(owner, wolf, stack(Material.COOKED_BEEF), stack(Material.AIR), false),
                     "Injured wolf allows steak for healing");
+            // The rest of vanilla's wolf_food heals too, but never goes into the bag
+            for (Material dish : List.of(Material.COD, Material.COOKED_SALMON, Material.PUFFERFISH, Material.RABBIT_STEW)) {
+                state[1] = true;
+                check(!guard.shouldBlockInteraction(owner, wolf, stack(dish), stack(Material.AIR), false), "Injured wolf allows " + dish);
+                state[1] = false;
+                check(guard.shouldBlockInteraction(owner, wolf, stack(dish), stack(Material.AIR), true), "Healthy wolf leaves " + dish + " to the owner");
+                state[1] = true;
+            }
             // d) Full HP + breedable out of combat -> ALLOW; in combat -> BLOCK
             state[1] = false; state[2] = true;
             check(!guard.shouldBlockInteraction(owner, wolf, stack(Material.COOKED_BEEF), stack(Material.AIR), false),
@@ -1229,7 +1280,6 @@ public final class RefactoredSuiteTest {
             setField(c, "care", new WolfCare(c));
             Pantry bag = OBJENESIS.newInstance(Pantry.class);
             setField(bag, "pet", c);
-            setField(bag, "cfg", app.cfg);
             List<org.bukkit.inventory.ItemStack> bagItems = new ArrayList<>();
             if (initialBags[i] > 0) bagItems.add(mutableStack(Material.COOKED_BEEF, initialBags[i], null));
             setField(bag, "items", bagItems);
@@ -1307,6 +1357,26 @@ public final class RefactoredSuiteTest {
                     "A short stack goes to the emptiest bags first");
             check(ownerHand[0] == null || ownerHand[0].isEmpty(), "Deducted the last steaks from owner hand");
             check(particles.contains(org.bukkit.Particle.HAPPY_VILLAGER), "Fed wolves show happy particles");
+
+            // Lowering the capacity reaches wolves that are already out; a full bag takes nothing
+            Settings roomy = app.cfg;
+            List<?> kept = List.copyOf(comps[0].bag.all());
+            Field itemsField = Pantry.class.getDeclaredField("items");
+            itemsField.setAccessible(true);
+            @SuppressWarnings("unchecked")
+            List<org.bukkit.inventory.ItemStack> first = (List<org.bukkit.inventory.ItemStack>) itemsField.get(comps[0].bag);
+            app.cfg = new Settings(loadYaml("food:\n  capacity: 2\n  heal:\n    COOKED_BEEF: 8\n    ROTTEN_FLESH: 4\n"));
+            first.clear();
+            first.add(mutableStack(Material.ROTTEN_FLESH, 2, null));
+            app.time++;
+            ownerHand[0] = mutableStack(Material.COOKED_BEEF, 5, null);
+            forage.hand(new org.bukkit.event.player.PlayerInteractEntityEvent(owner, wolves[0], org.bukkit.inventory.EquipmentSlot.HAND));
+            check(comps[0].bag.count() == 2 && first.getFirst().getType() == Material.ROTTEN_FLESH && ownerHand[0].getAmount() == 5,
+                    "A full bag keeps what it has");
+            check(comps[1].bag.count() == 4 && comps[2].bag.count() == 6, "Bags above the new capacity keep their food and take no more");
+            app.cfg = roomy;
+            first.clear();
+            for (Object o : kept) first.add((org.bukkit.inventory.ItemStack) o);
             app.time++;
             particles.clear();
             ownerHand[0] = mutableStack(Material.AIR, 0, null);
@@ -1750,7 +1820,6 @@ public final class RefactoredSuiteTest {
         setField(comp, "reflex", new Reflex());
         Pantry bag = OBJENESIS.newInstance(Pantry.class);
         setField(bag, "pet", comp);
-        setField(bag, "cfg", app.cfg);
         List<org.bukkit.inventory.ItemStack> bagList = new ArrayList<>();
         setField(bag, "items", bagList);
         setField(comp, "bag", bag);
@@ -2212,6 +2281,7 @@ public final class RefactoredSuiteTest {
         testDefaultConfigParity();
         testPlatformBridgeIsolation();
         testCollisionPlaneAndBenchmark();
+        testConfigProblems();
         testReputationAndStandingConfig();
         testBalanceAndLocalization();
         testAdminCommandsAndCleanup();
