@@ -29,8 +29,14 @@ final class StepAcross {
                 !w.isInWater() && !w.isInLava() && w.getFireTicks()<=0 && !w.isLeashed() &&
                 !c.restricted && !c.transferring && !c.emergencyRescue && !c.motion.airborne() &&
                 !c.diving.active && c.kite==null && c.escape==null && c.intercept==null && c.app.time>=c.recallUntil &&
-                !c.retreating && !c.returningHome && !c.returningToOwner && !c.onUrgentMission() && c.free() &&
+                !c.retreating && !c.returningHome && !c.returningToOwner && !distracted(c) && c.free() &&
                 !c.ownerSneaking() && Precision.controlled(w);
+    }
+    // Whoever attacks the owner becomes the focus, and that alone counts as urgent.
+    // Crossing towards that same opponent is the mission, not a distraction from it.
+    static boolean distracted(Companion c){
+        var target=c.wolf.getTarget();
+        return c.onUrgentMission() && (target==null || !target.getUniqueId().equals(c.focus));
     }
     private static boolean eligible(Companion c,Player p,Location a){
         return mobile(c) && c.canFight() && PursuitPolicy.chasing(c,p) &&
