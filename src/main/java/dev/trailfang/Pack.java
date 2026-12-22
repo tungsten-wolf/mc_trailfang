@@ -1,0 +1,591 @@
+package dev.trailfang;
+import java.util.*;
+import org.bukkit.*;
+import org.bukkit.entity.*;
+import org.bukkit.event.*;
+import org.bukkit.event.entity.*;
+import org.bukkit.util.Vector;
+
+import com.destroystokyo.paper.entity.Pathfinder;
+
+final class Pack implements Listener {
+ static void install(TrailFang app){
+  AiTimer.listen(app, new Pack());
+  AiTimer.listen(app, new GuardDuty(app));
+  AiTimer.listen(app, new WolfForge(app));
+  AiTimer.listen(app, new Pincer.Events(app));
+  AiTimer.listen(app, new WolfGear.Changes(app));
+  PvpIntent.install(app);
+  AiTimer.listen(app, new Trail(app));
+  AiTimer.listen(app, new Habits.Events(app));
+ }
+ @EventHandler(ignoreCancelled=true,priority=EventPriority.HIGHEST)
+ public void mount(EntityMountEvent e){if(e.getEntity() instanceof Wolf w && w.isSitting() && !ownerBeside(w))e.setCancelled(true);}
+ // A passing cart must not carry a guard away, but its owner may load it on board.
+ static boolean ownerBeside(Wolf w){
+  Player p=w.getOwnerUniqueId()==null?null:Bukkit.getPlayer(w.getOwnerUniqueId());
+  return p!=null && !p.isDead() && p.getGameMode()!=GameMode.SPECTATOR && p.getWorld()==w.getWorld()
+    && p.getLocation().distanceSquared(w.getLocation())<=64;
+ }
+ record Hit(long time,double value){}
+ static class History {
+  final BattleMemory incoming=new BattleMemory(),outgoing=new BattleMemory();
+  final Counterplay tactics=new Counterplay();
+  final Disengage disengage=new Disengage();
+  boolean watched;
+  long ownerHit=-9999,packHit=-9999,allyHit=-9999,order=-9999,observed=-9999;
+  void resetIntent(){
+   pushed=previousPush=braced=airborne=-9999;resistance=0;turn=chain=0;lateLanding=false;
+   disengage.clear();tactics.reset();watched=false;incoming.clear();outgoing.clear();ownerHit=packHit=allyHit=order=observed=-9999;
+  }
+  void threat(long t,boolean owner,BattleMemory.Blow blow){
+   if(owner)ownerHit=t;else packHit=t;
+   if(t-last>BattleMemory.GROUP)add(t,blow.damage());
+  }
+  Deque<Hit> hits=new ArrayDeque<>();
+  long last=-9999,blockedUntil,check,success=-9999,rushUntil;
+  int fails;
+  long hurtAt=-9999,ownBite=-9999,direct=-9999; double hurt;
+  long pushed=-9999,previousPush=-9999,braced=-9999,airborne=-9999;
+  double resistance;
+  int turn,chain;
+  // The server already reduced the impulse. Only trim the extra walking
+  // distance after this blow. Changing armour later must not affect it.
+  void recordResistance(long t,double value){
+   if(braced==t)return;
+   braced=t;resistance=Double.isFinite(value)?Math.clamp(value,0,1):0;
+  }
+  double brace(long t){
+   if(braced!=direct || ownBite>=braced || t<braced || t-braced>=17)return 0;
+   return resistance*Math.min(1,(17-(t-braced))/6.);
+  }
+  void impulse(long t){
+   if(t==previousPush)return;
+   chain=t>previousPush && t-previousPush<=22 && ownBite<previousPush?Math.min(4,chain+1):1;
+   pushed=previousPush=t;turn=0;
+  }
+  boolean lateLanding;
+  double caution(long t){
+   return Math.min(1,hurt/6)*Math.clamp((180.0-(t-hurtAt))/120,0,1);
+  }
+  boolean add(long t,double v){
+   while(!hits.isEmpty()&&t-hits.peek().time>1200)hits.remove();
+   last=t;hits.add(new Hit(t,v));double sum=0;for(Hit h:hits)sum+=h.value;
+   return sum>=8;
+  }
+  int recent(long t){int n=0;for(Hit h:hits)if(t-h.time<=120)n++;return n;}
+ }
+ static class State {
+  Map<UUID,History> enemies=new HashMap<>();
+  Location bankOrigin;long bankSince,bankLast;
+  long seatBlocked=-100;
+  Location anchor,home,idle; long moved,next,started,last=-9999,checkHome,fire=-1,failed;
+  UUID foe; boolean controlling,flank;
+  long approachUntil,arcUntil;
+  final Evasion evasion=new Evasion();
+  Campaign.Move intent=Campaign.Move.NEUTRAL;
+  int side; double arcDistance;
+  Location goal;
+  boolean avoiding;
+  final Random random=new Random();
+  final Duel duel=new Duel();
+  final Vitals vitals=new Vitals();
+  final WolfGear gear=new WolfGear();
+  final Precision precision=new Precision();
+  final Survey survey=new Survey();
+  final LowStep footstep=new LowStep();
+  final Passage passage=new Passage();
+  final Watch watch=new Watch();
+  final Stride stride=new Stride();
+  final Surf surf=new Surf();
+  final SwimChase swimmer=new SwimChase();
+  final Brink brink=new Brink();
+  final Waypoint waypoint=new Waypoint();
+  final AfterRetreat support=new AfterRetreat();
+  final Footwork footwork=new Footwork();
+  final RestingPost seat=new RestingPost();
+  final BlastRisk blast=new BlastRisk();
+  final Perch perch=new Perch();
+  long checkRoute,departure,followAt,validateAt,retryJoin,bankProbe,wetSince=-1,wetLast=-100;
+  void reset(UUID id,long t,int seed){
+   duel.reset();perch.reset();surf.reset();brink.reset();waypoint.reset();support.reset();footwork.reset();footstep.crossing.clear();evasion.reset();stride.reset();intent=Campaign.Move.NEUTRAL;
+   foe=id;started=t;next=failed=approachUntil=arcUntil=retryJoin=0;
+   controlling=flank=avoiding=false;goal=null;
+   random.setSeed(31L*seed+t);side=random.nextBoolean()?1:-1;
+  }
+  History enemy(UUID id){return enemies.computeIfAbsent(id,k->new History());}
+  /** Whether the wolf keeps its distance on purpose, after hits it had no answer to. */
+  boolean standsBack(long t){History h=foe==null?null:enemies.get(foe);return h!=null&&h.disengage.standing(t);}
+ }
+ static final Map<Companion,State> data=new WeakHashMap<>();
+ static State state(Companion c){return data.computeIfAbsent(c,k->new State());}
+ static int suspect(Companion c,UUID id,double v){
+  if(id==null||v<=0||!Double.isFinite(v)||TrustList.trusted(c.app,c.ownerId,id))return 0;
+  long t=c.app.time;History h=state(c).enemy(id);
+  boolean trigger=h.add(t,v);
+  int result=c.grudge.suspect(id,t,v);
+  if(trigger&&!c.grudge.foes.contains(id)){c.makeHostile(id);result=2;}
+  if(result>0)c.saveGrudge();
+  return result;
+ }
+ static void seated(Companion c){data.remove(c);}
+ static boolean safe(Companion c,Location l){
+  return ShoreApproach.loaded(l)&&Landing.platform(l)&&!ShoreApproach.water(l)&&!c.hazardAt(l);
+ }
+ static Location replacement(Companion c,Location home){
+  Location best=null;double min=999;
+  for(int i=-5;i<=5;i++)for(int j=-5;j<=5;j++)for(int y:new int[]{0,1,-1,2,-2}){
+   double cost=i*i+j*j+4*y*y;if(cost>=min||i*i+j*j>25)continue;
+   Location a=home.clone().toCenterLocation().add(i,y-.5,j);
+   if(!safe(c,a))continue;
+   int open=0;for(int k=0;k<4;k++)if(safe(c,a.clone().add(k==0?1:k==1?-1:0,0,k==2?1:k==3?-1:0)))open++;
+   if(open<2)continue;
+   cost+=4-open;if(cost<min){min=cost;best=a;}
+  }return best;
+ }
+ static void prevent(TrailFang app,EntityTeleportEvent e){
+  Companion c=app.pets.get(e.getEntity().getUniqueId());
+  if(c!=null&&c.transferring&&c.sitHome!=null&&c.sitHome.equals(e.getTo()))return;
+  Step.prevent(app,e);
+ }
+ static void sit(Companion c){
+  Location h=c.sitHome;
+  if(h!=null&&h.getWorld()==c.wolf.getWorld()&&c.wolf.getLocation().distanceSquared(h)<=.7225&&safe(c,h))c.reSitAtHome();
+ }
+ static void tick(Companion c){
+  Wolf w=c.wolf;long t=c.app.time;
+  if(!w.isValid()||w.isDead())return;
+  State s=state(c);
+  s.gear.sync(c,false);
+  s.footstep.tick(c,t);
+  s.vitals.track(c);
+  s.watch.remember(c,t);
+  Enclosure.tick(c);
+  s.seat.tick(c,t);
+  if(w.getTarget() instanceof Player opponent && s.avoiding){
+   History recent=s.enemies.get(opponent.getUniqueId());
+   if(recent!=null)recent.disengage.carry(c,s,opponent,t);
+   s.support.carry(c,s,opponent,t);
+   s.footwork.carry(c,s,opponent,t);
+  }
+  s.precision.fine.carry(c,s,t);
+  if(w.isUnderWater() && !c.restricted && !c.onUrgentMission() &&
+      (w.getTarget()==null || s.surf.air.continuing(t) && s.controlling && s.goal==null &&
+       w.getTarget() instanceof Player p && PursuitPolicy.chasing(c,p)))
+   s.surf.air.swim(c,w.getLocation(),null);
+  s.surf.swim(c,s,t);
+  s.swimmer.tick(c,s,t);
+  PvpIntent.expire(t);
+  if(t%200==0)s.enemies.values().removeIf(h->t-h.observed>1200&&t-h.last>1200&&h.blockedUntil<t&&t-h.success>200&&t-h.hurtAt>200&&t-h.check>60);
+  if(w.getFireTicks()<=0||w.isInWater())s.fire=-1;else if(s.fire<0)s.fire=t;
+  // While diving, the air and recovery controller already owns vertical movement.
+  boolean followBuoy=c.app!=null&&c.app.cfg!=null&&c.app.cfg.initialized&&c.app.cfg.enhancedFollowPathfinding&&!c.rest.deepOwner&&c.owner()!=null;
+  if(!c.diving.active&&w.isInWater()&&!w.isSitting()&&!w.isInsideVehicle()&&(c.sitHome!=null||w.getTarget() instanceof Player||t-s.last<60||followBuoy)){
+   Vector v=w.getVelocity();if(v.getY()<.03&&(w.isUnderWater()||v.getY()<-.03))w.setVelocity(v.setY(.09));
+  }
+  // A passive bump may request a walk home. Keep the generic recovery
+  // teleport out of this temporary seat order, even if the path stalls.
+  if(RestingPost.walking(c)){s.anchor=null;return;}
+  Location h=c.sitHome;
+  if(h==null||w.getWorld()!=h.getWorld()||!c.free()||w.getTarget()!=null||c.escape!=null||c.kite!=null||w.getFireTicks()>0||t<c.sitAlertUntil){
+   s.anchor=null;return;
+  }
+  Location here=w.getLocation();
+  if(!h.equals(s.home)||s.anchor==null||here.distanceSquared(s.anchor)>.5625){s.home=h.clone();s.anchor=here;s.moved=t;}
+  if(t<s.checkHome||!ShoreApproach.loaded(h))return;
+  s.checkHome=t+10;
+  if(!safe(c,h)){
+   if(t-s.moved<60)return;
+   Location alt=replacement(c,h);
+   if(alt==null){s.checkHome=t+40;return;}
+   c.setSitHome(alt);h=alt;s.home=h.clone();
+  }
+  Player p=c.owner();
+  if(t-s.moved>=60&&p!=null&&p.getWorld()==h.getWorld()&&p.getLocation().distanceSquared(h)<=144&&here.distanceSquared(h)>.7225){
+   c.transferring=true;
+   try{if(Landing.transfer(w,h,false))sit(c);}finally{c.transferring=false;}
+  }
+ }
+ static double waterCost(Location a,Location here,Fire f){
+  Player p=nearest(f.c,here);
+  double d=a.distanceSquared(here);
+  if(p==null)return d;
+  double delta=a.distance(p.getLocation())-here.distance(p.getLocation());
+  return Math.max(0,d-6*delta+(delta<0?18:0));
+ }
+ static Player nearest(Companion c,Location here){
+  Player best=null;double min=1024;
+  for(UUID id:c.grudge.foes){Player p=Bukkit.getPlayer(id);if(p==null||p.getWorld()!=here.getWorld()||p.isDead())continue;
+   double d=here.distanceSquared(p.getLocation());if(d<min){best=p;min=d;}}
+  return best;
+ }
+ static boolean burning(Fire f){
+  State s=state(f.c);return f.w.getFireTicks()>=90||(s.fire>=0&&f.c.app.time-s.fire>=90);
+ }
+ static int bonus(int base,Companion c,LivingEntity e){
+  return e instanceof Player p?base+(int)Math.round(score(c,p,c.wolf.getLocation().distance(p.getLocation()))):base;
+ }
+ static double score(Companion c,Player p,double gap){
+  History h=state(c).enemy(p.getUniqueId());long t=c.app.time;
+  return Math.max(0,24-gap)+Math.min(20,Math.max(0,20-p.getHealth()))+
+   (t-h.last<=100?25:0)+Math.min(18,h.recent(t)*6)+(c.wolf.getTarget()==p?8:0)
+   +(PursuitPolicy.ranged(p,c)?10:0)-10*h.caution(t)-(t<h.blockedUntil?90:0);
+ }
+ // One short-lived choice per owner and opponent. No strong references to living entities.
+ static final Map<Player,Map<UUID,Role>> roles=new WeakHashMap<>();
+ static Role role(Player p,UUID owner){
+  return roles.computeIfAbsent(p,k->new HashMap<>()).computeIfAbsent(owner,k->new Role());
+ }
+ static class Role {
+  // Shield pressure uses individual bite timers.
+  final Habits habits=new Habits();
+  final Perch.Watch watch=new Perch.Watch();
+  final Relay relay=new Relay();
+  final Pincer pincer=new Pincer();
+  UUID chosen,helper,wader;
+  long wadeUntil,wetFocusUntil;
+  long assistUntil;
+  long until, checked=-1;
+  int side;
+  static void expire(long t){
+   for(var owners:roles.values())owners.values().removeIf(role->t-role.checked>100);
+   roles.values().removeIf(Map::isEmpty);
+  }
+  record Member(UUID id,Location at){}
+  final List<Member> positions=new ArrayList<>();
+  void plan(Companion c,Player p,Location center,Vector front,long t){
+   if(checked==t)return;
+   // Reuse the census for every movement decision in this server tick.
+   // Cache only IDs and positions, never the living entities or their plugin.
+   List<Companion> group=new ArrayList<>();
+   positions.clear();
+   for(Companion m:c.app.pets.values()){
+    if(!c.ownerId.equals(m.ownerId)||!PursuitPolicy.chasing(m,p)||!m.canFight()||m.wolf.isInWater())continue;
+    Location at=m.wolf.getLocation();
+    if(at.distanceSquared(center)>196)continue;
+    group.add(m);positions.add(new Member(m.wolf.getUniqueId(),at));
+   }
+   Hunt.order(this,center,front);
+   relay.select(group,p,center,front,habits,t);
+   pincer.plan(group,c,p,center,front,habits,t);
+   choose(group,p,center,front,t);
+   pincer.coordinate(this,p,t);
+  }
+  void choose(List<Companion> group,Player p,Location center,Vector front,long t){
+   if(checked==t)return;
+   checked=t;
+   if(t>=assistUntil) {
+    helper=Counterplay.helper(group,p,center,t);
+    assistUntil=t+(helper==null?3:9);
+   }
+   if(group.size()<4){chosen=null;until=0;return;}
+   if(t<until){
+    if(chosen==null)return;
+    for(var m:group)if(chosen.equals(m.wolf.getUniqueId()))return;
+   }
+   chosen=null;until=t+12;
+   double best=-1e9;
+   for(var m:group){
+    Location a=m.wolf.getLocation();
+    State s=state(m);
+    if(s.avoiding||m.wolf.isInWater()||!m.canFight()||s.enemy(p.getUniqueId()).rushUntil>t)continue;
+    Vector v=a.toVector().subtract(center.toVector()).setY(0);
+    double gap=v.length();
+    if(gap<3||gap>12)continue;
+    v.normalize();
+    double dot=v.dot(front);
+    // A wolf already behind the target should take the opening.
+    if(dot<-.35)continue;
+    double cross=front.clone().crossProduct(v).getY();
+    double value=3*Math.abs(cross)-Math.abs(gap-6)*.45+m.wolf.getHealth()/m.maxHP()+KitTactics.flank(m,t);
+    if(value>best){
+     best=value;chosen=m.wolf.getUniqueId();side=cross>=0?1:-1;until=t+42;
+    }
+   }
+  }
+ }
+ static boolean path(Companion c,State s,Pathfinder pf,Location goal,Location hazard,Location enemy,double spacing){
+  if(!c.app.reservePath())return false;
+  var r=hazard==null?NavRange.find(c,pf,goal):pf.findPath(goal);
+  if(!Routes.usable(c,r,goal,true))return false;
+  for(Location a:PathNodes.steps(c,r)){
+   if(hazard!=null&&PvpTactics.nearAvoid(a,hazard))return false;
+   if(c.wolf.getTarget() instanceof Player target && !Stride.inside(c,target,a))return false;
+   if(spacing>0&&a.distanceSquared(enemy)<spacing*spacing)return false;
+  }
+  if(!pf.moveTo(r,1.2))return false; // preserve the existing PvP navigation speed
+  s.goal=goal;s.failed=0;s.controlling=true;s.validateAt=c.app.time+3;return true;
+ }
+ static void hold(State s,Pathfinder pf){
+  if(pf.hasPath())pf.stopPathfinding();
+  s.goal=null;s.controlling=true;
+ }
+ static boolean combat(Companion c,Player p,Location here,Pathfinder pf,long t,Location hazard){
+  if(!c.canFight()||c.kite!=null)return false;
+  State s=state(c);
+  Player previous=s.blast.routing;
+  s.blast.routing=c.sitHome==null?null:p;
+  try{return planCombat(c,s,p,here,pf,t,hazard);}
+  finally{s.blast.routing=previous;}
+ }
+ static boolean protectOwner(Companion c,History h,Player owner,Location center,Campaign.Move move,long t){
+  return owner!=null&&c.sitHome==null&&owner.getWorld()==center.getWorld()
+    &&owner.getLocation().distanceSquared(center)<(move==Campaign.Move.SCREEN?25:12.25)
+    &&(owner.getHealth()<=8||t-h.ownerHit<=30||move==Campaign.Move.SCREEN);
+ }
+ private static boolean planCombat(Companion c,State s,Player p,Location here,Pathfinder pf,long t,Location hazard){
+  Wolf w=c.wolf;UUID id=p.getUniqueId();History h=s.enemy(id);
+  if(!id.equals(s.foe)||t-s.last>20)s.reset(id,t,w.getEntityId());
+  s.last=t;
+  Location center=p.getLocation();
+  double d=here.distance(center),reach=PvpManeuvers.reach(p);
+  boolean wet=p.isInWater()||ShoreApproach.water(center);
+  boolean bow=PursuitPolicy.ranged(p,c);
+  double bite=Tactics.meleeReach(w.getWidth(),p.getWidth());
+  Vector front=center.getDirection().setY(0);
+  if(front.lengthSquared()<1e-6)front.setX(1);
+  front.normalize();
+  Vector radial=here.toVector().subtract(center.toVector()).setY(0);
+  if(radial.lengthSquared()<1e-6)radial=front.clone();
+  radial.normalize();
+  double dot=front.dot(radial);
+  boolean visible=d<=14&&w.hasLineOfSight(p);
+  s.duel.observe(center,t,visible);
+  Role role=role(p,c.ownerId);
+  if((visible || wet && d<=24 && w.hasLineOfSight(p)) && c.grudge.foes.contains(id) &&
+      !w.isAlliedTo(p)){
+   Player witness=c.owner();
+   if(witness==null || witness.canSee(p) && !witness.isAlliedTo(p))
+    role.habits.observe(p,center,front,wet,t);
+  }
+  if(d<=14 || wet && d<=24)role.plan(c,p,center,front,t);
+  Player owner=c.owner();
+  Campaign.Move move=owner==null||c.sitHome!=null?Campaign.Move.NEUTRAL:Campaign.move(owner,t);
+  if(move!=s.intent){s.intent=move;s.next=0;}
+  boolean urgent=protectOwner(c,h,owner,center,move,t);
+  if(w.isInWater()) {
+   if(t-s.wetLast>5)s.wetSince=t;
+   s.wetLast=t;
+   if(s.evasion.swim(c,s,p,here,pf,t,hazard))return true;
+   if(!urgent && hazard==null && h.disengage.move(c,s,p,here,pf,t,visible))return true;
+  }else if(s.evasion.react(c,s,p,here,pf,t,hazard,visible&&!wet&&!urgent&&hazard==null?role.pincer:null,
+          urgent||c.resolve.presses(t)&&NarrowLane.unsafe(here)?null:h.disengage,visible))return true;
+  // Do not replace a checked upward step with a lateral goal in mid-jump.
+  if(!wet && !urgent && hazard==null && d>bite && Routes.landing(c,s,pf,t))return true;
+  // A short escape or lateral split must not run through a new opening.
+  s.stride.cancelExchange(c,s,pf);
+  if(!wet && !w.isInWater())s.stride.cancelWade(c,s,pf);
+  if(hazard==null && GuardDuty.untangle(c,p,here,center,d,bite)){
+   s.stride.reset();s.goal=null;s.next=0;s.controlling=false;return true;
+  }
+  if(visible && !wet && !urgent && hazard==null && GuardDuty.loose(c,s,p,here,center,t,bite))return true;
+  if(!urgent && hazard==null && (d>bite || !visible) && Enclosure.step(c)){
+   s.stride.reset();s.goal=null;s.next=0;s.controlling=true;return true;
+  }
+  if(!urgent && hazard==null && d>bite &&
+      s.brink.step(c,p,here,t,visible && !wet && !p.isBlocking() && Math.abs(center.getY()-here.getY())<1.1)){
+   s.stride.reset();s.goal=null;s.next=0;s.controlling=true;s.avoiding=false;s.flank=false;return true;
+  }
+  if((s.gear.depth>0 || hazard==null && s.swimmer.dares(c,s,p,here,center,t,bite,wet)) && hazard==null && (visible || wet && d<=SwimChase.RANGE && w.hasLineOfSight(p)) &&
+      s.swimmer.pursue(c,s,p,here,center,front,pf,t,bite,wet))return true;
+  if(!urgent && hazard==null && d>reach+.35 && s.surf.ashore(c,s,p,here,t))return true;
+  if(!wet && !urgent && hazard==null &&
+      s.survey.move(c,s,p,here,center,role,t,bite,visible))return true;
+  if(!wet && !urgent && hazard==null && !bow &&
+      s.waypoint.move(c,s,p,here,center,pf,t))return true;
+  s.stride.cancelWaypoint(c,s,pf);
+  if(!wet && !urgent && hazard==null &&
+      s.perch.move(c,s,p,here,center,radial,role,pf,t,visible))return true;
+  s.stride.cancelPerch(c,s,pf);
+  boolean lure=h.tactics.bait(wet,t,d,reach,urgent);
+  boolean shore=wet||ShoreApproach.near(center);
+  if(wet||w.isInWater()||shore&&lure) {
+   if(Bank.move(c,s,h,p,here,center,front,radial,role,pf,hazard,urgent,lure,bite))return true;
+   if(w.isInWater())return false;
+  }
+  boolean avoid=wet||lure&&shore||t<h.blockedUntil;
+  if(!avoid&&d>14){
+   s.flank=false;s.controlling=false;s.goal=null;s.next=0;
+   return false;
+  }
+  boolean shield=visible&&p.isBlocking()&&dot>-.08&&d<=reach+1.5;
+  if(shield!=s.duel.shield){s.next=0;s.stride.reset();s.duel.shield=shield;}
+  // Contact, interception and fine steering all follow the original strike check.
+  if(!wet && !urgent && hazard==null && d>reach+2.5 && Passage.waiting(c,here,center))return true;
+  if(!wet&&(d>bite||!visible)&&hazard==null&&s.precision.move(c,here,center,1.2)){
+   h.fails=0;h.blockedUntil=0;s.controlling=true;s.next=0;s.goal=null;return true;
+  }
+  if(!wet && d<=12 && (d>bite || !visible) &&
+      Ledge.move(c,s,p,here,center,front,radial,role,pf,hazard))return true;
+  if(!wet && d<=14 && !urgent && Hunt.join(c,s,h,p,here,center,role,pf,hazard))return true;
+  if(!wet && visible && (d<=bite || !avoid || d<=reach+.5) &&
+      Hunt.move(c,s,h,p,here,center,front,role,pf,hazard,urgent,bite))return true;
+  if(!wet && !urgent && !avoid && hazard==null && visible && d>bite && s.blast.approach(c,s,p,here,center,bite))return true;
+  if(d<=bite&&!wet&&!shield&&(visible||w.hasLineOfSight(p))){
+   s.flank=false;s.avoiding=false;s.next=0;
+   hold(s,pf);return true;
+  }
+  if(shore && !wet && !avoid && !bow && !shield && !urgent && hazard==null && visible && d>bite &&
+      s.survey.window.bridge(c,s,p,here,center,pf,t,bite))return true;
+  boolean focused=s.evasion.pressured(t);
+  if(s.goal!=null&&s.controlling&&(s.goal.getWorld()!=here.getWorld()||Traversal.pad(c,s.goal)==null||
+          ShoreApproach.near(s.goal)||PvpTactics.nearAvoid(s.goal,hazard)||!Routes.continuePath(c,s,pf,t,hazard))){
+   if(pf.hasPath())pf.stopPathfinding();
+   s.next=0;s.goal=null;s.controlling=false;
+  }
+  if(avoid!=s.avoiding||s.flank&&dot<-.4)s.next=0;
+  if(t<s.next&&(!s.controlling||s.goal==null||pf.hasPath()))return s.controlling;
+  // In open ground, move first. Spread the redundant centre probes across
+  // subsequent ticks. A blocked sight line or a bank still gets an early check.
+  if(t==s.started&&visible&&!ShoreApproach.near(center)&&h.fails==0&&t>=h.check)
+   h.check=t+5+Math.floorMod(w.getEntityId(),9);
+  // No budget is a scheduling event, not a route failure. Try in the
+  // next tick without abandoning an already usable path or spinning up fallback goals.
+  if(c.app.paths>=c.app.cfg.pathBudget){
+   s.next=t+1;
+   if(avoid&&!s.avoiding)hold(s,pf);
+   return true;
+  }
+  s.next=t+6+s.random.nextInt(5);
+  // A wolf in the air after a hit has no route. That says nothing about the way.
+  if(t>=h.check&&d>2&&w.isOnGround()&&c.app.paths+1<c.app.cfg.pathBudget&&c.app.reservePath()){
+   h.check=t+15;var route=c.far.insist(c,NavRange.find(c,pf,center),center);
+   if(route==null||!route.canReachFinalPoint()||!PvpManeuvers.dry(route)){
+    if(++h.fails>=2)h.blockedUntil=t+45;
+   }else{h.fails=0;h.blockedUntil=0;}
+   avoid=wet||lure&&shore||t<h.blockedUntil;
+  }
+  s.avoiding=avoid;
+  role.plan(c,p,center,front,t);
+  int n=role.positions.size();
+  Vitals condition=Vitals.of(c);
+  double caution=Math.max(h.caution(t),condition.exposure);
+  int patience=70+Math.floorMod(w.getEntityId()*17,39)-(h.recent(t)>=2?14:0);
+  if(!avoid&&t-Math.max(s.started,Math.max(h.ownBite,h.success-25))>patience)h.rushUntil=t+42+s.random.nextInt(30);
+  boolean helper=w.getUniqueId().equals(role.helper)&&!focused;
+  boolean opening=visible&&(h.tactics.opening(p,t)||role.habits.miss(t))&&!p.isBlocking()&&condition.exposure<.74;
+  boolean press=helper||opening||move==Campaign.Move.ADVANCE;
+  boolean skirt=shield&&!avoid&&!urgent;
+  boolean direct=urgent||press||skirt||n<3||t<h.rushUntil||dot<-.35||d<2.65||t<s.approachUntil;
+  boolean sword=h.tactics.wide(p,t);
+  s.flank=!avoid&&!direct&&n>=4&&w.getUniqueId().equals(role.chosen);
+  if(t>=s.arcUntil){
+   s.arcUntil=t+22+s.random.nextInt(16);
+   s.arcDistance=1.5+s.random.nextDouble()*(3-caution)+caution;
+   if(s.random.nextDouble()<.23)s.side=-s.side;
+  }
+  double cross=front.clone().crossProduct(radial).getY();
+  int turn=Math.abs(cross)>.24?(cross>0?1:-1):s.side;
+  double r,angle=0,clearance=0;
+  if(avoid){
+   r=bow?14:reach+4;
+   if(d>=r-.6){
+    if(wet && !bow && !urgent && hazard==null &&
+       GuardDuty.rejoinBank(c,s,h,p,here,center,role,t,d,reach))return true;
+    hold(s,pf);if(!bow)w.lookAt(p,30,25);return true;
+   }
+   r=Math.min(r,d+4);
+  }else if(skirt){
+   // Move toward the nearer edge. Don't take a wide lap around the player.
+   r=Math.clamp(d-.65,1.28,1.95);angle=turn*Duel.turn(dot);
+  }else if(press&&!urgent&&dot>-.35){
+   // A clean opening is shorter than a full orbit. Enter from the nearer shoulder.
+   r=d>reach+2?Math.max(1.25,d-4.5):1.02;
+   angle=turn*(helper?.68:.23);
+  }else if(s.flank){
+   r=reach+4.7;angle=role.side*.79;clearance=Math.min(d-.85,reach+1.3);
+  }else if(!direct&&d<reach+5.5){
+   boolean pressed=focused||t-h.hurtAt<24;
+   if(!pressed&&s.random.nextDouble()<.32*(1-.6*caution)){
+    s.approachUntil=t+13;r=1.1;angle=turn*.48;
+   }else{
+    r=reach+s.arcDistance;angle=turn*(.38+s.random.nextDouble()*.33);
+   }
+  }else{
+   r=d>reach+2?Math.max(1.2,d-4):1.05;
+   angle=n>1&&dot>-.35?turn*(d>reach+2?.26:1.12):0;
+   if(direct&&dot<-.35)s.approachUntil=Math.max(s.approachUntil,t+10);
+  }
+  // Prefer less crowded destinations. Never wait for a perfect slot.
+  Location best=null,second=null;double firstCost=Double.MAX_VALUE,secondCost=Double.MAX_VALUE;
+  double space=sword?2.48:1.25;
+  Vector lead=!avoid&&!urgent&&!shield&&direct&&!focused?s.duel.lead(radial,d):null;
+  double homeLimit=c.sitHome==null?0:PvpManeuvers.limit(c,p);
+
+  for(double offset:new double[]{0,s.side*.55,-s.side*.55,s.side*1.08,-s.side*1.08}){
+   Vector route=radial.clone().rotateAroundY(angle+offset);
+   Location goal=center.clone().add(route.clone().multiply(r));
+   // Keep the unmodified alternatives in case the predicted step is unsafe.
+   if(lead!=null&&offset==0)goal.add(lead);
+   goal.setY(here.getY());
+   for(int y:new int[]{0,1,-1,-2}){
+    Location a=Traversal.pad(c,goal.clone().add(0,y,0));
+    if(a==null)continue;
+    if(c.sitHome!=null&&!PvpManeuvers.within(a,c.sitHome,homeLimit*homeLimit))continue;
+    if(ShoreApproach.near(a)||hazard!=null&&PvpTactics.nearAvoid(a,hazard))continue;
+    double cost=Math.abs(offset)+.2*Math.abs(y)+h.tactics.trapCost(a,t);
+    cost+=Routes.terrain(condition,a,a.getY()-here.getY(),Routes.eta(condition,a.distance(here)));
+    if(bow&&d>reach&&Traversal.sheltered(a))cost-=.85+condition.exposure*.4;
+    if(move==Campaign.Move.SCREEN&&urgent)cost+=.25*a.distance(owner.getLocation());
+    if(skirt)cost+=1.5*Math.max(0,route.dot(front));
+    for(Role.Member other:role.positions)if(!other.id().equals(w.getUniqueId())){
+     double gap=a.distance(other.at());
+     State member=data.get(c.app.pets.get(other.id()));
+     Location booked=member==null?null:member.goal;
+     if(booked!=null&&booked.getWorld()==a.getWorld()&&t-member.last<10)gap=Math.min(gap,a.distance(booked));
+     cost+=Math.max(0,space-gap)*(sword?1.5:.72);
+    }
+    if(cost<firstCost){second=best;secondCost=firstCost;best=a;firstCost=cost;}
+    else if(cost<secondCost){second=a;secondCost=cost;}
+    break;
+   }
+  }
+  if(best!=null&&s.controlling&&s.goal!=null&&s.goal.getWorld()==best.getWorld()&&s.goal.distanceSquared(best)<(skirt?.25:1.44)&&pf.hasPath()&&Traversal.pad(c,s.goal)!=null
+    &&!ShoreApproach.near(s.goal)&&(hazard==null||!PvpTactics.nearAvoid(s.goal,hazard)))return true;
+  if(best!=null&&path(c,s,pf,best,hazard,center,clearance)||second!=null&&path(c,s,pf,second,hazard,center,clearance))return true;
+  if(s.failed==0)s.failed=t;
+  s.next=t+3;
+  // Every place on a narrow way over water is near water. With a dry way to
+  // the enemy the ordinary chase goes on instead of waiting for a better one.
+  boolean causeway=h.fails==0&&NarrowLane.unsafe(center);
+  if(avoid||ShoreApproach.near(center)&&!causeway){hold(s,pf);return true;}
+  if(t-s.failed>12){s.approachUntil=t+18;s.flank=false;}
+  s.goal=null;s.controlling=false;return false;
+ }
+ @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
+ public void landed(EntityDamageByEntityEvent e){
+  if(e.isCancelled()||e.getFinalDamage()<=0)return;
+  Entity source=e.getDamager();
+  if(source instanceof Projectile q&&q.getShooter() instanceof Player shooter)source=shooter;
+  if(source instanceof Player p&&e.getEntity() instanceof Wolf w){
+   for(var entry:data.entrySet())if(entry.getKey().wolf==w){
+    Companion c=entry.getKey();
+    if(c.ownerId.equals(p.getUniqueId())||w.isAlliedTo(p))return;
+    History h=entry.getValue().enemy(p.getUniqueId());
+    if(c.grudge.foes.contains(p.getUniqueId()) && switch(e.getCause()){
+     // Eight blocks away from an archer is no safer than in front of it.
+     case ENTITY_ATTACK,ENTITY_SWEEP_ATTACK -> true;
+     default -> false;
+    })h.disengage.hit(c.app.time,p.getLocation());
+    if(e.getCause()==EntityDamageEvent.DamageCause.PROJECTILE)c.reflex.struck(c.app.time);
+    if(e.getCause()==EntityDamageEvent.DamageCause.ENTITY_ATTACK && c.grudge.foes.contains(p.getUniqueId())) {
+     role(p,c.ownerId).habits.hurt(w.getUniqueId(),c.app.time);
+     if(c.app.time-h.direct<=18 && c.app.time>h.direct)Pincer.alert(c,p);
+     h.direct=c.app.time;
+     entry.getValue().survey.strike(p,w.getLocation(),c.app.time,h.ownBite);
+    }
+    h.hurt=Math.max(e.getFinalDamage(),h.caution(c.app.time)*6);h.hurtAt=c.app.time;return;
+   }
+  }
+  if(source instanceof Wolf w&&e.getEntity() instanceof Player p){
+   for(var entry:data.entrySet())if(entry.getKey().wolf==w){
+    Companion c=entry.getKey();
+    History h=entry.getValue().enemy(p.getUniqueId());
+    if(e.getCause()==EntityDamageEvent.DamageCause.ENTITY_ATTACK)h.disengage.bite(c.app.time);
+    h.ownBite=c.app.time;h.chain=0;
+    for(Companion m:c.app.pets.values())if(m.ownerId.equals(c.ownerId)&&m.wolf.getTarget()==p)state(m).enemy(p.getUniqueId()).success=c.app.time;
+    return;
+   }
+  }
+ }
+}

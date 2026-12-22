@@ -1,0 +1,207 @@
+package dev.trailfang;
+
+import com.destroystokyo.paper.entity.Pathfinder;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
+import org.bukkit.entity.Player;
+
+/** A dry surface can be a valid walking path and a poor place to fight.
+ * Decide before the next ordinary charge, never during an actual jump. */
+final class NarrowLane {
+    private NarrowLane(){}
+
+    // A broad inset top still belongs to the floor cell. A fence, tip,
+    // vertical hatch or side of a stair must never turn into a deck.
+    private static double inset(Block block){
+        if(block.isLiquid() || block.getType().isAir() || Landing.danger(block.getType()))return 0;
+        var parts=block.getCollisionShape().getBoundingBoxes();
+        if(parts.size()!=1)return 0;
+        var box=parts.iterator().next();
+        double y=box.getMaxY();
+        return y>=.5 && y<1 && box.getMinY()==0 &&
+                box.getMinX()<=.12 && box.getMaxX()>=.88 &&
+                box.getMinZ()<=.12 && box.getMaxZ()>=.88?y:0;
+    }
+
+    private static Location center(Location feet){
+        var q=feet.toBlockLocation().add(.5,0,.5);
+        double dy=feet.getY()-q.getY();
+        if(dy>=.499 && Math.abs(dy-inset(feet.getBlock()))<.002)q.add(0,1,0);
+        return q;
+    }
+
+    private static boolean solid(Block b){
+        var m=b.getType();
+        return !m.isAir() && !b.isLiquid() && !Landing.danger(m) &&
+                (!ShoreApproach.waterBlock(b) || b.getBlockData() instanceof org.bukkit.block.data.type.Leaves) &&
+                (Traversal.footing(b) || inset(b)>0);
+    }
+
+    // A line of TNT over a drop can be removed instantly from the far
+    // bank. Its width is no protection. Ordinary supported TNT is left
+    // to the explosion and hazard controllers.
+    static boolean fragile(Location at){
+        if(!Traversal.loaded(at) || at.getBlockY()<at.getWorld().getMinHeight()+3)return false;
+        var floor=at.getBlock().getRelative(BlockFace.DOWN);
+        if(floor.getType()!=Material.TNT)return false;
+        var under=floor.getRelative(BlockFace.DOWN);
+        return !solid(under) && !solid(under.getRelative(BlockFace.DOWN));
+    }
+
+    // 0 = an exit to the side, 1 = open drop or liquid, 2 = wall.
+    private static int side(Location q){
+        if(!Traversal.loaded(q))return 0;
+        var feet=q.getBlock();
+        var floor=feet.getRelative(BlockFace.DOWN);
+        if(!feet.isPassable()){
+            var above=feet.getRelative(BlockFace.UP);
+            if(solid(feet) && above.getType().isAir() && above.getRelative(BlockFace.UP).getType().isAir())
+                return 0;
+            return 2;
+        }
+        if(feet.isLiquid())return 1;
+        if(solid(floor))return 0;
+        // A raised walkway over normal grass still allows a short drop.
+        if(floor.getType().isAir() && floor.getY()>q.getWorld().getMinHeight() &&
+                solid(floor.getRelative(BlockFace.DOWN)))return 0;
+        return floor.getType().isAir() || floor.isLiquid() || Landing.danger(floor.getType())?1:0;
+    }
+
+    private static Location shift(Location q,boolean x,double by){
+        return q.clone().add(x?by:0,0,x?0:by);
+    }
+
+    private static int width(Location q,boolean x){
+        int left=side(shift(q,!x,-1));
+        if(left==0)return 0;
+        int right=side(shift(q,!x,1));
+        if(right==0 || !Traversal.loaded(q) || !solid(q.getBlock().getRelative(BlockFace.DOWN)))return 0;
+        return Math.min(left,right);
+    }
+
+    // Two consecutive exposed cells or a three-cell walled passage.
+    // One doorway or a single post on a normal floor is not a bridge.
+    private static boolean thin(Location q,boolean x){
+        int type=width(q,x);
+        if(type==0)return false;
+        int prev=width(shift(q,x,-1),x),next=width(shift(q,x,1),x);
+        return type==1 ? prev!=0 || next!=0 : prev!=0 && next!=0;
+    }
+
+    static boolean unsafe(Location at){
+        if(!Traversal.loaded(at))return true;
+        Location q=center(at);
+        return fragile(q) || thin(q,true) || thin(q,false);
+    }
+
+    /** The middle of the narrow way whose edge the wolf hangs on after a hit. Null when it stands well.
+     * No route starts beside the way, so it would stay there for as long as the enemy keeps away. */
+    static Location middle(Companion c,Location a){
+        if(!Traversal.loaded(a) || solid(a.getBlock().getRelative(BlockFace.DOWN)))return null;
+        double half=c.wolf.getWidth()*.5,best=half;
+        Location deck=null;
+        for(boolean x:new boolean[]{true,false}){
+            double at=x?a.getX():a.getZ(),in=at-Math.floor(at);
+            for(int side:new int[]{-1,1}){
+                double gap=side<0?in:1-in;
+                if(gap>=best)continue;
+                var q=shift(center(a),x,side);
+                if(!Traversal.loaded(q) || !q.getBlock().isPassable() || q.getBlock().isLiquid() || !thin(q,!x))continue;
+                best=gap;
+                deck=a.clone();
+                if(x)deck.setX(q.getX());else deck.setZ(q.getZ());
+            }
+        }
+        return deck;
+    }
+
+    // Check only the cells on the intended line. This also works on the
+    // last stair just before an exposed platform. Never load a new chunk.
+    private static boolean ahead(Location a,Location b,boolean x){
+        double dx=b.getX()-a.getX(),dz=b.getZ()-a.getZ(),len=Math.hypot(dx,dz);
+        if(len<.9)return false;
+        int y=(int)Math.round(b.getY());
+        for(int i=0;i<=4;i++){
+            double part=Math.min(1,(i+.35)/len);
+            var at=new Location(a.getWorld(),a.getX()+dx*part,y,a.getZ()+dz*part);
+            if(!Traversal.loaded(at))break;
+            if(fragile(at) || thin(at,x))return true;
+            if(part==1)break;
+        }
+        return false;
+    }
+
+    private static Location out(Companion c,Pack.State s,Player p,Location a,Location b,
+                                boolean x,double dir,boolean on,long t,double reach){
+        double d=Math.sqrt(OwnerIntent.horizontalSquared(a,b));
+        double centre=(x?a.getBlockZ():a.getBlockX())+.5;
+        double offset=centre-(x?a.getZ():a.getX());
+        if(!on && d>reach+1.82 || on && d>reach+6.5 && Math.abs(offset)<.16 &&
+                thin(shift(a,x,dir*2.25),x) && thin(shift(a,x,dir*3.25),x))return null;
+        double length=on?2.26:Math.clamp(reach+2.10-d,.4,2.26);
+        var role=Pack.role(p,c.ownerId);
+        if(on){
+            // Preserve the order. A rear wolf makes room first.
+            for(var mate:role.positions){
+                if(mate.id().equals(c.wolf.getUniqueId()))continue;
+                var loc=mate.at();
+                if(loc.getWorld()!=a.getWorld() || Math.abs(loc.getY()-a.getY())>1.1 ||
+                        Math.abs((x?loc.getZ():loc.getX())-centre)>.83)continue;
+                double rear=dir*(x?loc.getX()-a.getX():loc.getZ()-a.getZ());
+                if(rear>0 || rear==0 && mate.id().compareTo(c.wolf.getUniqueId())>0)
+                    length=Math.min(length,Math.max(0,rear-1.55));
+                else length=Math.max(length,Math.min(2.86,1.58+Math.max(0,1.55+rear)));
+            }
+        }
+        if(on && length<.18 && d<reach+1.52)length=Math.min(1.35,reach+1.55-d);
+        if(length<.18 && Math.abs(offset)<.16)return null;
+        for(double part:new double[]{1,.65,.35,0}){
+            var wish=shift(a,x,dir*length*part);
+            if(on)wish=shift(wish,!x,offset);
+            if(wish.distanceSquared(a)<.018 || !Traversal.loaded(wish))continue;
+            Location goal=Traversal.across(c,a,wish);
+            if(goal==null || Math.abs(goal.getY()-a.getY())>.60 ||
+                    OwnerIntent.horizontalSquared(goal,b)+.15<d*d ||
+                    !AfterRetreat.pad(c,s,p,a,goal,t) || !fragile(a) && fragile(goal))continue;
+            // Brake on an actual surface, including when at the end of a bridge.
+            var extra=shift(goal,x,part==0?0:dir*.58);
+            if(!AfterRetreat.pad(c,s,p,goal,extra,t) ||
+                    Traversal.across(c,goal,extra)==null || !fragile(a) && fragile(extra))continue;
+            return goal;
+        }
+        return null;
+    }
+
+    static boolean avoid(Companion c,Pack.State s,Player p,Location a,Pathfinder nav,long t){
+        var b=p.getLocation();
+        if(!Precision.controlled(c.wolf) || p.isInWater() || a.getWorld()!=b.getWorld() ||
+                Math.abs(a.getY()-b.getY())>1.36 ||
+                !Traversal.loaded(a) || !Traversal.loaded(b))return false;
+        double f=OwnerIntent.horizontalSquared(a,b);
+        double bite=Tactics.meleeReach(c.wolf.getWidth(),p.getWidth());
+        if(f>196 || a.distanceSquared(b)<=bite*bite || f<.81)return false;
+        boolean x=Math.abs(b.getX()-a.getX())>=Math.abs(b.getZ()-a.getZ());
+        double dir=Math.copySign(1,x?a.getX()-b.getX():a.getZ()-b.getZ());
+        var mid=center(a);
+        boolean on=fragile(mid) || thin(mid,x);
+        var deck=b;
+        if(Math.abs(a.getY()-b.getY())>.08 && !Survey.supported(p,b)){
+            deck=b.clone();deck.setY(mid.getY());
+        }
+        if(!on && !ahead(a,deck,x) && !unsafe(deck))return false;
+        if(!AfterRetreat.ready(c,s,p,a,t) || !Stride.inside(c,p,b) || !Perch.guardRoom(c,a) ||
+                c.hazardAt(a) || GuardDuty.webbed(a,c.wolf.getWidth()*.5) ||
+                !solid(mid.getBlock().getRelative(BlockFace.DOWN)) || s.survey.trap(a,a) ||
+                Traversal.surface(c,a,.02,.02,true,true)==null)return false;
+        var role=Pack.role(p,c.ownerId);
+        if(role.watch.warning(c,p,b,role,t,false)!=null)return false;
+        if(!c.resolve.holds(c,t))return false;
+        double reach=BiteWindow.reach(p);
+        Location exit=out(c,s,p,a,b,x,dir,on,t,reach);
+        if(exit==null && !on)exit=StairExit.choose(c,s,p,a,b,false);
+        if(exit==null && !on && s.support.move(c,s,p,a,b,nav,t,reach,false))return true;
+        return s.support.guard(c,s,p,a,exit,nav,t);
+    }
+}

@@ -1,0 +1,1075 @@
+package dev.trailfang;
+
+import com.destroystokyo.paper.entity.Pathfinder.PathResult;
+import io.papermc.paper.block.fluid.FluidData;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.UUID;
+import org.bukkit.Bukkit;
+import org.bukkit.Fluid;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.World;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.attribute.AttributeModifier;
+import org.bukkit.attribute.AttributeModifier.Operation;
+import org.bukkit.block.Block;
+import org.bukkit.entity.Creeper;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Mob;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.Warden;
+import org.bukkit.entity.Wolf;
+import org.bukkit.inventory.EquipmentSlotGroup;
+import org.bukkit.util.BoundingBox;
+import org.bukkit.util.Vector;
+
+final class Motion {
+    private final Companion pet;
+    private final TrailFang app;
+    private final Wolf w;
+    private boolean stepping;
+    private boolean stepBoosted;
+    private boolean sprinting;
+    private final NamespacedKey stepKey;
+    private final NamespacedKey speedKey;
+    private Location landing;
+    final Fall fall = new Fall();
+    private long launched;
+    private long cooldown;
+    private long fleeUntil;
+    private long nextEscape;
+    private long nextHop;
+    private int climbStall;
+    private UUID fleeingFrom;
+    private boolean descending;
+    private boolean bombing;
+    boolean needsRescue;
+    boolean blastRescue;
+    boolean persistentDanger;
+    private boolean evading;
+    private List<Hazards.Zone> zones = List.of();
+    private long reevaluate;
+    private static final int[] TURNS = new int[]{0, 30, -30, 60, -60, 85, -85};
+
+    Motion(Companion pet) {
+        this.pet = pet;
+        this.app = pet.app;
+        this.w = pet.wolf;
+        this.stepKey = new NamespacedKey(this.app, "escape_step");
+        this.speedKey = new NamespacedKey(this.app, "emergency_speed");
+    }
+
+    static double stepBonus(double current) {
+        return Math.max(0.0, 1.0 - current);
+    }
+
+    void applyStepModifier(boolean active) {
+        if (this.stepBoosted != active) {
+            AttributeInstance attr = this.w.getAttribute(Attribute.STEP_HEIGHT);
+            if (attr != null) {
+                if (attr.getModifier(this.stepKey) != null) {
+                    attr.removeModifier(this.stepKey);
+                }
+
+                double boost = stepBonus(attr.getValue());
+                if (active && boost > 0.0) {
+                    attr.addTransientModifier(new AttributeModifier(this.stepKey, boost, Operation.ADD_NUMBER, EquipmentSlotGroup.ANY));
+                }
+
+                this.stepBoosted = active;
+            }
+        }
+    }
+
+    void stepHeight(boolean enabled) {
+        this.stepping = enabled;
+        if (!enabled) {
+            this.climbStall = 0;
+            this.applyStepModifier(false);
+        }
+    }
+
+    private void ledgeHop() {
+        Step.hop(this.pet);
+    }
+
+    static boolean urgent(long now, long runUntil, long protectUntil, boolean escaping, boolean intercepting) {
+        return escaping || intercepting || now < runUntil || now < protectUntil;
+    }
+
+    void urgency(boolean roaming) {
+        long now = this.app.time;
+        boolean escaping = this.pet.escape != null || this.pet.pressure.fleeing(now) || this.pet.retreating && now < this.pet.dangerUntil;
+        boolean intercepting = this.pet.intercept != null;
+        boolean active = roaming
+            && !this.pet.ownerSneaking()
+            && this.app.cfg.emergencySpeed > 0.0
+            && urgent(now, this.pet.runUntil, this.pet.protectUntil, escaping, intercepting)
+            && this.pet.kite == null
+            && !this.airborne()
+            && !this.pet.diving.active
+            && this.w.isOnGround()
+            && !this.w.isInWater()
+            && !this.w.isInLava();
+        this.sprint(active);
+    }
+
+    void sprint(boolean enabled) {
+        if (this.sprinting != enabled) {
+            AttributeInstance attr = this.w.getAttribute(Attribute.MOVEMENT_SPEED);
+            if (attr != null) {
+                attr.removeModifier(this.speedKey);
+                if (enabled) {
+                    attr.addTransientModifier(
+                        new AttributeModifier(this.speedKey, this.app.cfg.emergencySpeed, Operation.MULTIPLY_SCALAR_1, EquipmentSlotGroup.ANY)
+                    );
+                }
+
+                this.sprinting = enabled;
+            }
+        }
+    }
+
+    void reset() {
+        this.fall.reset();
+        this.stepHeight(false);
+        this.sprint(false);
+        this.landing = null;
+        this.descending = false;
+        this.fleeingFrom = null;
+        this.cooldown = this.app.time + 10L;
+        this.launched = 0L;
+        this.bombing = false;
+        this.needsRescue = this.evading = this.blastRescue = this.persistentDanger = false;
+        this.zones = List.of();
+        this.reevaluate = 0L;
+        this.fleeUntil = 0L;
+    }
+
+    boolean airborne() {
+        return this.landing != null || this.fall.active();
+    }
+
+    boolean safePath(Location from, Location to) {
+        return this.zones.isEmpty() || Hazards.safeProgress(BlastRisk.leg(this.zones, this.pet, from, to), Hazards.body(from), Hazards.body(to));
+    }
+
+    boolean safeCombatPath(Location from, Location to) {
+        return this.zones.isEmpty() || Hazards.safeCombatProgress(BlastRisk.leg(this.zones, this.pet, from, to), Hazards.body(from), Hazards.body(to));
+    }
+
+    static boolean tooLate(double margin, double ticks, boolean blocked) {
+        return blocked || ticks > 0.0 && ticks <= Math.ceil((0.5 - margin) / 0.34);
+    }
+
+    static boolean imminent(Hazards.Kind kind, double margin, double ticks, boolean blocked) {
+        return kind != Hazards.Kind.TNT && kind != Hazards.Kind.SHOT && kind != Hazards.Kind.CHARGE
+            ? false
+            : ticks <= 0.0 || tooLate(margin, ticks, blocked && ticks <= 6.0);
+    }
+
+    private void dodge(Location at, Hazards.Zone hazard) {
+        this.pet.intercept = null;
+        this.pet.fetch = null;
+        this.fleeUntil = this.app.time + 10L;
+        if (this.pet.sitHome != null) {
+            this.pet.sitAlertUntil = Math.max(this.pet.sitAlertUntil, this.app.time + 60L);
+        }
+
+        Vector body = Hazards.body(at);
+        boolean keepExisting = this.evading
+            && this.pet.escape != null
+            && this.pet.escape.getWorld() == at.getWorld()
+            && this.pet.escape.distanceSquared(at) >= 1.0
+            && Hazards.margin(this.zones, Hazards.body(this.pet.escape)) > 0.5
+            && !Footing.heat(at.getWorld(), this.pet.escape.getX(), this.pet.escape.getY(), this.pet.escape.getZ(), 0.45);
+        if (!keepExisting && (!this.evading || this.app.time >= this.reevaluate || this.pet.escape == null || this.pet.escape.distanceSquared(at) < 0.8)) {
+            Location prev = this.pet.escape;
+            Location next = Hazards.exit(this.w, this.zones, hazard);
+            if (next == null) {
+                next = Hazards.fallbackExit(this.w, this.zones);
+            }
+
+            this.pet.escape = next;
+            this.reevaluate = this.app.time + 6L;
+            if (prev == null || next == null || prev.getWorld() != next.getWorld() || prev.distanceSquared(next) > 2.25) {
+                this.w.getPathfinder().stopPathfinding();
+            }
+        }
+
+        this.evading = true;
+        this.blastRescue = imminent(hazard.kind(), hazard.clearance(body), hazard.eta(body), this.pet.escape == null);
+        this.persistentDanger = true;
+        if (this.w.isInLava()) {
+            this.w.setJumping(true);
+        }
+
+        if (this.pet.escape != null) {
+            if (this.w.isInLava()) {
+                Vector out = this.pet.escape.toVector().subtract(at.toVector()).setY(0);
+                if (out.lengthSquared() > 0.02) {
+                    out.normalize().multiply(0.24);
+                    this.w.setVelocity(new Vector(out.getX(), Math.max(this.w.getVelocity().getY(), 0.34), out.getZ()));
+                }
+            } else if (this.w.isOnGround() && !this.airborne()) {
+                Vector direction = this.pet.escape.toVector().subtract(at.toVector()).setY(0);
+                if (!(direction.lengthSquared() < 0.02)) {
+                    direction.normalize();
+                    if (!dangerAhead(at, direction.clone().multiply(0.8))) {
+                        this.w.lookAt(this.pet.escape.clone().add(0.0, 0.4, 0.0), 75.0F, 35.0F);
+                    }
+                }
+            }
+        }
+    }
+
+    void evadeHunter(Mob hunter, boolean cross, boolean covered) {
+        if (!this.airborne() && this.pet.escape == null && this.pet.intercept == null && !CombatRules.ranged(hunter)) {
+            Location here = this.w.getLocation();
+            Location enemy = hunter.getLocation();
+            double distance = here.distance(enemy);
+            this.pet.fetch = null;
+            boolean healthy = this.w.getHealth() >= this.pet.maxHP() * 0.5;
+            if (cross && this.w.getTarget() != null) {
+                Location target = this.w.getTarget().getLocation();
+                if (target.getWorld() != here.getWorld()) {
+                    return;
+                }
+
+                Vector toward = target.toVector().subtract(here.toVector()).setY(0);
+                Vector outward = here.toVector().subtract(enemy.toVector()).setY(0);
+                if (Tactics.commitCross(healthy, here.distanceSquared(target), distance, target.distanceSquared(enemy), toward.dot(outward))) {
+                    return;
+                }
+            }
+
+            double length = Tactics.separation(distance, cross && healthy);
+            if (length <= 0.0) {
+                if (!cross && covered && distance <= 7.0) {
+                    this.pet.kite = here;
+                }
+            } else {
+                Player owner = this.pet.owner();
+                if (owner != null) {
+                    this.pet.kite = this.escapeRoute(here, enemy, owner.getLocation(), (int)Math.ceil(length));
+                    if (this.pet.kite != null) {
+                        this.stepHeight(true);
+                        this.faceEscape(here, this.pet.kite);
+                    }
+                }
+            }
+        }
+    }
+
+    void evadeSentryFoe(Player foe, Location home) {
+        if (!this.airborne() && this.pet.escape == null && this.pet.intercept == null) {
+            Location here = this.w.getLocation();
+            Location enemy = foe.getLocation();
+            if (enemy.getWorld() == here.getWorld()) {
+                if (here.distanceSquared(enemy) >= 100.0) {
+                    this.pet.kite = null;
+                } else {
+                    Location route = this.escapeRoute(here, enemy, home, 7);
+                    if (route == null) {
+                        route = this.escapeRoute(here, enemy, null, 7);
+                    }
+
+                    if (route != null) {
+                        this.pet.kite = route;
+                        this.stepHeight(true);
+                        this.faceEscape(here, route);
+                    }
+                }
+            }
+        }
+    }
+
+    private void faceEscape(Location at, Location goal) {
+        if (this.w.isOnGround() && !this.airborne() && !this.w.isInWater()) {
+            Vector v = goal.toVector().subtract(at.toVector()).setY(0);
+            if (v.lengthSquared() > 0.1
+                && !dangerAhead(at, v.clone().normalize().multiply(0.75))
+                && Math.hypot(this.w.getVelocity().getX(), this.w.getVelocity().getZ()) < 0.38) {
+                this.w.lookAt(goal.clone().add(0.0, 0.4, 0.0), 70.0F, 35.0F);
+            }
+        }
+    }
+
+    private Location escapeRoute(Location at, Location enemy, Location owner, int length) {
+        double angle = Math.atan2(at.getZ() - enemy.getZ(), at.getX() - enemy.getX());
+        Location step = this.quickStep(at, angle);
+        double before = at.distanceSquared(enemy);
+        if (step == null
+            || !(step.distanceSquared(enemy) > before)
+            || owner != null && !(step.distanceSquared(owner) <= Math.max(121.0, at.distanceSquared(owner)))) {
+            Location route = null;
+            double score = 0.0;
+            double ownerSq = owner == null ? 0.0 : at.distanceSquared(owner);
+
+            for (int turn : TURNS) {
+                double dir = angle + Math.toRadians(turn);
+
+                for (int n = length; n >= 1; n--) {
+                    Location candidate = at.clone().add(Math.cos(dir) * n, 0.0, Math.sin(dir) * n).toBlockLocation().add(0.5, 0.0, 0.5);
+                    if ((Landing.platform(candidate) || Landing.platform(candidate.add(0.0, 1.0, 0.0)) || Landing.platform(candidate.add(0.0, -2.0, 0.0)))
+                        && (owner == null || !(candidate.distanceSquared(owner) > Math.max(121.0, ownerSq + 1.0)))) {
+                        double value = candidate.distanceSquared(enemy) - before - Math.abs(turn) * 0.05;
+                        if (!(value <= score) && Footing.clear(at, candidate) && this.safePath(at, candidate) && !this.w.collidesAt(candidate)) {
+                            if (!this.w.hasLineOfSight(candidate.clone().add(0.0, 0.6, 0.0))) {
+                                value *= 0.25;
+                            }
+
+                            if (owner != null && candidate.distanceSquared(owner) < 4.0) {
+                                value *= 0.35;
+                            }
+
+                            if (value > score) {
+                                route = candidate;
+                                score = value;
+                            }
+                            break;
+                        }
+                    }
+                }
+            }
+
+            return route;
+        }
+
+        return step;
+    }
+
+    void dangers() {
+        Location at = this.w.getLocation();
+        this.needsRescue = this.blastRescue = this.persistentDanger = false;
+        this.zones = PackRelations.danger(this.app.hazards.scan(at), this.pet);
+        boolean combatActive = this.w.getTarget() != null || this.pet.focus != null;
+        Hazards.Zone immediate = this.zones.isEmpty() ? null : Hazards.threat(BlastRisk.alert(this.zones, this.pet, at), Hazards.body(at), combatActive);
+        if (immediate == null && !this.zones.isEmpty()) {
+            immediate = Hazards.explosiveThreat(BlastRisk.alert(this.zones, this.pet, at), Hazards.body(at));
+        }
+
+        if (immediate == null
+            && (
+                this.w.isInLava()
+                    || this.w.isInPowderedSnow()
+                    || Footing.heat(at.getWorld(), at.getX(), at.getY(), at.getZ(), this.w.getWidth() * 0.5 + 0.05)
+                    || GuardDuty.escape(at.getBlock().getType())
+                    || GuardDuty.escape(at.clone().subtract(0.0, 1.0, 0.0).getBlock().getType())
+            )) {
+            immediate = Hazards.localHeatZone(at);
+            if (immediate != null) {
+                ArrayList<Hazards.Zone> combined = new ArrayList<>(this.zones.size() + 1);
+                combined.addAll(this.zones);
+                combined.add(immediate);
+                this.zones = combined;
+            }
+        }
+
+        if (immediate != null) {
+            this.dodge(at, immediate);
+        } else {
+            if (this.evading) {
+                if (this.pet.escape != null
+                    && this.app.time < this.fleeUntil
+                    && at.getWorld() == this.pet.escape.getWorld()
+                    && at.distanceSquared(this.pet.escape) > 0.64) {
+                    return;
+                }
+
+                this.evading = false;
+                this.nextEscape = 0L;
+                this.pet.escape = null;
+                this.fleeUntil = 0L;
+            }
+
+            Player owner = this.pet.owner();
+            LivingEntity worst = this.pet.pressure.threat(this.w, this.app.time);
+            boolean explosion = false;
+            int blasts = 0;
+            double best = worst == null ? Double.NEGATIVE_INFINITY : 50.0;
+            LinkedHashSet<LivingEntity> enemies = new LinkedHashSet<>(this.app.hazards.creepers(at));
+            Urgency.Hunt hunt = this.app.combat.urgency.hunt(this.w);
+            if (hunt.closest() != null
+                && (
+                    this.pet.odds.leave(this.pet, hunt)
+                        || this.pet.retreating
+                        || owner == null
+                        || !this.w.isAdult()
+                        || hunt.closest() instanceof Warden
+                        || hunt.closest() instanceof Creeper
+                )) {
+                enemies.add(hunt.closest());
+            }
+
+            if (this.pet.retreating
+                && this.pet.danger != null
+                && this.app.time < this.pet.dangerUntil
+                && Bukkit.getEntity(this.pet.danger) instanceof Mob m
+                && m.getWorld() == this.w.getWorld()) {
+                enemies.add(m);
+            }
+
+            for (LivingEntity e : enemies) {
+                if (e != this.w && e.isValid() && !e.isDead()) {
+                    double d2 = e.getLocation().distanceSquared(at);
+                    boolean creeper = e instanceof Creeper c
+                        && Rules.fuse(c.getFuseTicks(), c.getMaxFuseTicks(), c.isIgnited())
+                        && d2 <= (c.isPowered() ? 100 : 64);
+                    if ((
+                            creeper
+                                || e instanceof Mob m
+                                    && (
+                                        m.getTarget() == this.w
+                                            || this.pet.retreating && this.app.time < this.pet.dangerUntil && e.getUniqueId().equals(this.pet.danger)
+                                    )
+                        )
+                        && (creeper || !(d2 > 144.0) || this.w.hasLineOfSight(e) && (owner == null || !(at.distanceSquared(owner.getLocation()) > 100.0)))) {
+                        double score = (creeper ? 300 : 90) - d2;
+                        if (creeper) {
+                            blasts++;
+                        }
+
+                        if (creeper && owner != null && e.getLocation().distanceSquared(owner.getLocation()) <= 9.0) {
+                            score += 120.0;
+                        }
+
+                        if (score > best) {
+                            best = score;
+                            worst = e;
+                            explosion = creeper;
+                        }
+                    }
+                }
+            }
+
+            if (explosion) {
+                this.blastRescue = true;
+            }
+
+            if (!(explosion && worst instanceof Creeper bomb)
+                || this.pet.pressure.fleeing(this.app.time)
+                || !this.app.combat.rescue.approaching(this.pet, bomb, blasts > 1)) {
+                this.pet.intercept = null;
+                if (worst == null) {
+                    if (this.app.time >= this.fleeUntil || this.pet.escape != null && at.distanceSquared(this.pet.escape) < 1.0) {
+                        this.pet.escape = null;
+                    }
+
+                    if (hunt.count() == 1 && this.pet.escape == null && this.pet.canFight()) {
+                        Mob threat = hunt.closest();
+                        this.app.combat.repel(this.pet, owner, threat);
+                        if (threat.isValid()
+                            && !threat.isDead()
+                            && threat.getTarget() == this.w
+                            && !this.pet.solo
+                            && !this.pet.counter
+                            && this.pet.kite == null
+                            && at.distanceSquared(threat.getLocation()) <= 25.0) {
+                            this.evadeHunter(threat, this.w.getTarget() != null, false);
+                        }
+                    }
+                } else {
+                    if (this.pet.escape == null || !worst.getUniqueId().equals(this.fleeingFrom)) {
+                        this.nextEscape = 0L;
+                        this.fleeingFrom = worst.getUniqueId();
+                        this.w.getPathfinder().stopPathfinding();
+                    }
+
+                    this.fleeUntil = this.app.time + (explosion ? 12 : 18);
+                    if (this.pet.escape == null
+                        || this.app.time >= this.nextEscape
+                        || this.bombing != explosion
+                        || !(at.distanceSquared(this.pet.escape) > 2.0)) {
+                        this.bombing = explosion;
+                        this.nextEscape = this.app.time + 6L;
+                        Location threat = worst.getLocation();
+                        Location route = this.escapeRoute(at, threat, !explosion && owner != null ? owner.getLocation() : null, 7);
+                        if (route == null && !explosion && owner != null) {
+                            route = this.escapeRoute(at, threat, null, 7);
+                        }
+
+                        this.pet.fetch = null;
+                        this.pet.escape = route != null ? route : at;
+                        if (route != null) {
+                            this.faceEscape(at, route);
+                        } else if (owner != null && this.pet.pressure.fleeing(this.app.time) && this.pet.pressure.failed(this.w, this.app.time)) {
+                            this.needsRescue = true;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private Location quickStep(Location at, double angle) {
+        if (this.w.isOnGround() && !this.w.isInWater() && !this.w.isInLava() && !this.airborne()) {
+            double x = Math.cos(angle);
+            double z = Math.sin(angle);
+            Location here = at.toBlockLocation().add(0.5, 0.0, 0.5);
+            int dx = Math.abs(x) >= Math.abs(z) ? (x > 0.0 ? 1 : -1) : 0;
+            int dz = dx == 0 ? (z > 0.0 ? 1 : -1) : 0;
+            Location up = here.clone().add(dx, 1.0, dz);
+            return Landing.platform(up)
+                    && Footing.clear(at, up)
+                    && this.safePath(at, up)
+                    && !(Math.abs(up.getY() - at.getY() - 1.0) > 0.06)
+                    && !this.w.collidesAt(up)
+                    && here.clone().add(0.0, 1.0, 0.0).getBlock().isPassable()
+                ? up
+                : null;
+        }
+
+        return null;
+    }
+
+    private static boolean airColumn(Location pos) {
+        if (Landing.safeStep(pos) && pos.getBlockY() + 2 < pos.getWorld().getMaxHeight()) {
+            for (int y = 0; y <= 2; y++) {
+                Block b = pos.clone().add(0.0, y, 0.0).getBlock();
+                if (!b.isPassable() || b.isLiquid() || Landing.danger(b.getType())) {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        return false;
+    }
+
+    static int dropLimit(int configured, boolean fighting) {
+        return Math.clamp((long)configured, 0, 3);
+    }
+
+    static boolean canDescend(double hp, double max, int height, int limit, double safe, double multiplier) {
+        if (!(max <= 0.0) && height >= 3 && height <= limit && height <= 5) {
+            double minimum = height == 3 ? 0.55 : (height == 4 ? 0.75 : 0.85);
+            if (hp < max * minimum) {
+                return false;
+            }
+
+            double risk = Math.ceil(Math.max(0.0, height + 0.5 - safe) * Math.max(0.0, multiplier));
+            return hp - risk >= Math.max(4.0, max * (height > 3 ? 0.6 : 0.45));
+        }
+
+        return false;
+    }
+
+    boolean descend(Location goal, boolean fighting) {
+        int limit = dropLimit(this.app.cfg.maxDrop, fighting);
+        if (limit >= 3
+            && !this.airborne()
+            && this.app.time >= this.cooldown
+            && this.w.isOnGround()
+            && !this.w.isInWater()
+            && !this.w.isInLava()
+            && !(this.w.getWidth() > 0.95)
+            && !(this.w.getHeight() > 1.15)
+            && !this.pet.retreating) {
+            Location here = this.w.getLocation();
+            if (!(here.getY() - goal.getY() < 2.5) && !(this.w.getHealth() < this.pet.maxHP() * 0.55)) {
+                Vector delta = goal.toVector().subtract(here.toVector()).setY(0);
+                if (delta.lengthSquared() < 0.5) {
+                    return false;
+                }
+
+                int x = Math.abs(delta.getX()) >= Math.abs(delta.getZ()) ? (delta.getX() > 0.0 ? 1 : -1) : 0;
+                int z = x == 0 ? (delta.getZ() > 0.0 ? 1 : -1) : 0;
+                Location center = here.toBlockLocation().add(0.5, 0.0, 0.5);
+                if (!(Math.abs(center.getY() - here.getY()) > 0.08) && Landing.platform(center) && airColumn(center)) {
+                    Location edge = center.clone().add(x, 0.0, z);
+                    if (airColumn(edge) && edge.getWorld().getWorldBorder().isInside(edge)) {
+                        for (int depth = 1; depth <= limit; depth++) {
+                            Location at = edge.clone().subtract(0.0, depth, 0.0);
+                            if (!Landing.safeStep(at) || !at.getBlock().isPassable() || at.getBlock().isLiquid()) {
+                                return false;
+                            }
+
+                            if (Landing.platform(at)) {
+                                AttributeInstance safe = this.w.getAttribute(Attribute.SAFE_FALL_DISTANCE);
+                                AttributeInstance factor = this.w.getAttribute(Attribute.FALL_DAMAGE_MULTIPLIER);
+                                if (canDescend(
+                                        this.w.getHealth(),
+                                        this.pet.maxHP(),
+                                        depth,
+                                        limit,
+                                        safe == null ? 3.0 : safe.getValue(),
+                                        factor == null ? 1.0 : factor.getValue()
+                                    )
+                                    && !(at.distanceSquared(goal) >= here.distanceSquared(goal))
+                                    && !(at.getY() < goal.getY() - 1.0)
+                                    && !this.w.collidesAt(at)
+                                    && this.safePath(here, at)
+                                    && !(Hazards.margin(this.zones, Hazards.body(at)) <= 0.0)
+                                    && at.getWorld().getNearbyLivingEntities(at, 0.55, 0.75, e -> e != this.w).isEmpty()) {
+                                    Player owner = this.pet.owner();
+                                    if (!fighting && owner != null) {
+                                        TrailFang.VerticalShaft shaft = this.app.activeShaft(owner);
+                                        if (shaft != null && Terrain.inShaftColumn(at.getX(), at.getZ(), shaft.x(), shaft.z())) {
+                                            return false;
+                                        }
+                                    }
+
+                                    this.descending = true;
+                                    this.landing = at;
+                                    this.launched = this.app.time;
+                                    this.cooldown = this.app.time + 22L;
+                                    this.w.getPathfinder().stopPathfinding();
+                                    Vector move = at.toVector().subtract(here.toVector()).setY(0).normalize().multiply(0.28);
+                                    this.w.setVelocity(move.setY(0.1));
+                                    return true;
+                                }
+
+                                return false;
+                            }
+                        }
+
+                        return false;
+                    }
+
+                    return false;
+                }
+
+                return false;
+            } else {
+                return false;
+            }
+        } else {
+            return false;
+        }
+    }
+
+    static Vector steerAir(Vector current, Vector desired, double acceleration) {
+        Vector change = desired.clone().subtract(current).setY(0);
+        if (change.lengthSquared() > acceleration * acceleration) {
+            change.normalize().multiply(acceleration);
+        }
+
+        return current.clone().add(change);
+    }
+
+    private boolean angled(Location here, Location center, Location goal, int x, int z) {
+        Location probe = center.clone().add(x, -1.0, z);
+        if (Landing.safeStep(probe) && probe.getBlock().isPassable()) {
+            for (int[] shift : new int[][]{{2, 2}, {2, 1}, {1, 2}, {3, 1}, {1, 3}}) {
+                Location pad = center.clone().add(x * shift[0], 0.0, z * shift[1]);
+                if (!(pad.distanceSquared(goal) >= here.distanceSquared(goal))
+                    && !(pad.distanceSquared(here) > 12.5)
+                    && Landing.platform(pad)
+                    && airColumn(pad)
+                    && this.safePath(here, pad)
+                    && !this.w.collidesAt(pad)
+                    && pad.getWorld().getNearbyLivingEntities(pad, 0.5, 0.6, e -> e != this.w).isEmpty()) {
+                    Vector route = pad.toVector().subtract(here.toVector()).setY(0);
+                    Vector toward = goal.toVector().subtract(here.toVector()).setY(0);
+                    if (!(route.clone().normalize().dot(toward.normalize()) < 0.91)) {
+                        boolean gap = false;
+                        boolean clear = true;
+                        double half = this.w.getWidth() * 0.5;
+
+                        for (int n = 1; n < 12 && clear; n++) {
+                            Location mid = here.clone().add(route.clone().multiply(n / 12.0));
+
+                            for (double a : new double[]{-half, half}) {
+                                for (double b : new double[]{-half, half}) {
+                                    Location corner = mid.clone().add(a, 0.0, b);
+                                    if (!airColumn(corner) || !corner.getWorld().getWorldBorder().isInside(corner)) {
+                                        clear = false;
+                                    }
+                                }
+                            }
+
+                            if (!clear) {
+                                break;
+                            }
+
+                            Block floor = mid.clone().subtract(0.0, 1.0, 0.0).getBlock();
+                            if (floor.isLiquid() || Landing.danger(floor.getType())) {
+                                clear = false;
+                            }
+
+                            if (floor.isPassable()) {
+                                gap = true;
+                            }
+                        }
+
+                        if (clear && gap) {
+                            this.landing = pad;
+                            this.descending = false;
+                            this.launched = this.app.time;
+                            this.cooldown = this.app.time + 15L;
+                            this.w.getPathfinder().stopPathfinding();
+                            this.w.setVelocity(route.multiply(0.08333333333333333).setY(0.42));
+                            return true;
+                        }
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        return false;
+    }
+
+    boolean jump(Location goal) {
+        if (this.airborne()) {
+            return true;
+        } else if (this.app.cfg.jump
+            && this.app.time >= this.cooldown
+            && this.w.isOnGround()
+            && !this.w.isInWater()
+            && !this.w.isInLava()
+            && !(this.w.getWidth() > 0.95)
+            && !(this.w.getHeight() > 1.15)) {
+            Location here = this.w.getLocation();
+            double dx = goal.getX() - here.getX();
+            double dz = goal.getZ() - here.getZ();
+            if (!(Math.max(Math.abs(dx), Math.abs(dz)) < 1.55) && !(Math.abs(goal.getY() - here.getY()) > 2.5)) {
+                boolean xAxis = Math.abs(dx) > Math.abs(dz);
+                if (Math.min(Math.abs(dx), Math.abs(dz)) > 0.42 * Math.max(Math.abs(dx), Math.abs(dz))) {
+                    Location origin = here.toBlockLocation().add(0.5, 0.0, 0.5);
+                    if (Math.abs(here.getY() - origin.getY()) < 0.08
+                        && Landing.platform(origin)
+                        && airColumn(origin)
+                        && this.angled(here, origin, goal, dx > 0.0 ? 1 : -1, dz > 0.0 ? 1 : -1)) {
+                        return true;
+                    }
+
+                    if (Math.min(Math.abs(dx), Math.abs(dz)) > 0.7 * Math.max(Math.abs(dx), Math.abs(dz))) {
+                        return false;
+                    }
+                }
+
+                int x = xAxis ? (dx > 0.0 ? 1 : -1) : 0;
+                int z = xAxis ? 0 : (dz > 0.0 ? 1 : -1);
+                Location center = here.toBlockLocation().add(0.5, 0.0, 0.5);
+                Location edge = center.clone().add(x, -1.0, z);
+                if (edge.getWorld().isChunkLoaded(edge.getBlockX() >> 4, edge.getBlockZ() >> 4)
+                    && edge.getBlockY() >= edge.getWorld().getMinHeight()
+                    && edge.getBlock().isPassable()) {
+                    if (!(Math.abs(here.getY() - center.getY()) > 0.08) && Landing.platform(center) && airColumn(center)) {
+                        double lateral = xAxis ? here.getZ() - center.getZ() : here.getX() - center.getX();
+                        int offset = 1;
+
+                        while (offset <= 3) {
+                            Location pos = center.clone().add(x * offset, 0.0, z * offset);
+                            if (airColumn(pos) && pos.getWorld().getWorldBorder().isInside(pos)) {
+                                if (Landing.platform(pos)) {
+                                    if (!this.safePath(here, pos)) {
+                                        return false;
+                                    }
+
+                                    if (Rules.jumpSpan(offset - 1, true, true)
+                                        && !(pos.distanceSquared(goal) >= here.distanceSquared(goal))
+                                        && !this.w.collidesAt(pos)
+                                        && pos.getWorld().getNearbyLivingEntities(pos, 0.35, 0.45, e -> e != this.w).isEmpty()) {
+                                        double distance = here.distance(pos);
+                                        if (!(distance > 3.55) && !(distance < 1.25)) {
+                                            if (Math.abs(lateral) > 0.18) {
+                                                Vector v = this.w.getVelocity();
+                                                this.w.lookAt(pos.clone().add(0.0, 0.35, 0.0), 50.0F, 25.0F);
+                                                if (xAxis) {
+                                                    v.setZ(-lateral * 0.22).setX(0);
+                                                } else {
+                                                    v.setX(-lateral * 0.22).setZ(0);
+                                                }
+
+                                                this.w.getPathfinder().stopPathfinding();
+                                                this.w.setVelocity(v);
+                                                return true;
+                                            }
+
+                                            Vector launch = pos.toVector().subtract(here.toVector()).setY(0).normalize().multiply(Rules.gapSpeed(distance, 12));
+                                            this.landing = pos;
+                                            this.descending = false;
+                                            this.launched = this.app.time;
+                                            this.cooldown = this.app.time + 15L;
+                                            this.w.getPathfinder().stopPathfinding();
+                                            this.w.setVelocity(launch.setY(0.42));
+                                            return true;
+                                        }
+
+                                        return false;
+                                    }
+
+                                    return false;
+                                }
+
+                                Block below = pos.clone().subtract(0.0, 1.0, 0.0).getBlock();
+                                if (below.isPassable() && !below.isLiquid() && !Landing.danger(below.getType())) {
+                                    offset++;
+                                    continue;
+                                }
+
+                                return false;
+                            }
+
+                            return false;
+                        }
+
+                        return false;
+                    }
+
+                    return false;
+                }
+
+                return false;
+            } else {
+                return false;
+            }
+        } else {
+            return false;
+        }
+    }
+
+    private void guide() {
+        long age = this.app.time - this.launched;
+        if (this.landing.getWorld() != this.w.getWorld()
+            || age > (this.descending ? 24 : 16)
+            || age > (this.descending ? 7 : 2) && this.w.isOnGround()
+            || this.w.isInWater()) {
+            this.landing = null;
+        } else if (age > 0L) {
+            Vector diff = this.landing.toVector().subtract(this.w.getLocation().toVector()).setY(0);
+            if (diff.length() > 4.5) {
+                this.landing = null;
+            } else {
+                double speed = this.descending ? Math.min(0.28, diff.length() * 0.65) : Rules.gapSpeed(diff.length(), 12 - (int)age);
+                if (diff.lengthSquared() > 1.0E-4) {
+                    diff.normalize().multiply(speed);
+                }
+
+                Vector corrected = steerAir(this.w.getVelocity(), diff, this.descending ? 0.045 : 0.065);
+                this.w.setVelocity(corrected);
+            }
+        }
+    }
+
+    static boolean dangerAhead(Location at, Vector delta) {
+        double dist = Math.hypot(delta.getX(), delta.getZ());
+        int samples = Math.max(1, (int)Math.ceil(dist * 3.0));
+        int lastX = Integer.MIN_VALUE;
+        int lastZ = Integer.MIN_VALUE;
+
+        for (int i = 1; i <= samples; i++) {
+            Location probe = at.clone().add(delta.getX() * i / samples, 0.0, delta.getZ() * i / samples);
+            if (probe.getBlockX() != lastX || probe.getBlockZ() != lastZ) {
+                lastX = probe.getBlockX();
+                lastZ = probe.getBlockZ();
+                if (!Landing.safeStep(probe) || !probe.getWorld().getWorldBorder().isInside(probe)) {
+                    return true;
+                }
+
+                if (probe.getBlock().isPassable()) {
+                    boolean support = false;
+                    int y = 1;
+
+                    while (true) {
+                        if (y <= 3) {
+                            if (probe.getBlockY() - y < probe.getWorld().getMinHeight()) {
+                                return true;
+                            }
+
+                            Block floor = probe.clone().subtract(0.0, y, 0.0).getBlock();
+                            if (Landing.danger(floor.getType())) {
+                                return true;
+                            }
+
+                            if (floor.isPassable() && floor.getType() != Material.WATER) {
+                                y++;
+                                continue;
+                            }
+
+                            support = true;
+                        }
+
+                        if (!support) {
+                            if (!Terrain.cornerSupport(probe)) {
+                                return true;
+                            }
+
+                            lastX = Integer.MIN_VALUE;
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
+
+    void safety(boolean roaming) {
+        if (!this.fall.tick(this.pet, this.pet.owner(), roaming, this.landing != null)) {
+            boolean diving = this.pet.diving.move(this.pet, roaming);
+            if (!diving && roaming && this.w.isInWater() && this.app.cfg.swimSpeed > 1.0 && this.w.getPathfinder().hasPath()) {
+                PathResult path = this.w.getPathfinder().getCurrentPath();
+                Location next = path == null ? null : PathNodes.next(this.pet, path);
+                if (next != null && next.getWorld() == this.w.getWorld() && Landing.safeStep(next)) {
+                    this.w.setVelocity(swim(this.w.getVelocity(), next.toVector().subtract(this.w.getLocation().toVector()), this.app.cfg.swimSpeed));
+                }
+            }
+
+            if (this.app.cfg.current && this.w.isInWater() && !this.w.isInsideVehicle()) {
+                this.resistFlow();
+            }
+
+            if (!roaming) {
+                this.landing = null;
+            } else {
+                // Only while Diving moves the wolf by velocity. setRotation switches off the vanilla
+                // turn toward the next path point for that tick, so on a path the wolf would keep
+                // facing its own momentum. With Depth Strider it then swims straight on forever.
+                if (this.w.isInWater() && diving) {
+                    Diving.face(this.w);
+                }
+
+                if (this.landing != null) {
+                    this.guide();
+                } else {
+                    if (!this.w.isOnGround()
+                        && !this.w.isInWater()
+                        && !this.w.isInLava()
+                        && this.w.getFallDistance() > 0.6
+                        && this.w.getFallDistance() < 1.6
+                        && this.w.getPathfinder().hasPath()
+                        && this.w.getNoDamageTicks() == 0) {
+                        PathResult path = this.w.getPathfinder().getCurrentPath();
+                        Location next = path == null ? null : PathNodes.next(this.pet, path);
+                        Vector v = this.w.getVelocity();
+                        if (next != null
+                            && next.getWorld() == this.w.getWorld()
+                            && Landing.platform(next)
+                            && next.distanceSquared(this.w.getLocation()) < 9.0
+                            && this.safePath(this.w.getLocation(), next)) {
+                            Vector dir = next.toVector().subtract(this.w.getLocation().toVector()).setY(0);
+                            double speed = Math.hypot(v.getX(), v.getZ());
+                            if (speed > 0.05 && speed < 0.36 && dir.lengthSquared() > 0.16 && dir.dot(v) > 0.0) {
+                                this.w.setVelocity(steerAir(v, dir.normalize().multiply(speed), 0.024));
+                            }
+                        }
+                    }
+
+                    this.ledgeHop();
+                    if (!this.w.isInWater() && !this.w.isInLava()) {
+                        if (this.w.getNoDamageTicks() > 0 && this.w.getFallDistance() < 1.6) {
+                            Location here = this.w.getLocation();
+                            Vector push = this.w.getVelocity();
+                            double dx = push.getX();
+                            double dz = push.getZ();
+                            if (dx * dx + dz * dz > 9.0E-4
+                                && !Footing.heat(here.getWorld(), here.getX(), here.getY(), here.getZ(), 0.34)
+                                && !Footing.deep(here.getWorld(), here.getX(), here.getY(), here.getZ())
+                                && !Footing.clear(here, here.clone().add(dx * 2.1, 0.0, dz * 2.1))) {
+                                boolean safeX = Footing.clear(here, here.clone().add(dx * 2.1, 0.0, 0.0));
+                                boolean safeZ = Footing.clear(here, here.clone().add(0.0, 0.0, dz * 2.1));
+                                if (!safeX || safeZ && Math.abs(dz) > Math.abs(dx)) {
+                                    push.setX(0);
+                                }
+
+                                if (!safeZ || safeX && Math.abs(dx) >= Math.abs(dz)) {
+                                    push.setZ(0);
+                                }
+
+                                this.w.setVelocity(push);
+                                this.w.getPathfinder().stopPathfinding();
+                                return;
+                            }
+                        }
+
+                        if (this.w.isOnGround()) {
+                            Vector v = this.w.getVelocity();
+                            double speed = Math.hypot(v.getX(), v.getZ());
+                            if (!(speed < 0.025)) {
+                                Location feet = this.w.getLocation();
+                                if (!Footing.heat(feet.getWorld(), feet.getX(), feet.getY(), feet.getZ(), 0.34)) {
+                                    Vector dir = v.clone().setY(0).normalize();
+                                    Vector scan = dir.clone().multiply(Rules.brakeRange(speed));
+                                    Vector nearScan = dir.clone().multiply(0.45);
+                                    if (dangerAhead(feet, scan) || !Footing.clear(feet, feet.clone().add(scan))) {
+                                        boolean immediate = dangerAhead(feet, nearScan) || !Footing.clear(feet, feet.clone().add(nearScan));
+                                        if (!immediate && this.w.getPathfinder().hasPath()) {
+                                            return;
+                                        }
+
+                                        if (Terrain.steerAroundEdge(this.w, v)) {
+                                            return;
+                                        }
+
+                                        double scale = immediate ? 0.08 : Math.min(1.0, 0.13 / speed);
+                                        this.w.setVelocity(v.setX(v.getX() * scale).setZ(v.getZ() * scale));
+                                        if (immediate) {
+                                            this.w.getPathfinder().stopPathfinding();
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    static Vector swim(Vector velocity, Vector route, double factor) {
+        Vector heading = route.clone().setY(0);
+        Vector result = velocity.clone();
+        double speed = Math.hypot(velocity.getX(), velocity.getZ());
+        if (!(factor <= 1.0) && !(speed >= 0.23) && !(heading.lengthSquared() < 0.04) && !(heading.dot(velocity) < -0.01)) {
+            double extra = Math.min(0.23 - speed, 0.04 * (factor - 1.0));
+            return result.add(heading.normalize().multiply(extra));
+        }
+
+        return result;
+    }
+
+    private void resistFlow() {
+        World world = this.w.getWorld();
+        BoundingBox box = this.w.getBoundingBox();
+        Vector flow = new Vector();
+        int cells = 0;
+
+        for (int x = (int)Math.floor(box.getMinX() + 0.001); x <= Math.floor(box.getMaxX() - 0.001); x++) {
+            for (int z = (int)Math.floor(box.getMinZ() + 0.001); z <= Math.floor(box.getMaxZ() - 0.001); z++) {
+                if (world.isChunkLoaded(x >> 4, z >> 4)) {
+                    for (int y = (int)Math.floor(box.getMinY() + 0.001); y <= Math.floor(box.getMaxY() - 0.001); y++) {
+                        FluidData data = world.getFluidData(x, y, z);
+                        if (data.getFluidType() == Fluid.WATER) {
+                            Location pos = new Location(world, x, y, z);
+                            if (!(y + data.computeHeight(pos) < box.getMinY())) {
+                                flow.add(data.computeFlowDirection(pos));
+                                cells++;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (cells != 0 && !(flow.lengthSquared() < 1.0E-5)) {
+            boolean nav = this.pet.diving.active || this.w.getPathfinder().hasPath();
+            Vector current = this.w.getVelocity();
+            Vector counter = counterCurrent(current, flow, nav);
+            this.w.setVelocity(nav ? counter : current.clone().multiply(0.15).add(counter.multiply(0.85)));
+        }
+    }
+
+    static Vector counterCurrent(Vector velocity, Vector flow, boolean navigating) {
+        if (flow.lengthSquared() < 1.0E-5) {
+            return velocity.clone();
+        }
+
+        Vector v = velocity.clone();
+        if (!navigating && Math.hypot(v.getX(), v.getZ()) < 0.09) {
+            v.setX(0).setZ(0);
+        }
+
+        return v.subtract(flow.clone().normalize().multiply(0.014));
+    }
+}

@@ -1,0 +1,15 @@
+# Build output
+/build/
+/.gradle/
+__pycache__/
+
+# Third-party jars; `gradle fetchDeps` downloads them
+/deps/
+/tests/lib/
+
+# IDE and OS files
+/.idea/
+*.iml
+/.vscode/
+.DS_Store
+Thumbs.db

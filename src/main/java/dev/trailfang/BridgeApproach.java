@@ -1,0 +1,150 @@
+package dev.trailfang;
+
+import org.bukkit.Location;
+import org.bukkit.block.BlockFace;
+import org.bukkit.entity.Player;
+
+/** An exposed one-block path has no room for a flank. The leader can use
+ * a real opening. A follower leaves it room to brake or back out. */
+final class BridgeApproach {
+    private BridgeApproach() {}
+
+    private static Location along(Location at,boolean x,double side,double axis){
+        return new Location(at.getWorld(),x?axis:side,at.getY(),x?side:axis);
+    }
+
+    // Honey is a solid but inset walking surface. Use the open cell
+    // above it for inspecting the side drops. Keep physical step heights.
+    private static double plane(Location a){
+        return Math.abs(a.getY()-a.getBlockY()-.9375)<.002 && Traversal.loaded(a) &&
+                a.getBlock().getType()==org.bukkit.Material.HONEY_BLOCK?a.getBlockY()+1:a.getY();
+    }
+    private static boolean deck(Companion c,Player p,Location at){
+        if(!Traversal.loaded(at))return false;
+        var floor=at.getBlock().getRelative(BlockFace.DOWN);
+        if(floor.getType()!=org.bukkit.Material.HONEY_BLOCK)return floor(c,p,at);
+        var top=Traversal.surface(c,at,.001,.064);
+        return top!=null && !Landing.touchesSculk(top) && Perch.guardRoom(c,top) &&
+                Stride.dry(c,p,top,null);
+    }
+
+    static boolean floor(Companion c,Player p,Location at){
+        if(!Traversal.loaded(at) || !at.getWorld().getWorldBorder().isInside(at))return false;
+        var foot=at.getBlock().getRelative(BlockFace.DOWN);
+        return Traversal.footing(foot) && !Landing.danger(foot.getType()) &&
+                !Landing.touchesSculk(at) && !c.hazardAt(at) && Perch.guardRoom(c,at) &&
+                Stride.dry(c,p,at,null);
+    }
+
+    static boolean open(Location side){
+        if(!Traversal.loaded(side))return false;
+        var foot=side.getBlock().getRelative(BlockFace.DOWN);
+        return side.getBlock().isPassable() && (foot.getType().isAir() ||
+                foot.getType()==org.bukkit.Material.WATER);
+    }
+
+    // Limit the special case to a continuous strip with a drop on both
+    // sides. Keep the normal corridor, doorway, corner and stair planners.
+    private static boolean bridge(Companion c,Player p,Location a,Location b,boolean x,double side){
+        int start=x?a.getBlockX():a.getBlockZ(),finish=x?b.getBlockX():b.getBlockZ();
+        int step=Integer.compare(finish,start);
+        if(step==0)return false;
+        int thin=0;
+        for(int i=start;;i+=step){
+            var at=along(a,x,side,i+.5);
+            at.setY(plane(a));
+            boolean narrow=open(at.clone().add(x?0:1,0,x?1:0)) && open(at.clone().add(x?0:-1,0,x?-1:0));
+            if(!narrow && i!=start && i!=finish || !deck(c,p,at))return false;
+            if(narrow)thin++;
+            if(i==finish)break;
+        }
+        return thin>=2;
+    }
+
+    private static boolean path(Companion c,Pack.State s,Player p,Location from,Location goal,long now){
+        goal.setY(plane(from));
+        if(!deck(c,p,goal) || s.survey.rejected(from,goal) || s.survey.trap(from,goal) ||
+                s.enemy(p.getUniqueId()).tactics.trapCost(goal,now)>0)return false;
+        Location last=from;
+        int n=Math.max(1,(int)Math.ceil(from.distance(goal)/2.5));
+        for(int i=1;i<=n;i++){
+            Location wish=from.clone().add((goal.getX()-from.getX())*i/n,0,(goal.getZ()-from.getZ())*i/n);
+            Location end=Traversal.across(c,last,wish);
+            if(end==null || end.distanceSquared(wish)>.0004 &&
+                    (Math.abs(end.getY()-wish.getY())>.063 || Math.abs(plane(end)-plane(from))>.002))
+                return false;
+            last=end;
+        }
+        goal.setY(last.getY());
+        return true;
+    }
+
+    static boolean narrow(Location a,Location b){
+        if(a.getWorld()!=b.getWorld() || Math.abs(plane(a)-plane(b))>.05)return false;
+        boolean x=Math.abs(a.getX()-b.getX())>=Math.abs(a.getZ()-b.getZ());
+        double side=(x?b.getBlockZ():b.getBlockX())+.5;
+        if(Math.abs(side-(x?a.getZ():a.getX()))>1)return false;
+        double axis=x?a.getX():a.getZ(),delta=(x?b.getX():b.getZ())-axis;
+        var middle=along(a,x,side,axis+Math.clamp(delta*.5,-1.5,1.5));
+        middle.setY(plane(a));
+        return open(middle.clone().add(x?0:1,0,x?1:0)) && open(middle.clone().add(x?0:-1,0,x?-1:0));
+    }
+
+    static Location choose(Companion c,Pack.State s,Player p,Location a,Location b,
+                           Pack.Role role,long t,double bite,double radius,BiteWindow window,boolean ready){
+        if(Math.abs(plane(a)-plane(b))>.05 || Math.abs(plane(a)-Math.rint(plane(a)))>.01 ||
+                !Traversal.loaded(a) || !Traversal.loaded(b) ||
+                c.intercept!=null || c.returningToOwner || c.app.time<c.recallUntil ||
+                !PursuitPolicy.chasing(c,p) || s.survey.trap(a,b))return null;
+        boolean x=Math.abs(a.getX()-b.getX())>=Math.abs(a.getZ()-b.getZ());
+        double side=(x?b.getBlockZ():b.getBlockX())+.5;
+        double offset=Math.abs(side-(x?a.getZ():a.getX()));
+        if(offset>.5+c.wolf.getWidth()*.5-.015)return null;
+        double axis=x?a.getX():a.getZ(),target=x?b.getX():b.getZ();
+        double dir=Math.copySign(1,axis-target),d=Math.abs(axis-target);
+        if(d<bite-.05 || d>10)return null;
+        if(!Survey.supported(p,b) || !bridge(c,p,a,b,x,side))return null;
+        // On landing one paw may be on the strip while the centre is
+        // still above open air. Recover the middle before turning along it.
+        if(offset>.45){
+            var centre=along(a,x,side,axis);
+            return path(c,s,p,a,centre,t)?centre:null;
+        }
+        if(c.resolve.presses(t))return null;
+        // Evaluate the line at the edge of sword range as well as under
+        // the wolf. Peeking out from 4.2 blocks is not a safe opening.
+        var entry=along(a,x,side,target+dir*Math.min(d,radius+.48));
+        boolean wait=!ready || (window.aimed(c,s,p,a,b,role,t,bite) ||
+                window.aimed(c,s,p,entry,b,role,t,bite)) && c.resolve.holds(c,t);
+        double gap=wait?radius+1.54:Math.min(1.16,bite-.24);
+        int aheadCount=0;
+        var self=c.wolf.getUniqueId();
+        for(var mate:role.positions){
+            if(mate.id().equals(self))continue;
+            var m=mate.at();
+            if(m.getWorld()!=a.getWorld() || Math.abs(m.getY()-a.getY())>.45 ||
+                    Math.abs((x?m.getZ():m.getX())-side)>.79)continue;
+            double ahead=((x?m.getX():m.getZ())-target)*dir;
+            if(ahead<0 || ahead>d+.04 || Math.abs(ahead-d)<=.04 && self.compareTo(mate.id())<0)continue;
+            aheadCount++;
+            gap=Math.max(gap,ahead+1.72);
+        }
+        if(!wait && aheadCount==0){
+            var end=along(a,x,side,target+dir*gap);
+            if(end.distanceSquared(b)>bite*bite || !Survey.line(c,p,end) ||
+                    !path(c,s,p,a,end,t))return null;
+        }
+        // A partner can be almost touching after a jump or knockback.
+        // Wait outside reach instead of walking up behind its hind legs.
+        if(aheadCount>0)gap=Math.max(gap,radius+(wait?1.54+1.72*aheadCount:1.36));
+        if((wait || aheadCount>0) && Math.abs(gap-d)<.28)gap=d;
+        double shift=Math.clamp(gap-d,-2.42,2.42);
+        for(int i=0;i<4;i++){
+            Location aim=along(a,x,side,axis+dir*shift);
+            if(path(c,s,p,a,aim,t))return aim;
+            if(shift<=0)break;
+            shift=i==2?0:shift*.55;
+        }
+        return null;
+    }
+}

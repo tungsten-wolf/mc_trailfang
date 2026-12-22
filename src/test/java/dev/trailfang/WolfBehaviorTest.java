@@ -1,0 +1,990 @@
+package dev.trailfang;
+
+import com.destroystokyo.paper.entity.Pathfinder;
+import com.destroystokyo.paper.entity.Pathfinder.PathResult;
+import com.destroystokyo.paper.entity.ai.GoalType;
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.TreeMap;
+import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.World;
+import org.bukkit.configuration.file.FileConfiguration;
+import org.bukkit.damage.DamageSource;
+import org.bukkit.entity.AbstractArrow;
+import org.bukkit.entity.Mob;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.Skeleton;
+import org.bukkit.entity.Wolf;
+import org.bukkit.entity.Zombie;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
+import org.bukkit.util.Vector;
+
+/**
+ * Checks the behavior changed since 3.37.0 one rule at a time: following distance and
+ * speed, swimming, the leap, standing against several mobs, arrows, chases in water, narrow ways,
+ * and the way round a wall.
+ *
+ * Uses the simulated world of CombatScenarioTest. Entities there always stand on
+ * the ground, so jump arcs and real water movement need a server to verify. The arrow and
+ * chase tests move the wolf by vanilla's formulas instead.
+ */
+public final class WolfBehaviorTest {
+    private static final Pattern MOVE = Pattern.compile("^(\\d+) wolf\\d+ moveTo \\(.*\\) ([0-9.]+)$", Pattern.MULTILINE);
+    private static int checks;
+
+    /** One owner and a pack on a flat stone floor. */
+    private static final class Stage {
+        final CombatScenarioTest game = new CombatScenarioTest(1, new TreeMap<>());
+        final List<CombatScenarioTest.Actor> wolves = new ArrayList<>();
+        final List<Companion> pack = new ArrayList<>();
+        final CombatScenarioTest.Actor owner;
+
+        Stage(FileConfiguration config, double... wolfX) throws Exception {
+            this(config, false, wolfX);
+        }
+
+        Stage(FileConfiguration config, boolean physics, double... wolfX) throws Exception {
+            this.game.physics = physics;
+            CombatScenarioTest.installServer(this.game);
+            TrailFang app = this.game.boot(config);
+            this.owner = this.game.new Actor(Player.class, "owner", 0.5, 0.5, 20);
+            this.game.app = app;
+            for (double x : wolfX) {
+                CombatScenarioTest.Actor wolf = this.game.new Actor(Wolf.class, "wolf", x, 0.5, 40);
+                wolf.owner = this.owner.uuid;
+                this.wolves.add(wolf);
+                this.pack.add(this.game.recruit(app, wolf));
+            }
+        }
+
+        Stage(double... wolfX) throws Exception {
+            this(CombatScenarioTest.emptyConfig(), wolfX);
+        }
+
+        Companion pet() {
+            return this.pack.getFirst();
+        }
+
+        CombatScenarioTest.Actor wolf() {
+            return this.wolves.getFirst();
+        }
+
+        void block(Material type, int fromX, int toX, int y) {
+            for (int x = fromX; x <= toX; x++) {
+                for (int z = -4; z <= 4; z++) this.game.blocks.put(CombatScenarioTest.cell(x, y, z), type);
+            }
+        }
+
+        CombatScenarioTest.Actor hunter(Class<? extends Mob> type, double x, double z, CombatScenarioTest.Actor prey) {
+            CombatScenarioTest.Actor mob = this.game.new Actor(type, "mob", x, z, 20);
+            if (type == Skeleton.class) mob.held = Material.BOW;
+            mob.target = prey.entity;
+            this.game.app.combat.urgency.track((Mob) mob.entity, prey.entity);
+            return mob;
+        }
+
+        /** Runs the world and returns the speeds of all moves the first wolf ordered. */
+        List<Double> run(int ticks, double pace) {
+            int start = this.game.trace.length();
+            for (int i = 0; i < ticks; i++) {
+                this.game.tick(this.owner, this.pack, this.wolves, () -> { });
+                for (CombatScenarioTest.Actor wolf : this.wolves) wolf.walk(pace);
+            }
+            List<Double> speeds = new ArrayList<>();
+            Matcher moves = MOVE.matcher(this.game.trace.substring(start));
+            while (moves.find()) speeds.add(Double.parseDouble(moves.group(2)));
+            return speeds;
+        }
+
+        double gap() {
+            return this.wolf().at.distance(this.owner.at);
+        }
+    }
+
+    /** A player hits a wolf. The simulated world itself only tells CombatEvents about it. */
+    private static void hurt(Stage stage, CombatScenarioTest.Actor from, CombatScenarioTest.Actor wolf, DamageCause cause) {
+        stage.game.damage(from, wolf, 1);
+        new Pack().landed(new EntityDamageByEntityEvent(from.entity, wolf.entity, cause,
+            CombatScenarioTest.proxy(DamageSource.class, (name, args) -> CombatScenarioTest.UNSET), 1));
+    }
+
+    private static void check(boolean ok, String message) {
+        checks++;
+        if (!ok) throw new AssertionError("FAILED: " + message);
+    }
+
+    private static boolean all(List<Double> speeds, double wanted) {
+        return !speeds.isEmpty() && speeds.stream().allMatch(s -> Math.abs(s - wanted) < 1e-6);
+    }
+
+    private static void testCalmFollow() throws Exception {
+        Stage near = new Stage(7.5);
+        check(near.run(60, 0.2).isEmpty(), "a calm wolf stays put 7 blocks away");
+
+        Stage far = new Stage(9.0);
+        check(all(far.run(60, 0.2), 1.0), "a calm wolf follows from 8.5 blocks at vanilla speed");
+        check(far.gap() < 3.0, "and walks all the way up to its owner, now " + far.gap());
+
+        Stage behind = new Stage(12.5);
+        List<Double> speeds = behind.run(80, 0.2);
+        check(speeds.getFirst() == 1.22 && speeds.getLast() == 1.0, "a wolf 12 blocks behind runs first, then walks: " + speeds);
+        check(speeds.indexOf(1.0) == speeds.lastIndexOf(1.22) + 1, "and changes pace only once: " + speeds);
+
+        Stage sprint = new Stage(9.0);
+        sprint.owner.sprinting = true;
+        check(all(sprint.run(20, 0.2), 1.22), "a wolf runs when its owner sprints");
+
+        Stage hidden = new Stage(6.0);
+        hidden.block(Material.STONE, 3, 3, 64);
+        hidden.block(Material.STONE, 3, 3, 65);
+        check(!hidden.run(20, 0.2).isEmpty(), "a wolf follows from 5.5 blocks when its owner is out of sight");
+        Stage hiddenNear = new Stage(4.8);
+        hiddenNear.block(Material.STONE, 3, 3, 64);
+        hiddenNear.block(Material.STONE, 3, 3, 65);
+        check(hiddenNear.run(20, 0.2).isEmpty(), "but not from 4.3 blocks");
+    }
+
+    private static void testPressedFollow() throws Exception {
+        Stage hunted = new Stage(6.0);
+        hunted.hunter(Zombie.class, 0.5, 30.5, hunted.owner);
+        check(all(hunted.run(10, 0.2), 1.22), "a wolf closes up from 5.5 blocks while a mob hunts its owner");
+
+        Stage weak = new Stage(6.0);
+        weak.owner.health = 5;
+        check(all(weak.run(10, 0.2), 1.22), "and when its owner is badly hurt");
+
+        Stage old = new Stage(config("settings-version", 41, "movement.follow-distance", 5.0, "movement.follow-speed", 1.22), 7.5);
+        check(old.run(60, 0.2).isEmpty(), "an old config with the old defaults gets the new distance");
+        Stage custom = new Stage(config("settings-version", 41, "movement.follow-distance", 6.0, "movement.follow-speed", 1.1), 7.5);
+        check(all(custom.run(20, 0.2), 1.1), "an old config with its own values keeps them");
+    }
+
+    private static void testSwimming() throws Exception {
+        Stage stage = new Stage(6.0);
+        check(stage.pet().goal.getTypes().equals(EnumSet.of(GoalType.MOVE, GoalType.LOOK)), "following leaves JUMP to vanilla's float goal");
+        stage.block(Material.WATER, -4, 12, 64);
+        List<Double> speeds = stage.run(20, 0.1);
+        check(all(speeds, 1.22 * 1.2), "a wolf swims after its swimming owner from 5.5 blocks at catch-up speed: " + speeds);
+
+        // Bukkit's setRotation suppresses the vanilla turn toward the next path point.
+        Stage turning = new Stage(9.0);
+        turning.block(Material.WATER, -4, 12, 64);
+        turning.run(3, 0.1);
+        check(turning.wolf().entity instanceof Wolf wolf && wolf.isInWater() && wolf.getPathfinder().hasPath(), "a wolf swims along a path");
+        int from = turning.game.trace.length();
+        turning.wolf().velocity = new Vector(0.3, 0.0, 0.0);
+        turning.pet().motion.safety(true);
+        check(!turning.game.trace.substring(from).contains("setRotation"), "a swimming wolf on a path is never turned back to its momentum");
+    }
+
+    private static boolean leaps(Stage stage, CombatScenarioTest.Actor target) {
+        Leap leap = new Leap();
+        for (int i = 0; i < 120; i++) {
+            if (leap.start(stage.pet(), target.entity, stage.game.app.time + i)) return true;
+        }
+        return false;
+    }
+
+    private static void testLeap() throws Exception {
+        Vector v = Leap.velocity(new Vector(0.1, 0.0, 0.0), 3.0, 0.0);
+        check(Math.abs(v.getX() - 0.42) < 1e-9 && v.getY() == 0.4 && v.getZ() == 0.0, "vanilla leap velocity: " + v);
+
+        int rolls = 0;
+        for (int i = 0; i < 3000; i++) if (Leap.roll(i * 2L, 7)) rolls++;
+        check(rolls > 850 && rolls < 1150, "about one roll in three succeeds: " + rolls);
+
+        Stage stage = new Stage(3.5);
+        CombatScenarioTest.Actor zombie = stage.hunter(Zombie.class, 6.5, 0.5, stage.owner);
+        check(leaps(stage, zombie), "a wolf leaps at a zombie 3 blocks away");
+        check(stage.wolf().velocity.getY() == 0.4 && stage.wolf().velocity.getX() > 0.35, "and takes off towards it");
+
+        zombie.at.setX(5.0);
+        check(!leaps(stage, zombie), "no leap from 1.5 blocks");
+        zombie.at.setX(8.0);
+        check(!leaps(stage, zombie), "no leap from 4.5 blocks");
+        zombie.at.setX(6.5);
+        stage.pet().nextAttack = stage.game.app.time + 1000;
+        check(!leaps(stage, zombie), "no leap before the bite is ready");
+        stage.pet().nextAttack = 0;
+        stage.pet().retreating = true;
+        check(!leaps(stage, zombie), "no leap while retreating");
+        stage.pet().retreating = false;
+
+        for (Material bad : List.of(Material.LAVA, Material.WATER, Material.CACTUS)) {
+            Stage risky = new Stage(3.5);
+            CombatScenarioTest.Actor prey = risky.hunter(Zombie.class, 6.5, 0.5, risky.owner);
+            risky.block(bad, 5, 5, bad == Material.CACTUS ? 64 : 63);
+            check(!leaps(risky, prey), "no leap across " + bad);
+        }
+        Stage pit = new Stage(3.5);
+        CombatScenarioTest.Actor beyond = pit.hunter(Zombie.class, 6.5, 0.5, pit.owner);
+        for (int y = 63; y > 55; y--) pit.block(Material.AIR, 5, 5, y);
+        check(!leaps(pit, beyond), "no leap across a pit");
+    }
+
+    private static void testNoLeapInPvp() throws Exception {
+        Stage stage = new Stage(3.5, 9.5);
+        CombatScenarioTest.Actor zombie = stage.hunter(Zombie.class, 6.5, 0.5, stage.owner);
+        CombatScenarioTest.Actor foe = stage.game.new Actor(Player.class, "foe", 6.5, 3.5, 20);
+        check(!leaps(stage, foe), "a wolf never leaps at a player");
+        check(leaps(stage, zombie), "a player who is no enemy does not matter");
+        stage.pack.get(1).makeHostile(foe.uuid);
+        check(!leaps(stage, zombie), "no leap at a mob while a packmate has an enemy player nearby");
+        stage.pet().makeHostile(foe.uuid);
+        check(!leaps(stage, zombie), "nor while the wolf itself has one");
+        foe.at.setX(200);
+        check(leaps(stage, zombie), "leaps are back once that player is far away");
+    }
+
+    private static boolean leaves(Stage stage) {
+        Urgency.Hunt hunt = stage.game.app.combat.urgency.hunt((Wolf) stage.wolf().entity);
+        return new Odds().leave(stage.pet(), hunt);
+    }
+
+    private static void testOdds() throws Exception {
+        List<Odds.Foe> pair = List.of(new Odds.Foe(3.0, 5.0), new Odds.Foe(3.0, 5.0));
+        check(Math.abs(Odds.incoming(pair) - 2 * Odds.LANDED * 3.0) < 1e-9, "two hunters hit twice as often as one");
+        List<Odds.Foe> crowd = new ArrayList<>();
+        for (int i = 0; i < 20; i++) crowd.add(new Odds.Foe(3.0, 5.0));
+        check(Math.abs(Odds.incoming(crowd) - Odds.WINDOW * 3.0) < 1e-9, "damage immunity caps a crowd");
+        check(Math.abs(Odds.loss(pair, 2.0) * 2 - Odds.loss(pair, 1.0)) < 1e-9, "a second wolf halves the damage taken");
+        check(Odds.leave(false, 11, 10) && !Odds.leave(false, 9, 10) && Odds.leave(true, 9, 10) && !Odds.leave(true, 7, 10), "a wolf that left returns only when clearly better off");
+
+        Stage alone = new Stage(3.5);
+        alone.hunter(Zombie.class, 6.5, 0.5, alone.wolf());
+        check(!leaves(alone), "one hunter never decides this");
+        alone.hunter(Zombie.class, 6.5, 1.5, alone.wolf());
+        check(!leaves(alone), "a healthy wolf stands against two zombies");
+        alone.wolf().health = 20;
+        check(leaves(alone), "a wolf at half health does not");
+        alone.wolf().health = 40;
+        alone.hunter(Zombie.class, 6.5, 2.5, alone.wolf());
+        check(leaves(alone), "a lone wolf without armor leaves three zombies");
+
+        Stage pack = new Stage(3.5, 4.5, 2.5);
+        for (int i = 0; i < 3; i++) pack.hunter(Zombie.class, 6.5, 0.5 + i, pack.wolf());
+        check(!leaves(pack), "three wolves stand against three zombies");
+        pack.wolves.get(1).at.setX(80);
+        pack.wolves.get(2).at.setX(80);
+        check(leaves(pack), "packmates far away do not count");
+
+        Stage weak = new Stage(3.5);
+        for (int i = 0; i < 4; i++) weak.hunter(Zombie.class, 6.5, 0.5 + i, weak.wolf()).health = 3;
+        check(!leaves(weak), "four almost dead zombies are no reason to leave");
+    }
+
+    /** One arrow in flight, moved like vanilla's. */
+    private static final class Shot {
+        final Vector at;
+        final Vector v;
+        final AbstractArrow entity;
+        int age;
+        boolean gone;
+
+        Shot(Stage stage, CombatScenarioTest.Actor shooter, Location from, Location to) {
+            this.at = from.toVector();
+            double ticks = Math.hypot(to.getX() - from.getX(), to.getZ() - from.getZ()) / 3.0;
+            this.v = to.toVector().subtract(this.at).multiply(1.0 / ticks);
+            this.v.setY(this.v.getY() + 0.025 * ticks);
+            UUID id = UUID.randomUUID();
+            this.entity = CombatScenarioTest.proxy(AbstractArrow.class, (name, args) -> switch (name) {
+                case "getUniqueId" -> id;
+                case "getShooter" -> shooter.entity;
+                case "getTicksLived" -> this.age;
+                case "isValid" -> !this.gone;
+                case "getLocation" -> this.at.toLocation(stage.game.world);
+                case "getVelocity" -> this.v.clone();
+                default -> CombatScenarioTest.UNSET;
+            });
+            stage.game.loose.put(this.entity, this.at.toLocation(stage.game.world));
+        }
+
+        /** Flies one tick and returns whether it hit the wolf. */
+        boolean fly(Stage stage, Location wolf) {
+            double margin = 0.3 + Math.clamp((this.age - 2) / 20.0, 0.0, 0.3);
+            boolean hit = false;
+            for (int i = 0; i <= 12; i++) {
+                Vector p = this.at.clone().add(this.v.clone().multiply(i / 12.0)).subtract(wolf.toVector());
+                hit |= Math.abs(p.getX()) < margin && Math.abs(p.getZ()) < margin && p.getY() > 0.3 - margin && p.getY() < 0.55 + margin;
+            }
+            this.at.add(this.v);
+            this.v.multiply(0.99).setY(this.v.getY() - 0.05);
+            this.age++;
+            this.gone = hit || this.at.getY() < 64;
+            if (this.gone) stage.game.loose.remove(this.entity);
+            else stage.game.loose.put(this.entity, this.at.toLocation(stage.game.world));
+            return hit;
+        }
+    }
+
+    /** A wolf with vanilla movement against one archer who can only shoot. */
+    private static final class Duel {
+        final Stage stage;
+        final CombatScenarioTest.Actor archer;
+        final List<Shot> shots = new ArrayList<>();
+        boolean shooting = true;
+        /** Whether arrows hurt and push the wolf. */
+        boolean hurts;
+        double lead;
+        int fired;
+        int hits;
+
+        Duel(FileConfiguration config, double distance) throws Exception {
+            this.stage = new Stage(config, true, 2.5);
+            this.archer = this.stage.game.new Actor(Player.class, "archer", 2.5 + distance, 0.5, 20);
+            this.archer.held = Material.BOW;
+            this.archer.at.setYaw(90);
+            this.stage.pet().makeHostile(this.archer.uuid);
+            this.stage.wolf().target = this.archer.entity;
+        }
+
+        Duel(double distance) throws Exception {
+            this(CombatScenarioTest.emptyConfig(), distance);
+        }
+
+        Location eye() {
+            return this.archer.at.clone().add(0, 1.53, 0);
+        }
+
+        /** Shoots at the wolf, or with a lead of 1 at the place where it will be if it keeps running. */
+        void shoot(double lead) {
+            CombatScenarioTest.Actor wolf = this.stage.wolf();
+            Location to = wolf.at.clone().add(0, 0.42, 0);
+            this.shots.add(new Shot(this.stage, this.archer, this.eye(), to.add(wolf.velocity.clone().multiply(lead * this.gap() / 3.0 / 0.546))));
+            this.fired++;
+        }
+
+        /** One tick: the plugin, the wolf, the arrows, then the archer. */
+        void tick() {
+            CombatScenarioTest.Actor wolf = this.stage.wolf();
+            wolf.target = this.archer.entity;
+            this.stage.game.tick(this.stage.owner, this.stage.pack, this.stage.wolves, () -> { });
+            wolf.glide(0);
+            for (Shot shot : this.shots) if (shot.fly(this.stage, wolf.at)) {
+                this.hits++;
+                if (this.hurts) {
+                    hurt(this.stage, this.archer, wolf, DamageCause.PROJECTILE);
+                    wolf.velocity = shot.v.clone().setY(0).normalize().multiply(0.4);
+                }
+            }
+            this.shots.removeIf(shot -> shot.gone);
+            this.archer.at.setYaw((float) Math.toDegrees(Math.atan2(this.archer.at.getX() - wolf.at.getX(), wolf.at.getZ() - this.archer.at.getZ())));
+            if (this.shooting && ++this.archer.draw == 21) {
+                this.shoot(this.lead);
+                this.archer.draw = -4;
+            }
+        }
+
+        double gap() {
+            return this.stage.wolf().at.distance(this.archer.at);
+        }
+
+        boolean leads() {
+            return this.stage.pet().reflex.leads(this.stage.game.app.time);
+        }
+    }
+
+    /** Ticks an arrow has flown when the wolf starts to dodge it, or -1. The archer never draws in sight. */
+    private static int reaction(Duel duel) {
+        duel.shooting = false;
+        for (int i = 0; i < 4; i++) duel.tick();
+        duel.shoot(1);
+        Shot shot = duel.shots.getFirst();
+        for (int i = 0; i < 12 && !shot.gone; i++) {
+            int age = shot.age;
+            duel.tick();
+            if (duel.leads()) return age;
+        }
+        return -1;
+    }
+
+    private static void testArrowReaction() throws Exception {
+        check(reaction(new Duel(20)) == Reflex.DELAY && Reflex.DELAY == 1, "a wolf dodges one tick after the shot");
+
+        Duel behind = new Duel(20);
+        behind.stage.wolf().at.setYaw(90);
+        check(reaction(behind) == Reflex.DELAY, "also when it looks away");
+        Duel unseen = new Duel(20);
+        unseen.archer.invisible = true;
+        check(reaction(unseen) == Reflex.DELAY, "also when the shooter is invisible");
+        Duel wall = new Duel(20);
+        wall.stage.block(Material.STONE, 20, 20, 64);
+        check(!((Wolf) wall.stage.wolf().entity).hasLineOfSight(wall.archer.entity), "the wall hides the shooter");
+        check(reaction(wall) == Reflex.DELAY, "also when a wall hides the shooter");
+
+        check(Reflex.perceived(Long.MAX_VALUE) == Long.MAX_VALUE && Reflex.perceived(0) == Long.MAX_VALUE && Reflex.perceived(1) == 0, "other maneuvers use the same delay");
+        for (String mode : List.of("off", "vanilla", "instant")) {
+            check(reaction(new Duel(config("settings-version", 42, "combat.arrow-dodge-mode", mode), 20)) == -1, "the aware dodge is off in mode " + mode);
+        }
+
+        Vector wolf = new Vector(0, 64, 0), still = new Vector(), level = new Vector(-3, 0.1, 0);
+        check(Reflex.clearance(new Vector(9, 64.5, 0), level, wolf, 0.85, still, still, 0.16) < 0.2, "an arrow at a standing wolf hits");
+        check(Reflex.clearance(new Vector(9, 64.5, 2), level, wolf, 0.85, still, still, 0.16) > 1.9, "an arrow two blocks aside misses");
+        check(Reflex.clearance(new Vector(9, 69, 0), level, wolf, 0.85, still, still, 0.16) > 9, "an arrow overhead misses");
+
+        check(Settings.ArrowDodgeMode.AWARE == new Settings(config("settings-version", 41, "combat.arrow-dodge-mode", "instant")).arrowDodgeMode, "the old default becomes aware");
+        check(Settings.ArrowDodgeMode.INSTANT == new Settings(config("settings-version", 42, "combat.arrow-dodge-mode", "instant")).arrowDodgeMode, "a new config can still ask for instant");
+        check(Settings.ArrowDodgeMode.OFF == new Settings(config("settings-version", 41, "combat.arrow-dodge-mode", "off")).arrowDodgeMode, "off stays off");
+    }
+
+    /** Whether the wolf runs across the line of aim within the first ticks of a draw. */
+    private static boolean weaves(Duel duel) {
+        for (int i = 0; i < 12; i++) {
+            duel.tick();
+            if (duel.leads() && Math.abs(duel.stage.wolf().velocity.getZ()) > 0.1) return true;
+        }
+        return false;
+    }
+
+    private static void testWeave() throws Exception {
+        check(weaves(new Duel(18)), "a wolf runs sideways while an enemy draws a bow");
+        Duel behind = new Duel(18);
+        behind.stage.wolf().at.setYaw(90);
+        check(weaves(behind), "also when it looks away");
+        Duel unseen = new Duel(18);
+        unseen.archer.invisible = true;
+        check(weaves(unseen), "also when the archer is invisible");
+        Duel walled = new Duel(18);
+        walled.stage.block(Material.STONE, 12, 12, 64);
+        for (int i = 0; i < 12; i++) {
+            walled.tick();
+            check(!walled.leads(), "but the way around comes first while a wall stops every arrow");
+        }
+        Duel idle = new Duel(18);
+        idle.shooting = false;
+        check(!weaves(idle), "holding a bow is no reason to weave");
+
+        check(Reflex.ticksToShot((Player) idle.archer.entity) == -1, "nor is it a threat");
+        idle.archer.draw = 5;
+        check(Reflex.ticksToShot((Player) idle.archer.entity) == 15, "a bow needs 20 ticks for a full draw");
+        idle.archer.held = Material.TRIDENT;
+        check(Reflex.ticksToShot((Player) idle.archer.entity) == 5, "a trident 10");
+        idle.archer.held = Material.GOLDEN_APPLE;
+        check(Reflex.ticksToShot((Player) idle.archer.entity) == -1, "eating is no draw");
+
+        Duel near = new Duel(6);
+        for (int i = 0; i < 8; i++) near.tick();
+        check(near.gap() < 4.2 && Math.abs(near.stage.wolf().at.getZ() - 0.5) < 0.6, "a wolf that can bite before the shot runs straight in, now " + near.gap());
+
+        int fired = 0, hits = 0, slowest = 0;
+        for (int i = 0; i < 40; i++) {
+            Duel duel = new Duel(12 + i % 4 * 4);
+            duel.lead = i / 4 % 2;
+            int t = 0;
+            while (duel.gap() > 3.2 && t++ < 400) duel.tick();
+            fired += duel.fired;
+            hits += duel.hits;
+            slowest = Math.max(slowest, t);
+            check(!duel.stage.game.trace.toString().contains(" teleport "), "a weaving wolf is not called back to its owner");
+        }
+        System.out.println("Weaving at an archer from 12 to 24 blocks: " + hits + " of " + fired + " arrows hit, slowest approach " + slowest + " ticks");
+        check(fired >= 80 && hits * 10 <= fired, "at most one arrow in ten hits: " + hits + "/" + fired);
+        check(slowest <= 220, "and the wolf still arrives: " + slowest);
+
+        Duel pit = new Duel(18);
+        for (int y = 63; y > 50; y--) for (int x = 10; x <= 13; x++) for (int z = -40; z <= 40; z++) pit.stage.game.blocks.put(CombatScenarioTest.cell(x, y, z), Material.AIR);
+        int plain = 0;
+        for (int i = 0; i < 200; i++) {
+            pit.tick();
+            if (!pit.leads() && pit.archer.draw >= 0) plain++;
+        }
+        check(plain >= 20, "a wolf that gets no closer lets the route planner try: " + plain);
+    }
+
+    /** The closest a wolf gets to an enemy who swims a rectangle, 20 blocks away at first. */
+    private static double chase(int depthStrider) throws Exception {
+        Stage stage = new Stage(CombatScenarioTest.emptyConfig(), true, 2.5);
+        for (int x = -30; x <= 50; x++) for (int z = -30; z <= 40; z++) for (int y = 58; y <= 63; y++) {
+            stage.game.blocks.put(CombatScenarioTest.cell(x, y, z), Material.WATER);
+        }
+        stage.owner.at.setY(62.6);
+        stage.wolf().at.setY(63.4);
+        var gear = Pack.state(stage.pet()).gear;
+        gear.depth = depthStrider;
+        var next = WolfGear.class.getDeclaredField("next");
+        next.setAccessible(true);
+        next.setLong(gear, Long.MAX_VALUE);
+        CombatScenarioTest.Actor foe = stage.game.new Actor(Player.class, "swimmer", 22.5, 0.5, 20);
+        foe.at.setY(62.6);
+        stage.pet().makeHostile(foe.uuid);
+        double least = 99;
+        int strokes = 0;
+        for (int t = 0; t < 400; t++) {
+            stage.wolf().target = foe.entity;
+            int leg = t / 50 % 4;
+            foe.at.add(leg == 0 ? 0.16 : leg == 2 ? -0.16 : 0, 0, leg == 1 ? 0.16 : leg == 3 ? -0.16 : 0);
+            stage.game.tick(stage.owner, stage.pack, stage.wolves, () -> { });
+            stage.wolf().glide(depthStrider);
+            least = Math.min(least, stage.wolf().at.distance(foe.at));
+            strokes += Pack.state(stage.pet()).swimmer.swimming(stage.game.app.time) ? 1 : 0;
+        }
+        if (depthStrider > 0) {
+            // A long fight at close range must not count as a hopeless chase.
+            foe.at.add(-20, 0, 0);
+            for (int t = 0; t < 4; t++) stage.game.tick(stage.owner, stage.pack, stage.wolves, () -> { });
+            check(Pack.state(stage.pet()).swimmer.swimming(stage.game.app.time), "the wolf follows again when the swimmer gets away");
+        }
+        check(strokes > 0 == depthStrider > 0, "only Depth Strider allows a chase through open water");
+        check(depthStrider == 0 || !stage.game.trace.toString().contains(" teleport "), "a swimming wolf is not called back to its owner");
+        return least;
+    }
+
+    private static void testWaterChase() throws Exception {
+        double fast = chase(3);
+        check(fast < 1.7, "a wolf with Depth Strider catches a swimmer who starts 20 blocks away, closest " + fast);
+        chase(0);
+    }
+
+    private enum Way { OPEN, HALL, TUNNEL, BRIDGE, CAUSEWAY }
+
+    /** An enemy or the owner on a straight way one block wide, from x = 5 eastward. */
+    private static final class Lane {
+        final Stage stage;
+        CombatScenarioTest.Actor walker;
+        /** Bites by any wolf, ticks with a wolf in reach, ticks in which a wolf stood inside the walker. */
+        int bites, close, overlap;
+        /** Whether the walker uses its sword, how often it hit, and when it last swung. */
+        boolean fights;
+        int hits, swung;
+        double farthest;
+
+        Lane(Way way, double... wolfX) throws Exception {
+            this.stage = new Stage(CombatScenarioTest.emptyConfig(), true, wolfX);
+            this.walker = this.stage.owner;
+            if (way == Way.HALL || way == Way.TUNNEL) {
+                this.fill(Material.STONE, 64, 67, -3, -1);
+                this.fill(Material.STONE, 64, 67, 1, 3);
+                if (way == Way.TUNNEL) this.fill(Material.STONE, 66, 67, 0, 0);
+            } else if (way != Way.OPEN) {
+                Material side = way == Way.BRIDGE ? Material.AIR : Material.WATER;
+                this.fill(side, way == Way.BRIDGE ? 40 : 58, 63, -12, -1);
+                this.fill(side, way == Way.BRIDGE ? 40 : 58, 63, 1, 12);
+            }
+        }
+
+        private void fill(Material type, int fromY, int toY, int fromZ, int toZ) {
+            for (int x = 5; x <= 60; x++) for (int y = fromY; y <= toY; y++) for (int z = fromZ; z <= toZ; z++) {
+                this.stage.game.blocks.put(CombatScenarioTest.cell(x, y, z), type);
+            }
+        }
+
+        void wall(int x, int z) {
+            for (int y = 64; y <= 67; y++) this.stage.game.blocks.put(CombatScenarioTest.cell(x, y, z), Material.STONE);
+        }
+
+        Lane enemy(double x, double z) {
+            this.stage.owner.at.set(-1.5, 64, 0.5);
+            this.walker = this.stage.game.new Actor(Player.class, "enemy", x, z, 20);
+            this.walker.held = Material.IRON_SWORD;
+            for (Companion wolf : this.stage.pack) wolf.makeHostile(this.walker.uuid);
+            return this;
+        }
+
+        /** One tick at this place. The walker looks along the given yaw. */
+        void step(double x, double z, double yaw) {
+            boolean wet = this.stage.game.blocks.get(CombatScenarioTest.cell((int) Math.floor(x), 63, (int) Math.floor(z))) == Material.WATER;
+            this.walker.at.set(x, wet ? 62.6 : 64, z);
+            this.walker.at.setYaw((float) yaw);
+            boolean fight = this.walker != this.stage.owner;
+            // Somebody who looks at a wolf looks down on it. The sword only threatens what is in view.
+            CombatScenarioTest.Actor nearest = this.nearest();
+            double gap = nearest.at.distance(this.walker.at);
+            this.walker.at.setPitch(fight ? (float) Math.toDegrees(Math.atan2(1.2, gap)) : 0);
+            if (this.fights && gap < 3.3 && ++this.swung >= 13) {
+                this.swung = 0;
+                this.hits++;
+                hurt(this.stage, this.walker, nearest, DamageCause.ENTITY_ATTACK);
+                Vector push = nearest.at.toVector().subtract(this.walker.at.toVector()).setY(0);
+                if (push.lengthSquared() > 0.01) nearest.velocity = push.normalize().multiply(0.4);
+            }
+            if (fight) for (CombatScenarioTest.Actor wolf : this.stage.wolves) wolf.target = this.walker.entity;
+            int mark = this.stage.game.trace.length();
+            this.stage.game.tick(this.stage.owner, this.stage.pack, this.stage.wolves, () -> { });
+            this.bites += this.stage.game.trace.substring(mark).split(" attack ", -1).length - 1;
+            double least = 99;
+            for (CombatScenarioTest.Actor wolf : this.stage.wolves) {
+                wolf.glide(0);
+                least = Math.min(least, wolf.at.distance(this.walker.at));
+            }
+            this.close += least < 2.5 ? 1 : 0;
+            this.overlap += least < 0.6 ? 1 : 0;
+            this.farthest = Math.max(this.farthest, this.stage.wolf().at.distance(this.walker.at));
+        }
+
+        private CombatScenarioTest.Actor nearest() {
+            CombatScenarioTest.Actor best = this.stage.wolf();
+            for (CombatScenarioTest.Actor wolf : this.stage.wolves) {
+                if (wolf.at.distanceSquared(this.walker.at) < best.at.distanceSquared(this.walker.at)) best = wolf;
+            }
+            return best;
+        }
+
+        boolean recalled() {
+            return this.stage.game.trace.toString().contains(" teleport ");
+        }
+    }
+
+    private static final double EAST = -90, WEST = 90;
+
+    private static void testNarrowChase() throws Exception {
+        for (Way way : Way.values()) for (int size : new int[]{1, 3}) {
+            double[] start = size == 1 ? new double[]{2.5} : new double[]{2.5, 1.2, -0.1};
+            String where = way + " with " + size + " wolves";
+
+            Lane flight = new Lane(way, start).enemy(8.5, 0.5);
+            for (int t = 0; t < 140; t++) flight.step(8.5 + 0.21 * t, 0.5, EAST);
+            check(!flight.recalled(), "no wolf is called back while it chases: " + where);
+            check(flight.close > 60 && flight.bites >= 3, "an enemy that flees at walking speed is caught: " + where + ", " + flight.close + " ticks, " + flight.bites + " bites");
+
+            Lane guard = new Lane(way, start).enemy(14.5, 0.5);
+            int first = -1;
+            for (int t = 0; t < 200; t++) {
+                guard.step(14.5, 0.5, WEST);
+                if (first < 0 && guard.bites > 0) first = t;
+            }
+            check(first >= 0 && first < 110, "an armed enemy does not keep the pack away for long: " + where + ", first bite " + first);
+            check(!guard.recalled(), "a wolf that waits its turn is not called back: " + where);
+
+            Lane duel = new Lane(way, start).enemy(14.5, 0.5);
+            duel.fights = true;
+            for (int t = 0; t < 400; t++) duel.step(14.5, 0.5, WEST);
+            check(duel.bites >= 4 && duel.hits > 0, "a sword only delays the pack: " + where + ", " + duel.bites + " bites, " + duel.hits + " hits");
+            check(!duel.recalled(), "a wolf that was hit fights on: " + where);
+        }
+    }
+
+    private static void testWaterRefuge() throws Exception {
+        for (Way way : new Way[]{Way.OPEN, Way.CAUSEWAY}) {
+            Lane still = new Lane(way, 2.5).enemy(14.5, 2.7);
+            for (int x = 12; x <= 17; x++) for (int y = 58; y <= 63; y++) for (int z = 1; z <= 6; z++) {
+                still.stage.game.blocks.put(CombatScenarioTest.cell(x, y, z), Material.WATER);
+            }
+            int first = -1;
+            for (int t = 0; t < 260; t++) {
+                still.step(14.5, 3.7, WEST);
+                if (first < 0 && still.bites > 0) first = t;
+            }
+            check(first > 40, "a wolf without Depth Strider waits on the bank first: " + way + ", first bite " + first);
+            check(first < 200, "but water is no safe place to stay: " + way + ", first bite " + first);
+            check(!still.recalled(), "it is not called back meanwhile: " + way);
+        }
+
+        // Between the causeway and the water beside it, and never long in one place.
+        for (int beat : new int[]{40, 70}) for (int size : new int[]{1, 3}) {
+            Lane hopper = new Lane(Way.CAUSEWAY, size == 1 ? new double[]{2.5} : new double[]{2.5, 1.2, -0.1}).enemy(14.5, 0.5);
+            for (int t = 0; t < 560; t++) {
+                double part = Math.min(1, t % beat / 8.0);
+                hopper.step(14.5, 0.5 + 2.2 * (t < beat ? 0 : t / beat % 2 == 1 ? part : 1 - part), WEST);
+            }
+            String where = "every " + beat + " ticks, " + size + " wolves";
+            check(!hopper.recalled(), "changing between the way and the water does not send the pack home: " + where);
+            check(hopper.close > 120 && hopper.bites >= 6, "the pack keeps up with it: " + where + ", " + hopper.close + " ticks, " + hopper.bites + " bites");
+        }
+
+        // An enemy that swims on is faster. The wolf must not end up alone in the water.
+        Lane crossing = new Lane(Way.OPEN, 2.5).enemy(10.5, 0.5);
+        for (int x = 14; x <= 24; x++) for (int y = 58; y <= 63; y++) for (int z = -12; z <= 12; z++) {
+            crossing.stage.game.blocks.put(CombatScenarioTest.cell(x, y, z), Material.WATER);
+        }
+        int wet = 0;
+        for (int t = 0; t < 300; t++) {
+            double p = 0.16 * t % 20;
+            double x = 11.5 + (p < 10 ? p : 20 - p);
+            crossing.step(x, 0.5, p < 10 ? EAST : WEST);
+            wet += crossing.stage.wolf().in(Material.WATER) ? 1 : 0;
+        }
+        check(wet == 0, "a wolf without Depth Strider does not swim after a faster swimmer, " + wet + " ticks in water");
+    }
+
+    private static void testNarrowFollow() throws Exception {
+        for (Way way : Way.values()) {
+            int[] overlap = new int[2];
+            for (int look = 0; look < 2; look++) {
+                Lane walk = new Lane(way, 2.5, 1.2, -0.1);
+                for (int t = 0; t < 480; t++) {
+                    double p = 0.216 * t % 68;
+                    boolean out = p < 34;
+                    walk.step(6.5 + (out ? p : 68 - p), 0.5, out == (look == 0) ? EAST : WEST);
+                }
+                check(!walk.recalled(), "wolves that follow on foot are not teleported: " + way);
+                check(walk.farthest < 11, "they keep up: " + way + ", farthest " + walk.farthest);
+                overlap[look] = walk.overlap;
+            }
+            check(overlap[1] <= overlap[0] + 5, "an owner that looks back while walking is not in their way: " + way + ", " + overlap[0] + " and " + overlap[1]);
+        }
+    }
+
+    /** A wall across the straight line, closed towards the walker, with a way round at one end. */
+    private static Lane pocket(boolean fight) throws Exception {
+        Lane lane = new Lane(Way.OPEN, 2.5);
+        if (fight) lane.enemy(24.5, 0.5);
+        for (int z = -7; z <= 7; z++) lane.wall(13, z);
+        for (int x = 6; x < 13; x++) {
+            lane.wall(x, -7);
+            lane.wall(x, 7);
+        }
+        return lane;
+    }
+
+    private static void testWayRound() throws Exception {
+        for (boolean fight : new boolean[]{false, true}) {
+            Lane lane = pocket(fight);
+            int near = -1;
+            for (int t = 0; t < 260 && near < 0; t++) {
+                lane.step(24.5, 0.5, WEST);
+                if (lane.stage.wolf().at.distance(lane.walker.at) < 4) near = t;
+            }
+            String who = fight ? "an enemy" : "its owner";
+            check(!lane.recalled(), "a wolf that can walk round a wall to " + who + " is not teleported");
+            check(near >= 0, "a wolf goes round a dead end to " + who + ", now at " + lane.stage.wolf().at);
+        }
+    }
+
+    /** Several wolves on a way one block wide go in together, because one swing stops only one of them. */
+    private static void testRush() throws Exception {
+        for (Way way : new Way[]{Way.HALL, Way.BRIDGE, Way.CAUSEWAY}) {
+            Lane lane = new Lane(way, 2.5, 1.2, -0.1).enemy(14.5, 0.5);
+            lane.fights = true;
+            int together = 0;
+            for (int t = 0; t < 400; t++) {
+                lane.step(14.5, 0.5, WEST);
+                long near = lane.stage.wolves.stream().filter(wolf -> wolf.at.distance(lane.walker.at) < 3.2).count();
+                if (near >= 2) together++;
+            }
+            check(together > 200, "wolves do not wait for each other on a narrow way: " + way + ", together for " + together + " ticks");
+            check(lane.bites > lane.hits, "and bite more often than the sword hits: " + way + ", " + lane.bites + " bites, " + lane.hits + " hits");
+        }
+    }
+
+    /** The owner looks at an enemy that hits from this far away and then keeps its distance. */
+    private static int firstBite(Way way, double gap) throws Exception {
+        Lane lane = new Lane(way, 2.5).enemy(gap - 1.5, 0.5);
+        lane.stage.owner.at.setYaw((float) EAST);
+        for (int t = 0; t < 200; t++) {
+            lane.step(gap - 1.5, 0.5, WEST);
+            if (t % 12 == 8) lane.stage.game.damage(lane.walker, lane.stage.owner, 3);
+            if (lane.bites > 0) return t;
+        }
+        return 999;
+    }
+
+    private static void testPursuitAfterHit() throws Exception {
+        for (Way way : new Way[]{Way.OPEN, Way.BRIDGE}) {
+            int first = firstBite(way, 17);
+            check(first < 130, "a wolf goes after whoever hits its owner from afar: " + way + ", first bite " + first);
+        }
+    }
+
+    /** Whether three hits it had no answer to make a wolf keep its distance. */
+    private static boolean beaten(DamageCause cause) throws Exception {
+        Lane lane = new Lane(Way.OPEN, 2.5).enemy(14.5, 0.5);
+        for (int t = 0; t < 12; t++) {
+            lane.step(14.5, 0.5, WEST);
+            if (t % 4 == 2) hurt(lane.stage, lane.walker, lane.stage.wolf(), cause);
+        }
+        return Pack.state(lane.stage.pet()).enemy(lane.walker.uuid).disengage.beaten(lane.stage.game.app.time);
+    }
+
+    private static void testBeaten() throws Exception {
+        check(beaten(DamageCause.ENTITY_ATTACK), "a wolf keeps its distance after three hits with a sword");
+        check(!beaten(DamageCause.PROJECTILE), "but not after three arrows, which hit it there as well");
+    }
+
+    private static void testEdgeOfBridge() throws Exception {
+        Lane bridge = new Lane(Way.BRIDGE, 2.5);
+        Companion pet = bridge.stage.pet();
+        World world = bridge.stage.game.world;
+        for (double z : new double[]{-0.2, 1.2}) {
+            Location middle = NarrowLane.middle(pet, new Location(world, 12.3, 64, z));
+            check(middle != null && middle.getX() == 12.3 && middle.getZ() == 0.5, "a wolf on the edge of a bridge steps back to its middle: " + middle);
+        }
+        check(NarrowLane.middle(pet, new Location(world, 12.3, 64, 0.8)) == null, "one that stands on the bridge does not");
+        check(NarrowLane.middle(pet, new Location(world, 12.3, 64, 1.5)) == null, "nor does one that falls");
+        check(NarrowLane.middle(pet, new Location(world, 2.3, 64, 1.2)) == null, "nor one on open ground");
+    }
+
+    /** The simulated world has no wider search, so this only covers when one is asked for. */
+    private static void testInsist() throws Exception {
+        Lane lane = new Lane(Way.CAUSEWAY, 2.5);
+        Companion pet = lane.stage.pet();
+        TrailFang app = lane.stage.game.app;
+        Location end = new Location(lane.stage.game.world, 12.5, 64, 0.5);
+        PathResult path = ((Wolf) lane.stage.wolf().entity).getPathfinder().findPath(end);
+        check(path != null && path.canReachFinalPoint(), "the causeway can be walked");
+        app.time += 5;
+        check(pet.far.insist(pet, path, end) == path && app.reserveWidePath(), "a path that arrives needs no wide search");
+        app.time += 5;
+        check(pet.far.insist(pet, null, end) == null && !app.reserveWidePath(), "one that stops short gets one");
+        app.time += 5;
+        check(pet.far.insist(pet, null, end) == null && app.reserveWidePath(), "but not again at once");
+    }
+
+    /** How far a wolf runs sideways in front of a fully drawn bow. */
+    private static double sideways(double gap, boolean struck) throws Exception {
+        double most = 0;
+        for (int i = 0; i < 5; i++) {
+            Duel duel = new Duel(gap);
+            if (struck) hurt(duel.stage, duel.archer, duel.stage.wolf(), DamageCause.PROJECTILE);
+            duel.shooting = false;
+            duel.archer.draw = 20;
+            for (int t = 0; t < 8 && duel.gap() > 3.5; t++) {
+                duel.tick();
+                if (duel.leads()) most = Math.max(most, Math.abs(duel.stage.wolf().at.getZ() - 0.5));
+            }
+        }
+        return most;
+    }
+
+    private static void testCharge() throws Exception {
+        check(sideways(6.4, false) < 0.3, "a wolf six blocks from an archer runs straight in");
+        for (double gap : new double[]{7.5, 9.5}) {
+            check(sideways(gap, false) > 0.8, "farther away it weaves first, from " + gap + " blocks");
+            check(sideways(gap, true) < 0.3, "until an arrow hits it, from " + gap + " blocks");
+        }
+        check(sideways(14, true) > 0.8, "from 14 blocks it always weaves");
+    }
+
+    private static void testUnreachableTarget() throws Exception {
+        Lane lane = new Lane(Way.OPEN, 2.5).enemy(24.5, 0.5);
+        for (int z = -6; z <= 6; z++) for (int x : new int[]{18, 31}) lane.wall(x, z);
+        for (int x = 18; x <= 31; x++) for (int z : new int[]{-6, 6}) lane.wall(x, z);
+        double nearest = 99;
+        for (int t = 0; t < 120; t++) {
+            lane.step(24.5, 0.5, WEST);
+            nearest = Math.min(nearest, lane.stage.wolf().at.distance(lane.walker.at));
+        }
+        check(nearest < 14, "a wolf still approaches an enemy it cannot reach, nearest " + nearest);
+
+        FarRoute route = lane.stage.pet().far;
+        Location here = lane.stage.wolf().at, there = lane.walker.at;
+        check(!route.keep(lane.stage.wolf().entity instanceof Wolf wolf ? wolf.getPathfinder() : null, here, there, lane.stage.game.app.time, false),
+            "there is no wide route to follow when none was found");
+        check(lane.stage.game.app.reserveWidePath() && !lane.stage.game.app.reserveWidePath(), "one wide search at a time for all wolves");
+    }
+
+    private static TerrainMap map(Lane lane, double x, double z) {
+        TerrainMap map = TerrainMap.from(new Location(lane.stage.wolf().at.getWorld(), x, 64, z), 0);
+        while (!map.finished()) map.grow(500);
+        return map;
+    }
+
+    private static List<Location> way(TerrainMap map, double x, double z) {
+        return map.route(new Location(map.world, x, 64, z));
+    }
+
+    private static void testTerrainMap() throws Exception {
+        Lane open = new Lane(Way.OPEN, 2.5);
+        List<Location> plain = way(map(open, 20.5, 0.5), 0.5, 0.5);
+        check(plain.size() == 21 && plain.getFirst().getX() == 0.5 && plain.getLast().getX() == 20.5, "straight over open ground, " + plain.size());
+
+        // A pit from z = 0 up: the straight way runs along its edge at z = -1.
+        Lane pit = new Lane(Way.OPEN, 2.5);
+        for (int x = 5; x <= 15; x++) for (int z = 0; z <= 6; z++) for (int y = 56; y <= 63; y++) {
+            pit.stage.game.blocks.put(CombatScenarioTest.cell(x, y, z), Material.AIR);
+        }
+        TerrainMap safe = map(pit, 20.5, -0.5);
+        List<Location> round = way(safe, 0.5, -0.5);
+        check(!round.isEmpty() && safe.risks(round, 0, round.size()) == 0, "the way keeps off the edge of a pit");
+        check(round.size() <= 23, "without a long detour, " + round.size());
+        List<Location> edge = new ArrayList<>();
+        for (int x = 0; x <= 20; x++) edge.add(new Location(safe.world, x + 0.5, 64, -0.5));
+        check(safe.risks(edge, 0, edge.size()) == 11 && TerrainMap.dangerous(edge), "the straight way is dangerous");
+        check(!TerrainMap.dangerous(round) && !TerrainMap.dangerous(plain), "the others are not");
+
+        Lane lava = new Lane(Way.OPEN, 2.5);
+        for (int x = 8; x <= 12; x++) for (int z = -4; z <= 4; z++) lava.stage.game.blocks.put(CombatScenarioTest.cell(x, 63, z), Material.LAVA);
+        List<Location> dry = way(map(lava, 20.5, 0.5), 0.5, 0.5);
+        check(!dry.isEmpty() && dry.stream().noneMatch(l -> l.getX() > 7 && l.getX() < 14 && Math.abs(l.getZ() - 0.5) < 5.5), "and a wide berth around lava");
+
+        Lane fenced = new Lane(Way.OPEN, 2.5);
+        for (int z = -8; z <= 8; z++) fenced.stage.game.blocks.put(CombatScenarioTest.cell(10, 64, z), Material.OAK_FENCE);
+        List<Location> fence = way(map(fenced, 20.5, 0.5), 0.5, 0.5);
+        check(!fence.isEmpty() && fence.stream().anyMatch(l -> Math.abs(l.getZ() - 0.5) > 8), "a fence is no step");
+
+        Lane step = new Lane(Way.OPEN, 2.5);
+        for (int z = -60; z <= 60; z++) step.stage.game.blocks.put(CombatScenarioTest.cell(10, 64, z), Material.STONE);
+        List<Location> over = way(map(step, 20.5, 0.5), 0.5, 0.5);
+        check(over.size() == 21 && over.get(10).getY() == 65, "a single block is climbed");
+        for (int z = -60; z <= 60; z++) step.stage.game.blocks.put(CombatScenarioTest.cell(10, 65, z), Material.STONE);
+        check(way(map(step, 20.5, 0.5), 0.5, 0.5).isEmpty(), "two are not");
+    }
+
+    private static void testSharedMap() throws Exception {
+        Lane lane = pocket(false);
+        TerrainMaps maps = new TerrainMaps();
+        World world = lane.stage.wolf().at.getWorld();
+        Location first = new Location(world, 9.5, 64, 0.5), second = new Location(world, 3.5, 64, 5.5), end = new Location(world, 24.5, 64, 0.5);
+        check(maps.route(first, end, 0) == null, "no map before anyone asks");
+        maps.ask(first, end, 0);
+        maps.ask(second, end.clone().add(2, 0, 0), 1);
+        check(maps.size() == 1, "wolves with the same target share one map");
+        int ready = 0;
+        for (int t = 1; t <= 40 && ready == 0; t++) {
+            maps.tick(t);
+            if (maps.route(first, end, t) != null && maps.route(second, end, t) != null) ready = t;
+        }
+        check(ready > 1 && ready < 30, "it grows over several ticks, ready after " + ready);
+        TerrainMaps.Way way = maps.route(first, end, ready);
+        check(way.map().cells() <= ready * 250, "by a fixed number of cells per tick");
+        check(way.steps().stream().noneMatch(l -> l.getBlockX() == 13 && Math.abs(l.getZ() - 0.5) < 8), "and leads round the wall");
+        check(maps.route(first, end.clone().add(9, 0, 0), ready) == null, "it does not serve a target far from its own");
+        maps.refuse(end, ready);
+        maps.ask(first, end, ready + 1);
+        check(maps.size() == 0, "a map vanilla cannot follow is not made again at once");
+        maps.ask(first, end, ready + 101);
+        maps.tick(ready + 102);
+        check(maps.size() == 1, "but later");
+        maps.tick(ready + 200);
+        check(maps.size() == 0, "and an unused map is dropped");
+
+        Lane live = new Lane(Way.OPEN, 2.5);
+        for (int z = -22; z <= 22; z++) live.wall(13, z);
+        boolean used = false;
+        for (int t = 0; t < 260; t++) {
+            live.step(24.5, 0.5, WEST);
+            used |= live.stage.game.app.terrain.size() > 0;
+        }
+        check(used, "a wolf facing a long way round asks for a map");
+        check(!live.recalled() && live.stage.wolf().at.distance(live.walker.at) < 6, "and reaches its owner, now at " + live.stage.wolf().at);
+    }
+
+    private static FileConfiguration config(Object... pairs) {
+        FileConfiguration config = CombatScenarioTest.emptyConfig();
+        for (int i = 0; i < pairs.length; i += 2) config.set((String) pairs[i], pairs[i + 1]);
+        return config;
+    }
+
+    public static void main(String[] args) throws Exception {
+        testCalmFollow();
+        testPressedFollow();
+        testSwimming();
+        testLeap();
+        testNoLeapInPvp();
+        testOdds();
+        testArrowReaction();
+        testWeave();
+        testWaterChase();
+        testNarrowChase();
+        testWaterRefuge();
+        testNarrowFollow();
+        testWayRound();
+        testUnreachableTarget();
+        testRush();
+        testPursuitAfterHit();
+        testBeaten();
+        testEdgeOfBridge();
+        testInsist();
+        testCharge();
+        testTerrainMap();
+        testSharedMap();
+        CombatScenarioTest.FAILURES.forEach((where, cause) -> System.out.println("Error during simulation: " + where + ": " + cause));
+        check(CombatScenarioTest.FAILURES.isEmpty(), "no errors during simulation");
+        System.out.println("WolfBehaviorTest PASSED (" + checks + " checks)");
+    }
+}

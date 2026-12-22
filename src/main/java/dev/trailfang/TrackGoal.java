@@ -1,0 +1,610 @@
+package dev.trailfang;
+
+import com.destroystokyo.paper.entity.Pathfinder;
+import com.destroystokyo.paper.entity.Pathfinder.PathResult;
+import com.destroystokyo.paper.entity.ai.GoalKey;
+import com.destroystokyo.paper.entity.ai.GoalType;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.UUID;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.Wolf;
+import org.bukkit.util.Vector;
+
+final class TrackGoal extends WolfGoal {
+    private final Companion pet;
+    private final Wolf w;
+    private final TrailFang app;
+    private Location anchor;
+    private Location previous;
+    private UUID destination;
+    private long movedAt;
+    private long nextPath;
+    private long plannedAt;
+    private int side;
+    private int detourAttempt;
+    private boolean following;
+    private boolean guarding;
+    private boolean stealth;
+    private boolean running;
+    private final Leap leap = new Leap();
+    private static final double STOP = 2.8;
+    private static final int[][] SIDES = new int[][]{{1, 0}, {0, 1}, {-1, 0}, {0, -1}, {1, 1}, {-1, 1}, {-1, -1}, {1, -1}};
+
+    TrackGoal(Companion pet) {
+        super(pet);
+        this.pet = pet;
+        this.w = pet.wolf;
+        this.app = pet.app;
+        this.side = Math.floorMod(this.w.getEntityId(), SIDES.length);
+    }
+
+    void pausePath(long until) {
+        this.nextPath = Math.max(this.nextPath, until);
+    }
+
+    @Override
+    public GoalKey<Wolf> getKey() {
+        return this.app.goalKey;
+    }
+
+    @Override
+    public EnumSet<GoalType> getTypes() {
+        // Leave JUMP to vanilla's float goal. It outranks this one, so claiming the
+        // flag here would stop following, fighting and escaping in deep water.
+        // The vanilla leap stays out because it also needs MOVE.
+        return EnumSet.of(GoalType.MOVE, GoalType.LOOK);
+    }
+
+    private Entity destination() {
+        Decision.refresh(this.pet);
+        if (!this.pet.free()) {
+            return null;
+        } else if (this.pet.escape != null || this.pet.motion.airborne()) {
+            return this.w;
+        } else if (this.pet.sitHome == null) {
+            Player owner = this.pet.owner();
+            if (owner == null) {
+                if (!this.app.dummies.isDummy(this.pet.ownerId)) {
+                    return null;
+                } else if (this.pet.kite != null) {
+                    return this.w;
+                }
+
+                LivingEntity dummy = this.app.dummies.entity(this.pet.ownerId, this.w.getWorld());
+                if (this.pet.returningToOwner && dummy != null) {
+                    return dummy;
+                }
+
+                LivingEntity opponent = this.w.getTarget();
+                if (opponent != null && this.app.combat.eligible(this.pet, null, opponent)) {
+                    return opponent;
+                }
+
+                double range = this.following ? 3.2 : 6.0;
+                return dummy != null && this.w.getLocation().distanceSquared(dummy.getLocation()) >= range * range ? dummy : null;
+            } else if (this.pet.returning(owner)) {
+                return owner;
+            } else if (this.pet.intercept != null
+                && this.pet.intercept.isValid()
+                && this.pet.intercept.getWorld() == this.w.getWorld()
+                && !CombatRules.protectedMob(this.pet.intercept)) {
+                return this.pet.intercept;
+            } else if (this.pet.kite != null && this.app.time >= this.pet.runUntil) {
+                return this.w;
+            }
+
+            LivingEntity opponent = this.w.getTarget();
+            if (opponent != null && this.app.combat.eligible(this.pet, owner, opponent)) {
+                return opponent;
+            } else if (this.pet.called() && !this.pet.rest.deepOwner) {
+                return this.w.getLocation().distanceSquared(owner.getLocation()) > 2.25 ? owner : null;
+            } else if (!this.pet.rest.deepOwner && this.pet.rest.spot == null) {
+                double distance = this.w.getLocation().distanceSquared(owner.getLocation());
+                if (!this.pet.inCombat() && !this.pet.retreating && !this.w.isInWater() && distance <= 36.0) {
+                    Vector dir = Terrain.tunnelDir(this.app, owner);
+                    if (dir != null) {
+                        Location wl = this.w.getLocation();
+                        Location ol = owner.getLocation();
+                        double fwd = Terrain.forwardGap(ol, wl, dir);
+                        double lat = Terrain.lateralGap(ol, wl, dir);
+                        double dy = wl.getY() - ol.getY();
+                        if (Terrain.aheadOrInView(fwd, lat, dy) || Terrain.holdBehind(fwd, lat, dy)) {
+                            return owner;
+                        }
+                    }
+                }
+
+                if (FollowPace.needed(this.pet, owner, distance)) {
+                    return owner;
+                } else if (this.pet.fetch != null
+                    && this.pet.fetch.isValid()
+                    && this.pet.fetch.getWorld() == this.w.getWorld()
+                    && !Recovery.blockedGoal(this.pet, owner)
+                    && this.app.time >= this.pet.recallUntil) {
+                    return this.pet.fetch;
+                }
+
+                boolean urgent = this.pet.retreating || this.app.time < this.pet.recallUntil || this.app.time < this.pet.pursuit.guardUntil;
+                if (this.pet.seekingOwnerForCare(owner)) {
+                    double careRange = this.following ? 1.8 : 2.2;
+                    return distance >= careRange * careRange ? owner : null;
+                } else if (urgent) {
+                    return Rules.follow(this.following, distance, 3.0) ? owner : null;
+                }
+
+                return this.following && distance >= STOP * STOP ? owner : null;
+            }
+
+            return owner;
+        } else if (this.pet.kite != null) {
+            return this.w;
+        } else {
+            LivingEntity opponent = this.w.getTarget();
+            if (opponent instanceof Player && this.app.combat.eligible(this.pet, this.pet.owner(), opponent)) {
+                return opponent;
+            } else if (this.app.time < this.pet.sitAlertUntil) {
+                return null;
+            }
+
+            return Landing.platform(this.pet.sitHome) && !this.pet.hazardAt(this.pet.sitHome) ? this.w : null;
+        }
+    }
+
+    @Override
+    boolean canStart() {
+        return this.destination() != null;
+    }
+
+    @Override
+    boolean canContinue() {
+        return this.canStart();
+    }
+
+    void reset() {
+        this.destination = null;
+        this.detourAttempt = 0;
+        this.previous = this.anchor = null;
+        this.nextPath = 0L;
+        this.movedAt = this.app.time;
+        this.following = false;
+        this.guarding = false;
+        this.running = false;
+        this.pet.pursuit.reset();
+    }
+
+    @Override
+    void end() {
+        this.w.getPathfinder().stopPathfinding();
+        this.reset();
+    }
+
+    long followStall() {
+        return this.following ? this.app.time - this.movedAt : 0L;
+    }
+
+    boolean followingOwner() {
+        return this.following;
+    }
+
+    /** Vanilla walking speed for a calm follow, catch-up speed for everything else. */
+    double followSpeed() {
+        return this.following && !this.running ? this.app.cfg.followSpeed : this.app.cfg.catchUpSpeed;
+    }
+
+    @Override
+    void run() {
+        if (!this.pet.motion.airborne() && !this.pet.diving.active) {
+            Entity to = this.destination();
+            PvpManeuvers.respond(this.pet, to);
+            if (to != null) {
+                long now = this.app.time;
+                boolean escaping = to == this.w;
+                boolean kiting = escaping && this.pet.escape == null && this.pet.kite != null;
+                boolean homing = escaping && this.pet.escape == null && this.pet.kite == null && this.pet.sitHome != null;
+                boolean rushing = to == this.pet.intercept;
+                boolean own = to instanceof Player && Rules.isOwner(to.getUniqueId(), this.pet.ownerId);
+                boolean dummyOwner = !own && this.pet.ownerId.equals(this.app.dummies.ownerIdOf(to));
+                boolean resting = own && this.pet.rest.spot != null;
+                if (own && this.pet.rest.deepOwner && !resting) {
+                    if (this.w.getPathfinder().hasPath()) {
+                        this.w.getPathfinder().stopPathfinding();
+                    }
+
+                    if (this.destination != null) {
+                        this.reset();
+                    }
+                } else {
+                    Location from = this.w.getLocation();
+                    Location end = kiting
+                        ? this.pet.kite
+                        : (homing ? this.pet.sitHome : (escaping ? this.pet.escape : (resting ? this.pet.rest.spot : to.getLocation())));
+                    if (end != null && end.getWorld() == this.w.getWorld()) {
+                        Vector tunnel = null;
+                        boolean nowStealth = own && !resting && !this.pet.inCombat() && !this.pet.retreating && ((Player)to).isSneaking();
+                        if (nowStealth != this.stealth) {
+                            this.stealth = nowStealth;
+                            this.previous = null;
+                            this.nextPath = 0L;
+                            if (this.w.getPathfinder().hasPath()) {
+                                this.w.getPathfinder().stopPathfinding();
+                            }
+                        }
+
+                        if (own && !resting && !this.pet.inCombat() && !this.pet.retreating && !this.w.isInWater()) {
+                            TrailFang.VerticalShaft shaft = this.app.activeShaft((Player)to);
+                            if (shaft != null && from.getY() >= shaft.topY() - 1.5) {
+                                double dx = from.getX() - (shaft.x() + 0.5);
+                                double dz = from.getZ() - (shaft.z() + 0.5);
+                                double hd2 = dx * dx + dz * dz;
+                                if (!Terrain.inShaftColumn(from.getX(), from.getZ(), shaft.x(), shaft.z()) && hd2 >= 2.25 && hd2 <= 12.25) {
+                                    if (this.w.getPathfinder().hasPath()) {
+                                        this.w.getPathfinder().stopPathfinding();
+                                    }
+
+                                    this.w.lookAt(to, 35.0F, 35.0F);
+                                    this.movedAt = now;
+                                    this.previous = null;
+                                    return;
+                                }
+
+                                Location rim = Terrain.rimSpot(this.w, shaft.x(), shaft.z(), from.getY());
+                                if (rim != null) {
+                                    end = rim;
+                                }
+                            } else {
+                                tunnel = Decision.tunnel(Terrain.tunnelDir(this.app, (Player)to), this.pet);
+                                if (tunnel != null) {
+                                    Location ol = to.getLocation();
+                                    double fwd = Terrain.forwardGap(ol, from, tunnel);
+                                    double lat = Terrain.lateralGap(ol, from, tunnel);
+                                    double dy = from.getY() - ol.getY();
+                                    if (Terrain.holdBehind(fwd, lat, dy)) {
+                                        if (this.w.getPathfinder().hasPath()) {
+                                            this.w.getPathfinder().stopPathfinding();
+                                        }
+
+                                        if (this.w.isOnGround() && fwd > -1.5) {
+                                            this.w.setVelocity(Terrain.brakeForward(this.w.getVelocity(), tunnel));
+                                        }
+
+                                        this.movedAt = now;
+                                        this.previous = null;
+                                        return;
+                                    }
+
+                                    if (Terrain.aheadOrInView(fwd, lat, dy) && this.w.isOnGround()) {
+                                        this.w.setVelocity(Terrain.brakeForward(this.w.getVelocity(), tunnel));
+                                    }
+
+                                    Location behind = Terrain.behindSpot(this.w, ol, tunnel);
+                                    if (behind != null) {
+                                        end = behind;
+                                    }
+                                }
+                            }
+                        }
+
+                        if (!to.getUniqueId().equals(this.destination) || this.guarding != resting) {
+                            this.w.getPathfinder().stopPathfinding();
+                            this.reset();
+                            this.guarding = resting;
+                            this.destination = to.getUniqueId();
+                            this.following = !resting && (own || dummyOwner);
+                        }
+
+                        if (this.following) {
+                            boolean run = to instanceof Player owner
+                                ? FollowPace.run(this.running, this.pet, owner, from)
+                                : FollowPace.run(this.running, from.distanceSquared(to.getLocation()), this.pet.inCombat());
+                            if (run != this.running) {
+                                this.running = run;
+                                this.previous = null;
+                            }
+                        }
+
+                        if (this.anchor == null || this.anchor.getWorld() != this.w.getWorld() || this.anchor.distanceSquared(from) > 0.5625) {
+                            this.movedAt = now;
+                            this.anchor = from;
+                        }
+
+                        if (escaping) {
+                            if (from.distanceSquared(end) > 0.01) {
+                                this.w.lookAt(end, 60.0F, 45.0F);
+                            }
+                        } else if (resting) {
+                            this.w.lookAt(end.clone().add(0.0, this.w.getEyeHeight(), 0.0), 30.0F, 25.0F);
+                        } else if ((!this.following || !own) && (!this.w.isInWater() || from.distanceSquared(end) < 2.25)) {
+                            this.w.lookAt(to, 35.0F, 35.0F);
+                        }
+
+                        Pathfinder nav = this.w.getPathfinder();
+                        boolean enhancedFollow = this.app.cfg != null && this.app.cfg.initialized && this.app.cfg.enhancedFollowPathfinding;
+                        if (enhancedFollow && this.following && this.w.isInWater() && !this.pet.diving.active && !this.pet.rest.deepOwner) {
+                            Location nextWaterStep = nav.hasPath() ? PathNodes.next(this.pet, nav.getCurrentPath()) : null;
+                            Surf.lift(this.pet, from, nextWaterStep != null ? nextWaterStep : end);
+                        }
+                        if (homing) {
+                            if (from.distanceSquared(end) <= 0.7224999999999999 || now - this.movedAt >= 60L) {
+                                Pack.sit(this.pet);
+                                this.reset();
+                                return;
+                            }
+                        } else if (escaping && from.distanceSquared(end) < (kiting ? 0.35 : 0.49)) {
+                            if (nav.hasPath()) {
+                                nav.stopPathfinding();
+                            }
+
+                            this.movedAt = now;
+                            return;
+                        }
+
+                        boolean fighting = to instanceof LivingEntity && !this.following && !escaping && !resting && !rushing && !dummyOwner;
+                        long stall = now - this.movedAt;
+                        if ((!resting || !(from.distanceSquared(end) <= 0.27040000000000003)) && (!rushing || !(from.distanceSquared(end) <= 2.25))) {
+                            if (fighting) {
+                                LivingEntity target = (LivingEntity)to;
+                                double reach = Tactics.meleeReach(this.w.getWidth(), target.getWidth());
+                                if (from.distanceSquared(end) <= reach * reach && this.w.hasLineOfSight(target)) {
+                                    this.pet.pursuit.reset();
+                                    if (nav.hasPath()) {
+                                        nav.stopPathfinding();
+                                    }
+
+                                    this.movedAt = now;
+                                    if (now >= this.pet.nextAttack && !CombatRules.waitHit(this.pet, target)) {
+                                        this.pet.nextAttack = now + this.app.cfg.attackTicks;
+                                        this.app.combat.strike(this.pet, target);
+                                    }
+
+                                    return;
+                                }
+
+                                if (this.leap.flying(this.w, now) || this.leap.start(this.pet, target, now)) {
+                                    this.movedAt = now;
+                                    this.previous = null;
+                                    return;
+                                }
+
+                                if (stall >= Math.min(36, this.app.cfg.stuckTicks)) {
+                                    this.pet.pursuit.abandon(this.pet, target);
+                                    this.reset();
+                                    return;
+                                }
+                            }
+
+                            if (now >= Precision.next(this.nextPath, this.pet, from, end, escaping, rushing, resting, fighting, nowStealth, tunnel)) {
+                                boolean blocked = stall >= 20L;
+                                if (!blocked
+                                    && !escaping
+                                    && !rushing
+                                    && !this.w.isInWater()
+                                    && now - this.plannedAt < 8L
+                                    && this.previous != null
+                                    && this.previous.getWorld() == end.getWorld()
+                                    && reusable(
+                                        this.previous.distanceSquared(end),
+                                        this.following
+                                            && !this.w.isInWater()
+                                            && !this.pet.retreating
+                                            && now >= this.pet.recallUntil
+                                            && from.distanceSquared(end) > 36.0
+                                    )
+                                    && nav.hasPath()) {
+                                    this.nextPath = now + 1L;
+                                } else if ((fighting || this.following) && this.pet.far.keep(nav, from, end, now, blocked)) {
+                                    this.nextPath = now + 1L;
+                                } else if (!rushing && !escaping && !this.app.reservePath()) {
+                                    this.nextPath = now + 1L;
+                                } else {
+                                    Location aim = end;
+                                    if (!escaping && !resting && !rushing && blocked) {
+                                        int base = this.side;
+                                        this.side = (this.side + 1) % SIDES.length;
+
+                                        for (int n = 0; n < 3; n++) {
+                                            int[] delta = SIDES[(base + n) % SIDES.length];
+                                            Location test = findPlatform(end.clone().toBlockLocation().add(0.5 + delta[0], 0.0, 0.5 + delta[1]));
+                                            if (test != null) {
+                                                aim = test;
+                                                break;
+                                            }
+                                        }
+                                    }
+
+                                    double speed = homing
+                                        ? this.app.cfg.catchUpSpeed
+                                        : (
+                                            escaping || rushing || this.pet.retreating || this.app.time < this.pet.recallUntil
+                                                ? this.app.cfg.fleeSpeed
+                                                : (resting ? 1.0 : (!fighting && !resting ? this.followSpeed() : this.app.cfg.chaseSpeed))
+                                        );
+                                    if (nowStealth) {
+                                        speed = Math.min(0.85, this.app.cfg.catchUpSpeed * 0.7);
+                                        this.pet.motion.sprint(false);
+                                    }
+
+                                    if (kiting) {
+                                        speed = this.app.cfg.fleeSpeed;
+                                    }
+
+                                    if (this.w.isInWater()) {
+                                        speed *= this.app.cfg.swimSpeed;
+                                    }
+
+                                    if (resting && stall > 18L) {
+                                        this.pet.rest.spot = null;
+                                        nav.stopPathfinding();
+                                    } else {
+                                        PathResult path = aim == null
+                                            ? null
+                                            : (
+                                                fighting || this.following
+                                                    ? this.pet.far.find(this.pet, nav, from, aim, p -> this.usable(p, false)).path()
+                                                    : Routes.pick(nav, aim, this.pet)
+                                            );
+                                        boolean direct = this.usable(path, escaping && this.pet.escape != null);
+                                        if (!parkour(
+                                                stall,
+                                                direct && path.canReachFinalPoint(),
+                                                resting || rushing || kiting || resting || escaping,
+                                                fighting || this.following || escaping
+                                            )
+                                            || nav.hasPath() && this.usable(nav.getCurrentPath(), escaping && this.pet.escape != null)
+                                            || !this.pet.motion.descend(end, fighting) && !this.pet.motion.jump(end)) {
+                                            if (fighting) {
+                                                boolean advancing = direct
+                                                    && (path.canReachFinalPoint() || path.getFinalPoint().distance(end) < from.distance(end) - 1.0);
+                                                if (this.pet.pursuit.failed(to.getUniqueId(), now, from.distance(end), advancing) && stall >= 12L) {
+                                                    this.pet.pursuit.abandon(this.pet, (LivingEntity)to);
+                                                    this.reset();
+                                                    return;
+                                                }
+                                            }
+
+                                            if (direct && (!blocked || path.canReachFinalPoint()) && nav.moveTo(path, speed)) {
+                                                this.plannedAt = now;
+                                                this.previous = end;
+                                            } else {
+                                                this.previous = null;
+                                                this.side = (this.side + 1) % SIDES.length;
+                                                if (nav.hasPath() && !this.usable(nav.getCurrentPath(), escaping && this.pet.escape != null)) {
+                                                    nav.stopPathfinding();
+                                                }
+
+                                                if (!rushing && !resting && (!nav.hasPath() || blocked)) {
+                                                    boolean found = false;
+                                                    if (enhancedFollow && this.following && !escaping && !this.w.isInWater() && end.getY() - from.getY() < 1.6) {
+                                                        double prefSide = (this.w.getEntityId() & 1) == 0 ? 1.0 : -1.0;
+                                                        int tried = 0;
+                                                        for (Location wide : PvpTactics.findLavaDetourCandidates(this.w, end, prefSide, null)) {
+                                                            if (tried++ >= 3 || !this.app.reservePath()) {
+                                                                break;
+                                                            }
+                                                            PathResult widePath = nav.findPath(wide);
+                                                            if (this.usable(widePath, false)
+                                                                && widePath.canReachFinalPoint()
+                                                                && nav.moveTo(widePath, speed)) {
+                                                                found = true;
+                                                                this.plannedAt = now;
+                                                                this.previous = end;
+                                                                break;
+                                                            }
+                                                        }
+                                                    }
+
+                                                    for (int nx = 0; !found && nx < 3; nx++) {
+                                                        Rules.Offset step = Rules.detour(
+                                                            end.getX() - from.getX(), end.getZ() - from.getZ(), this.detourAttempt++
+                                                        );
+                                                        Location way = findPlatform(from.toBlockLocation().add(step.x() + 0.5, 0.0, step.z() + 0.5));
+                                                        if (way != null) {
+                                                            if (this.app.reservePath()) {
+                                                                PathResult alternate = nav.findPath(way);
+                                                                found = this.usable(alternate, escaping && this.pet.escape != null)
+                                                                    && alternate.canReachFinalPoint()
+                                                                    && nav.moveTo(alternate, speed);
+                                                            }
+                                                            break;
+                                                        }
+                                                    }
+
+                                                    if (!found && direct) {
+                                                        nav.moveTo(path, speed);
+                                                    }
+                                                }
+                                            }
+
+                                            this.nextPath = now + (!rushing && !escaping && !fighting ? 2 : 1);
+                                        } else {
+                                            this.previous = null;
+                                            this.nextPath = now + 3L;
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            if (nav.hasPath()) {
+                                nav.stopPathfinding();
+                            }
+
+                            this.movedAt = now;
+                            this.previous = null;
+                            this.nextPath = 0L;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    static boolean parkour(long stall, boolean walkable, boolean excluded, boolean travelling) {
+        return travelling && !excluded && !walkable && stall >= 12L;
+    }
+
+    private static Location findPlatform(Location base) {
+        for (int dy : new int[]{0, 1, -1}) {
+            Location test = dy == 0 ? base : base.clone().add(0.0, dy, 0.0);
+            if (Landing.platform(test)) {
+                return test;
+            }
+        }
+
+        return null;
+    }
+
+    static boolean reusable(double targetShiftSq, boolean distantFollow) {
+        return targetShiftSq < (distantFollow ? 0.64 : 0.25);
+    }
+
+    private boolean usable(PathResult path, boolean escaping) {
+        if (path != null && path.getFinalPoint() != null) {
+            List<Location> points = PathNodes.steps(this.pet, path);
+            int start = Math.max(0, path.getNextPointIndex());
+            if (start >= points.size()) {
+                return false;
+            }
+
+            Location last = this.w.getLocation();
+            boolean inDangerNow = escaping && (this.w.isInLava() || this.w.getFireTicks() > 0 || this.pet.hazardAt(last));
+            boolean sneak = this.pet.ownerSneaking();
+
+            for (int i = start; i < points.size(); i++) {
+                Location point = points.get(i);
+                if (i != start || !(point.distanceSquared(last) < 0.04)) {
+                    if (sneak && Landing.touchesSculk(point) && !Landing.touchesSculk(last)) {
+                        return false;
+                    }
+
+                    boolean steppingOut = inDangerNow && i <= start + 5;
+                    if (!steppingOut) {
+                        if (!Traversal.edge(last, point, this.pet)) {
+                            return false;
+                        }
+
+                        if (!Traversal.step(point, this.pet)
+                            || (escaping ? !this.pet.motion.safeCombatPath(last, point) : !this.pet.motion.safePath(last, point))) {
+                            return false;
+                        }
+                    } else if (point.getBlock().getType() == Material.LAVA && !this.w.isInLava()) {
+                        return false;
+                    }
+
+                    if (last.getY() - point.getY() > 3.05 && !point.getBlock().isLiquid()) {
+                        return false;
+                    }
+
+                    last = point;
+                }
+            }
+
+            return true;
+        }
+
+        return false;
+    }
+}

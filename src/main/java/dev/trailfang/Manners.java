@@ -1,0 +1,146 @@
+package dev.trailfang;
+
+import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
+import org.bukkit.block.data.Bisected;
+import org.bukkit.block.data.BlockData;
+import org.bukkit.block.data.Directional;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.Wolf;
+
+/** Where an idle standing wolf should not settle: in a doorway, in front of a chest or furnace,
+ * beside a bed, or on a pressure plate, tripwire or turtle egg. Walking across one is fine, and a
+ * wolf told to sit there stays there. */
+final class Manners {
+    private static final BlockFace[] SIDES = {BlockFace.NORTH, BlockFace.EAST, BlockFace.SOUTH, BlockFace.WEST};
+    private static final int[][] STEPS = {
+        {1, 0}, {0, 1}, {-1, 0}, {0, -1}, {1, 1}, {-1, 1}, {-1, -1}, {1, -1}, {2, 0}, {0, 2}, {-2, 0}, {0, -2}
+    };
+    private static final double PAW = 0.29;
+    private static final Map<Companion, Stay> stays = new WeakHashMap<>();
+
+    private static final class Stay {
+        Location at, spot;
+        long since, next, until;
+    }
+
+    private Manners() {
+    }
+
+    static boolean trodden(Material m) {
+        return m == Material.TRIPWIRE || m == Material.TURTLE_EGG || m.name().endsWith("_PRESSURE_PLATE");
+    }
+
+    static boolean opensForward(Material m) {
+        return switch (m) {
+            case CHEST, TRAPPED_CHEST, ENDER_CHEST, BARREL, FURNACE, SMOKER, BLAST_FURNACE -> true;
+            default -> m.name().endsWith("_CHEST");
+        };
+    }
+
+    static boolean poor(Location at) {
+        if (!Traversal.loaded(at)) return false;
+        Block feet = at.getBlock();
+        if (WorkSpace.doorway(feet.getType())) return true;
+        for (double x = -PAW; x <= PAW; x += 2 * PAW) {
+            for (double z = -PAW; z <= PAW; z += 2 * PAW) {
+                Location paw = at.clone().add(x, 0.0, z);
+                if (Traversal.loaded(paw) && trodden(paw.getBlock().getType())) return true;
+            }
+        }
+        for (BlockFace side : SIDES) {
+            Location beside = feet.getLocation().add(side.getModX(), 0, side.getModZ());
+            if (Traversal.loaded(beside) && inFrontOf(beside.getBlock(), side)) return true;
+        }
+        return false;
+    }
+
+    /** {@code side} points from the wolf to the block. */
+    private static boolean inFrontOf(Block b, BlockFace side) {
+        Material type = b.getType();
+        if (type.isAir()) return false;
+        if (type.name().endsWith("_BED")) return true;
+        boolean door = WorkSpace.doorway(type);
+        if (!door && !opensForward(type)) return false;
+        BlockData data = b.getBlockData();
+        if (!(data instanceof Directional facing)) return false;
+        BlockFace front = facing.getFacing();
+        // The upper half beside the wolf belongs to a door one block lower.
+        if (door && data instanceof Bisected half && half.getHalf() == Bisected.Half.TOP) return false;
+        return front == side.getOppositeFace() || door && front == side;
+    }
+
+    /** Called while the owner has no block work going on, before the other idle steps. */
+    static void rest(Player owner, List<Companion> pack, long now) {
+        Location center = owner.getLocation();
+        boolean searched = false;
+        for (Companion c : pack) {
+            Stay stay = stays.get(c);
+            if (stay != null && stay.spot != null) {
+                walk(c, stay, center, now);
+                continue;
+            }
+            if ((now + c.wolf.getEntityId()) % 10L != 0L) continue;
+            Location at = c.wolf.getLocation();
+            if (stay == null) stays.put(c, stay = new Stay());
+            if (stay.at == null || stay.at.getWorld() != at.getWorld() || stay.at.distanceSquared(at) > 0.04) {
+                stay.at = at;
+                stay.since = now;
+                continue;
+            }
+            if (searched || now - stay.since < 20L || now < stay.next || at.getWorld() != center.getWorld()
+                || at.distanceSquared(center) > 64.0 || !WorkSpace.available(c, now) || c.wolf.getPathfinder().hasPath()
+                || !poor(at)) {
+                continue;
+            }
+            searched = true; // at most one search per owner per tick
+            stay.next = now + 100L;
+            stay.spot = choose(c, at, center);
+            stay.until = now + 30L;
+            if (stay.spot != null) walk(c, stay, center, now);
+        }
+    }
+
+    private static void walk(Companion c, Stay stay, Location center, long now) {
+        Location at = c.wolf.getLocation();
+        Location to = stay.spot;
+        boolean there = at.getWorld() == to.getWorld() && at.distanceSquared(to) < 0.28;
+        if (there || now >= stay.until || at.getWorld() != to.getWorld() || !WorkSpace.available(c, now) || !fits(c, at, to, center)) {
+            stay.spot = null;
+            stay.at = null;
+            return;
+        }
+        c.rest.spot = Pack.state(c).idle = to;
+    }
+
+    private static boolean fits(Companion c, Location at, Location to, Location center) {
+        double gap = to.distanceSquared(center);
+        double follow = Math.min(6.0, c.app.cfg.followDistance);
+        return gap >= 1.2 && gap <= Math.max(follow * follow, at.distanceSquared(center))
+            && Pack.safe(c, to) && !Landing.touchesSculk(to) && !c.wolf.collidesAt(to)
+            && Traversal.walk(c, at, to, true) != null
+            && to.getWorld().getNearbyLivingEntities(to, 0.7, 0.8, e -> e != c.wolf).isEmpty();
+    }
+
+    private static Location choose(Companion c, Location at, Location center) {
+        Wolf w = c.wolf;
+        Location best = null;
+        double cost = Double.POSITIVE_INFINITY;
+        int turn = Math.floorMod(w.getEntityId(), 4);
+        for (int i = 0; i < STEPS.length; i++) {
+            int[] step = STEPS[(i & ~3) + ((i + turn) & 3)];
+            Location to = at.toBlockLocation().add(0.5 + step[0], 0.0, 0.5 + step[1]);
+            to.setY(at.getY());
+            double distance = at.distanceSquared(to);
+            if (distance < 0.36 || distance >= cost || poor(to) || !fits(c, at, to, center)) continue;
+            best = to;
+            cost = distance;
+        }
+        return best;
+    }
+}

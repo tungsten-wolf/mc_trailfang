@@ -1,0 +1,148 @@
+package dev.trailfang;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.WeakHashMap;
+import org.bukkit.Location;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
+import org.bukkit.util.Vector;
+
+/** Read the owner's actions during an existing fight. Never grants hostility
+ * or overwrites recalls, sit/guard orders or the player's movement. */
+final class Campaign {
+    enum Move { NEUTRAL, ADVANCE, SCREEN, LEAVE }
+    private static final Map<Player,Campaign> active=new WeakHashMap<>();
+    /** Whoever hit the owner from farther away than this is an archer, or is already running.
+     * Waiting beside the owner stops neither of them, so the pack goes after them. */
+    static final double CLOSE=10;
+    private Location last;
+    private UUID focus;
+    private boolean healing;
+    private long sample=-9999,until,order=-9999;
+    private int leaving;
+    private Move move=Move.NEUTRAL;
+
+    static void clear(Player p) {active.remove(p);}
+
+    static Move move(Player owner,long t) {
+        Campaign plan=active.get(owner);
+        return plan!=null && plan.last!=null && plan.last.getWorld()==owner.getWorld() &&
+                t<plan.until && t>=plan.sample ? plan.move : Move.NEUTRAL;
+    }
+
+    static void confirm(Player owner,Player enemy,boolean shot,long t) {
+        Campaign a=active.get(owner);
+        if(a==null || shot && (facing(owner.getLocation(),enemy.getLocation())<.69 ||
+                !owner.hasLineOfSight(enemy))) return;
+        Cohesion.changed(enemy);
+        a.leaving=0;
+        a.order=t;
+        a.move=Move.ADVANCE;
+        a.until=t+12;
+        a.focus=enemy.getUniqueId();
+    }
+
+    static double facing(Location from, Location target) {
+        Vector dir=from.getDirection().setY(0);
+        Vector delta=target.toVector().subtract(from.toVector()).setY(0);
+        double lens=dir.length()*delta.length();
+        return lens<.01 ? 0 : dir.dot(delta)/lens;
+    }
+
+    private static boolean eligible(Player owner,Player other) {
+        return other!=owner && other.getWorld()==owner.getWorld() && other.isOnline() &&
+                !other.isDead() && owner.canSee(other) && !owner.isAlliedTo(other);
+    }
+
+    static void update(Player owner,List<Companion> pack) {
+        if(pack.isEmpty()) return;
+        long t=pack.getFirst().app.time;
+        Campaign a=active.get(owner);
+        if(a!=null && a.sample<=t && t-a.sample<4 && a.last.getWorld()==owner.getWorld()) return;
+        Location here=owner.getLocation();
+        Player enemy=null;
+        double closest=Double.MAX_VALUE;
+        boolean known=false;
+        long latest=-9999;
+        for(Companion c:pack) {
+            if(c.sitHome!=null || c.wolf.getWorld()!=here.getWorld()) continue;
+            if(a!=null && a.focus!=null && c.grudge.foes.contains(a.focus)) known=true;
+            if(!(c.wolf.getTarget() instanceof Player p) || !c.grudge.foes.contains(p.getUniqueId())
+                    || !eligible(owner,p)) continue;
+            double d=here.distanceSquared(p.getLocation());
+            if(d<closest) {enemy=p;closest=d;}
+        }
+        if (enemy==null && a!=null && known && owner.getWorld().getEntity(a.focus) instanceof Player p
+                && eligible(owner,p) && here.distanceSquared(p.getLocation())<110*110) enemy=p;
+        if(enemy==null) {clear(owner);return;}
+        if(a==null || t<a.sample || t-a.sample>16 || a.last.getWorld()!=here.getWorld() ||
+                here.distanceSquared(a.last)>81) {
+            a=new Campaign();
+            a.last=here;
+            active.put(owner,a);
+        }
+        UUID id=enemy.getUniqueId();
+        for(Companion c:pack) {
+            Pack.State s=Pack.data.get(c);
+            Pack.History h=s==null?null:s.enemies.get(id);
+            if(h!=null)latest=Math.max(latest,h.ownerHit);
+        }
+        if(!id.equals(a.focus))a.leaving=0;
+        a.focus=id;
+        Location target=enemy.getLocation();
+        double gap=here.distance(target), dot=facing(here,target);
+        double moved=Math.sqrt(OwnerIntent.horizontalSquared(a.last,here));
+        double approach=Math.sqrt(OwnerIntent.horizontalSquared(a.last,target))-
+                Math.sqrt(OwnerIntent.horizontalSquared(here,target));
+        boolean looking=dot>.58 && owner.hasLineOfSight(enemy);
+        boolean eating=owner.getHealth()<=12 && owner.hasActiveItem() &&
+                (owner.getActiveItem().getType()==org.bukkit.Material.POTION || owner.getActiveItem().getType().isEdible());
+        boolean working=WorkSpace.working(owner,t) && gap>6 && t-latest>24 && t-a.order>24;
+        boolean away=moved>=.46 && approach<-.34 && dot<-.20 && !owner.isBlocking();
+        a.leaving=away?Math.min(6,a.leaving+1):0;
+        if(t-a.order<=6 || looking && approach>.32 && !eating && !owner.isBlocking()) {
+            a.move=Move.ADVANCE;
+            a.until=t+12;
+        } else if(working || a.leaving>=(owner.isSprinting()?2:4)) {
+            a.move=Move.LEAVE;
+            a.until=t+(working?32:44);
+        } else if(owner.isBlocking() || eating || looking && (approach<-.2 || t-latest<=24 && gap<=CLOSE)) {
+            a.move=Move.SCREEN;
+            a.until=t+12;
+        } else if(a.move==Move.LEAVE && t<a.until && looking && owner.hasActiveItem() && PvpTactics.holdingRanged(owner)) {
+            a.move=Move.ADVANCE;
+            a.until=t+8;
+        } else if(a.move==Move.SCREEN && gap>CLOSE) a.move=Move.NEUTRAL;
+        a.healing=eating;
+        a.last=here;
+        a.sample=t;
+    }
+
+    static boolean permit(boolean legal,Companion c,Player owner,LivingEntity enemy) {
+        if(!legal || !(enemy instanceof Player p))return legal;
+        if(c.sitHome!=null)return Cohesion.posts(c,p,c.sitHome);
+        return owner==null || Cohesion.allow(c,owner,p);
+    }
+
+    static boolean pursue(Player owner,Player foe,long t,double gap,boolean danger) {
+        Move intent=move(owner,t);
+        if(intent==Move.LEAVE)return gap<=12.25 || danger && gap<=30.25;
+        if(intent!=Move.SCREEN)return true;
+        Campaign a=active.get(owner);
+        // Keep the group close when the owner is healing. A close attacker
+        // or a renewed order draws all available defenders back together.
+        return gap<=(a.healing?30.25:CLOSE*CLOSE) || danger && gap<=CLOSE*CLOSE ||
+                t-a.order<16 && foe.getUniqueId().equals(a.focus);
+    }
+
+    static int bonus(Companion c,Player target,long t) {
+        if(c.sitHome!=null) return 0;
+        Player owner=c.owner();
+        if(owner==null || owner.getWorld()!=target.getWorld()) return 0;
+        Move intent=move(owner,t);
+        if(intent==Move.SCREEN && owner.getLocation().distanceSquared(target.getLocation())<=25) return 28;
+        return intent==Move.ADVANCE && target.getUniqueId().equals(active.get(owner).focus)?14:0;
+    }
+}

@@ -1,0 +1,85 @@
+plugins {
+    id 'java'
+}
+
+group = 'dev.trailfang'
+// The version is written once, in paper-plugin.yml. scripts/build.py reads the same line.
+version = (file('src/main/resources/paper-plugin.yml').text =~ /(?m)^version:\s*'([^']+)'/)[0][1]
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+repositories {
+    mavenCentral()
+    maven {
+        name = 'papermc'
+        url = uri('https://repo.papermc.io/repository/maven-public/')
+    }
+}
+
+dependencies {
+    def localDeps = fileTree(dir: 'deps', include: ['*.jar'])
+    if (!localDeps.isEmpty()) {
+        compileOnly localDeps
+        testImplementation localDeps
+    } else {
+        compileOnly 'io.papermc.paper:paper-api:26.4.build.64-alpha'
+        testImplementation 'io.papermc.paper:paper-api:26.4.build.64-alpha'
+    }
+
+    def testLibs = fileTree(dir: 'tests/lib', include: ['*.jar'])
+    if (!testLibs.isEmpty()) {
+        testImplementation testLibs
+    } else {
+        testImplementation 'org.objenesis:objenesis:3.4'
+    }
+}
+
+// Fills deps/ and tests/lib/ for the offline Python scripts, which do not download anything.
+configurations {
+    fetchApi
+    fetchTest
+}
+dependencies {
+    fetchApi 'io.papermc.paper:paper-api:26.4.build.64-alpha'
+    fetchTest 'org.objenesis:objenesis:3.4'
+}
+tasks.register('fetchDeps') {
+    group = 'build setup'
+    description = 'Downloads the Paper API and test library jars into deps/ and tests/lib/.'
+    doLast {
+        copy { from configurations.fetchApi; into 'deps' }
+        copy { from configurations.fetchTest; into 'tests/lib' }
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 25
+}
+
+tasks.named('jar') {
+    archiveBaseName = 'TrailFang'
+    archiveVersion = project.version.toString()
+}
+
+// The tests are plain main() programs, not JUnit classes. Each one gets a task that `check` runs.
+// scripts/test.py runs the same list; add a new test class to both.
+['RefactoredSuiteTest', 'CombatScenarioTest', 'WolfBehaviorTest', 'YieldTest', 'RuntimeGuardTest'].each { name ->
+    def suite = tasks.register("run${name}", JavaExec) {
+        group = 'verification'
+        description = "Runs dev.trailfang.${name}."
+        classpath = sourceSets.test.runtimeClasspath
+        mainClass = "dev.trailfang.${name}"
+        jvmArgs '-Xverify:all', '--add-opens', 'java.base/java.lang=ALL-UNNAMED'
+        javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    }
+    tasks.named('check') { dependsOn suite }
+}
+
+tasks.named('test') {
+    enabled = false // No JUnit tests; see the run* tasks above.
+}
