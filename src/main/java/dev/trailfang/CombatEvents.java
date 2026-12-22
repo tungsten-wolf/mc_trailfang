@@ -317,7 +317,7 @@ final class CombatEvents implements Listener {
                             ItemStack gear = Armor.gear(cxxx);
                             if (gear != null) {
                                 int bite = Armor.bites(gear);
-                                if (bite > 0 && finalDamage > 0.0 && !victim.isDead()) {
+                                if (bite > 0 && Armor.slowTicks(bite) > 0 && finalDamage > 0.0 && !victim.isDead()) {
                                     victim.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, Armor.slowTicks(bite), 0, true, false, false));
                                 }
 

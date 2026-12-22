@@ -564,8 +564,8 @@ final class DummyCommand implements BasicCommand {
                 ), NamedTextColor.WHITE));
             sender.sendMessage(Component.text(
                 LocaleText.msg(
-                    "장비/인챈트: 광물 갑옷=" + cfg.mineralArmorEnabled + ", 커스텀 인챈트=" + cfg.customEnchantmentsEnabled,
-                    "Equipment/Enchants: mineralArmor=" + cfg.mineralArmorEnabled + ", customEnchants=" + cfg.customEnchantmentsEnabled
+                    "장비/인챈트: 광물 갑옷=" + cfg.mineralArmorEnabled + ", 갑옷 인챈트=" + cfg.armorEnchantingEnabled + ", 전용 인챈트=" + cfg.customEnchantmentsEnabled,
+                    "Equipment/Enchants: mineralArmor=" + cfg.mineralArmorEnabled + ", armorEnchanting=" + cfg.armorEnchantingEnabled + ", customEnchants=" + cfg.customEnchantmentsEnabled
                 ), NamedTextColor.WHITE));
             sender.sendMessage(Component.text(
                 LocaleText.msg(
@@ -606,8 +606,8 @@ final class DummyCommand implements BasicCommand {
             ), NamedTextColor.GREEN));
         sender.sendMessage(Component.text(
             LocaleText.msg(
-                "안내: 커스텀 인챈트/조용한 소리 변형 레지스트리 등록명과 visuals 변경은 서버 재시작 시 완전히 반영됩니다.",
-                "Note: Registry-level changes (custom enchantments / quiet voice variant registration) and visuals take full effect on server restart."
+                "안내: 전용 인챈트 이름, 조용한 소리 변형과 visuals 변경은 서버를 재시작해야 반영됩니다.",
+                "Note: Changes to custom enchantment names, quiet voice variants and visuals take effect on server restart."
             ), NamedTextColor.GRAY));
         this.reportConfigProblems(sender);
     }

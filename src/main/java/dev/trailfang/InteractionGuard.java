@@ -249,7 +249,7 @@ final class InteractionGuard implements Listener {
             if (eq != null) {
                 ItemStack body = eq.getItem(EquipmentSlot.BODY);
                 Armor.Tier tier = Armor.tier(this.app.armor.body(body));
-                if (tier != null && m == Armor.repairMaterial(tier)) {
+                if (tier != null && !this.app.armor.disabled(body) && m == Armor.repairMaterial(tier)) {
                     return true;
                 }
             }

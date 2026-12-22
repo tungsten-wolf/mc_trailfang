@@ -230,6 +230,7 @@ public final class RefactoredSuiteTest {
         check(s.reputationIgnoredWorlds.isEmpty(), "ignoredWorlds default empty");
 
         check(s.mineralArmorEnabled, "mineralArmorEnabled default true");
+        check(s.armorEnchantingEnabled, "armorEnchantingEnabled default true");
         check(s.customEnchantmentsEnabled, "customEnchantmentsEnabled default true");
         checkClose(s.biteDamageBase, 1.0, 1e-9, "biteDamageBase default 1.0");
         checkClose(s.biteDamagePerLevel, 0.5, 1e-9, "biteDamagePerLevel default 0.5");
@@ -626,10 +627,15 @@ public final class RefactoredSuiteTest {
         check(WolfGear.biteSlowTicks(3) == 0, "biteSlowTicks=0 when custom enchantments disabled");
         checkClose(WolfGear.sprintBonus(3), 0.0, 1e-9, "sprintBonus=0 when custom enchantments disabled");
 
+        check(WolfGear.mineralArmorEnabled && WolfGear.armorEnchantingEnabled, "Each equipment switch is independent");
+        WolfGear.applySettings(new Settings(loadYaml("equipment:\n  mineral-armor-enabled: false\n")));
+        check(!WolfGear.mineralArmorEnabled && WolfGear.armorEnchantingEnabled && WolfGear.customEnchantmentsEnabled, "Only mineral armor off");
+        checkClose(WolfGear.biteBonus(3), 2.0, 1e-9, "Vanilla wolf armor keeps bite while mineral armor is off");
+        WolfGear.applySettings(new Settings(loadYaml("equipment:\n  armor-enchanting-enabled: false\n")));
+        check(WolfGear.mineralArmorEnabled && !WolfGear.armorEnchantingEnabled && WolfGear.customEnchantmentsEnabled, "Only enchanting off");
+
         // Bootstrap config reader
         FileConfiguration bootCfg = loadYaml("""
-            equipment:
-              custom-enchantments-enabled: false
             compatibility:
               quiet-sound-variants: false
             locale:
@@ -638,13 +644,12 @@ public final class RefactoredSuiteTest {
                 sprint: Dash
             """);
         LocaleText.BootstrapOptions opts = LocaleText.readBootstrapOptions(bootCfg);
-        check(!opts.customEnchantments(), "Bootstrap reads custom-enchantments-enabled=false");
         check(!opts.quietSoundVariants(), "Bootstrap reads quiet-sound-variants=false");
         check("en".equals(opts.language()), "Bootstrap reads language=en");
         check("Dash".equals(opts.enchantName("sprint")), "Bootstrap reads custom sprint override");
         check("Bite".equals(opts.enchantName("bite")), "Bootstrap falls back to English default");
         LocaleText.BootstrapOptions missingOpts = LocaleText.readBootstrapOptions((java.io.File) null);
-        check(missingOpts.customEnchantments() && missingOpts.quietSoundVariants() && "ko".equals(missingOpts.language()),
+        check(missingOpts.quietSoundVariants() && "ko".equals(missingOpts.language()),
                 "Bootstrap safely defaults when data dir is absent");
 
         // Restore defaults
