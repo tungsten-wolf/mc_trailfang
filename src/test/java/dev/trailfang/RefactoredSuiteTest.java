@@ -595,6 +595,13 @@ public final class RefactoredSuiteTest {
         check(WolfGear.biteSlowTicks(3) == 0, "biteSlowTicks=0 when custom enchantments disabled");
         checkClose(WolfGear.sprintBonus(3), 0.0, 1e-9, "sprintBonus=0 when custom enchantments disabled");
 
+        check(WolfGear.mineralArmorEnabled && WolfGear.armorEnchantingEnabled, "Each equipment switch is independent");
+        WolfGear.applySettings(new Settings(loadYaml("equipment:\n  mineral-armor-enabled: false\n")));
+        check(!WolfGear.mineralArmorEnabled && WolfGear.armorEnchantingEnabled && WolfGear.customEnchantmentsEnabled, "Only mineral armor off");
+        checkClose(WolfGear.biteBonus(3), 2.0, 1e-9, "Vanilla wolf armor keeps bite while mineral armor is off");
+        WolfGear.applySettings(new Settings(loadYaml("equipment:\n  armor-enchanting-enabled: false\n")));
+        check(WolfGear.mineralArmorEnabled && !WolfGear.armorEnchantingEnabled && WolfGear.customEnchantmentsEnabled, "Only enchanting off");
+
         // Bootstrap config reader
         FileConfiguration bootCfg = loadYaml("""
             compatibility:
