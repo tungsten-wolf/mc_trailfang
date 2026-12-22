@@ -305,6 +305,47 @@ final class NarrowLane {
         return s.support.guard(c,s,p,a,exit,nav,t);
     }
 
+    /** In sword reach on a narrow way, with no step back but an open step forward. */
+    static boolean cornered(Companion c, Player p, Location a, Location b) {
+        double d=a.distance(b);
+        if(d<.9 || d>BiteWindow.reach(p)+.6 || p.isBlocking() || PursuitPolicy.ranged(p,c)
+            || Math.abs(a.getY()-b.getY())>.6 || !c.wolf.isOnGround() || c.motion.airborne() || !unsafe(a)) return false;
+        var step=b.clone().subtract(a).multiply(.8/d);
+        step.setY(0);
+        var on=a.clone().add(step);
+        return Traversal.walk(c,a,a.clone().subtract(step),true)==null
+            && Traversal.walk(c,a,on,true)!=null && c.motion.safeCombatPath(a,on);
+    }
+
+    /** Runs straight after an enemy on a way with no room to flank it.
+     * Aiming beside its hip there means a goal it has already left, and a short stop at every goal.
+     * An enemy that looks back, even for a moment, gets the usual careful approach. */
+    static boolean runDown(Companion c, Pack.State s, Player p, Location a, Location b, Pathfinder nav,
+                           double fore, double bite, long now) {
+        double d=a.distance(b);
+        if(d<=bite || d>14 || fore>=-.35*d || Math.abs(a.getY()-b.getY())>=1.1
+            || p.isBlocking() || PursuitPolicy.ranged(p,c) || !c.wolf.isOnGround() || c.motion.airborne()
+            || !c.resolve.chasing(p.getUniqueId(),now) || !unsafe(b) || !unsafe(a)
+            || s.survey.trap(a,b) || s.enemy(p.getUniqueId()).tactics.trapCost(b,now)>0) return false;
+        // A real path, not steering. Goals run every other tick, and steering alone halves the speed.
+        if(s.chased==null || s.goal!=s.chased || !nav.hasPath() || s.chased.getWorld()!=b.getWorld() || s.chased.distanceSquared(b)>.36
+            || !Routes.continuePath(c,s,nav,now,null)) {
+            if(!c.app.reservePath()) return false;
+            var route=NavRange.find(c,nav,b);
+            // Beside water the search gives up early even on a straight way. The short steps still work there.
+            if(!Routes.usable(c,route,b,true)
+                || !nav.moveTo(route,c.app.cfg.chaseSpeed)) return false;
+            s.stride.reset();
+            s.goal=s.chased=b.clone();
+            s.validateAt=now+1;
+        }
+        s.precision.fine.clearGuide();
+        s.next=0;
+        s.controlling=true;
+        s.avoiding=s.flank=false;
+        return true;
+    }
+
     /** The middle of the narrow way whose edge the wolf hangs on after a hit. Null when it stands well.
      * No route starts beside the way, so it would stay there for as long as the enemy keeps away. */
     static Location middle(Companion c,Location a){

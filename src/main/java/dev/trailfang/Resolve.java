@@ -47,6 +47,9 @@ final class Resolve {
     /** At this distance on the same level a wolf that stands still is waiting for its turn. */
     private static final double NEAR = 7.0;
 
+    /** A wolf with no way back keeps pushing for this long after it was last cornered. */
+    private static final int CORNERED = 12;
+
     /** The rush goes on for this long after two wolves were last that near. */
     private static final int RUSH = 40;
 
@@ -155,6 +158,11 @@ final class Resolve {
                 this.pushUntil = history.ownBite + PUSH;
             }
         }
+
+        // With its back to an obstacle or a drop, standing off only means taking every swing.
+        if (NarrowLane.cornered(c, enemy, from, at)) {
+            this.pushUntil = Math.max(this.pushUntil, now + CORNERED);
+        }
     }
 
     void watching(long now) {
@@ -188,6 +196,11 @@ final class Resolve {
         if (back>=2*SIGNS) return true;
         double x=last.getX()-from.getX(), z=last.getZ()-from.getZ();
         return x*drift.getX()+z*drift.getZ()>LEAVING*Math.hypot(x,z);
+    }
+
+    /** Whether this opponent has lately run or turned away, and has not faced the wolf since. */
+    boolean chasing(UUID id, long now) {
+        return id.equals(foe) && now < chaseUntil;
     }
 
     /** Whether the wolf stays on the enemy, even between two bites. */

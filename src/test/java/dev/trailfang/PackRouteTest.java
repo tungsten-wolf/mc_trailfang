@@ -68,6 +68,60 @@ public final class PackRouteTest {
         }
     }
 
+    /** The pack waited at the entrance and the opponent walks off. Staying close behind is not enough. */
+    private static void runDown() throws Exception {
+        for (Way way : new Way[]{Way.BRIDGE, Way.HALL}) for (double pace : new double[]{0.21, 0.25}) {
+            Lane lane = duel(way, 2.5);
+            for (int t = 0; t < 250; t++) lane.step(7.5, 0.5, WEST);
+            lane.fights = false;
+            int before = lane.bites, direct = 0;
+            for (int t = 0; t < 140; t++) {
+                lane.step(7.5 + pace * t, 0.5, EAST);
+                if (lane.stage.pack.stream().map(Pack::state).anyMatch(s -> s.chased != null && s.goal == s.chased)) direct++;
+            }
+            System.out.println("Run down " + way + " " + pace + "  attacks=" + (lane.bites - before) + "  direct=" + direct);
+            check(lane.bites - before >= 10, "the pack trails a fleeing enemy " + way + " " + pace);
+            check(direct > 5, "the pack does not run straight after it " + pace);
+            double x = 7.5 + pace * 139;
+            for (int t = 0; t < 3; t++) lane.step(x, 0.5, WEST);
+            check(lane.stage.pack.stream().map(Pack::state).noneMatch(s -> s.chased != null && s.goal == s.chased),
+                "an enemy that turned round is not run down");
+        }
+        Lane open = duel(Way.OPEN, 2.5);
+        for (int t = 0; t < 60; t++) open.step(7.5 + 0.21 * t, 0.5, EAST);
+        check(open.stage.pack.stream().map(Pack::state).allMatch(s -> s.chased == null), "open ground keeps the flanking chase");
+    }
+
+    /** An attack on the owner makes the attacker urgent. The jump over a low obstacle must still be allowed. */
+    private static void focus() throws Exception {
+        Lane lane = duel(Way.BRIDGE, 2.5);
+        lane.step(7.5, 0.5, EAST);
+        Companion c = lane.stage.pet();
+        var foe = c.wolf.getTarget();
+        c.makeHostile(foe.getUniqueId());
+        c.urgent = true;
+        c.focus = foe.getUniqueId();
+        c.focusUntil = c.app.time + 100;
+        check(c.onUrgentMission() && !StepAcross.distracted(c), "the owner's attacker is the one to cross to");
+        c.focus = c.ownerId;
+        check(c.onUrgentMission() && StepAcross.distracted(c), "urgent business with someone else comes first");
+        c.urgent = false;
+        check(!StepAcross.distracted(c), "nothing urgent");
+
+        Player p = (Player)lane.walker.entity;
+        Location at = lane.walker.at.clone(), a = at.clone().subtract(2, 0, 0);
+        lane.stage.wolf().at.set(a.getX(), a.getY(), a.getZ());
+        check(!NarrowLane.cornered(c, p, a, at), "room to step back");
+        lane.wall(4, 0);
+        CollisionPlane.beginTick(++c.app.time);
+        a.setX(5.4);
+        lane.stage.wolf().at.setX(5.4);
+        check(NarrowLane.cornered(c, p, a, at), "a wall behind and the enemy in front");
+        lane.wall(6, 0);
+        CollisionPlane.beginTick(++c.app.time);
+        check(!NarrowLane.cornered(c, p, a, at), "no way forward either");
+    }
+
     /** The opponent tracks the nearest wolf, then walks out onto the bank still swinging. */
     private static void bait() throws Exception {
         for (Way way : new Way[]{Way.BRIDGE, Way.CAUSEWAY, Way.HALL}) {
@@ -406,6 +460,8 @@ public final class PackRouteTest {
         briefTurn();
         arrows();
         entrance();
+        runDown();
+        focus();
         bait();
         check(CombatScenarioTest.FAILURES.isEmpty(), "errors during simulation " + CombatScenarioTest.FAILURES);
         System.out.println("PackRouteTest PASSED (" + checks + " checks)");

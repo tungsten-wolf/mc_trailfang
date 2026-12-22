@@ -85,7 +85,7 @@ final class Pack implements Listener {
   final Evasion evasion=new Evasion();
   Campaign.Move intent=Campaign.Move.NEUTRAL;
   int side; double arcDistance;
-  Location goal;
+  Location goal,chased;
   boolean avoiding;
   final Random random=new Random();
   final Duel duel=new Duel();
@@ -402,6 +402,9 @@ final class Pack implements Listener {
   if((s.gear.depth>0 || hazard==null && s.swimmer.dares(c,s,p,here,center,t,bite,wet)) && hazard==null && (visible || wet && d<=SwimChase.RANGE && w.hasLineOfSight(p)) &&
       s.swimmer.pursue(c,s,p,here,center,front,pf,t,bite,wet))return true;
   if(!urgent && hazard==null && d>reach+.35 && s.surf.ashore(c,s,p,here,t))return true;
+  // Before the finer walks below. They stop and start, and never close on someone who keeps running.
+  if(visible && !wet && !urgent && hazard==null && !(ShoreApproach.near(center) && h.tactics.bait(wet,t,d,reach,urgent)) &&
+      NarrowLane.runDown(c,s,p,here,center,pf,dot*d,bite,t))return true;
   if(!wet && !urgent && hazard==null &&
       s.survey.move(c,s,p,here,center,role,t,bite,visible))return true;
   if(!wet && !urgent && hazard==null && !bow &&
