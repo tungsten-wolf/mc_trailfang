@@ -15,11 +15,14 @@ final class LaneWatch {
     private static final double TOGETHER = 6.5;
     private static final int MEMORY = 80;
     private Location mouth;
+    private double slowDepth;
     private UUID lookout;
     private boolean alongX;
     private int side;
     private long checked = -1000, lastHit = -1000, replied = -1000;
     private int hits, ready;
+    private long lastArrow = -1000, hideUntil = -1000, inspectAt;
+    private Location shooter, struckAt;
 
     /** Reuse the pack census. Only a visible ally on this level can support a rush. */
     void plan(List<Companion> group, Pack.Role role, Player enemy, Location at, Vector front, long now) {
@@ -31,7 +34,7 @@ final class LaneWatch {
         double facing = x ? front.getX() : front.getZ();
         int dir = facing < 0 ? -1 : 1;
         boolean watching = Math.abs(facing) >= 0.80 && !enemy.isInWater() && !enemy.isFlying()
-            && !Evasion.consuming(enemy) && now - replied > 12 && !role.habits.miss(now);
+            && !Evasion.consuming(enemy) && now - replied > 12;
         for (int i = 0; i < group.size(); i++) {
             Companion mate = group.get(i);
             Pack.Role.Member member = role.positions.get(i);
@@ -50,12 +53,21 @@ final class LaneWatch {
             }
         }
         Location opening = null;
+        slowDepth = 0;
         if (nearest != null && !PvpTactics.holdingRanged(enemy)) {
             double reach = BiteWindow.reach(enemy);
-            opening = NarrowLane.mouth(at, x, dir, reach);
-            // A player looking up or away cannot cover the bank. Use the same
-            // eye-to-body cone as ordinary close footwork, including pitch.
-            if (opening != null && !Footwork.watched(nearest, enemy, opening, reach + 1)) opening = null;
+            NarrowLane.Mouth lane = NarrowLane.mouth(at, x, dir, reach);
+            if (lane != null && (lane.slow() || !role.habits.miss(now))) {
+                // Look at the place where the sword meets the wolf. A missed swing
+                // cannot open a gap long enough to cross an entire sticky bridge.
+                double depth = offset(lane.bank(), at, x, dir);
+                double trim = dir * Math.max(0, depth - reach);
+                Location entry = lane.slow() ? lane.bank().clone().subtract(x?trim:0,0,x?0:trim) : lane.bank();
+                if (Footwork.watched(nearest, enemy, entry, reach + 1)) {
+                    opening = lane.bank();
+                    if (lane.slow()) slowDepth = depth;
+                }
+            }
         }
         if (opening == null || mouth == null || mouth.getWorld() != opening.getWorld()
             || mouth.distanceSquared(opening) > 0.01 || x != alongX || side != dir || now - lastHit > MEMORY) {
@@ -77,7 +89,18 @@ final class LaneWatch {
 
     boolean covers(Location here, long now) {
         return mouth != null && now >= checked && now - checked <= 4 && here.getWorld() == mouth.getWorld()
-            && Math.abs(here.getY() - mouth.getY()) <= 0.6 && offset(here, mouth, alongX, side) >= -0.5;
+            && Math.abs(here.getY() - mouth.getY()) <= 0.6
+            && (offset(here, mouth, alongX, side) >= -0.5 || onStrip(here));
+    }
+
+    boolean onStrip(Location here) {
+        if (mouth == null || slowDepth <= 0 || mouth.getWorld() != here.getWorld()) return false;
+        double along = offset(mouth, here, alongX, side);
+        return along > 0.5 && along < slowDepth && Math.abs(offset(mouth, here, !alongX, 1)) < 0.8;
+    }
+
+    double clearance(double ordinary, boolean lead) {
+        return slowDepth > 0 ? Math.max(ordinary, slowDepth + (lead ? 0 : 1.35)) : ordinary;
     }
 
     void struck(Location wolf, long now) {
@@ -87,7 +110,39 @@ final class LaneWatch {
         lastHit = now;
     }
 
+    // A group may see a different pack member get hit on the same broken bridge.
+    // Hits in a single tick count only once, including a piercing bolt.
+    void arrow(Location archer, Location victim, long now) {
+        if (now == lastArrow || now == replied || !NarrowLane.brokenDeck(archer, victim)) return;
+        boolean repeat = shooter != null && now > lastArrow && now-lastArrow <= 120
+            && shooter.getWorld() == archer.getWorld() && shooter.distanceSquared(archer) <= 2.25
+            && struckAt.distanceSquared(victim) <= 25;
+        shooter = archer.clone();
+        struckAt = victim.clone();
+        lastArrow = now;
+        hideUntil = repeat ? now + 120 : now;
+        inspectAt = now + 6;
+    }
+
+    boolean seekCover(Location from, Location target, long now) {
+        if (shooter == null || now < lastArrow || now >= hideUntil || shooter.getWorld()!=target.getWorld()
+            || from.getWorld()!=target.getWorld() || target.distanceSquared(shooter)>2.25
+            || from.distanceSquared(struckAt)>81 || from.distanceSquared(target)<12.25
+            || from.distanceSquared(target)>196) return false;
+        if (now >= inspectAt) {
+            inspectAt = now+6;
+            if (!NarrowLane.brokenDeck(shooter, struckAt)) {
+                shooter = struckAt = null;
+                return false;
+            }
+        }
+        // Another route behind the archer is still an attack opportunity.
+        double dx = struckAt.getX()-shooter.getX(), dz = struckAt.getZ()-shooter.getZ();
+        return (from.getX()-shooter.getX())*dx + (from.getZ()-shooter.getZ())*dz > 0;
+    }
+
     void bite(long now) {
+        shooter = struckAt = null;
         replied = now;
         hits = 0;
         mouth = null;

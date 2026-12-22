@@ -29,6 +29,7 @@ final class RangedThreat implements Listener {
     long next;
     UUID id;
     boolean active;
+    boolean bridge;
     int start;
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -105,18 +106,23 @@ final class RangedThreat implements Listener {
     }
 
     static boolean cover(Companion pet, Player foe, Location from, Pathfinder nav, long now, Location avoid) {
+        return cover(pet, foe, from, nav, now, avoid, false);
+    }
+
+    static boolean cover(Companion pet, Player foe, Location from, Pathfinder nav, long now, Location avoid, boolean bridge) {
         Location foeAt = foe.getLocation();
-        if ((foe.isInWater() || ShoreApproach.water(foeAt))
+        if ((bridge || foe.isInWater() || ShoreApproach.water(foeAt))
             && PursuitPolicy.ranged(foe, pet)
             && !(from.distanceSquared(foeAt) <= 4.0)
             && !pet.wolf.isInLava()
             && !pet.hazardAt(from)) {
             RangedThreat state = states.computeIfAbsent(pet, key -> new RangedThreat());
-            if (now < state.next && foe.getUniqueId().equals(state.id)) {
+            if (now < state.next && bridge == state.bridge && foe.getUniqueId().equals(state.id)) {
                 return state.active;
             }
 
             state.id = foe.getUniqueId();
+            state.bridge = bridge;
             state.next = now + 8L;
             boolean wet = pet.wolf.isInWater() || ShoreApproach.water(from);
             Location eye = foe.getEyeLocation();
@@ -170,7 +176,9 @@ final class RangedThreat implements Listener {
                                     if (!ShoreApproach.loaded(point)
                                         || ShoreApproach.lava(point)
                                         || pet.hazardAt(point)
-                                        || reachedLand && ShoreApproach.water(point)) {
+                                        || bridge && (!Stride.inside(pet, foe, point) || GuardDuty.webbed(point,pet.wolf.getWidth()*.5)
+                                        || NarrowLane.fragile(point) || Landing.touchesSculk(point))
+                                    || reachedLand && ShoreApproach.water(point)) {
                                         safe = false;
                                         break;
                                     }

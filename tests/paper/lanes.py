@@ -33,7 +33,7 @@ depend: [GuardLab, TrailFang]
 """
 
 
-def run(paper, jar, out, repeat, rate):
+def run(paper, jar, out, repeat, rate, rim=False, bolts=False, rails=False, shapes=False):
     if not 1 <= repeat <= 20 or not 20 <= rate <= 100:
         raise ValueError("Repeat must be 1..20 and rate must be 20..100")
     if out.exists():
@@ -49,28 +49,46 @@ def run(paper, jar, out, repeat, rate):
             shutil.copyfile(paper / name, bench / name)
         plugins = bench / "plugins"
         plugins.mkdir()
-        shutil.copyfile(paper / "plugins/GuardLab.jar", plugins / "GuardLab.jar")
+        probe = "ShapeMotion" if shapes else "LaneBench"
+        if not shapes:
+            shutil.copyfile(paper / "plugins/GuardLab.jar", plugins / "GuardLab.jar")
         shutil.copyfile(jar, plugins / "TrailFang.jar")
         classpath = [*bench.glob("versions/26.4/*.jar"), *bench.glob("libraries/**/*.jar")]
         (bench / "compile.args").write_text(
             '-cp "' + os.pathsep.join(p.as_posix() for p in classpath) + '"', encoding="utf8")
         subprocess.run(["javac", "-J-Dfile.encoding=UTF-8", "-encoding", "UTF-8", "-proc:none",
-                        "@compile.args", "-d", "classes", HERE / "LaneBench.java"], cwd=bench, check=True)
-        with zipfile.ZipFile(plugins / "LaneBench.jar", "w") as z:
-            z.writestr("plugin.yml", META)
+                        "@compile.args", "-d", "classes", HERE / (probe + ".java")], cwd=bench, check=True)
+        with zipfile.ZipFile(plugins / (probe + ".jar"), "w") as z:
+            z.writestr("plugin.yml", META.replace("LaneBench", probe).replace("GuardLab, ", "") if shapes else META)
             for f in (bench / "classes").rglob("*.class"):
                 z.write(f, f.relative_to(bench / "classes"))
-        (bench / "server.properties").write_text(PROPERTIES, encoding="utf8")
-        (bench / "isolated-lane.test").write_text(f"{rate}\n{repeat}\n", encoding="utf8")
+        properties = PROPERTIES
+        if shapes:
+            properties = properties.replace("level-name=practice", "level-name=stroke_check")
+            (bench / "motion.only").touch()
+            (bench / "spigot.yml").write_text(
+                "world-settings:\n  default:\n    entity-activation-range:\n      animals: 0\n", encoding="utf8")
+        (bench / "server.properties").write_text(properties, encoding="utf8")
+        mode = 3 if rails else 2 if bolts else int(rim)
+        if not shapes:
+            (bench / "isolated-lane.test").write_text(f"{rate}\n{repeat}\n{mode}\n", encoding="utf8")
         with (out / "paper.log").open("wb") as stream:
             proc = subprocess.run(["java", "-XX:ActiveProcessorCount=4", "-Xms384m", "-Xmx1800m",
                                    "-jar", "server.jar", "nogui"], cwd=bench,
                                   stdout=stream, stderr=subprocess.STDOUT, timeout=125+repeat*230)
         log = (out / "paper.log").read_text(encoding="utf8", errors="replace")
-        if proc.returncode or "LANE_BENCH_COMPLETE" not in log or "ERROR]" in log:
+        marker = "[ShapeMotion] RESULT complete" if shapes else "LANE_BENCH_COMPLETE"
+        if proc.returncode or marker not in log or "ERROR]" in log:
             raise RuntimeError(f"Check {out / 'paper.log'}")
+        if shapes:
+            runs = [s.split("[ShapeMotion] ",1)[1] for s in log.splitlines() if "[ShapeMotion] RUN mode=" in s]
+            if len(runs) != 224:
+                raise AssertionError("Incomplete shape test")
+            (out / "shapes.txt").write_text("\n".join(runs)+"\n", encoding="utf8")
+            print("ShapeMotion completed 224 runs")
+            return
         csv = bench / "results.csv"
-        if len(csv.read_text().splitlines()) != 12 * repeat + 1:
+        if len(csv.read_text().splitlines()) != (5 if rails else 4 if bolts else 6 if rim else 12) * repeat + 1:
             raise AssertionError("Incomplete bench")
         shutil.copyfile(csv, out / "results.csv")
         print(csv.read_text())
@@ -82,6 +100,11 @@ if __name__ == "__main__":
     parser.add_argument("jar", type=Path, help="TrailFang JAR under test")
     parser.add_argument("out", type=Path, help="New folder for this comparison")
     parser.add_argument("--repeat", type=int, default=1)
-    parser.add_argument("--rate", type=int, default=40)
+    parser.add_argument("--rate", type=int, default=20)
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--rim", action="store_true", help="Four wolves at the glass stairs and honey bridge")
+    modes.add_argument("--bolts", action="store_true", help="Crossbow and real arrow flight on the same bridge")
+    modes.add_argument("--rails", action="store_true", help="Jump safety near a rod on a narrow glass ledge")
+    modes.add_argument("--shapes", action="store_true", help="224 collision tests without GuardLab, once at 20 TPS")
     opts = parser.parse_args()
-    run(opts.paper.resolve(), opts.jar.resolve(), opts.out.resolve(), opts.repeat, opts.rate)
+    run(opts.paper.resolve(), opts.jar.resolve(), opts.out.resolve(), opts.repeat, opts.rate, opts.rim, opts.bolts, opts.rails, opts.shapes)

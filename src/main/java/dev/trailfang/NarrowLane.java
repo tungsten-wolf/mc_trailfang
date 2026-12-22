@@ -96,21 +96,119 @@ final class NarrowLane {
         return fragile(q) || thin(q,true) || thin(q,false);
     }
 
-    /** First open cell on the bank, only if a sword covers the transition to the lane. */
-    static Location mouth(Location target, boolean x, int direction, double reach) {
+    record Mouth(Location bank, boolean slow) {}
+
+    private static boolean slows(Location q) {
+        var m = q.getBlock().getRelative(BlockFace.DOWN).getType();
+        return m == Material.HONEY_BLOCK || m == Material.SOUL_SAND || m == Material.MUD;
+    }
+
+    /** A sword may cover the entrance itself, or the stretch of slow floor just beyond it. */
+    static Mouth mouth(Location target, boolean x, int direction, double reach) {
         if (!Traversal.loaded(target)) return null;
         Location q = center(target);
         if (!thin(q, x)) return null;
-        for (int step = 1; step <= Math.min(6, reach + 1.25); step++) {
+        boolean slow = slows(q);
+        for (int step = 1; step <= (slow ? 9 : Math.min(6, reach + 1.25)); step++) {
             Location next = shift(q, x, direction * step);
             if (!Traversal.loaded(next) || !next.getBlock().isPassable() || next.getBlock().isLiquid()
                 || !solid(next.getBlock().getRelative(BlockFace.DOWN)) || fragile(next)) return null;
-            if (width(next, x) == 0) return next;
+            if (width(next, x) == 0) return new Mouth(next, slow);
+            slow |= slows(next);
         }
         return null;
     }
 
-    /** Stay on the open side. An ally already past the lip can still close and bite. */
+    private record Post(boolean alongX, int away) {}
+
+    // A thin horizontal bar over air is not room for all four paws. A real
+    // one-block step below the lip still leaves an ordinary way to land.
+    private static boolean ledge(Location side) {
+        if (!Traversal.loaded(side)) return false;
+        var feet = side.getBlock();
+        var base = feet.getRelative(BlockFace.DOWN);
+        return feet.isPassable() && !solid(base) && !base.isLiquid()
+            && base.getY()>side.getWorld().getMinHeight() && !solid(base.getRelative(BlockFace.DOWN));
+    }
+
+    /** A vertical rod can stop forward motion while the jump carries the wolf sideways. */
+    private static Post fencedIn(Location a) {
+        if (!Traversal.loaded(a) || a.getBlock().getType()!=Material.END_ROD
+            || a.getY()-a.getBlockY()>.015 || !StepAcross.rod(a.getBlock())) return null;
+        Location cell = center(a);
+        double dx=a.getX()-cell.getX(), dz=a.getZ()-cell.getZ();
+        boolean x=Math.abs(dx)>=Math.abs(dz);
+        int away=(x?dx:dz)<0 ? -1 : 1;
+        return rail(cell,x,away);
+    }
+
+    private static Post rail(Location cell, boolean x, int away) {
+        if (!ledge(shift(cell,!x,1)) && !ledge(shift(cell,!x,-1))) return null;
+        Location beyond=shift(cell,x,-away);
+        if (!Traversal.loaded(beyond)) return null;
+        if (StepAcross.rod(beyond.getBlock()) || ledge(beyond)) return new Post(x,away);
+        return null;
+    }
+
+    // Only a pursuit jump. Water, rescue, following an owner and a verified
+    // isolated obstacle with a real landing keep the ordinary movement.
+    static boolean unsafeJump(Companion c) {
+        var w=c.wolf;
+        return w.getTarget() instanceof Player p && !w.isInWater() && !w.isInLava()
+            && w.getFireTicks()<=0 && !w.isLeashed() && !w.isInsideVehicle() && !w.isSitting()
+            && !c.diving.active && !c.emergencyRescue && c.kite==null && c.intercept==null
+            && PursuitPolicy.chasing(c,p) && fencedIn(w.getLocation())!=null;
+    }
+
+    static boolean backFromPost(Companion c, Pack.State s, Player p, Location a, Pathfinder nav, long now) {
+        if (!c.wolf.isOnGround() || !Traversal.loaded(a) || a.getY()-a.getBlockY()>.015) return false;
+        Location enemy=p.getLocation();
+        Post post=fencedIn(a);
+        boolean before=post==null;
+        if (before) {
+            double dx=enemy.getX()-a.getX(), dz=enemy.getZ()-a.getZ();
+            boolean x=Math.abs(dx)>=Math.abs(dz);
+            if (Math.abs(x?dz:dx)>.82 || Math.abs(enemy.getY()-a.getY())>1) return false;
+            int away=(x?dx:dz)<0 ? 1 : -1;
+            Location next=shift(a,x,-away);
+            if (!Traversal.loaded(next) || !StepAcross.rod(next.getBlock())) return false;
+            post=rail(center(next),x,away);
+        }
+        if (post==null || !AfterRetreat.ready(c,s,p,a,now,p.getUniqueId().equals(c.focus))
+            || c.hazardAt(a) || GuardDuty.webbed(a,c.wolf.getWidth()*.5)
+            || s.survey.trap(a,a) || !Perch.guardRoom(c,a)) return false;
+        if (post.away()*(post.alongX()?enemy.getX()-a.getX():enemy.getZ()-a.getZ())>.15) return false;
+        double reach=BiteWindow.reach(p);
+        Location exit=before && OwnerIntent.horizontalSquared(a,enemy)>(reach+1.6)*(reach+1.6) ? null
+            : out(c,s,p,a,enemy,post.alongX(),post.away(),true,now,reach,reach+1.82);
+        return s.support.guard(c,s,p,a,exit,nav,now);
+    }
+
+    // Two consecutive unsupported cells on an exposed one-wide approach.
+    // A single seam, a broad floor and a side path all leave a way forward.
+    static boolean brokenDeck(Location archer, Location from) {
+        if (archer.getWorld() != from.getWorld() || !Traversal.loaded(archer) || !Traversal.loaded(from)
+            || Math.abs(from.getY()-archer.getY())>1.25) return false;
+        double dx=from.getX()-archer.getX(), dz=from.getZ()-archer.getZ();
+        boolean x=Math.abs(dx)>=Math.abs(dz);
+        double along=x?dx:dz;
+        if (Math.abs(x?dz:dx)>1.35 || Math.abs(along)<3.5 || Math.abs(along)>12) return false;
+        Location at=center(archer);
+        int holes=0;
+        for (int i=1;i<Math.abs(along);i++) {
+            Location q=shift(at,x,Math.copySign(i,along));
+            if (!Traversal.loaded(q) || side(shift(q,!x,-1))!=1 || side(shift(q,!x,1))!=1) return false;
+            var floor=q.getBlock().getRelative(BlockFace.DOWN);
+            if (floor.isLiquid() || !q.getBlock().isPassable()) return false;
+            boolean stepDown=floor.getType().isAir() && floor.getY()>archer.getWorld().getMinHeight()
+                && solid(floor.getRelative(BlockFace.DOWN));
+            holes=solid(floor) || stepDown ? 0 : holes+1;
+            if (holes==2) return true;
+        }
+        return false;
+    }
+
+    /** Keep the bank open. On slow ground back out while still outside bite range. */
     static boolean screen(Companion c, Pack.State s, Player p, Location a, Pathfinder nav, long t) {
         Pack.Role role = Pack.role(p, c.ownerId);
         LaneWatch lane = role.lane;
@@ -123,15 +221,16 @@ final class NarrowLane {
         double reach = BiteWindow.reach(p);
         boolean lead = lane.lead(c);
         boolean back = !lead && lane.losing(t);
-        if (gap > reach + (lead ? 2.8 : 5.0) || gap <= Tactics.meleeReach(c.wolf.getWidth(),p.getWidth())
+        boolean strip = lane.onStrip(a);
+        double keep = lane.clearance(reach + (lead ? 1.25 : back ? 4.75 : 2.3),lead);
+        if (gap > Math.max(reach + (lead ? 2.8 : 5.0),keep+1.25) || gap <= Tactics.meleeReach(c.wolf.getWidth(),p.getWidth())
             || !Stride.inside(c,p,b) || role.watch.warning(c,p,b,role,t,false) != null) return false;
         boolean x = Math.abs(b.getX()-a.getX()) >= Math.abs(b.getZ()-a.getZ());
         double dir = Math.copySign(1,x ? a.getX()-b.getX() : a.getZ()-b.getZ());
-        double keep = reach + (lead ? 1.25 : back ? 4.75 : 2.3);
-        Location exit = gap < keep ? out(c,s,p,a,b,x,dir,false,t,reach,keep) : null;
-        if (exit == null && gap < keep) exit = StairExit.choose(c,s,p,a,b,false);
+        Location exit = gap < keep ? out(c,s,p,a,b,x,dir,strip,t,reach,keep) : null;
+        if (exit == null && !strip && gap < keep) exit = StairExit.choose(c,s,p,a,b,false);
         c.resolve.watching(t);
-        if (exit == null && gap >= keep && s.support.move(c,s,p,a,b,nav,t,reach,back)) return true;
+        if (exit == null && !strip && gap >= keep && s.support.move(c,s,p,a,b,nav,t,reach,back)) return true;
         return s.support.guard(c,s,p,a,exit,nav,t);
     }
 

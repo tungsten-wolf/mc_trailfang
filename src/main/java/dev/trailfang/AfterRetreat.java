@@ -31,7 +31,7 @@ final class AfterRetreat {
         return ready(c,s,p,a,t,p.getUniqueId().equals(c.focus) && Pack.role(p,c.ownerId).lane.covers(a,t));
     }
 
-    private static boolean ready(Companion c,Pack.State s,Player p,Location a,long t,boolean guarding){
+    static boolean ready(Companion c,Pack.State s,Player p,Location a,long t,boolean guarding){
         var w=c.wolf;
         return w.getTarget()==p && w.isOnGround() && !w.isInWater() && !w.isInLava() &&
                 !w.isSitting() && w.isValid() && !w.isDead() && w.isAware() && w.hasAI() &&

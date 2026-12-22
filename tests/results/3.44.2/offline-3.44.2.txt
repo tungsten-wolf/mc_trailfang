@@ -1,0 +1,46 @@
+Compiling 154 pure-Java source files (zero ASM patchers)...
+SHA-256: e89cb13c903fe29fd475a3982c783caa5d1e9daa07cd284a6311f99480b22f4d
+Compiling 8 test file(s)...
+Running RefactoredSuiteTest (-Xverify:all)...
+[PASS] testDefaultConfigParity
+[PASS] testPlatformBridgeIsolation
+[PASS] testCollisionPlaneAndBenchmark | lookups: 30000 -> 75 (99.75% hit) | time: 34.56 ms -> 7.54 ms (4.6x speedup)
+[PASS] testReputationAndStandingConfig
+[PASS] testBalanceAndLocalization
+[PASS] testAdminCommandsAndCleanup
+[PASS] testTwoTierInteractionGuard
+[PASS] testPackSupplyAndPlayerCommands
+[PASS] testGrudgesFade
+[PASS] testGuestsAreOnlyWarned
+[PASS] testTravelAndRosterRows
+[PASS] testLowHealthWhineAndArrowDodgeModes
+[PASS] testOwnerHealthTailInCombat
+[PASS] testVoiceModesQuietHurtAndEnhancedFollow
+ALL REFACTORED SUITE CHECKS PASSED (325 assertions).
+Running CombatScenarioTest (-Xverify:all)...
+Recorded actions: {attack=873, hits=2935, knockback=1, lookAt=35794, modifier=688, moveTo=20554, playSound=389, setAngry=1550, setJumping=45, setSitting=426, setTarget=1736, setVelocity=961, state=57280, stopPathfinding=4125, swingMainHand=873, teleport=12, unmodify=567}
+[PASS] 120 simulated fights match the recorded decisions
+Running WolfBehaviorTest (-Xverify:all)...
+Weaving at an archer from 12 to 24 blocks: 3 of 112 arrows hit, slowest approach 115 ticks
+WolfBehaviorTest PASSED (282 checks)
+Running YieldTest (-Xverify:all)...
+YieldTest PASSED (63 checks)
+Running RuntimeGuardTest (-Xverify:all)...
+RuntimeGuardTest PASSED (517 assertions)
+Running PackRouteTest (-Xverify:all)...
+Slots 1+1 and 2  [14.5, 9.5]  ordinary fallback  [24.5, 14.5]
+Unsupported root, 16 same-tick requests after warmup, allocated bytes 2432
+Unsupported root, 16 distinct ticks, allocated bytes 151680
+Bridge +1.50  attacks=0  received=0  exposed=0
+Bridge +2.00  attacks=0  received=0  exposed=0
+Bridge +2.25  attacks=0  received=0  exposed=0
+Bridge +2.50  attacks=0  received=0  exposed=0
+Bridge +2.75  attacks=0  received=0  exposed=0
+Five defended entrances  attacks=0  received=0
+Retreat +1.5  start=165  firstAttack=50
+Retreat +1.5  start=220  firstAttack=62
+Retreat +1.5  start=300  firstAttack=50
+Retreat +2.5  start=165  firstAttack=51
+Retreat +2.5  start=220  firstAttack=52
+Retreat +2.5  start=300  firstAttack=60
+PackRouteTest PASSED (92 checks)

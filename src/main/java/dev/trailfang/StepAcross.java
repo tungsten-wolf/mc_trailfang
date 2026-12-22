@@ -40,7 +40,7 @@ final class StepAcross {
         return Traversal.footing(floor) && !Landing.danger(floor.getType()) &&
                 !ShoreApproach.waterBlock(floor) && !floor.isLiquid();
     }
-    private static boolean rod(Block b){
+    static boolean rod(Block b){
         if(b.getType()!=Material.END_ROD || ShoreApproach.waterBlock(b))return false;
         for(var box:b.getCollisionShape().getBoundingBoxes())
             if(box.getMaxY()==1 && Brush.soft(b,box))return true;

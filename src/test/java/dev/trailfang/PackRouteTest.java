@@ -89,6 +89,63 @@ public final class PackRouteTest {
         return Math.toDegrees(Math.atan2(x - a.getX(), a.getZ() - 0.5));
     }
 
+    private static void slowFloor() throws Exception {
+        Lane lane = duel(Way.BRIDGE, 5.5);
+        Location enemy = lane.walker.at.clone();
+        check(NarrowLane.mouth(enemy, true, -1, 3) == null, "ordinary bridge still permits a committed rush");
+        for (int i=6; i<=10; i++) lane.stage.game.blocks.put(CombatScenarioTest.cell(i,63,0), Material.HONEY_BLOCK);
+        NarrowLane.Mouth stop = NarrowLane.mouth(enemy, true, -1, 3);
+        check(stop != null && stop.slow() && stop.bank().getBlockX()==4, "look back to the last bank on honey");
+        for (int i=0; i<6; i++) lane.step(10.5,0.5,WEST);
+        var mate = lane.stage.pet();
+        var foe = (Player)lane.walker.entity;
+        LaneWatch plan = Pack.role(foe,mate.ownerId).lane;
+        Location onDeck = enemy.clone().subtract(3,0,0);
+        check(plan.covers(onDeck,mate.app.time), "leave the sticky strip if already on it");
+        check(!plan.covers(enemy.clone().add(1,0,0),mate.app.time), "no recall of a wolf behind its enemy");
+        check(!plan.covers(onDeck.clone().add(0,0,1),mate.app.time), "do not recall a wolf on a separate path");
+        check(plan.clearance(4.25,true)>=6 && plan.clearance(5.3,false)>6, "followers give the leader braking room");
+        for (int i=0; i<6; i++) lane.step(10.5,0.5,EAST);
+        check(!plan.covers(onDeck,mate.app.time), "release after a turn");
+    }
+
+    private static void arrows() throws Exception {
+        Lane lane = duel(Way.BRIDGE, 8.15);
+        Location target = lane.walker.at.clone();
+        Location first = target.clone().subtract(7,0,0), second = first.clone().subtract(1,0,0);
+        LaneWatch watch = new LaneWatch();
+        check(!NarrowLane.brokenDeck(target, first), "ordinary bridge to archer stays open");
+        var blocks = lane.stage.game.blocks;
+        var gap = CombatScenarioTest.cell(10,63,0);
+        blocks.put(gap,Material.AIR);
+        blocks.put(CombatScenarioTest.cell(10,62,0),Material.AIR);
+        check(!NarrowLane.brokenDeck(target, first), "a one-cell gap may be jumpable");
+        blocks.put(CombatScenarioTest.cell(9,63,0),Material.AIR);
+        check(!NarrowLane.brokenDeck(target, first), "a one-step descent still has ground");
+        blocks.put(CombatScenarioTest.cell(9,62,0),Material.AIR);
+        check(NarrowLane.brokenDeck(target, first), "two missing supports over a drop");
+        watch.arrow(target,first,40);
+        watch.arrow(target,second,40);
+        check(!watch.seekCover(first,target,41), "a piercing bolt is not two shots");
+        watch.arrow(target,second,83);
+        check(watch.seekCover(first,target,84), "an ally saw a second shot on this strip");
+        check(!watch.seekCover(target.clone().add(4,0,0),target,84), "an ally behind the shooter can still attack");
+        check(!watch.seekCover(first,target.clone().add(2,0,0),85), "leave cover when the shooter moves");
+        blocks.put(gap,Material.STONE);
+        check(!watch.seekCover(first,target,90), "a repaired floor cancels cover");
+        blocks.put(gap,Material.AIR);
+        watch.arrow(target,second,105);
+        watch.arrow(target,first,150);
+        check(watch.seekCover(first,target,151), "new shots can restore the warning");
+        watch.bite(152);
+        check(!watch.seekCover(second,target,153), "a bite cancels the warning");
+        watch.arrow(target,first,154);
+        watch.arrow(target,second,196);
+        check(!watch.seekCover(first,target,317), "do not stay hidden indefinitely");
+        blocks.put(CombatScenarioTest.cell(10,63,-1),Material.STONE);
+        check(!NarrowLane.brokenDeck(target,first), "a side exit ends the one-wide deck");
+    }
+
     private static void signals() throws Exception {
         Lane lane = duel(Way.BRIDGE, 2.5);
         for (int i=0; i<5; i++) lane.step(7.5, 0.5, WEST);
@@ -232,6 +289,8 @@ public final class PackRouteTest {
         budget();
         unsupported();
         signals();
+        slowFloor();
+        arrows();
         entrance();
         bait();
         check(CombatScenarioTest.FAILURES.isEmpty(), "errors during simulation " + CombatScenarioTest.FAILURES);

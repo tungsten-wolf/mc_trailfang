@@ -365,13 +365,24 @@ final class Pack implements Listener {
   Campaign.Move move=owner==null||c.sitHome!=null?Campaign.Move.NEUTRAL:Campaign.move(owner,t);
   if(move!=s.intent){s.intent=move;s.next=0;}
   boolean urgent=protectOwner(c,h,owner,center,move,t);
+  if(!urgent && !wet && hazard==null && bow && role.lane.seekCover(here,center,t)
+      && PvpTactics.holdingRanged(p) && w.isOnGround() && !w.isInWater() && !w.isInLava()
+      && !c.motion.airborne() && !c.diving.active && !c.emergencyRescue && !c.ownerSneaking()
+      && !c.restricted && !c.transferring && !w.isLeashed() && !w.isSitting() && !w.isInsideVehicle()
+      && w.getPassengers().isEmpty() && w.getFireTicks()<=0 && w.isAware() && w.hasAI()
+      && c.intercept==null && c.app.time>=c.recallUntil && PursuitPolicy.chasing(c,p)
+      && RangedThreat.cover(c,p,here,pf,t,null,true)){
+   s.controlling=s.avoiding=true;s.flank=false;s.next=0;s.goal=null;
+   return true;
+  }
   if(w.isInWater()) {
    if(t-s.wetLast>5)s.wetSince=t;
    s.wetLast=t;
    if(s.evasion.swim(c,s,p,here,pf,t,hazard))return true;
    if(!urgent && hazard==null && h.disengage.move(c,s,p,here,pf,t,visible))return true;
   }else if(s.evasion.react(c,s,p,here,pf,t,hazard,visible&&!wet&&!urgent&&hazard==null?role.pincer:null,
-          urgent||c.resolve.presses(t)&&NarrowLane.unsafe(here)?null:h.disengage,visible))return true;
+          urgent||c.resolve.presses(t)&&!role.lane.covers(here,t)&&NarrowLane.unsafe(here)?null:h.disengage,visible))return true;
+  if(!wet && !urgent && hazard==null && d>bite && d<=14 && NarrowLane.backFromPost(c,s,p,here,pf,t))return true;
   // Do not replace a checked upward step with a lateral goal in mid-jump.
   if(!wet && !urgent && hazard==null && d>bite && Routes.landing(c,s,pf,t))return true;
   // A short escape or lateral split must not run through a new opening.
@@ -572,7 +583,11 @@ final class Pack implements Listener {
      h.disengage.hit(c.app.time,p.getLocation());
      role(p,c.ownerId).lane.struck(w.getLocation(),c.app.time);
     }
-    if(e.getCause()==EntityDamageEvent.DamageCause.PROJECTILE)c.reflex.struck(c.app.time);
+    if(e.getCause()==EntityDamageEvent.DamageCause.PROJECTILE){
+     c.reflex.struck(c.app.time);
+     if(e.getDamager() instanceof org.bukkit.entity.AbstractArrow && c.grudge.foes.contains(p.getUniqueId()))
+      role(p,c.ownerId).lane.arrow(p.getLocation(),w.getLocation(),c.app.time);
+    }
     if(e.getCause()==EntityDamageEvent.DamageCause.ENTITY_ATTACK && c.grudge.foes.contains(p.getUniqueId())) {
      role(p,c.ownerId).habits.hurt(w.getUniqueId(),c.app.time);
      if(c.app.time-h.direct<=18 && c.app.time>h.direct)Pincer.alert(c,p);

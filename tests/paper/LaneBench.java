@@ -39,7 +39,9 @@ public final class LaneBench extends JavaPlugin implements Listener {
     private PrintWriter scores;
     private int scene, tick, next, lastSwing, hits, bites, firstHit, firstBite, firstChase, contact, crossed, targeting;
     private double nearest, lateral;
-    private boolean active;
+    private boolean active, rim, bolts, rails;
+    private int jumps, cancelled;
+    private final Set<UUID> fell = new HashSet<>();
 
     @Override public void onEnable() {
         if (!Files.isRegularFile(Path.of("isolated-lane.test")) || !Bukkit.getIp().equals("127.0.0.1")
@@ -70,7 +72,25 @@ public final class LaneBench extends JavaPlugin implements Listener {
         List<String> settings = Files.readAllLines(Path.of("isolated-lane.test"));
         Bukkit.getServerTickManager().setTickRate(Float.parseFloat(settings.get(0)));
         int repeat = Integer.parseInt(settings.get(1));
+        rails = settings.size()>2 && settings.get(2).equals("3");
+        bolts = settings.size()>2 && settings.get(2).equals("2");
+        rim = bolts || settings.size()>2 && settings.get(2).equals("1");
         for (int r=0;r<repeat;r++) {
+            if (rails) {
+                for(double depth : new double[]{4.86,3.06,2.63,2.64}) scenes.add(new Scene(depth,-1,false,false));
+                scenes.add(new Scene(4.86,-1,false,true));
+                continue;
+            }
+            if (bolts) {
+                for(double depth : new double[]{4.5,5.5,8.1,8.15}) scenes.add(new Scene(depth,-1,false,false));
+                continue;
+            }
+            if (rim) {
+                for (double d : new double[]{2.5,4.5,5.5,5.85}) scenes.add(new Scene(d,-1,false,false));
+                scenes.add(new Scene(5.5,150,false,false));
+                scenes.add(new Scene(5.5,-2,false,false));
+                continue;
+            }
             for (double d : new double[]{1.5,2.0,2.25,2.5,2.75,5.5,9.5}) scenes.add(new Scene(d,-1,false,false));
             for (double d : new double[]{1.5,2.5}) scenes.add(new Scene(d,100,false,false));
             scenes.add(new Scene(2.5,100,true,false));
@@ -79,23 +99,27 @@ public final class LaneBench extends JavaPlugin implements Listener {
             scenes.add(new Scene(2.5,-1,false,true));
         }
         scores = new PrintWriter("results.csv");
-        scores.println("scene,depth,turn,diamond,flat,ticks,wolfHitsReceived,playerHitsReceived,firstHit,firstBite,firstAfterMove,exposedTicks,enteredTicks,targetTicks,closest,maxLateral");
+        scores.println("scene,depth,turn,diamond,flat,ticks,wolfHitsReceived,playerHitsReceived,firstHit,firstBite,firstAfterMove,exposedTicks,enteredTicks,targetTicks,closest,maxLateral"+(rails?",jumps,cancelled,falls":""));
         begin();
     }
 
     private void begin() throws Exception {
         Scene s = scenes.get(scene);
-        player.getInventory().setItemInMainHand(new ItemStack(Material.IRON_SWORD));
-        String[] args = s.diamond ? new String[]{"diamond","3","bite"} : new String[]{"3"};
+        var sword = rails ? (s.depth>3 ? Material.END_ROD : s.depth==2.63 ? Material.NETHERITE_SWORD : Material.CROSSBOW) : bolts ? Material.CROSSBOW : rim ? Material.NETHERITE_SWORD : Material.IRON_SWORD;
+        player.getInventory().setItemInMainHand(new ItemStack(sword));
+        boolean cups = bolts && s.depth>8.12;
+        String[] args = s.diamond ? new String[]{"diamond","3","bite"} : new String[]{cups ? "2" : rim || rails ? "4" : "3"};
         guard.getCommand("guard").execute(player,"guard",args);
-        if (player.getInventory().getItemInMainHand().getType() != Material.IRON_SWORD) throw new AssertionError("inventory");
+        if (player.getInventory().getItemInMainHand().getType() != sword) throw new AssertionError("inventory");
         var field = guard.getClass().getDeclaredField("pack");
         field.setAccessible(true);
         pack = ((Map<?,?>)field.get(guard)).keySet().stream().map(Wolf.class::cast).toList();
-        if (pack.size()!=3) throw new AssertionError("pack size");
+        if (pack.size()!=(cups ? 2 : rim || rails ? 4 : 3)) throw new AssertionError("pack size");
         player.getAttribute(Attribute.MAX_HEALTH).setBaseValue(256);
         player.setHealth(256);
-        for (int x=-14;x<=20;x++) for (int z=-12;z<=12;z++) {
+        if (rails) buildRail(s);
+        else if (rim) buildRim(cups);
+        else for (int x=-14;x<=20;x++) for (int z=-12;z<=12;z++) {
             boolean hole = !s.flat && x>=5 && z!=0;
             for (int y=76;y<=84;y++) {
                 var b=world.getBlockAt(x,y,z);
@@ -104,7 +128,17 @@ public final class LaneBench extends JavaPlugin implements Listener {
             }
         }
         double[] start = {2.5,1.2,-.1};
-        for (int i=0;i<3;i++) pack.get(i).teleport(new Location(world,start[i],80,.5,-90,0));
+        if (rails) {
+            jumps=cancelled=0;
+            fell.clear();
+            boolean cross=s.depth<3;
+            for (int i=0;i<4;i++) pack.get(i).teleport(new Location(world,
+                cross ? 5.926+i*.81 : 4.074-i*.72,80,cross ? .678 : .35,cross?35:-90,0));
+        } else if (bolts) {
+            for (int i=0;i<pack.size();i++) pack.get(i).teleport(new Location(world,21.5-(i/2),84-(i/2),-1.5+(i%2),-90,0));
+        } else if (rim) {
+            for (int i=0;i<4;i++) pack.get(i).teleport(new Location(world,16.5-i*.9,80,-1.5+(i%2)*.8,-90,0));
+        } else for (int i=0;i<3;i++) pack.get(i).teleport(new Location(world,start[i],80,.5,-90,0));
         firstBite = firstHit = firstChase = lastSwing = -1;
         contact = hits = bites = crossed = targeting = tick = 0;
         nearest = 100;
@@ -113,13 +147,63 @@ public final class LaneBench extends JavaPlugin implements Listener {
         aim(s);
     }
 
+    // Mirror the western approach from the live practice arena. Mirror the X block
+    // index too, so that the leaves start at 22 and the glass bank is 21.
+    private void buildRim(boolean cups) {
+        for(int x=11;x<=31;x++) for(int z=-12;z<=10;z++) for(int y=76;y<=86;y++) {
+            int step = x>=18 && x<=20 && z>=-2 && z<=0 ? x-17 : 0;
+            Material mat = x<21 && y<=79+step ? (y==79+step ? Material.GRASS_BLOCK : Material.STONE)
+                : x==21 && y<=83 ? Material.GLASS : x==22 && z==-2 && y==83 ? Material.JUNGLE_LEAVES
+                : cups && x>=25 && x<=28 && z==-2 && y==83 ? Material.COMPOSTER
+                : x>=23 && x<=29 && z==-2 && y==83 ? Material.HONEY_BLOCK
+                : bolts && x==30 && z==-2 && y==83 ? Material.JUNGLE_LEAVES : Material.AIR;
+            var b = world.getBlockAt(x,y,z);
+            if (mat==Material.JUNGLE_LEAVES) {
+                var data=(org.bukkit.block.data.type.Leaves)mat.createBlockData();
+                data.setPersistent(true);
+                b.setBlockData(data,false);
+            } else if (b.getType()!=mat) b.setType(mat,false);
+        }
+    }
+
+    private void buildRail(Scene s) {
+        for (int x=-4;x<=16;x++) for (int z=-8;z<=8;z++) for(int y=75;y<84;y++) {
+            Material m=y==79 && (s.flat || z==0 || x==3 && z<0)?Material.GLASS:Material.AIR;
+            var b=world.getBlockAt(x,y,z);
+            if(m!=b.getType()) b.setType(m,false);
+        }
+        for(int i=s.depth<3?3:4;i<=(s.flat?4:s.depth<3?5:6);i++)
+            world.getBlockAt(i,80,0).setType(Material.END_ROD,false);
+        if(s.depth<3) for(int x=4;x<=5;x++) for(int z=1;z<=5;z++) {
+            var data=(org.bukkit.block.data.Directional)Material.END_ROD.createBlockData();
+            data.setFacing(org.bukkit.block.BlockFace.EAST);
+            world.getBlockAt(x,79,z).setBlockData(data,false);
+        }
+    }
+
+    @EventHandler(priority=EventPriority.MONITOR)
+    public void jump(com.destroystokyo.paper.event.entity.EntityJumpEvent event) {
+        if (active && rails && pack.contains(event.getEntity())) {
+            if(event.isCancelled()) cancelled++; else jumps++;
+        }
+    }
+
     private boolean flight(Scene s) { return s.turn>=0 && tick>=s.turn; }
 
     private Wolf aim(Scene s) {
         boolean running = flight(s);
         double x = 5+s.depth+(running ? Math.min(18-5-s.depth,(tick-s.turn)*.21) : 0);
         if (s.turn == -2 && tick>=100) x = Math.max(2.5, x - (tick-100)*.18);
-        bot.setPos(x,80,.5);
+        if (rails) {
+            if (s.depth<3) bot.setPos(4.54,79.625,2.63);
+            else bot.setPos(4+s.depth,80,s.depth==3.06?.01:.35);
+        } else if (rim) {
+            // Let the guards see the player at the bank first, as in a real pursuit.
+            x = Math.min(22+s.depth, (bolts?26.5:21.5)+.24*tick);
+            if (running) x=Math.min(29.5,x+(tick-s.turn)*.09);
+            if (s.turn==-2 && tick>=100) x=Math.max(21.5,x-(tick-100)*.065);
+            bot.setPos(x,x<23 || x>=30 || bolts && s.depth>8.12 && x>=25 && x<29?84:83.9375,bolts ? -1.58 : -1.35);
+        } else bot.setPos(x,80,.5);
         Wolf near = null;
         double best = Double.POSITIVE_INFINITY;
         var eyes = player.getEyeLocation();
@@ -129,7 +213,7 @@ public final class LaneBench extends JavaPlugin implements Listener {
             if (d < best) { near=w; best=d; }
         }
         if (near != null) {
-            Vector aim = running ? new Vector(1,0,0) : near.getBoundingBox().getCenter().subtract(eyes.toVector());
+            Vector aim = running || rim && x<22+s.depth && tick<30 ? new Vector(1,0,0) : near.getBoundingBox().getCenter().subtract(eyes.toVector());
             Location view=eyes.setDirection(aim);
             bot.setYRot(view.getYaw());
             bot.setXRot(view.getPitch());
@@ -147,7 +231,8 @@ public final class LaneBench extends JavaPlugin implements Listener {
     @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
     public void damage(EntityDamageByEntityEvent event) {
         if (!active || event.getFinalDamage()<=0) return;
-        if (event.getDamager()==player && pack.contains(event.getEntity())) {
+        if ((event.getDamager()==player || event.getDamager() instanceof org.bukkit.entity.Arrow arrow
+                && arrow.getShooter()==player) && pack.contains(event.getEntity())) {
             hits++;
             if (firstHit<0) firstHit=tick;
         }
@@ -171,13 +256,21 @@ public final class LaneBench extends JavaPlugin implements Listener {
             Wolf w = aim(s);
             bot.doTick();
             if (player.isDead()) throw new AssertionError("player died");
+            if (rails) for (Wolf v : pack) if (v.getY()<78) fell.add(v.getUniqueId());
             if (pack.stream().anyMatch(v -> v.getTarget()==player)) targeting++;
-            if (pack.stream().anyMatch(v -> v.isValid() && v.getX()>=5)) crossed++;
-            for (Wolf v : pack) if (v.isValid()) lateral=Math.max(lateral,Math.abs(v.getZ()-.5));
+            if (pack.stream().anyMatch(v -> v.isValid() && v.getX()>=(rim?22:5))) crossed++;
+            for (Wolf v : pack) if (v.isValid()) lateral=Math.max(lateral,Math.abs(v.getZ()-(rim?-1.5:.5)));
             if (w!=null) {
                 double distance=gap(player.getEyeLocation(),w.getBoundingBox());
                 nearest=Math.min(nearest,distance);
-                if (!flight(s) && distance<=player.getAttribute(Attribute.ENTITY_INTERACTION_RANGE).getValue()) {
+                if (bolts && tick>=18) {
+                    contact++;
+                    if (lastSwing<0 || tick-lastSwing>=42) {
+                        Vector v=w.getBoundingBox().getCenter().subtract(player.getEyeLocation().toVector());
+                        player.launchProjectile(org.bukkit.entity.Arrow.class,v.normalize().multiply(3.15));
+                        lastSwing=tick;
+                    }
+                } else if (!rails && !bolts && !flight(s) && distance<=player.getAttribute(Attribute.ENTITY_INTERACTION_RANGE).getValue()) {
                     contact++;
                     if (tick>=12 && (lastSwing<0 || tick-lastSwing>=13)) {
                         player.swingMainHand();
@@ -186,15 +279,18 @@ public final class LaneBench extends JavaPlugin implements Listener {
                     }
                 }
             }
-            if (++tick >= (s.turn<0 ? 200 : s.turn+115) || pack.stream().noneMatch(Wolf::isValid)) endScene(s);
+            if (++tick >= (rails ? 170 : bolts ? 450 : rim ? 315 : s.turn<0 ? 200 : s.turn+115) || pack.stream().noneMatch(Wolf::isValid)) endScene(s);
         } catch (Throwable error) { fail(error); }
     }
 
     private void endScene(Scene s) {
+        if (targeting<tick/2 && (!rails || fell.isEmpty())) throw new AssertionError("inactive guards in scene "+scene);
+        if (bolts && lastSwing<0) throw new AssertionError("no shots in scene "+scene);
         active=false;
-        scores.printf(Locale.ROOT,"%d,%.2f,%d,%s,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.3f,%.3f%n",
-            scene,s.depth,s.turn,s.diamond,s.flat,tick,hits,bites,firstHit,firstBite,firstChase,contact,crossed,targeting,nearest,lateral);
+        scores.printf(Locale.ROOT,"%d,%.2f,%d,%s,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.3f,%.3f%s%n",
+            scene,s.depth,s.turn,s.diamond,s.flat,tick,hits,bites,firstHit,firstBite,firstChase,contact,crossed,targeting,nearest,lateral,rails ? ","+jumps+","+cancelled+","+fell.size() : "");
         scores.flush();
+        if (bolts) for (var arrow : world.getEntitiesByClass(org.bukkit.entity.Arrow.class)) arrow.remove();
         guard.getCommand("guard").execute(player,"guard",new String[]{"stop"});
         if (++scene==scenes.size()) {
             scores.close();

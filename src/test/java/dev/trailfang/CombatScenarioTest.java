@@ -196,10 +196,14 @@ public final class CombatScenarioTest {
 
     private Block block(int x, int y, int z) {
         Material type = this.type(x, y, z);
-        boolean solid = solid(type);
+        boolean honey = type == Material.HONEY_BLOCK;
+        boolean solid = solid(type) || honey;
+        // Honey is measured at the actual inset. The simple physics below only
+        // drives wolves on the bank. Paper exercises the seam and the crossing.
+        double lo = honey ? .0625 : 0, hi = 1-lo;
         VoxelShape shape = proxy(VoxelShape.class, (name, args) -> switch (name) {
-            case "getBoundingBoxes" -> solid ? List.of(new BoundingBox(0, 0, 0, 1, 1, 1)) : List.of();
-            case "overlaps" -> solid && new BoundingBox(0, 0, 0, 1, 1, 1).overlaps((BoundingBox) args[0]);
+            case "getBoundingBoxes" -> solid ? List.of(new BoundingBox(lo, 0, lo, hi, hi, hi)) : List.of();
+            case "overlaps" -> solid && new BoundingBox(lo, 0, lo, hi, hi, hi).overlaps((BoundingBox) args[0]);
             default -> UNSET;
         });
         BlockData data = type == Material.WATER || type == Material.LAVA
@@ -208,7 +212,7 @@ public final class CombatScenarioTest {
                 case "getMaterial" -> type;
                 case "getFacing" -> this.facings.get(cell(x, y, z));
                 case "getHalf" -> org.bukkit.block.data.Bisected.Half.BOTTOM;
-                case "isFaceSturdy" -> solid;
+                case "isFaceSturdy" -> solid && !honey;
                 default -> UNSET;
             });
         return proxy(Block.class, (name, args) -> switch (name) {
@@ -222,7 +226,7 @@ public final class CombatScenarioTest {
             case "isEmpty" -> type == Material.AIR;
             case "isLiquid" -> type == Material.WATER || type == Material.LAVA;
             case "getCollisionShape" -> shape;
-            case "getBoundingBox" -> solid ? new BoundingBox(x, y, z, x + 1, y + 1, z + 1) : new BoundingBox();
+            case "getBoundingBox" -> solid ? new BoundingBox(x+lo, y, z+lo, x+hi, y+hi, z+hi) : new BoundingBox();
             case "getBlockData" -> data;
             case "getLocation" -> new Location(this.world, x, y, z);
             case "getRelative" -> {
