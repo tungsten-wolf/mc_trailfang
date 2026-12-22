@@ -20,7 +20,6 @@ import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.Particle;
-import org.bukkit.Sound;
 import org.bukkit.SoundCategory;
 import org.bukkit.World;
 import org.bukkit.command.CommandSender;
@@ -281,7 +280,7 @@ final class DummyCommand implements BasicCommand {
         if (nearestBark != null) {
             nearestBark.getWorld().playSound(
                 nearestBark.getLocation(),
-                nearestBark.isAdult() ? Sound.ENTITY_WOLF_AMBIENT : Sound.ENTITY_BABY_WOLF_AMBIENT,
+                Voices.bark(nearestBark),
                 SoundCategory.NEUTRAL, 0.7F, nearestBark.getSoundPitch()
             );
         }

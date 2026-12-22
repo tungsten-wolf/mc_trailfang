@@ -98,6 +98,8 @@ final class Settings {
     // Interaction guard (new in 3.36.0)
     final SitBlockMode sitBlockMode;
     final OffhandBlockMode offhandBlockMode;
+    final boolean brushChangesCoat;
+    final boolean noteBlockChangesVoice;
 
     // Paper / NMS compatibility toggles (new in 3.36.0 — defaults match 3.35.33)
     final boolean extendedNavRange;
@@ -227,6 +229,8 @@ final class Settings {
         // Interaction guard
         this.sitBlockMode = parseSitBlockMode(choice(c, "interaction.sit-block-mode", "usable-items", "empty-hand", "empty", "legacy", "off", "none", "vanilla", "false"));
         this.offhandBlockMode = parseOffhandBlockMode(choice(c, "interaction.include-offhand-usable", "combat", "always", "true", "never", "off", "false"));
+        this.brushChangesCoat = flag(c, "interaction.brush-changes-coat", true);
+        this.noteBlockChangesVoice = flag(c, "interaction.note-block-changes-voice", true);
 
         // Paper / NMS compatibility toggles
         this.extendedNavRange = flag(c, "compatibility.extended-nav-range", true);

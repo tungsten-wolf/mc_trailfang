@@ -986,6 +986,20 @@ public final class RefactoredSuiteTest {
             wolfTarget[0] = owner;
             check(guard.shouldBlockInteraction(owner, wolf, stack(Material.DIAMOND_SWORD), stack(Material.SHIELD), false),
                     "In-combat Sword+Shield blocks wolf interaction so shield raises");
+            // Grooming: a sneaking brush or note block reaches the wolf even while the offhand shield would be raised
+            for (Material tool : List.of(Material.BRUSH, Material.NOTE_BLOCK)) {
+                check(!guard.shouldBlockInteraction(owner, wolf, stack(tool), stack(Material.SHIELD), true),
+                        "Sneaking with " + tool + " reaches the wolf in combat");
+                check(guard.shouldBlockInteraction(owner, wolf, stack(tool), stack(Material.SHIELD), false),
+                        "Standing with " + tool + " still raises the shield in combat");
+                check(Looks.handles(app.cfg, stack(tool)), tool + " changes looks by default");
+            }
+            check(!Looks.handles(app.cfg, stack(Material.JUKEBOX)) && !Looks.handles(app.cfg, stack(Material.AIR)), "Other items do not change looks");
+            FileConfiguration plain = loadYaml("interaction:\n  brush-changes-coat: false\n");
+            check(!Looks.handles(new Settings(plain), stack(Material.BRUSH)) && Looks.handles(new Settings(plain), stack(Material.NOTE_BLOCK)),
+                    "Coat and voice are switched off separately");
+            check(Looks.after(List.of("a", "b", "c"), "b").equals("c") && Looks.after(List.of("a", "b", "c"), "c").equals("a")
+                    && Looks.after(List.of("a", "b", "c"), "gone").equals("a"), "Looks go around and survive an unknown one");
             wolfTarget[0] = null;
             foodLevel[0] = 14;
             check(guard.shouldBlockInteraction(owner, wolf, stack(Material.DIAMOND_SWORD), stack(Material.GOLDEN_APPLE), false),

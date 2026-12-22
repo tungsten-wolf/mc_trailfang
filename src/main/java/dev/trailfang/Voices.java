@@ -2,7 +2,10 @@ package dev.trailfang;
 
 import io.papermc.paper.registry.RegistryAccess;
 import io.papermc.paper.registry.RegistryKey;
+import java.util.ArrayList;
+import java.util.List;
 import net.kyori.adventure.key.Key;
+import org.bukkit.Registry;
 import org.bukkit.Sound;
 import org.bukkit.entity.Wolf;
 
@@ -53,31 +56,55 @@ final class Voices {
         return "classic";
     }
 
+    /** The next vanilla voice. A muted variant stays muted. */
+    static void next(Wolf wolf) {
+        var registry = RegistryAccess.registryAccess().getRegistry(RegistryKey.WOLF_SOUND_VARIANT);
+        var voices = Looks.sorted(registry);
+        voices.removeIf(voice -> !registry.getKey(voice).namespace().equals("minecraft"));
+        Key current = registry.getKey(wolf.getSoundVariant());
+        var base = current == null ? null : registry.get(paired(current, false));
+        var next = Looks.after(voices, base);
+        boolean muted = current != null && current.namespace().equals("trailfang");
+        var replacement = muted ? registry.get(paired(registry.getKey(next), true)) : next;
+        wolf.setSoundVariant(replacement == null ? next : replacement);
+    }
+
+    /** Sounds that any wolf makes on its own, in every voice. */
+    static List<Sound> idleSounds() {
+        List<Sound> sounds = new ArrayList<>();
+        for (String voice : List.of("wolf", "wolf_angry", "wolf_big", "wolf_cute", "wolf_grumpy", "wolf_puglin", "wolf_sad", "baby_wolf")) {
+            for (String kind : List.of("ambient", "pant", "whine")) {
+                sounds.add(Registry.SOUND_EVENT.getOrThrow(Key.key("entity." + voice + "." + kind)));
+            }
+        }
+        return sounds;
+    }
+
+    /** Vanilla names the sounds of the classic voice entity.wolf.* and of the others entity.wolf_cute.* and so on. */
+    private static Sound sound(Wolf wolf, String kind) {
+        if (wolf != null && !wolf.isAdult()) return Registry.SOUND_EVENT.getOrThrow(Key.key("entity.baby_wolf." + kind));
+        String voice = wolf == null ? "classic" : baseVariantName(wolf);
+        Sound own = voice.equals("classic") ? null : Registry.SOUND_EVENT.get(Key.key("entity.wolf_" + voice + "." + kind));
+        return own != null ? own : Registry.SOUND_EVENT.getOrThrow(Key.key("entity.wolf." + kind));
+    }
+
+    static Sound bark(Wolf wolf) {
+        return sound(wolf, "ambient");
+    }
+
+    static Sound growl(Wolf wolf) {
+        return sound(wolf, "growl");
+    }
+
+    static Sound whine(Wolf wolf) {
+        return sound(wolf, "whine");
+    }
+
     static Sound hurtSound(Wolf wolf) {
-        if (wolf == null) return Sound.ENTITY_WOLF_HURT;
-        if (!wolf.isAdult()) return Sound.ENTITY_BABY_WOLF_HURT;
-        return switch (baseVariantName(wolf)) {
-            case "angry" -> Sound.ENTITY_WOLF_ANGRY_HURT;
-            case "big" -> Sound.ENTITY_WOLF_BIG_HURT;
-            case "cute" -> Sound.ENTITY_WOLF_CUTE_HURT;
-            case "grumpy" -> Sound.ENTITY_WOLF_GRUMPY_HURT;
-            case "puglin" -> Sound.ENTITY_WOLF_PUGLIN_HURT;
-            case "sad" -> Sound.ENTITY_WOLF_SAD_HURT;
-            default -> Sound.ENTITY_WOLF_HURT;
-        };
+        return sound(wolf, "hurt");
     }
 
     static Sound deathSound(Wolf wolf) {
-        if (wolf == null) return Sound.ENTITY_WOLF_DEATH;
-        if (!wolf.isAdult()) return Sound.ENTITY_BABY_WOLF_DEATH;
-        return switch (baseVariantName(wolf)) {
-            case "angry" -> Sound.ENTITY_WOLF_ANGRY_DEATH;
-            case "big" -> Sound.ENTITY_WOLF_BIG_DEATH;
-            case "cute" -> Sound.ENTITY_WOLF_CUTE_DEATH;
-            case "grumpy" -> Sound.ENTITY_WOLF_GRUMPY_DEATH;
-            case "puglin" -> Sound.ENTITY_WOLF_PUGLIN_DEATH;
-            case "sad" -> Sound.ENTITY_WOLF_SAD_DEATH;
-            default -> Sound.ENTITY_WOLF_DEATH;
-        };
+        return sound(wolf, "death");
     }
 }

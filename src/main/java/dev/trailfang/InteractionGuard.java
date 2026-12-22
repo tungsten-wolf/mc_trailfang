@@ -345,6 +345,7 @@ final class InteractionGuard implements Listener {
         if (isWolfUtilityItem(wolf, mainHand) || (sneaking && !isAir(mainHand) && Armor.isAnyRepairMaterial(mainHand.getType()))) {
             return false;
         }
+        if (sneaking && Looks.handles(this.app.cfg, mainHand)) return false;
 
         Companion pet = this.app.pet(wolf);
         boolean inCombat = isOwnerInCombat(owner, pet);

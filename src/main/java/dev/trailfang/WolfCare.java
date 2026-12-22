@@ -9,7 +9,6 @@ import java.util.Set;
 import java.util.UUID;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
-import org.bukkit.Sound;
 import org.bukkit.SoundCategory;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
@@ -101,7 +100,7 @@ final class WolfCare {
                                 .getWorld()
                                 .playSound(
                                     this.w.getLocation(),
-                                    this.w.isAdult() ? Sound.ENTITY_WOLF_AMBIENT : Sound.ENTITY_BABY_WOLF_AMBIENT,
+                                    Voices.bark(this.w),
                                     SoundCategory.NEUTRAL,
                                     0.75F,
                                     this.w.getSoundPitch()
