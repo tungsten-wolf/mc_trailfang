@@ -25,6 +25,7 @@ final class PvpTrackGoal extends WolfGoal {
     private Vector foeMotion = new Vector();
     private long movedAt;
     private long nextPath;
+    private long retryTargetUntil = -1L;
     private int detourAttempt;
 
     PvpTrackGoal(Companion pet) {
@@ -89,6 +90,7 @@ final class PvpTrackGoal extends WolfGoal {
         this.foeMotion = new Vector();
         this.detourAttempt = 0;
         this.nextPath = 0L;
+        this.retryTargetUntil = -1L;
         this.movedAt = this.app.time;
     }
 
@@ -282,14 +284,16 @@ final class PvpTrackGoal extends WolfGoal {
                     return;
                 }
 
-                if (!this.app.reservePath()) {
+                if (this.app.paths >= this.app.cfg.pathBudget) {
                     this.nextPath = now + 1L;
                     return;
                 }
 
                 boolean chaotic = false;
                 Location aim = end;
-                if (!this.w.isInWater()) {
+                boolean directRetry = this.retryTargetUntil >= now;
+                this.retryTargetUntil = -1L;
+                if (!directRetry && !this.w.isInWater()) {
                     Location tactical = this.pvpCombatAim(foe, from, packCtx, fDot, d2, reach, blocking, now, avoidAim);
                     if (tactical != null) {
                         double hitWaypointSq = d2 > PvpManeuvers.threshold(foe) ? 1.5625 : 0.07840000000000001;
@@ -316,14 +320,33 @@ final class PvpTrackGoal extends WolfGoal {
                     speed *= this.app.cfg.swimSpeed;
                 }
 
+                // A tactical aim already underfoot can return above without spending a path.
+                if (!this.app.reservePath()) {
+                    this.nextPath = now + 1L;
+                    return;
+                }
                 FarRoute.Leg leg = this.pet.far.find(this.pet, nav, from, aim, this::usable);
-                boolean partialAim = leg.partial();
+                if (leg.deferred()) {
+                    if (!chaotic) this.retryTargetUntil = now + 8L;
+                    this.nextPath = now + 1L;
+                    return;
+                }
                 PathResult path = leg.path();
                 boolean direct = this.usable(path);
-                boolean usedAlternate = chaotic || partialAim;
-                if (usedAlternate && (!direct || !path.canReachFinalPoint())) {
+                boolean usedAlternate = chaotic || leg.partial();
+                if (chaotic && (!direct || !path.canReachFinalPoint())) {
+                    if (!this.app.reservePath()) {
+                        this.retryTargetUntil = now + 8L;
+                        this.nextPath = now + 1L;
+                        return;
+                    }
                     chaotic = false;
                     leg = this.pet.far.find(this.pet, nav, from, end, this::usable);
+                    if (leg.deferred()) {
+                        this.retryTargetUntil = now + 8L;
+                        this.nextPath = now + 1L;
+                        return;
+                    }
                     path = leg.path();
                     direct = this.usable(path);
                     usedAlternate = leg.partial();

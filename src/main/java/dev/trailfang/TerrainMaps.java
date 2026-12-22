@@ -37,6 +37,10 @@ final class TerrainMaps {
     }
 
     private final List<Entry> entries = new ArrayList<>();
+    // Several wolves can ask about the same airborne player in a tick.
+    // A change of block, world or tick must allow an immediate retry.
+    private final List<Location> unsupported = new ArrayList<>();
+    private long checkedAt = Long.MIN_VALUE;
     private Location refused;
     private long refusedUntil;
 
@@ -68,12 +72,22 @@ final class TerrainMaps {
             boolean growing = !entry.waiting.isEmpty() && !entry.map.finished();
             if (young && this.fits(entry, end, growing ? NEAR : SAME, now)) {
                 entry.usedAt = now;
-                if (!entry.map.knows(from) && !entry.map.finished()) entry.waiting.add(from.clone());
+                if (!entry.map.knows(from) && !entry.map.finished() && !containsCell(entry.waiting, from)) {
+                    entry.waiting.add(from.clone());
+                }
                 return;
             }
         }
+        if (this.checkedAt != now) {
+            this.unsupported.clear();
+            this.checkedAt = now;
+        }
+        if (containsCell(this.unsupported, end)) return;
         TerrainMap map = TerrainMap.from(end, now);
-        if (map == null) return;
+        if (map == null) {
+            if (this.unsupported.size() < 16) this.unsupported.add(end.clone());
+            return;
+        }
         if (this.entries.size() >= LIMIT) {
             this.entries.remove(this.entries.stream().min((a, b) -> Long.compare(a.usedAt, b.usedAt)).orElseThrow());
         }
@@ -82,7 +96,7 @@ final class TerrainMaps {
         this.entries.add(entry);
     }
 
-    /** Vanilla could not walk what the map said, so other ways are better here for a while. */
+    /** Only after all distinct stretches really failed. A budget pause is not a refusal. */
     void refuse(Location end, long now) {
         this.entries.removeIf(entry -> this.fits(entry, end, NEAR, now));
         this.refused = end.clone();
@@ -101,6 +115,14 @@ final class TerrainMaps {
 
     int size() {
         return this.entries.size();
+    }
+
+    private static boolean containsCell(List<Location> cells, Location at) {
+        for (Location p : cells) {
+            if (p.getWorld() == at.getWorld() && p.getBlockX() == at.getBlockX()
+                && p.getBlockY() == at.getBlockY() && p.getBlockZ() == at.getBlockZ()) return true;
+        }
+        return false;
     }
 
     private boolean fits(Entry entry, Location end, double reach, long now) {

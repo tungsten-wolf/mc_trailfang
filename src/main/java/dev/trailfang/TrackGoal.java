@@ -440,13 +440,17 @@ final class TrackGoal extends WolfGoal {
                                         this.pet.rest.spot = null;
                                         nav.stopPathfinding();
                                     } else {
-                                        PathResult path = aim == null
-                                            ? null
-                                            : (
-                                                fighting || this.following
-                                                    ? this.pet.far.find(this.pet, nav, from, aim, p -> this.usable(p, false)).path()
-                                                    : Routes.pick(nav, aim, this.pet)
-                                            );
+                                        PathResult path = null;
+                                        if (aim != null && (fighting || this.following)) {
+                                            FarRoute.Leg leg = this.pet.far.find(this.pet, nav, from, aim, p -> this.usable(p, false));
+                                            if (leg.deferred()) {
+                                                this.nextPath = now + 1L;
+                                                return;
+                                            }
+                                            path = leg.path();
+                                        } else if (aim != null) {
+                                            path = Routes.pick(nav, aim, this.pet);
+                                        }
                                         boolean direct = this.usable(path, escaping && this.pet.escape != null);
                                         if (!parkour(
                                                 stall,

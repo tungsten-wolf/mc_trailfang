@@ -68,7 +68,7 @@ tasks.named('jar') {
 
 // The tests are plain main() programs, not JUnit classes. Each one gets a task that `check` runs.
 // scripts/test.py runs the same list; add a new test class to both.
-['RefactoredSuiteTest', 'CombatScenarioTest', 'WolfBehaviorTest', 'YieldTest', 'RuntimeGuardTest'].each { name ->
+['RefactoredSuiteTest', 'CombatScenarioTest', 'WolfBehaviorTest', 'YieldTest', 'RuntimeGuardTest', 'PackRouteTest'].each { name ->
     def suite = tasks.register("run${name}", JavaExec) {
         group = 'verification'
         description = "Runs dev.trailfang.${name}."

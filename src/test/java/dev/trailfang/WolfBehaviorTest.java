@@ -39,7 +39,7 @@ public final class WolfBehaviorTest {
     private static int checks;
 
     /** One owner and a pack on a flat stone floor. */
-    private static final class Stage {
+    static final class Stage {
         final CombatScenarioTest game = new CombatScenarioTest(1, new TreeMap<>());
         final List<CombatScenarioTest.Actor> wolves = new ArrayList<>();
         final List<Companion> pack = new ArrayList<>();
@@ -108,7 +108,7 @@ public final class WolfBehaviorTest {
     }
 
     /** A player hits a wolf. The simulated world itself only tells CombatEvents about it. */
-    private static void hurt(Stage stage, CombatScenarioTest.Actor from, CombatScenarioTest.Actor wolf, DamageCause cause) {
+    static void hurt(Stage stage, CombatScenarioTest.Actor from, CombatScenarioTest.Actor wolf, DamageCause cause) {
         stage.game.damage(from, wolf, 1);
         new Pack().landed(new EntityDamageByEntityEvent(from.entity, wolf.entity, cause,
             CombatScenarioTest.proxy(DamageSource.class, (name, args) -> CombatScenarioTest.UNSET), 1));
@@ -541,10 +541,10 @@ public final class WolfBehaviorTest {
         chase(0);
     }
 
-    private enum Way { OPEN, HALL, TUNNEL, BRIDGE, CAUSEWAY }
+    enum Way { OPEN, HALL, TUNNEL, BRIDGE, CAUSEWAY }
 
     /** An enemy or the owner on a straight way one block wide, from x = 5 eastward. */
-    private static final class Lane {
+    static final class Lane {
         final Stage stage;
         CombatScenarioTest.Actor walker;
         /** Bites by any wolf, ticks with a wolf in reach, ticks in which a wolf stood inside the walker. */
@@ -617,7 +617,7 @@ public final class WolfBehaviorTest {
             this.farthest = Math.max(this.farthest, this.stage.wolf().at.distance(this.walker.at));
         }
 
-        private CombatScenarioTest.Actor nearest() {
+        CombatScenarioTest.Actor nearest() {
             CombatScenarioTest.Actor best = this.stage.wolf();
             for (CombatScenarioTest.Actor wolf : this.stage.wolves) {
                 if (wolf.at.distanceSquared(this.walker.at) < best.at.distanceSquared(this.walker.at)) best = wolf;
@@ -630,7 +630,7 @@ public final class WolfBehaviorTest {
         }
     }
 
-    private static final double EAST = -90, WEST = 90;
+    static final double EAST = -90, WEST = 90;
 
     private static void testNarrowChase() throws Exception {
         for (Way way : Way.values()) for (int size : new int[]{1, 3}) {

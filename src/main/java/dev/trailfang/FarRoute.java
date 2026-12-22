@@ -36,10 +36,26 @@ final class FarRoute {
     private static final int SHORT = 6;
     private static final int LOOK = 10;
 
-    /** partial: the path leads to a point on the way, not to the target. */
-    record Leg(PathResult path, boolean partial) {
+    /** A deferred search is not a failed route. Keep the current movement until the next tick. */
+    record Leg(PathResult path, boolean partial, boolean deferred) {
+        private static final Leg DEFERRED = new Leg(null, false, true);
+
+        Leg(PathResult path, boolean partial) {
+            this(path, partial, false);
+        }
     }
 
+    /** Remember only the next attempt, never the large map or a previously validated path. */
+    private record Retry(Location from, Location end, Location root, int stretch, long time) {
+        boolean matches(Location start, Location target, long now) {
+            return now >= time && now - time <= 8 && start.getWorld() == from.getWorld()
+                && target.getWorld() == end.getWorld() && start.getBlockX() == from.getBlockX()
+                && start.getBlockY() == from.getBlockY() && start.getBlockZ() == from.getBlockZ()
+                && end.distanceSquared(target) < 1;
+        }
+    }
+
+    private Retry retry;
     private Location goal;
     private long plannedAt;
     private List<Location> way = List.of();
@@ -73,8 +89,11 @@ final class FarRoute {
         return valid;
     }
 
+    /** The tracking goal has reserved the first search. Charge every subsequent lookup here. */
     Leg find(Companion c, Pathfinder nav, Location from, Location end, Predicate<PathResult> usable) {
         this.goal = null;
+        Retry pending = this.retry;
+        this.retry = null;
         if (!Routes.chasing(c) || from.getWorld() != end.getWorld()) {
             return this.legs(c, nav, from, end);
         }
@@ -85,13 +104,18 @@ final class FarRoute {
             return this.legs(c, nav, from, end);
         }
 
-        Leg shared = this.along(c, nav, from, end, usable);
-        if (shared != null) {
-            return shared;
+        boolean resume = pending != null && pending.matches(from, end, c.app.time);
+        TerrainMaps.Way shared = mapped(c) ? c.app.terrain.route(from, end, c.app.time) : null;
+        if (shared != null && shared.steps().size() > SHORT) {
+            int first = resume && pending.root == shared.map().root ? pending.stretch : 0;
+            Leg leg = this.along(c, nav, from, end, usable, shared, first);
+            if (leg != null) return leg;
+            // The shared route used the initial reservation even when all its stretches failed.
+            if (!c.app.reservePath()) return Leg.DEFERRED;
         }
 
         // A wide search failed here a moment ago. The map may still find a way.
-        if (distance > NEAR && waiting) {
+        if (distance > NEAR && (waiting || resume && pending.root == null)) {
             if (mapped(c)) {
                 c.app.terrain.ask(from, end, c.app.time);
             }
@@ -124,7 +148,10 @@ final class FarRoute {
             this.miss(end, c.app.time);
         }
 
-        return distance > NEAR ? this.legs(c, nav, from, end) : new Leg(path, false);
+        if (distance <= NEAR) return new Leg(path, false);
+        if (c.app.reservePath()) return this.legs(c, nav, from, end);
+        this.retry = new Retry(from.clone(), end.clone(), null, 0, c.app.time);
+        return Leg.DEFERRED;
     }
 
     private void miss(Location end, long now) {
@@ -162,22 +189,23 @@ final class FarRoute {
     }
 
     /** The next stretch along the shared map, or null when there is none to follow. */
-    private Leg along(Companion c, Pathfinder nav, Location from, Location end, Predicate<PathResult> usable) {
-        TerrainMaps.Way shared = mapped(c) ? c.app.terrain.route(from, end, c.app.time) : null;
-        if (shared == null || shared.steps().size() <= SHORT) {
-            return null;
-        }
-
+    private Leg along(Companion c, Pathfinder nav, Location from, Location end, Predicate<PathResult> usable,
+                      TerrainMaps.Way shared, int first) {
         List<Location> steps = shared.steps();
         PathResult best = null;
         int least = Integer.MAX_VALUE;
-        for (int n = 0; n <= STRETCHES.length; n++) {
+        boolean spent = false;
+        for (int n = first; n <= STRETCHES.length; n++) {
             // Vanilla may cut a corner over a pit. Then go up to the corner first.
-            if (n == STRETCHES.length && best != null || n > 0 && !c.app.reservePath()) {
-                break;
-            }
-
+            if (n == STRETCHES.length && best != null) break;
             int last = n < STRETCHES.length ? Math.min(STRETCHES[n], steps.size() - 1) : straight(steps);
+            if (spent && duplicate(steps, n, last)) continue;
+            if (spent && !c.app.reservePath()) {
+                if (best != null) break;
+                this.retry = new Retry(from.clone(), end.clone(), shared.map().root, n, c.app.time);
+                return Leg.DEFERRED;
+            }
+            spent = true;
 
             PathResult path = NavRange.find(c, nav, steps.get(last));
             if (arrives(path) && usable.test(path)) {
@@ -205,6 +233,13 @@ final class FarRoute {
         this.goal = end.clone();
         this.plannedAt = c.app.time;
         return new Leg(best, true);
+    }
+
+    private static boolean duplicate(List<Location> steps, int n, int last) {
+        for (int i = 0; i < n; i++) {
+            if (Math.min(STRETCHES[i], steps.size() - 1) == last) return true;
+        }
+        return false;
     }
 
     /** The last place before the first turn. */

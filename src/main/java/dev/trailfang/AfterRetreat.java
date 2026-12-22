@@ -22,6 +22,16 @@ final class AfterRetreat {
     }
 
     static boolean ready(Companion c,Pack.State s,Player p,Location a,long t){
+        return ready(c,s,p,a,t,false);
+    }
+
+    // A hostile player can be marked urgent just because it is the current focus.
+    // Pack.protectOwner and the emergency controllers still take precedence.
+    static boolean laneReady(Companion c,Pack.State s,Player p,Location a,long t){
+        return ready(c,s,p,a,t,p.getUniqueId().equals(c.focus) && Pack.role(p,c.ownerId).lane.covers(a,t));
+    }
+
+    private static boolean ready(Companion c,Pack.State s,Player p,Location a,long t,boolean guarding){
         var w=c.wolf;
         return w.getTarget()==p && w.isOnGround() && !w.isInWater() && !w.isInLava() &&
                 !w.isSitting() && w.isValid() && !w.isDead() && w.isAware() && w.hasAI() &&
@@ -29,7 +39,7 @@ final class AfterRetreat {
                 w.getWidth()<=1 && w.getHeight()<=1 && w.getFireTicks()<=0 &&
                 !c.transferring && !c.restricted && !c.motion.airborne() && !c.diving.active &&
                 c.escape==null && c.intercept==null && c.kite==null && !c.emergencyRescue &&
-                !c.retreating && !c.returningHome && !c.returningToOwner && !c.onUrgentMission() &&
+                !c.retreating && !c.returningHome && !c.returningToOwner && (guarding || !c.onUrgentMission()) &&
                 t>=c.recallUntil && !c.ownerSneaking() && c.free() && c.canFight() &&
                 !p.isInWater() && p.getWorld()==a.getWorld() && Evasion.threat(c,p,a) &&
                 PursuitPolicy.chasing(c,p) && Stride.inside(c,p,a) && Precision.controlled(w);
@@ -116,7 +126,7 @@ final class AfterRetreat {
     }
 
     private static boolean ordinary(Companion c,Pack.State s,Player p,Location a,Location b,long t){
-        if(!ready(c,s,p,a,t) || !Evasion.visible(c,p) || p.isBlocking() || PursuitPolicy.ranged(p,c) ||
+        if(!laneReady(c,s,p,a,t) || !Evasion.visible(c,p) || p.isBlocking() || PursuitPolicy.ranged(p,c) ||
                 PvpTactics.aimedHazardBlock(p)!=null || s.evasion.pressured(t) ||
                 !Traversal.loaded(a) || !Traversal.loaded(b) || !Stride.inside(c,p,b) ||
                 GuardDuty.needsExit(c,p,a) || GuardDuty.webbed(a,c.wolf.getWidth()*.5) ||
@@ -261,7 +271,10 @@ final class AfterRetreat {
             }
         }
         if(peer==null)return false;
-        boolean show=self.equals(view) && best>.50;
+        // The lookout stays close enough to follow a turn. Only its partners
+        // need to spend a path query looking for a second way around.
+        boolean lookout = !withdrawal && role.lane.covers(a,t) && role.lane.lead(c);
+        boolean show=lookout || self.equals(view) && best>.50;
         // Do not drift into an orbit when the player keeps watching a mate.
         if(origin==null || origin.getWorld()!=a.getWorld() || opponentAt==null || opponentAt.getWorld()!=b.getWorld() ||
                 flat(opponentAt,b)>3.24 || t-started>44 || !p.getUniqueId().equals(foe))origin=a.clone();
@@ -272,10 +285,10 @@ final class AfterRetreat {
         far=withdrawal;
         // A visible side step has a shorter lifetime than a path around a screen.
         for(boolean around:new boolean[]{!show,show}){
-            if(around && (t<probe || c.app.paths>=c.app.cfg.pathBudget))continue;
+            if(around && (lookout || t<probe || c.app.paths>=c.app.cfg.pathBudget))continue;
             for(int sign:new int[]{side,-side}){
-                double width=around?Math.min(4.12,d*.68):2.05;
-                double radius=around?Math.max(min+.8,d-.25):Math.max(min+.28,d);
+                double width=lookout ? 1.25 : around?Math.min(4.12,d*.68):2.05;
+                double radius=lookout ? min+.32 : around?Math.max(min+.8,d-.25):Math.max(min+.28,d);
                 double offset=Math.sqrt(Math.max(0,radius*radius-width*width))-d;
                 var q=a.clone().add(ux*offset+uz*sign*width,0,uz*offset-ux*sign*width);
                 if(around)q=q.toBlockLocation().add(.5,0,.5);
@@ -317,7 +330,7 @@ final class AfterRetreat {
     void carry(Companion c,Pack.State s,Player p,long t){
         if(sent+1!=t || path || !owned(s,p) || c.wolf.getPathfinder().hasPath())return;
         var a=c.wolf.getLocation();var b=p.getLocation();
-        if(goal.getWorld()!=a.getWorld() || flat(a,goal)<.14 || !ready(c,s,p,a,t) ||
+        if(goal.getWorld()!=a.getWorld() || flat(a,goal)<.14 || !laneReady(c,s,p,a,t) ||
                 !Evasion.visible(c,p) || s.enemy(foe).direct>=started || s.enemy(foe).pushed>=started ||
                 !pad(c,s,p,a,goal,t) || !clean(c,a) || !Stride.inside(c,p,b))return;
         if(back){

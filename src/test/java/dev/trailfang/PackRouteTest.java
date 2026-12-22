@@ -1,0 +1,240 @@
+package dev.trailfang;
+
+import com.destroystokyo.paper.entity.Pathfinder;
+import dev.trailfang.WolfBehaviorTest.Lane;
+import dev.trailfang.WolfBehaviorTest.Way;
+import java.lang.management.ManagementFactory;
+import java.lang.reflect.Proxy;
+import java.util.ArrayList;
+import java.util.List;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.entity.Player;
+import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
+import org.bukkit.util.Vector;
+
+import static dev.trailfang.WolfBehaviorTest.EAST;
+import static dev.trailfang.WolfBehaviorTest.WEST;
+
+/** Pack decisions at an entrance and real Pathfinder call counts during deferred searches. */
+public final class PackRouteTest {
+    private static int checks;
+
+    private static void check(boolean passed, String message) {
+        checks++;
+        if (!passed) throw new AssertionError(message);
+    }
+
+    private static Lane duel(Way way, double depth) throws Exception {
+        Lane lane = new Lane(way, 2.5, 1.2, -0.1).enemy(5 + depth, 0.5);
+        lane.fights = true;
+        return lane;
+    }
+
+    private static void entrance() throws Exception {
+        int blows = 0, attacks = 0;
+        for (double depth : new double[]{1.5, 2.0, 2.25, 2.5, 2.75}) {
+            Lane lane = duel(Way.BRIDGE, depth);
+            double lateral = 0;
+            int exposed = 0;
+            for (int t = 0; t < 400; t++) {
+                lane.step(5 + depth, 0.5, WEST);
+                double gap = lane.nearest().at.distance(lane.walker.at);
+                if (gap > 1.65 && gap < 3.3) exposed++;
+                for (var w : lane.stage.wolves) lateral = Math.max(lateral, Math.abs(w.at.getZ() - 0.5));
+            }
+            System.out.printf("Bridge +%.2f  attacks=%d  received=%d  exposed=%d%n", depth, lane.bites, lane.hits, exposed);
+            check(!lane.recalled(), "a deliberate wait must not trigger teleport");
+            check(lateral > 0.9, "the pack has room to move on the bank " + depth);
+            check(exposed < 20, "wolves linger in sword reach " + depth);
+            check(lane.hits <= 1, "repeated unanswered hits " + depth);
+            blows += lane.hits;
+            attacks += lane.bites;
+        }
+        System.out.println("Five defended entrances  attacks=" + attacks + "  received=" + blows);
+        for (double depth : new double[]{1.5, 2.5}) {
+            for (int delay : new int[]{165, 220, 300}) {
+                Lane lane = duel(Way.BRIDGE, depth);
+                for (int t = 0; t < delay; t++) lane.step(5 + depth, 0.5, WEST);
+                int before = lane.bites, first = -1;
+                lane.fights = false;
+                for (int t = 0; t < 140; t++) {
+                    lane.step(5 + depth + 0.21 * t, 0.5, EAST);
+                    if (lane.bites > before && first < 0) first = t;
+                }
+                System.out.println("Retreat +" + depth + "  start=" + delay + "  firstAttack=" + first);
+                check(first >= 0 && first < 110 && !lane.recalled(), "lost chase after defending " + delay);
+            }
+        }
+    }
+
+    /** The opponent tracks the nearest wolf, then walks out onto the bank still swinging. */
+    private static void bait() throws Exception {
+        for (Way way : new Way[]{Way.BRIDGE, Way.CAUSEWAY, Way.HALL}) {
+            Lane lane = duel(way, 2.5);
+            double x = 7.5;
+            for (int t = 0; t < 200; t++) lane.step(x, 0.5, yaw(lane, x));
+            check(lane.hits <= 2, "tracking sword keeps landing hits " + way);
+            int before = lane.bites;
+            for (int t = 0; t < 90; t++) {
+                x = Math.max(2.5, x - 0.18);
+                lane.step(x, 0.5, yaw(lane, x));
+            }
+            check(lane.bites > before && !lane.recalled(), "the pack ignores an opening on " + way);
+        }
+    }
+
+    private static double yaw(Lane lane, double x) {
+        Location a = lane.nearest().at;
+        return Math.toDegrees(Math.atan2(x - a.getX(), a.getZ() - 0.5));
+    }
+
+    private static void signals() throws Exception {
+        Lane lane = duel(Way.BRIDGE, 2.5);
+        for (int i=0; i<5; i++) lane.step(7.5, 0.5, WEST);
+        Companion first = lane.stage.pet();
+        Player foe = (Player)lane.walker.entity;
+        Pack.Role role = Pack.role(foe, first.ownerId);
+        long now = first.app.time;
+        Location a = first.wolf.getLocation();
+        check(role.lane.covers(a, now), "the opening is in reach");
+        check(lane.stage.pack.stream().filter(role.lane::lead).count() == 1, "one lookout");
+        var wolves = lane.stage.wolves;
+        WolfBehaviorTest.hurt(lane.stage, lane.walker, wolves.get(0), DamageCause.ENTITY_ATTACK);
+        WolfBehaviorTest.hurt(lane.stage, lane.walker, wolves.get(1), DamageCause.ENTITY_SWEEP_ATTACK);
+        check(!role.lane.losing(now), "one swing was counted twice");
+        lane.step(7.5, 0.5, WEST);
+        WolfBehaviorTest.hurt(lane.stage, lane.walker, wolves.get(1), DamageCause.ENTITY_ATTACK);
+        check(role.lane.losing(first.app.time), "a second hit on another wolf shares the warning");
+        check(!lane.stage.pack.stream().anyMatch(c ->
+            Pack.state(c).enemy(foe.getUniqueId()).disengage.beaten(c.app.time)), "individual damage was copied");
+        check(!role.lane.losing(first.app.time + 81), "the warning expired");
+        role.lane.bite(first.app.time);
+        check(!role.lane.losing(first.app.time) && !role.lane.covers(a, first.app.time), "a bite ends the warning");
+
+        Lane wall = new Lane(Way.OPEN, 2.5, 4.5).enemy(7.5, 0.5);
+        for (int z = -3; z <= 3; z++) wall.wall(3, z);
+        wall.step(7.5, 0.5, WEST);
+        var c = wall.stage.pet();
+        var enemy = (Player)wall.walker.entity;
+        var group = Pack.role(enemy, c.ownerId);
+        group.plan(c, enemy, enemy.getLocation(), new Vector(-1,0,0), c.app.time);
+        check(group.positions.size() == 2 && !group.lane.together(c.app.time), "a wolf behind a wall is not backup");
+    }
+
+    /** The tracker prepays the first query. Count the calls that really reach Paper. */
+    private static final class Queries {
+        final Lane lane = new Lane(Way.OPEN, 2.5).enemy(24.5, 0.5);
+        final Companion c = lane.stage.pet();
+        final TrailFang app = c.app;
+        final Location start = c.wolf.getLocation();
+        final Location end = lane.walker.at.clone();
+        final List<Double> xs = new ArrayList<>();
+        final Pathfinder finder;
+
+        Queries() throws Exception {
+            lane.stage.wolf().target = lane.walker.entity;
+            var delegate = c.wolf.getPathfinder();
+            finder = (Pathfinder)Proxy.newProxyInstance(Pathfinder.class.getClassLoader(), new Class<?>[]{Pathfinder.class},
+                (self, method, args) -> {
+                    if (method.getName().equals("findPath")) xs.add(((Location)args[0]).getX());
+                    return method.invoke(delegate, args);
+                });
+        }
+
+        FarRoute.Leg find(int remaining) {
+            int before = xs.size();
+            app.paths = app.cfg.pathBudget - remaining;
+            check(app.reservePath(), "tracker reservation");
+            var leg = c.far.find(c, finder, start, end, p -> true);
+            check(xs.size() - before <= remaining, "search count exceeds budget " + xs);
+            check(xs.size() - before == app.paths - (app.cfg.pathBudget - remaining), "budget mismatch " + xs);
+            return leg;
+        }
+
+        void tick() {
+            CollisionPlane.beginTick(++app.time);
+            app.terrain.tick(app.time);
+        }
+
+        void addWall() {
+            app.terrain.ask(start, end, app.time);
+            for (int t=0; t<15; t++) tick();
+            var way = app.terrain.route(start, end, app.time);
+            check(way != null && way.steps().size() > 12, "shared map ready");
+            int x = way.steps().get(12).getBlockX();
+            for (int z = -5; z <= 5; z++) lane.wall(x, z);
+            tick();
+        }
+    }
+
+    private static void budget() throws Exception {
+        Queries q = new Queries();
+        q.addWall();
+        var map = q.app.terrain.route(q.start, q.end, q.app.time).map();
+        var paused = q.find(1);
+        check(paused.deferred() && paused.path() == null, "wait for another slot");
+        check(q.app.terrain.size() == 1 && q.xs.equals(List.of(14.5)), "depleted budget rejected a valid map");
+        q.tick();
+        var other = q.app.terrain.route(q.start.clone().add(1,0,0), q.end, q.app.time);
+        check(other != null && other.map() == map, "a second wolf still has the same map");
+        var shorter = q.find(1);
+        check(shorter.partial() && !shorter.deferred() && shorter.path().canReachFinalPoint()
+            && q.xs.equals(List.of(14.5,9.5)), "resume with seven steps " + q.xs);
+
+        Queries two = new Queries();
+        two.addWall();
+        var immediate = two.find(2);
+        check(immediate.partial() && two.xs.equals(q.xs), "two slots reach the same waypoint immediately");
+
+        Queries failed = new Queries();
+        for (int z=-8; z<=8; z++) for (int x : new int[]{17,30}) failed.lane.wall(x,z);
+        for (int x=17; x<=30; x++) for (int z : new int[]{-8,8}) failed.lane.wall(x,z);
+        check(failed.find(1).deferred() && failed.xs.equals(List.of(24.5)), "direct path used its single slot");
+        failed.tick();
+        check(failed.find(1).partial() && failed.xs.equals(List.of(24.5,14.5)), "ordinary fallback resumed");
+        System.out.println("Slots 1+1 and 2  " + q.xs + "  ordinary fallback  " + failed.xs);
+    }
+
+    private static void unsupported() throws Exception {
+        Queries q = new Queries();
+        Location air = q.end.clone().add(0,6,0);
+        check(TerrainMap.from(air,1) == null, "no map without a start");
+        TerrainMaps maps = new TerrainMaps();
+        for (int i = 0; i < 4; i++) maps.ask(q.start, air, 1);
+        if (ManagementFactory.getThreadMXBean() instanceof com.sun.management.ThreadMXBean bean
+            && bean.isThreadAllocatedMemorySupported() && bean.isThreadAllocatedMemoryEnabled()) {
+            long thread = Thread.currentThread().threadId();
+            long start = bean.getThreadAllocatedBytes(thread);
+            for (int i = 0; i < 16; i++) maps.ask(q.start, air, 1);
+            long bytes = bean.getThreadAllocatedBytes(thread) - start;
+            System.out.println("Unsupported root, 16 same-tick requests after warmup, allocated bytes " + bytes);
+            check(bytes < 1_000_000, "allocated map arrays for an unsupported destination");
+            start = bean.getThreadAllocatedBytes(thread);
+            for (int i = 0; i < 16; i++) maps.ask(q.start, air, i + 2);
+            bytes = bean.getThreadAllocatedBytes(thread) - start;
+            System.out.println("Unsupported root, 16 distinct ticks, allocated bytes " + bytes);
+            check(bytes < 3_000_000, "preflight failed to reject unsupported destinations");
+        }
+        check(maps.size() == 0, "no entries for a floating target");
+        q.lane.stage.game.blocks.put(CombatScenarioTest.cell(24,69,0), Material.STONE);
+        maps.ask(q.start, air, 18);
+        check(maps.size() == 1, "new support immediately usable next tick");
+        Location water = air.clone().add(4,0,0);
+        q.lane.stage.game.blocks.put(CombatScenarioTest.cell(28,70,0), Material.WATER);
+        check(TerrainMap.from(water,20) != null, "water surface is a valid start");
+        q.lane.stage.game.blocks.put(CombatScenarioTest.cell(28,71,0), Material.WATER);
+        q.lane.stage.game.blocks.put(CombatScenarioTest.cell(28,72,0), Material.WATER);
+        check(TerrainMap.from(water,21) == null, "no start in deep water without air");
+    }
+
+    public static void main(String[] args) throws Exception {
+        budget();
+        unsupported();
+        signals();
+        entrance();
+        bait();
+        check(CombatScenarioTest.FAILURES.isEmpty(), "errors during simulation " + CombatScenarioTest.FAILURES);
+        System.out.println("PackRouteTest PASSED (" + checks + " checks)");
+    }
+}

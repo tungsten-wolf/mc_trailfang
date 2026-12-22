@@ -43,6 +43,7 @@ final class NavRange {
      * Vanilla limits both, so a long way round needs both. Null if unavailable.
      */
     static PathResult findWide(Companion c, Location to) {
+        if (!PlatformBridge.supportsWidePath(c.wolf) || !c.app.reservePath()) return null;
         return PlatformBridge.findWidePath(c.wolf, Traversal.node(c, to), maxBlocks(c) * 2, 4.0F);
     }
 

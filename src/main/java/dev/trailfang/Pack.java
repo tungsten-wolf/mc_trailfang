@@ -242,6 +242,7 @@ final class Pack implements Listener {
   final Perch.Watch watch=new Perch.Watch();
   final Relay relay=new Relay();
   final Pincer pincer=new Pincer();
+  final LaneWatch lane=new LaneWatch();
   UUID chosen,helper,wader;
   long wadeUntil,wetFocusUntil;
   long assistUntil;
@@ -265,6 +266,7 @@ final class Pack implements Listener {
     if(at.distanceSquared(center)>196)continue;
     group.add(m);positions.add(new Member(m.wolf.getUniqueId(),at));
    }
+   lane.plan(group,this,p,center,front,t);
    Hunt.order(this,center,front);
    relay.select(group,p,center,front,habits,t);
    pincer.plan(group,c,p,center,front,habits,t);
@@ -566,7 +568,10 @@ final class Pack implements Listener {
      // Eight blocks away from an archer is no safer than in front of it.
      case ENTITY_ATTACK,ENTITY_SWEEP_ATTACK -> true;
      default -> false;
-    })h.disengage.hit(c.app.time,p.getLocation());
+    }){
+     h.disengage.hit(c.app.time,p.getLocation());
+     role(p,c.ownerId).lane.struck(w.getLocation(),c.app.time);
+    }
     if(e.getCause()==EntityDamageEvent.DamageCause.PROJECTILE)c.reflex.struck(c.app.time);
     if(e.getCause()==EntityDamageEvent.DamageCause.ENTITY_ATTACK && c.grudge.foes.contains(p.getUniqueId())) {
      role(p,c.ownerId).habits.hurt(w.getUniqueId(),c.app.time);
@@ -581,7 +586,10 @@ final class Pack implements Listener {
    for(var entry:data.entrySet())if(entry.getKey().wolf==w){
     Companion c=entry.getKey();
     History h=entry.getValue().enemy(p.getUniqueId());
-    if(e.getCause()==EntityDamageEvent.DamageCause.ENTITY_ATTACK)h.disengage.bite(c.app.time);
+    if(e.getCause()==EntityDamageEvent.DamageCause.ENTITY_ATTACK){
+     h.disengage.bite(c.app.time);
+     role(p,c.ownerId).lane.bite(c.app.time);
+    }
     h.ownBite=c.app.time;h.chain=0;
     for(Companion m:c.app.pets.values())if(m.ownerId.equals(c.ownerId)&&m.wolf.getTarget()==p)state(m).enemy(p.getUniqueId()).success=c.app.time;
     return;

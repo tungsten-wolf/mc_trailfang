@@ -267,7 +267,8 @@ final class Evasion {
         if(hazard==null && lost!=null && (p==null || p==focus &&
                 !projectile(p.getInventory().getItemInMainHand().getType()) &&
                 !projectile(p.getInventory().getItemInOffHand().getType())) &&
-                (visible && s.footwork.choose(c,s,focus,from,nav,t) ||
+                (visible && NarrowLane.screen(c,s,focus,from,nav,t) ||
+                 visible && s.footwork.choose(c,s,focus,from,nav,t) ||
                  NarrowLane.avoid(c,s,focus,from,nav,t) || visible && s.support.idle(c,s,focus,from,nav,t))){
             active=local=false;return true;
         }

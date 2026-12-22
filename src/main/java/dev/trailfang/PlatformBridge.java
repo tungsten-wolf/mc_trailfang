@@ -193,6 +193,11 @@ final class PlatformBridge {
         }
     };
 
+    static boolean supportsWidePath(Wolf wolf) {
+        if (!extendedNavEnabled || WIDE_CACHE.get(wolf.getClass()) == null) return false;
+        return NAV_CACHE.get(wolf.getClass()).result.getParameterTypes()[0].isInstance(wolf.getPathfinder());
+    }
+
     /** Null when nothing was found or this server does not offer the search. The caller keeps its own path. */
     static PathResult findWidePath(Wolf wolf, Location to, int maxBlocks, float nodes) {
         if (!extendedNavEnabled || to == null) return null;

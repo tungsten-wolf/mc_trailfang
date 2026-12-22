@@ -96,6 +96,45 @@ final class NarrowLane {
         return fragile(q) || thin(q,true) || thin(q,false);
     }
 
+    /** First open cell on the bank, only if a sword covers the transition to the lane. */
+    static Location mouth(Location target, boolean x, int direction, double reach) {
+        if (!Traversal.loaded(target)) return null;
+        Location q = center(target);
+        if (!thin(q, x)) return null;
+        for (int step = 1; step <= Math.min(6, reach + 1.25); step++) {
+            Location next = shift(q, x, direction * step);
+            if (!Traversal.loaded(next) || !next.getBlock().isPassable() || next.getBlock().isLiquid()
+                || !solid(next.getBlock().getRelative(BlockFace.DOWN)) || fragile(next)) return null;
+            if (width(next, x) == 0) return next;
+        }
+        return null;
+    }
+
+    /** Stay on the open side. An ally already past the lip can still close and bite. */
+    static boolean screen(Companion c, Pack.State s, Player p, Location a, Pathfinder nav, long t) {
+        Pack.Role role = Pack.role(p, c.ownerId);
+        LaneWatch lane = role.lane;
+        if (!lane.covers(a,t) || !AfterRetreat.laneReady(c,s,p,a,t) || !Evasion.visible(c,p)
+            || PursuitPolicy.ranged(p,c) || !Perch.guardRoom(c,a) || c.hazardAt(a)
+            || GuardDuty.webbed(a,c.wolf.getWidth()*.5) || s.survey.trap(a,a)
+            || !Traversal.loaded(a) || Traversal.surface(c,a,.02,.02,true,true)==null) return false;
+        Location b = p.getLocation();
+        double gap = Math.sqrt(OwnerIntent.horizontalSquared(a,b));
+        double reach = BiteWindow.reach(p);
+        boolean lead = lane.lead(c);
+        boolean back = !lead && lane.losing(t);
+        if (gap > reach + (lead ? 2.8 : 5.0) || gap <= Tactics.meleeReach(c.wolf.getWidth(),p.getWidth())
+            || !Stride.inside(c,p,b) || role.watch.warning(c,p,b,role,t,false) != null) return false;
+        boolean x = Math.abs(b.getX()-a.getX()) >= Math.abs(b.getZ()-a.getZ());
+        double dir = Math.copySign(1,x ? a.getX()-b.getX() : a.getZ()-b.getZ());
+        double keep = reach + (lead ? 1.25 : back ? 4.75 : 2.3);
+        Location exit = gap < keep ? out(c,s,p,a,b,x,dir,false,t,reach,keep) : null;
+        if (exit == null && gap < keep) exit = StairExit.choose(c,s,p,a,b,false);
+        c.resolve.watching(t);
+        if (exit == null && gap >= keep && s.support.move(c,s,p,a,b,nav,t,reach,back)) return true;
+        return s.support.guard(c,s,p,a,exit,nav,t);
+    }
+
     /** The middle of the narrow way whose edge the wolf hangs on after a hit. Null when it stands well.
      * No route starts beside the way, so it would stay there for as long as the enemy keeps away. */
     static Location middle(Companion c,Location a){
@@ -134,13 +173,13 @@ final class NarrowLane {
     }
 
     private static Location out(Companion c,Pack.State s,Player p,Location a,Location b,
-                                boolean x,double dir,boolean on,long t,double reach){
+                                boolean x,double dir,boolean on,long t,double reach,double clearance){
         double d=Math.sqrt(OwnerIntent.horizontalSquared(a,b));
         double centre=(x?a.getBlockZ():a.getBlockX())+.5;
         double offset=centre-(x?a.getZ():a.getX());
-        if(!on && d>reach+1.82 || on && d>reach+6.5 && Math.abs(offset)<.16 &&
+        if(!on && d>clearance || on && d>reach+6.5 && Math.abs(offset)<.16 &&
                 thin(shift(a,x,dir*2.25),x) && thin(shift(a,x,dir*3.25),x))return null;
-        double length=on?2.26:Math.clamp(reach+2.10-d,.4,2.26);
+        double length=on?2.26:Math.clamp(clearance+.28-d,.4,2.26);
         var role=Pack.role(p,c.ownerId);
         if(on){
             // Preserve the order. A rear wolf makes room first.
@@ -199,7 +238,7 @@ final class NarrowLane {
         if(role.watch.warning(c,p,b,role,t,false)!=null)return false;
         if(!c.resolve.holds(c,t))return false;
         double reach=BiteWindow.reach(p);
-        Location exit=out(c,s,p,a,b,x,dir,on,t,reach);
+        Location exit=out(c,s,p,a,b,x,dir,on,t,reach,reach+1.82);
         if(exit==null && !on)exit=StairExit.choose(c,s,p,a,b,false);
         if(exit==null && !on && s.support.move(c,s,p,a,b,nav,t,reach,false))return true;
         return s.support.guard(c,s,p,a,exit,nav,t);

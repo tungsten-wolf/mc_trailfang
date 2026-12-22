@@ -381,9 +381,9 @@ public final class TrailFang extends JavaPlugin implements Listener {
         return true;
     }
 
-    /** A wide search that fails takes a few milliseconds. One at a time for all wolves, within the same budget. */
+    /** One wide attempt for all wolves per five ticks. NavRange charges a path only when supported. */
     boolean reserveWidePath() {
-        if (this.time >= this.widePathAt && this.time - this.widePathAt < 5L || !this.reservePath()) {
+        if (this.time >= this.widePathAt && this.time - this.widePathAt < 5L || this.paths >= this.cfg.pathBudget) {
             return false;
         }
 

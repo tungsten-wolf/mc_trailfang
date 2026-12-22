@@ -38,6 +38,7 @@ final class TerrainMap {
     private static final byte HARM = 5;
 
     private static final int[][] WAYS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
+    private static final int[] START_HEIGHTS = {0, 1, -1, -2, -3};
 
     final World world;
     final Location root;
@@ -68,15 +69,19 @@ final class TerrainMap {
 
     /** Null while the target is in the air or somewhere no wolf could stand. */
     static TerrainMap from(Location target, long now) {
-        TerrainMap map = new TerrainMap(target, now);
-        for (int dy : new int[]{0, 1, -1, -2, -3}) {
-            int start = map.index(target.getBlockX(), target.getBlockY() + dy, target.getBlockZ());
-            if (map.stand(start)) {
-                map.cost[start] = 0;
-                map.next[start] = start;
-                map.push(start, 0);
-                return map;
-            }
+        // Check the small column before allocating the full 81 x 81 x 33 search area.
+        World world = target.getWorld();
+        int x = target.getBlockX(), z = target.getBlockZ();
+        for (int dy : START_HEIGHTS) {
+            int y = target.getBlockY() + dy;
+            byte here = look(world, x, y, z);
+            if (here != WATER && here != OPEN) continue;
+            if (!stand(here, look(world, x, y + (here == WATER ? 1 : -1), z))) continue;
+            TerrainMap map = new TerrainMap(target, now);
+            int start = map.index(x, y, z);
+            map.next[start] = start;
+            map.push(start, 0);
+            return map;
         }
         return null;
     }
@@ -230,8 +235,13 @@ final class TerrainMap {
     private boolean stand(int cell) {
         if (cell < 0 || !this.inner(cell)) return false;
         byte here = this.block(cell);
-        if (here == WATER) return this.block(cell + SIDE * SIDE) == OPEN;
-        return here == OPEN && this.block(cell - SIDE * SIDE) == FLOOR;
+        return (here == OPEN || here == WATER)
+            && stand(here, this.block(cell + (here == WATER ? SIDE * SIDE : -SIDE * SIDE)));
+    }
+
+    /** Surface water needs air above it. Dry ground needs support below. */
+    private static boolean stand(byte here, byte adjacent) {
+        return here == WATER ? adjacent == OPEN : here == OPEN && adjacent == FLOOR;
     }
 
     private float extra(int cell) {
@@ -257,14 +267,14 @@ final class TerrainMap {
     private byte block(int cell) {
         byte known = this.blocks[cell];
         if (known == UNKNOWN) {
-            known = this.blocks[cell] = this.look(this.west + cell % SIDE, this.bottom + cell / (SIDE * SIDE), this.north + cell / SIDE % SIDE);
+            known = this.blocks[cell] = look(this.world, this.west + cell % SIDE, this.bottom + cell / (SIDE * SIDE), this.north + cell / SIDE % SIDE);
         }
         return known;
     }
 
-    private byte look(int x, int y, int z) {
-        if (y < this.world.getMinHeight() || y >= this.world.getMaxHeight() || !this.world.isChunkLoaded(x >> 4, z >> 4)) return WALL;
-        Block block = this.world.getBlockAt(x, y, z);
+    private static byte look(World world, int x, int y, int z) {
+        if (y < world.getMinHeight() || y >= world.getMaxHeight() || !world.isChunkLoaded(x >> 4, z >> 4)) return WALL;
+        Block block = world.getBlockAt(x, y, z);
         Material type = block.getType();
         switch (type) {
             case AIR, CAVE_AIR, VOID_AIR, SHORT_GRASS -> {

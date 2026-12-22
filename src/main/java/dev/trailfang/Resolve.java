@@ -47,8 +47,6 @@ final class Resolve {
     /** At this distance on the same level a wolf that stands still is waiting for its turn. */
     private static final double NEAR = 7.0;
 
-    /** Two wolves this near the enemy go in together, because one swing stops only one of them. */
-    private static final double TOGETHER = 6.5;
     /** The rush goes on for this long after two wolves were last that near. */
     private static final int RUSH = 40;
 
@@ -123,7 +121,11 @@ final class Resolve {
             this.nearAt = now;
         }
 
-        if (this.together(c, enemy, at, now)) {
+        LaneWatch lane = Pack.role(enemy, c.ownerId).lane;
+        if (lane.covers(from, now)) {
+            this.rushUntil = this.pushUntil = now;
+            this.held = 0;
+        } else if (lane.together(now)) {
             this.rushUntil = now + RUSH;
         }
 
@@ -155,21 +157,11 @@ final class Resolve {
         }
     }
 
-    private boolean together(Companion c, Player enemy, Location at, long now) {
-        Pack.Role role = Pack.role(enemy, c.ownerId);
-        if (now - role.checked > STEP) {
-            return false;
-        }
-
-        int near = 0;
-        for (Pack.Role.Member member : role.positions) {
-            if (member.at().getWorld() == at.getWorld() && member.at().distanceSquared(at) <= TOGETHER * TOGETHER) {
-                near++;
-            }
-        }
-        return near >= 2;
+    void watching(long now) {
+        this.heldAt = now;
+        this.held = 0;
+        this.rushUntil = this.pushUntil = now;
     }
-
     /** Asked by a rule that is about to keep the wolf back. True while it still may. */
     boolean holds(Companion c, long now) {
         if (this.presses(now) || now < this.pushUntil) {

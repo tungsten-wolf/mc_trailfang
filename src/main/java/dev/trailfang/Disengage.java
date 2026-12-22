@@ -18,7 +18,7 @@ final class Disengage {
     }
     void bite(long now){clear();replied=now;}
 
-    /** Whether the enemy hit this wolf twice in a row and took no bite in return. */
+    /** Three hits in 100 ticks, with no bite in return. */
     boolean beaten(long now){return now<until;}
 
     /** Whether the wolf stands back on purpose. It has no path then, and is not lost. */
