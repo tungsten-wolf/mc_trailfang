@@ -20,7 +20,11 @@ import org.bukkit.inventory.ItemStack;
 final class WolfGear {
     private static final NamespacedKey WALK=new NamespacedKey("trailfang","sprint_step");
     private static final NamespacedKey TOUGH=new NamespacedKey("trailfang","resistance_toughness");
+    /** Cancels the item's own armor points on the wearer while mineral armor is turned off. */
+    static final NamespacedKey OFF=new NamespacedKey("trailfang","disabled_armor");
     // Configurable balance parameters synced from Settings (3.35.33 values, except the resistance toughness).
+    static volatile boolean mineralArmorEnabled = true;
+    static volatile boolean armorEnchantingEnabled = true;
     static volatile boolean customEnchantmentsEnabled = true;
     static volatile double biteDamageBase = 1.0;
     static volatile double biteDamagePerLevel = 0.5;
@@ -32,6 +36,8 @@ final class WolfGear {
 
     static void applySettings(Settings cfg) {
         if (cfg == null) return;
+        mineralArmorEnabled = cfg.mineralArmorEnabled;
+        armorEnchantingEnabled = cfg.armorEnchantingEnabled;
         customEnchantmentsEnabled = cfg.customEnchantmentsEnabled;
         biteDamageBase = cfg.biteDamageBase;
         biteDamagePerLevel = cfg.biteDamagePerLevel;
@@ -43,6 +49,8 @@ final class WolfGear {
     }
 
     static void resetDefaults() {
+        mineralArmorEnabled = true;
+        armorEnchantingEnabled = true;
         customEnchantmentsEnabled = true;
         biteDamageBase = 1.0;
         biteDamagePerLevel = 0.5;
@@ -127,6 +135,9 @@ final class WolfGear {
         boolean switchKit=sprint!=speed || bite!=teeth || resistance!=resist;
         boolean routes=depth!=water || breath!=air || soul!=sand || feather!=fall;
         apply(c,speed,resist);
+        boolean off=c.app.armor.disabled(coat);
+        cancel(c.wolf,Attribute.ARMOR,off?coat:null);
+        cancel(c.wolf,Attribute.ARMOR_TOUGHNESS,off?coat:null);
         bite=teeth;resistance=resist;depth=water;breath=air;soul=sand;feather=fall;
         if(changed || switchKit || routes) {
             Pack.State s=Pack.state(c);
@@ -151,7 +162,15 @@ final class WolfGear {
         AttributeModifier prior=attr.getModifier(key);
         if(prior!=null && Math.abs(prior.getAmount()-value)<1e-8 && prior.getOperation()==op)return;
         if(prior!=null)attr.removeModifier(key);
-        if(value>1e-8)attr.addTransientModifier(new AttributeModifier(key,value,op,EquipmentSlotGroup.ANY));
+        if(Math.abs(value)>1e-8)attr.addTransientModifier(new AttributeModifier(key,value,op,EquipmentSlotGroup.ANY));
+    }
+
+    private static void cancel(Wolf w,Attribute attribute,ItemStack coat) {
+        double points=0;
+        var stats=coat==null?null:coat.getItemMeta().getAttributeModifiers(attribute);
+        if(stats!=null)for(AttributeModifier stat:stats)
+            if(stat.getOperation()==Operation.ADD_NUMBER)points+=stat.getAmount();
+        change(w.getAttribute(attribute),OFF,-points,Operation.ADD_NUMBER);
     }
 
     private void apply(Companion c,int speed,int resist) {
@@ -169,6 +188,8 @@ final class WolfGear {
     static void clear(Companion c) {
         LowStep.clear(c.wolf);
         new WolfGear().apply(c,0,0);
+        cancel(c.wolf,Attribute.ARMOR,null);
+        cancel(c.wolf,Attribute.ARMOR_TOUGHNESS,null);
     }
 
     // Preserve the Step.attempt hook and pass its normal jump request

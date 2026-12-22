@@ -49,6 +49,7 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
+import org.bukkit.event.entity.EntityDamageEvent.DamageModifier;
 import org.bukkit.event.inventory.PrepareAnvilEvent;
 import org.bukkit.event.inventory.PrepareGrindstoneEvent;
 import org.bukkit.event.inventory.PrepareItemCraftEvent;
@@ -127,6 +128,9 @@ final class Armor implements Listener {
             ItemStack hand = p.getInventory().getItem(e.getHand());
             if (this.retired(hand)) {
                 e.setCancelled(true);
+            } else if (this.disabled(hand)) {
+                e.setCancelled(true);
+                Cue.refuse(w);
             } else if (w.isTamed()
                 && w.isValid()
                 && !w.isDead()
@@ -138,7 +142,7 @@ final class Armor implements Listener {
                 EntityEquipment equipment = w.getEquipment();
                 if (equipment != null) {
                     ItemStack body = equipment.getItem(EquipmentSlot.BODY);
-                    Armor.Tier t = tier(this.body(body));
+                    Armor.Tier t = this.disabled(body) ? null : tier(this.body(body));
                     if (t != null && hand.getType() == repairMaterial(t)) {
                         if (legacy(body, t)) {
                             body = normalize(body, t);
@@ -194,7 +198,8 @@ final class Armor implements Listener {
         int max = Math.max(1, t.durability());
         int dmg = Math.clamp((long) loss(item), 0, max);
         int pct = (int) Math.round(100.0 * (max - dmg) / max);
-        return LocaleText.armorTierLabel(key, t.name()) + " " + pct + "%";
+        return LocaleText.armorTierLabel(key, t.name()) + " " + pct + "%"
+            + (this.disabled(item) ? LocaleText.msg(" (사용 안 함)", " (disabled)") : "");
     }
 
     /** Whether this material would repair the armor that the wolf wears now. */
@@ -203,7 +208,7 @@ final class Armor implements Listener {
         if (eq == null) return false;
         ItemStack worn = eq.getItem(EquipmentSlot.BODY);
         Armor.Tier tier = WolfForge.tier(this.body(worn));
-        return tier != null && repairMaterial(tier) == material && loss(worn) > 0;
+        return tier != null && !this.disabled(worn) && repairMaterial(tier) == material && loss(worn) > 0;
     }
 
     PackRepairResult repairPack(Player owner, Location center, ItemStack held, EquipmentSlot handSlot) {
@@ -226,7 +231,7 @@ final class Armor implements Listener {
             if (eq == null) continue;
             ItemStack body = eq.getItem(EquipmentSlot.BODY);
             Armor.Tier t = WolfForge.tier(this.body(body));
-            if (t != null && repairMaterial(t) == mat) {
+            if (t != null && !this.disabled(body) && repairMaterial(t) == mat) {
                 matching.add(new Candidate(c, t));
             }
         }
@@ -295,7 +300,7 @@ final class Armor implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void dispense(BlockDispenseArmorEvent e) {
-        if (e.getTargetEntity() instanceof Wolf && this.retired(e.getItem())) {
+        if (e.getTargetEntity() instanceof Wolf && (this.retired(e.getItem()) || this.disabled(e.getItem()))) {
             e.setCancelled(true);
         }
     }
@@ -437,7 +442,7 @@ final class Armor implements Listener {
     }
 
     void register() {
-        if (this.app != null && this.app.cfg != null && this.app.cfg.initialized && !this.app.cfg.mineralArmorEnabled) {
+        if (!WolfGear.mineralArmorEnabled) {
             return;
         }
         for (Armor.Tier t : TIERS) {
@@ -497,6 +502,15 @@ final class Armor implements Listener {
         return false;
     }
 
+    /**
+     * Mineral armor while equipment.mineral-armor-enabled is false. The item is left as it is, on a wolf or in
+     * a chest, so it works again when the setting comes back. Until then it cannot be put on, and a wolf that
+     * already wears it gets nothing from it.
+     */
+    boolean disabled(ItemStack item) {
+        return !WolfGear.mineralArmorEnabled && this.isMineral(item);
+    }
+
     static Armor.Tier tier(String id) {
         return BY_ID.get(id);
     }
@@ -521,7 +535,7 @@ final class Armor implements Listener {
     static double boost(Companion c) {
         ItemStack item = c.wolf.getEquipment().getItem(EquipmentSlot.BODY);
         if (item != null && item.getType() == Material.LEATHER_HORSE_ARMOR) {
-            Armor.Tier t = tier(c.app.armor.body(item));
+            Armor.Tier t = c.app.armor.disabled(item) ? null : tier(c.app.armor.body(item));
             return t == null ? 0.0 : bonus(t.bonus(), bites(item));
         }
 
@@ -660,7 +674,7 @@ final class Armor implements Listener {
                 default:
                     EntityEquipment equipment = w.getEquipment();
                     ItemStack current = equipment.getItem(EquipmentSlot.BODY);
-                    Armor.Tier t = tier(this.body(current));
+                    Armor.Tier t = this.disabled(current) ? null : tier(this.body(current));
                     if (t != null) {
                         if (legacy(current, t)) {
                             current = normalize(current, t);
@@ -714,7 +728,7 @@ final class Armor implements Listener {
         if (w != null) {
             EntityEquipment equipment = w.getEquipment();
             ItemStack item = equipment.getItem(EquipmentSlot.BODY);
-            Armor.Tier t = tier(this.body(item));
+            Armor.Tier t = this.disabled(item) ? null : tier(this.body(item));
             if (t != null) {
                 if (legacy(item, t)) {
                     item = normalize(item, t);
@@ -860,6 +874,11 @@ final class Armor implements Listener {
             Armor.Tier t = WolfForge.tier(this.body(left));
             ItemStack result = normalize(left, t);
             if (right != null && !right.isEmpty()) {
+                if (this.disabled(left)) {
+                    e.setResult(null);
+                    return;
+                }
+
                 if (right.getType() != repairMaterial(t)) {
                     int cost = 0;
                     Map<Enchantment, Integer> incoming;
@@ -871,9 +890,10 @@ final class Armor implements Listener {
                             cost = 2;
                         }
 
-                        incoming = other.getEnchantments();
+                        incoming = WolfGear.armorEnchantingEnabled ? other.getEnchantments() : Map.of();
                     } else {
-                        if (right.getType() != Material.ENCHANTED_BOOK
+                        if (!WolfGear.armorEnchantingEnabled
+                            || right.getType() != Material.ENCHANTED_BOOK
                             || right.getAmount() != 1
                             || !(right.getItemMeta() instanceof EnchantmentStorageMeta book)) {
                             e.setResult(null);
@@ -979,6 +999,10 @@ final class Armor implements Listener {
         if (e.getEntity() instanceof Wolf w && !(e.getDamage() <= 0.0)) {
             Companion c = this.app.pet(w);
             if (c != null) {
+                if (this.disabled(w.getEquipment().getItem(EquipmentSlot.BODY)) && e.isApplicable(DamageModifier.MAGIC)) {
+                    e.setDamage(DamageModifier.MAGIC, 0.0); // The game itself counts protection on body armor.
+                }
+
                 ItemStack item = gear(c);
                 if (item != null) {
                     int ep = this.extra(item, Enchantment.PROTECTION);
@@ -1030,6 +1054,14 @@ final class Armor implements Listener {
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void noXpRepair(PlayerItemMendEvent e) {
         if (this.isMineral(e.getItem())) {
+            e.setCancelled(true);
+        }
+    }
+
+    /** The game itself also counts thorns on body armor. */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void disabledThorns(EntityDamageByEntityEvent e) {
+        if (e.getCause() == DamageCause.THORNS && e.getDamager() instanceof Wolf w && this.disabled(w.getEquipment().getItem(EquipmentSlot.BODY))) {
             e.setCancelled(true);
         }
     }

@@ -95,7 +95,7 @@ final class LocaleText {
      * (before onEnable runs) so bootstrap-registered enchantment display names and toggles
      * can honor admin configuration cleanly.
      */
-    record BootstrapOptions(boolean customEnchantments, boolean quietSoundVariants,
+    record BootstrapOptions(boolean quietSoundVariants,
                             String language, Map<String, String> enchantNames) {
         String enchantName(String key) {
             String custom = enchantNames.get(key);
@@ -117,16 +117,14 @@ final class LocaleText {
         } catch (RuntimeException | LinkageError ignored) {
             // Fall back cleanly to 3.35.33 defaults during bootstrap.
         }
-        return new BootstrapOptions(true, true, "ko", Map.of());
+        return new BootstrapOptions(true, "ko", Map.of());
     }
 
     static BootstrapOptions readBootstrapOptions(FileConfiguration cfg) {
-        boolean customEnchants = true;
         boolean quietVoices = true;
         String lang = "ko";
         Map<String, String> overrides = new HashMap<>();
         if (cfg != null) {
-            customEnchants = cfg.getBoolean("equipment.custom-enchantments-enabled", true);
             quietVoices = cfg.getBoolean("compatibility.quiet-sound-variants", true);
             lang = normalizeLanguage(cfg.getString("locale.language", "ko"));
             ConfigurationSection sec = cfg.getConfigurationSection("locale.enchantment-names");
@@ -139,7 +137,7 @@ final class LocaleText {
                 }
             }
         }
-        return new BootstrapOptions(customEnchants, quietVoices, lang, Map.copyOf(overrides));
+        return new BootstrapOptions(quietVoices, lang, Map.copyOf(overrides));
     }
 
     static String normalizeLanguage(String raw) {

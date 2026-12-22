@@ -80,6 +80,7 @@ final class Settings {
 
     // Equipment & enchantment balance (new in 3.36.0 — defaults match 3.35.33)
     final boolean mineralArmorEnabled;
+    final boolean armorEnchantingEnabled;
     final boolean customEnchantmentsEnabled;
     final double biteDamageBase;
     final double biteDamagePerLevel;
@@ -195,6 +196,7 @@ final class Settings {
 
         // Equipment & enchantment balance
         this.mineralArmorEnabled = c.getBoolean("equipment.mineral-armor-enabled", true);
+        this.armorEnchantingEnabled = c.getBoolean("equipment.armor-enchanting-enabled", true);
         this.customEnchantmentsEnabled = c.getBoolean("equipment.custom-enchantments-enabled", true);
         this.biteDamageBase = read(c, "equipment.bite-damage-base", 1.0, 0.0, 10.0);
         this.biteDamagePerLevel = read(c, "equipment.bite-damage-per-level", 0.5, 0.0, 5.0);
