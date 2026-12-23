@@ -122,7 +122,8 @@ final class BridgeApproach {
         boolean rescue = c.sitHome == null && sinceOwnerHit >= 0 && sinceOwnerHit <= 24;
         boolean guarded = aimed && !rescue && !Evasion.consuming(p) && !role.habits.miss(t)
                 && Footwork.watched(c,p,entry,radius);
-        if(c.resolve.presses(t) && (ready && !guarded || NarrowLane.cornered(c,p,a,b)))return null;
+        // Its back is turned. Waiting for the next bite is no reason to leave sword range.
+        if(c.resolve.presses(t) && (!guarded && (ready || c.resolve.chasing(p.getUniqueId(),t)) || NarrowLane.cornered(c,p,a,b)))return null;
         boolean wait=!ready || guarded || (window.aimed(c,s,p,a,b,role,t,bite) || aimed) && c.resolve.holds(c,t);
         double gap=wait?radius+1.54:Math.min(1.16,bite-.24);
         int aheadCount=0;

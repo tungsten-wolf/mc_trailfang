@@ -1,8 +1,8 @@
-# TrailFang 3.48.1
+# TrailFang 3.48.2
 
 Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와 평판을 다루는 플러그인입니다. 3.44.0의 공유 지형 지도를 바탕으로 늑대가 지나갈 수 있는 길과 싸우기 좋은 자리를 구분합니다. 이동에는 바닐라 길찾기와 보행을 사용합니다.
 
-[설치용 JAR](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.48.1/TrailFang-3.48.1.jar) · [전체 ZIP](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.48.1/TrailFang-3.48.1-full.zip) · [SHA-256](releases/TrailFang-3.48.1.jar.sha256) · [변경 내역과 확인 결과](docs/RELEASE-3.48.1.md) · [검사 방법](tests/paper/README.md)
+[설치용 JAR](releases/TrailFang-3.48.2.jar) · [SHA-256](releases/TrailFang-3.48.2.jar.sha256) · [변경 내역과 확인 결과](docs/RELEASE-3.48.2.md) · [검사 방법](tests/paper/README.md)
 
 ## 공격하거나 피하거나
 
@@ -15,10 +15,14 @@ Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와
 ## 설치
 
 1. 서버를 저장하고 종료합니다. 월드와 `plugins/TrailFang/`을 백업합니다.
-2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.48.1.jar` 한 개를 넣습니다.
-3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.48.1`가 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
+2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.48.2.jar` 한 개를 넣습니다.
+3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.48.2`가 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
 
 3.43.0 이하에서 올릴 때는 아래의 광물 갑옷 전환 안내를 먼저 읽어 주세요. 예전 버전으로 되돌릴 때는 월드와 플러그인 데이터도 함께 복원해야 합니다. `/guard`는 대련 도구 GuardLab의 명령입니다. TrailFang 자체를 설치할 때 GuardLab은 필요하지 않습니다.
+
+## 3.48.2 변경 사항
+
+- **다리에서 등을 돌린 적을 놓치지 않습니다.** 3.48.1에서는 한 번 문 늑대가 다음 물기를 기다리는 동안 상대가 등을 보여도 칼 사거리 밖으로 물러났습니다. 이제 상대가 겨누지 않고 달아나거나 등을 돌리고 있으면 붙어 있습니다. 칼을 겨눈 상대에게는 3.48.1처럼 들어가지 않습니다. [측정값](docs/RELEASE-3.48.2.md)
 
 ## 3.48.1 변경 사항
 

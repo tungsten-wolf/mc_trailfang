@@ -1,0 +1,5 @@
+mouth leave 3 5
+mouth kite 3 5
+mouth kitesprint 3 4
+bridge away 3 3
+bridge human 3 5
