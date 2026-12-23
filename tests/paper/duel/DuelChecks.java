@@ -19,24 +19,24 @@ import org.bukkit.inventory.meta.CrossbowMeta;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /** Disposable Paper-only scenes. Uses the same mock players as pursuit, never a live world. */
-public final class DuelChecks extends JavaPlugin implements Listener {
+public class DuelChecks extends JavaPlugin implements Listener {
     static final int FLOOR = 100, OPEN = 190;
-    private World world;
-    private Fake owner, enemy;
-    private final UUID guardOwner = UUID.randomUUID();
-    private JavaPlugin fang;
+    World world;
+    Fake owner, enemy;
+    final UUID guardOwner = UUID.randomUUID();
+    JavaPlugin fang;
     private final ArrayDeque<String> plans = new ArrayDeque<>();
-    private final List<Wolf> pack = new ArrayList<>();
-    private final Set<UUID> fallen = new HashSet<>();
+    final List<Wolf> pack = new ArrayList<>();
+    final Set<UUID> fallen = new HashSet<>();
     private final Map<Wolf, Integer> atLip = new HashMap<>();
-    private String scene;
-    private int t, gapTicks, longest, bites, direct, sweep, ports, packed, first, missed, strikeAt, blind;
+    String scene;
+    int t, gapTicks, longest, bites, direct, sweep, ports, packed, first, missed, strikeAt, blind;
     private Block cut;
     private int digAt;
     private ExplosiveMinecart cart;
     private EnderCrystal near, far;
-    private int idleZone, primedZone, better, stale, worse, ignored, arrows, fireZone, fastZone;
-    private final List<Arrow> bolts=new ArrayList<>();
+    int idleZone, primedZone, better, stale, worse, ignored, arrows, fireZone, fastZone;
+    final List<Arrow> bolts=new ArrayList<>();
 
     @Override public void onEnable() {
         if (!Boolean.getBoolean("duelChecks")) throw new IllegalStateException("Isolated runs only");
@@ -76,7 +76,7 @@ public final class DuelChecks extends JavaPlugin implements Listener {
     boolean archer() { return scene.startsWith("archer"); }
     boolean bank() { return scene.startsWith("bank"); }
     boolean leaves() { return scene.startsWith("cut") || scene.equals("abort"); }
-    void prepare() {
+    void resetScene() {
         scene = plans.removeFirst();
         t = -1;
         direct = sweep = ports = gapTicks = longest = bites = packed = missed = blind = 0;
@@ -87,6 +87,9 @@ public final class DuelChecks extends JavaPlugin implements Listener {
         idleZone = primedZone = better = stale = worse = ignored = arrows = fireZone = fastZone = 0;
         fallen.clear();
         atLip.clear();
+    }
+    void prepare() {
+        resetScene();
         int f = FLOOR;
         fill(-18, 18, f-6, f+5, -15, 15, Material.AIR);
         fill(-18, 18, f-6, f-6, -15, 15, Material.STONE);
@@ -179,53 +182,56 @@ public final class DuelChecks extends JavaPlugin implements Listener {
                 return;
             }
             t++;
-            owner.place(leaves() ? -1.5 : -8.5,FLOOR,bank() ? -4.5 : .5,true);
-            boolean open = t >= OPEN;
-            double x = .5, y = FLOOR, z = .5;
-            if (bank()) {
-                if (!open || scene.equals("bankturn")) {
-                    y -= 2;
-                    z = 3.3 + (open ? Math.min(1.35,(t-OPEN)*.065) : 0.);
-                } else {
-                    z = -1.25 - Math.min(8, (t-OPEN)*.13);
-                }
-            } else if (archer()) { x=-2.5; y-=.0625; }
-            else if (leaves()) x = guarding() ? 4.65 : Math.max(4.65, 6.15 - Math.max(0,t-12)*.25);
-            else if (scene.equals("corner"))
-                z = open ? 3.05 + Math.min(9, (t-OPEN)*.15) : Math.max(3.05, 9.5 - Math.max(0,t-20)*.14);
-            else if (scene.startsWith("cart") || crystal()) z = 5.5;
-            else z = 4.5 + Math.clamp((t-30)*.12,0.,6.);
-            enemy.place(x,y,z,true);
-            var pos = enemy.bukkit.getLocation();
-            var nearest = pack.stream().min(Comparator.comparingDouble(w -> w.getLocation().distanceSquared(pos))).orElseThrow();
-            if (open && archer()) enemy.look(pos.clone().add(-8,1.62,0));
-            else if (open) enemy.look(pos.clone().add(0,1.62,bank() && !scene.equals("bankturn") ? -8 : 8));
-            else if (leaves() && (guarding() || t>=17)) enemy.look(new Location(world,.94,FLOOR-.01,.5));
-            else enemy.look(nearest.getLocation().add(0,.42,0));
-            if (t == (guarding() ? 1 : 5)) engage();
-            if (leaves()) dig();
-            if (scene.equals("blind")) observe();
-            if (scene.equals("cart")) checkCart();
-            if (scene.equals("carttrigger")) trigger();
-            if (crystal()) checkCrystal();
-            if (t >= 10 && !open && !archer() && !crystal() && !scene.equals("carttrigger")) measure();
-            int first = scene.contains("slow") ? 30 : scene.contains("mid") ? 22 : 14;
-            if (archer() && !scene.contains("snap") && t>first && t<OPEN && (t-first+6)%32==0) loadCrossbow(true);
-            if (archer() && t>=first && t<OPEN && (t-first)%32==0 && enemy.bukkit.hasLineOfSight(nearest)) {
-                loadCrossbow(false);
-                var eye=enemy.bukkit.getEyeLocation();
-                var bolt=world.spawn(eye.clone().subtract(0,.1,0),Arrow.class, arrow -> {
-                    arrow.setShooter(enemy.bukkit);
-                    arrow.setVelocity(eye.getDirection().multiply(3.15));
-                });
-                bolts.add(bolt);
-            }
-            for (Wolf w : pack) {
-                if (w.getY() < FLOOR-3.0) fallen.add(w.getUniqueId());
-                if (Boolean.getBoolean("trace") && t%2==0) trace(w);
-            }
-            if (t >= (leaves() || scene.equals("carttrigger") ? 65 : scene.equals("blind") ? 100 : 310)) finish();
+            play();
         } catch (Throwable e) { fail(e); }
+    }
+    void play() throws Exception {
+        owner.place(leaves() ? -1.5 : -8.5,FLOOR,bank() ? -4.5 : .5,true);
+        boolean open = t >= OPEN;
+        double x = .5, y = FLOOR, z = .5;
+        if (bank()) {
+            if (!open || scene.equals("bankturn")) {
+                y -= 2;
+                z = 3.3 + (open ? Math.min(1.35,(t-OPEN)*.065) : 0.);
+            } else {
+                z = -1.25 - Math.min(8, (t-OPEN)*.13);
+            }
+        } else if (archer()) { x=-2.5; y-=.0625; }
+        else if (leaves()) x = guarding() ? 4.65 : Math.max(4.65, 6.15 - Math.max(0,t-12)*.25);
+        else if (scene.equals("corner"))
+            z = open ? 3.05 + Math.min(9, (t-OPEN)*.15) : Math.max(3.05, 9.5 - Math.max(0,t-20)*.14);
+        else if (scene.startsWith("cart") || crystal()) z = 5.5;
+        else z = 4.5 + Math.clamp((t-30)*.12,0.,6.);
+        enemy.place(x,y,z,true);
+        var pos = enemy.bukkit.getLocation();
+        var nearest = pack.stream().min(Comparator.comparingDouble(w -> w.getLocation().distanceSquared(pos))).orElseThrow();
+        if (open && archer()) enemy.look(pos.clone().add(-8,1.62,0));
+        else if (open) enemy.look(pos.clone().add(0,1.62,bank() && !scene.equals("bankturn") ? -8 : 8));
+        else if (leaves() && (guarding() || t>=17)) enemy.look(new Location(world,.94,FLOOR-.01,.5));
+        else enemy.look(nearest.getLocation().add(0,.42,0));
+        if (t == (guarding() ? 1 : 5)) engage();
+        if (leaves()) dig();
+        if (scene.equals("blind")) observe();
+        if (scene.equals("cart")) checkCart();
+        if (scene.equals("carttrigger")) trigger();
+        if (crystal()) checkCrystal();
+        if (t >= 10 && !open && !archer() && !crystal() && !scene.equals("carttrigger")) measure();
+        int first = scene.contains("slow") ? 30 : scene.contains("mid") ? 22 : 14;
+        if (archer() && !scene.contains("snap") && t>first && t<OPEN && (t-first+6)%32==0) loadCrossbow(true);
+        if (archer() && t>=first && t<OPEN && (t-first)%32==0 && enemy.bukkit.hasLineOfSight(nearest)) {
+            loadCrossbow(false);
+            var eye=enemy.bukkit.getEyeLocation();
+            var bolt=world.spawn(eye.clone().subtract(0,.1,0),Arrow.class, arrow -> {
+                arrow.setShooter(enemy.bukkit);
+                arrow.setVelocity(eye.getDirection().multiply(3.15));
+            });
+            bolts.add(bolt);
+        }
+        for (Wolf w : pack) {
+            if (w.getY() < FLOOR-3.0) fallen.add(w.getUniqueId());
+            if (Boolean.getBoolean("trace") && t%2==0) trace(w);
+        }
+        if (t >= (leaves() || scene.equals("carttrigger") ? 65 : scene.equals("blind") ? 100 : 310)) finish();
     }
     void loadCrossbow(boolean charged) {
         var bow=ItemStack.of(Material.CROSSBOW);
@@ -372,6 +378,9 @@ public final class DuelChecks extends JavaPlugin implements Listener {
         log("result " + String.join(",",scene,""+direct,""+sweep,""+bites,""+gapTicks,""+longest,
                 ""+packed,""+fallen.size(),""+ports,""+first,""+missed,""+blind,""+idleZone,""+primedZone,
               ""+better,""+stale,""+worse,""+ignored,""+arrows,""+fireZone,""+fastZone));
+        cleanUp();
+    }
+    void cleanUp() {
         scene=null;
         for (Arrow bolt:bolts) bolt.remove();
         bolts.clear();

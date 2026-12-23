@@ -220,6 +220,8 @@ final class TrackGoal extends WolfGoal {
                     }
                 } else {
                     Location from = this.w.getLocation();
+                    if (escaping && this.pet.escape!=null &&
+                        (this.pet.motion.walkLedge(from) || GuardDuty.leaveRose(this.pet,from))) return;
                     Location end = kiting
                         ? this.pet.kite
                         : (homing ? this.pet.sitHome : (escaping ? this.pet.escape : (resting ? this.pet.rest.spot : to.getLocation())));
@@ -380,7 +382,7 @@ final class TrackGoal extends WolfGoal {
                             if (now >= Precision.next(this.nextPath, this.pet, from, end, escaping, rushing, resting, fighting, nowStealth, tunnel)) {
                                 boolean blocked = stall >= 20L;
                                 if (!blocked
-                                    && !escaping
+                                    && (!escaping || homing)
                                     && !rushing
                                     && !this.w.isInWater()
                                     && now - this.plannedAt < 8L
@@ -396,9 +398,9 @@ final class TrackGoal extends WolfGoal {
                                     )
                                     && nav.hasPath()) {
                                     this.nextPath = now + 1L;
-                                } else if ((fighting || this.following) && this.pet.far.keep(nav, from, end, now, blocked)) {
+                                } else if ((fighting || this.following || homing) && this.pet.far.keep(nav, from, end, now, blocked)) {
                                     this.nextPath = now + 1L;
-                                } else if (!rushing && !escaping && !this.app.reservePath()) {
+                                } else if (!rushing && (!escaping || homing) && !this.app.reservePath()) {
                                     this.nextPath = now + 1L;
                                 } else {
                                     Location aim = end;
@@ -441,7 +443,7 @@ final class TrackGoal extends WolfGoal {
                                         nav.stopPathfinding();
                                     } else {
                                         PathResult path = null;
-                                        if (aim != null && (fighting || this.following)) {
+                                        if (aim != null && (fighting || this.following || homing)) {
                                             FarRoute.Leg leg = this.pet.far.find(this.pet, nav, from, aim, p -> this.usable(p, false));
                                             if (leg.deferred()) {
                                                 this.nextPath = now + 1L;

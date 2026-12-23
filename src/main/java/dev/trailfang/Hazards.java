@@ -56,6 +56,7 @@ final class Hazards implements Listener {
     private final Map<Hazards.Cell, List<Hazards.Zone>> cache = new HashMap<>();
     private final Map<Hazards.Cell, List<Creeper>> bombs = new HashMap<>();
     private final Map<Hazards.Cell, List<AbstractArrow>> burningArrows = new HashMap<>();
+    final CartWatch carts = new CartWatch();
     private final Map<UUID, Hazards.Seen> dragons = new HashMap<>();
     private final Map<UUID, Set<Entity>> special = new HashMap<>();
     private final Map<UUID, Set<UUID>> creepers = new HashMap<>();
@@ -144,6 +145,13 @@ final class Hazards implements Listener {
     Location recentPlayerHazard(UUID playerId, long now) {
         Hazards.PlayerHazard h = this.playerHazards.get(playerId);
         return h != null && h.expires > now ? h.loc : null;
+    }
+
+    // A recent pour in this fight, not the mere presence of a bucket.
+    boolean pouredNearby(UUID player, Location at, long now, int ticks) {
+        PlayerHazard h = this.playerHazards.get(player);
+        return h != null && h.type == Material.LAVA && h.expires - now > 200 - ticks && h.expires - now <= 200
+            && h.loc.getWorld() == at.getWorld() && h.loc.distanceSquared(at) <= 64;
     }
 
     UUID recentHazardPlacerNear(Location loc, double radius, long now) {
@@ -244,6 +252,7 @@ final class Hazards implements Listener {
         this.cache.clear();
         this.bombs.clear();
         this.burningArrows.clear();
+        this.carts.reset();
         if (now % 40L == 0L) {
             this.dragons.values().removeIf(s -> now - s.tick > 40L);
         }
@@ -440,6 +449,10 @@ final class Hazards implements Listener {
     }
 
     static Location fallbackExit(Wolf wolf, List<Hazards.Zone> zones) {
+        return fallbackExit(wolf,zones,null);
+    }
+
+    static Location fallbackExit(Wolf wolf, List<Hazards.Zone> zones,BlastExit plan) {
         Location here = wolf.getLocation();
         World world = here.getWorld();
         if (world == null) {
@@ -465,6 +478,7 @@ final class Hazards implements Listener {
                             double space = margin(zones, body(cand));
                             if (!(space <= startMargin + 0.2) || !(space <= 0.0)) {
                                 double score = Math.min(3.0, space) * 4.0 - r * 0.3;
+                                if (plan != null && score > bestScore) score -= plan.penalty(cand);
                                 if (score > bestScore) {
                                     bestScore = score;
                                     best = cand;
@@ -572,12 +586,20 @@ final class Hazards implements Listener {
         } else if (e instanceof ExplosiveMinecart cart) {
             boolean primed = cart.isIgnited();
             Vector speed = cart.getVelocity();
-            if (!cartDanger(primed, cart.getFireTicks() > 0 || cart.isInLava(), speed, cart.getFallDistance())
-                    && !incomingFire(cart)) return null;
+            boolean burning = cart.getFireTicks() > 0 || cart.isInLava();
+            boolean impact = cartDanger(primed, burning, speed, cart.getFallDistance());
+            boolean positional = !primed && !burning && cart.getFallDistance()<2 && speed.getY()>=-.18;
+            boolean arrow = positional && incomingFire(cart);
+            if (!impact && !arrow) {
+                if (speed.lengthSquared()<.0016) this.carts.still(cart,from);
+                return null;
+            }
             int fuse = primed ? cart.getFuseTicks() : 4;
             Vector travel = speed.multiply(Math.clamp((long)fuse, 0, 8));
             double radius = Math.max(7.5, blastRadius(cart.getYield()));
-            return BlastRisk.source(PackRelations.project(new Hazards.Zone(Hazards.Kind.TNT, from, travel, radius, fuse), e), e);
+            var zone = BlastRisk.source(PackRelations.project(new Hazards.Zone(Hazards.Kind.TNT, from, travel, radius, fuse), e), e);
+            if (positional && !arrow) this.carts.moving(zone,cart);
+            return zone;
         } else if (e instanceof Explosive explosive) {
             int fuse = e instanceof TNTPrimed t ? t.getFuseTicks() : 0;
             Vector travel = e.getVelocity().multiply(Math.clamp((long)fuse, 0, 8));
@@ -688,6 +710,10 @@ final class Hazards implements Listener {
     }
 
     static Location exit(Wolf wolf, List<Hazards.Zone> zones, Hazards.Zone worst) {
+        return exit(wolf,zones,worst,null);
+    }
+
+    static Location exit(Wolf wolf,List<Hazards.Zone> zones,Hazards.Zone worst,BlastExit plan) {
         Location here = wolf.getLocation();
         World world = here.getWorld();
         Vector body = body(here);
@@ -740,9 +766,12 @@ final class Hazards implements Listener {
                         previous = next;
                         double space = margin(zones, point);
                         double score = Math.min(1.5, space) - step * 0.035 - Math.abs(angle) * 8.0E-4;
-                        if (score > best && space > start + 0.1) {
-                            result = next;
-                            best = score;
+                        if (score > start && score > best && space > start + 0.1) {
+                            if (plan != null) score -= plan.penalty(next);
+                            if (result == null || score > best) {
+                                result = next;
+                                best = score;
+                            }
                         }
 
                         if (space >= 1.5) {

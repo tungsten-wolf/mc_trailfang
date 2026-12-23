@@ -5,7 +5,7 @@
 [변경 내역](../../../docs/RELEASE-3.49.1.md) · [재현 방법](../../paper/duel/README.md) · [3.49.1 오프라인 검사 발췌](3.49.1/offline.txt)
 
 ```text
-python -B tests/paper/duel/compare.py
+python -B tests/paper/duel/compare.py --release 3.49.1
 ```
 
 파일별로 두 버전이 같은 순서와 조건으로 실행됐는지 확인합니다. 반복은 같은 조건에서 새로 시작합니다. 늑대의 개별 움직임과 틱 순서는 달라질 수 있습니다.

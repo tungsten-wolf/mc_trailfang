@@ -32,11 +32,16 @@ final class AfterRetreat {
     }
 
     static boolean ready(Companion c,Pack.State s,Player p,Location a,long t,boolean guarding){
+        return ready(c,s,p,a,t,guarding,false);
+    }
+
+    // Fire invokes the ordinary PvP goal only while it has no safe water route.
+    static boolean ready(Companion c,Pack.State s,Player p,Location a,long t,boolean guarding,boolean fireFallback){
         var w=c.wolf;
         return w.getTarget()==p && w.isOnGround() && !w.isInWater() && !w.isInLava() &&
                 !w.isSitting() && w.isValid() && !w.isDead() && w.isAware() && w.hasAI() &&
                 !w.isInsideVehicle() && w.getPassengers().isEmpty() && !w.isLeashed() &&
-                w.getWidth()<=1 && w.getHeight()<=1 && w.getFireTicks()<=0 &&
+                w.getWidth()<=1 && w.getHeight()<=1 && (w.getFireTicks()<=0 || fireFallback) &&
                 !c.transferring && !c.restricted && !c.motion.airborne() && !c.diving.active &&
                 c.escape==null && c.intercept==null && c.kite==null && !c.emergencyRescue &&
                 !c.retreating && !c.returningHome && !c.returningToOwner && (guarding || !c.onUrgentMission()) &&

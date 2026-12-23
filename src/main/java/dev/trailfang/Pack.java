@@ -79,6 +79,7 @@ final class Pack implements Listener {
   Map<UUID,History> enemies=new HashMap<>();
   Location bankOrigin;long bankSince,bankLast;
   long seatBlocked=-100;
+  Location rosePost;
   Location anchor,home,idle; long moved,next,started,last=-9999,checkHome,fire=-1,failed;
   UUID foe; boolean controlling,flank;
   long approachUntil,arcUntil;
@@ -105,11 +106,15 @@ final class Pack implements Listener {
   final Footwork footwork=new Footwork();
   final RestingPost seat=new RestingPost();
   final CrackingFloor crack=new CrackingFloor();
+  final Bank.Archer bankArcher=new Bank.Archer();
+  final Mechanisms.Passage crossing=new Mechanisms.Passage();
   final BlastRisk blast=new BlastRisk();
   final Perch perch=new Perch();
   long checkRoute,departure,followAt,validateAt,retryJoin,bankProbe,wetSince=-1,wetLast=-100;
   void reset(UUID id,long t,int seed){
    duel.reset();perch.reset();surf.reset();brink.reset();waypoint.reset();support.reset();footwork.reset();footstep.crossing.clear();evasion.reset();stride.reset();intent=Campaign.Move.NEUTRAL;
+   crossing.reset();
+   bankArcher.reset();
    foe=id;started=t;next=failed=approachUntil=arcUntil=retryJoin=0;
    controlling=flank=avoiding=false;goal=null;
    random.setSeed(31L*seed+t);side=random.nextBoolean()?1:-1;
@@ -164,6 +169,10 @@ final class Pack implements Listener {
   Enclosure.tick(c);
   s.seat.tick(c,t);
   s.crack.carry(c,s,t);
+  if(w.getTarget() instanceof Player opponent && !s.avoiding){
+   History recent=s.enemies.get(opponent.getUniqueId());
+   if(recent!=null)recent.disengage.carryContact(c,s,opponent,t);
+  }
   if(w.getTarget() instanceof Player opponent && s.avoiding){
    History recent=s.enemies.get(opponent.getUniqueId());
    if(recent!=null)recent.disengage.carry(c,s,opponent,t);
@@ -198,10 +207,15 @@ final class Pack implements Listener {
   if(t<s.checkHome||!ShoreApproach.loaded(h))return;
   s.checkHome=t+10;
   if(!safe(c,h)){
-   if(t-s.moved<60)return;
+   // Keep the order through a short-lived contact hazard. If the rose
+   // remains, let the normal adjacent-post selection take over.
+   if(t-s.moved<60 || h==s.rosePost && t-s.moved<240 &&
+           GuardDuty.touching(h,w.getWidth()*.5,org.bukkit.Material.WITHER_ROSE))return;
    Location alt=replacement(c,h);
    if(alt==null){s.checkHome=t+40;return;}
-   c.setSitHome(alt);h=alt;s.home=h.clone();
+   c.setSitHome(alt);
+   if(h==s.rosePost)s.rosePost=c.sitHome;
+   h=alt;s.home=h.clone();
   }
   Player p=c.owner();
   if(t-s.moved>=60&&p!=null&&p.getWorld()==h.getWorld()&&p.getLocation().distanceSquared(h)<=144&&here.distanceSquared(h)>.7225){
@@ -254,15 +268,22 @@ final class Pack implements Listener {
   final Relay relay=new Relay();
   final Pincer pincer=new Pincer();
   final LaneWatch lane=new LaneWatch();
+  final CrackingFloor.Split split=new CrackingFloor.Split();
   UUID chosen,helper,wader;
   long wadeUntil,wetFocusUntil;
   long lipAimUntil=-1;
+  long lipThreatUntil=-1;
+  Location lipThreat,scorched;
+  long scorchedUntil=-1;
   UUID lipWitness;
   long assistUntil;
   long until, checked=-1;
   int side;
+  // A wolf waiting for a defended lane does not request a new formation.
+  // Do not erase the observed danger just because that census went idle.
+  boolean expired(long t){return t-checked>100 && t>scorchedUntil;}
   static void expire(long t){
-   for(var owners:roles.values())owners.values().removeIf(role->t-role.checked>100);
+   for(var owners:roles.values())owners.values().removeIf(role->role.expired(t));
    roles.values().removeIf(Map::isEmpty);
   }
   record Member(UUID id,Location at){}
@@ -395,6 +416,12 @@ final class Pack implements Listener {
   if(move!=s.intent){s.intent=move;s.next=0;}
   boolean urgent=protectOwner(c,h,owner,center,move,t);
   if(!urgent && hazard==null && s.crack.move(c,s,p,here,t))return true;
+  if(!urgent && hazard==null && d>bite && role.split.leave(c,s,p,here,t))return true;
+  if(!urgent && hazard==null && d>bite && s.crossing.avoid(c,s,p,here,center,t))return true;
+  if(!urgent && hazard==null && d>bite && c.app.hazards.carts.circle(c,s,p,here,center,t))return true;
+  if(!urgent && !wet && visible && hazard==null && role.split.rejoined(c,s,p,here,center,d,bite,t))return true;
+  if(!urgent && !wet && bow && visible && hazard==null && d>bite+.35 && d<=12 &&
+      s.bankArcher.move(c,s,p,here,center,pf,t))return true;
   if(!urgent && !wet && hazard==null && bow && role.lane.seekCover(here,center,t)
       && PvpTactics.holdingRanged(p) && w.isOnGround() && !w.isInWater() && !w.isInLava()
       && !c.motion.airborne() && !c.diving.active && !c.emergencyRescue && !c.ownerSneaking()
@@ -618,7 +645,12 @@ final class Pack implements Listener {
      default -> false;
     }){
      h.disengage.hit(c.app.time,p.getLocation());
-     role(p,c.ownerId).lane.struck(w.getLocation(),c.app.time);
+      var group=role(p,c.ownerId);
+      group.lane.struck(w.getLocation(),c.app.time);
+      if(p.isInWater() && (w.isInWater() || ShoreApproach.near(w.getLocation()))){
+       group.lipThreat=p.getLocation();
+       group.lipThreatUntil=c.app.time+36;
+      }
     }
     if(e.getCause()==EntityDamageEvent.DamageCause.PROJECTILE){
      c.reflex.struck(c.app.time);

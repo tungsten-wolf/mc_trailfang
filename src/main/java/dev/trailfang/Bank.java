@@ -153,13 +153,63 @@ final class Bank {
         return false;
     }
 
+    /** A loaded crossbow on an island covers a short stretch of the bank.
+     * Avoid weaving straight into the channel. Keep a usable dry approach. */
+    static final class Archer {
+        private long until,turn;
+        private int side;
+        private Location from;
+        void reset(){until=turn=-1;from=null;side=0;}
+
+        boolean move(Companion c,Pack.State s,Player p,Location a,Location b,Pathfinder nav,long t){
+            if(c.app.cfg.arrowDodgeMode==Settings.ArrowDodgeMode.OFF || c.pvpCover ||
+                    !PvpTactics.holdingRanged(p) || !AfterRetreat.ready(c,s,p,a,t,true) ||
+                    Reputation.intervening(c) || c.hazardAt(a) || !Evasion.visible(c,p) ||
+                    !ShoreApproach.cross(a,b) || !BlastRisk.loaded(a.getWorld(),b.toVector(),a,.5))return false;
+            double x=a.getX()-b.getX(),z=a.getZ()-b.getZ(),d=Math.hypot(x,z);
+            if(d<2 || d>12)return false;
+            x/=d;z/=d;
+            var facing=b.getDirection().setY(0);
+            if(facing.lengthSquared()<.01 || facing.normalize().dot(new Vector(x,0,z))<.38)return false;
+            if(Reflex.ticksToShot(p)>=0 && Math.abs(facing.getX()*z-facing.getZ()*x)*d<1.6){
+                until=t+9;from=b;
+            }
+            if(t>until || from==null || from.getWorld()!=a.getWorld() || from.distanceSquared(b)>2.25)return false;
+            if(nav.hasPath()){
+                var path=nav.getCurrentPath();
+                var end=path==null?null:PathNodes.end(c,path);
+                if(end!=null && end.distanceSquared(b)<2.56 && Routes.usable(c,path,b,true))return false;
+            }
+            if(t>=turn || side==0){
+                side=side==0?(s.side==0?1:s.side):-side;turn=t+18;
+            }
+            // Aim first for a place where the arrow cannot reach the body.
+            if(RangedThreat.cover(c,p,a,nav,t,null,true)){
+                s.stride.reset();s.goal=null;s.controlling=s.avoiding=true;s.next=0;return true;
+            }
+            for(double length:new double[]{2.14,1.34,.82})for(double away:new double[]{.14,.62})
+                for(int sign:new int[]{side,-side}){
+                    var q=a.clone().add(z*length*sign+x*away,0,-x*length*sign+z*away);
+                    if(!AfterRetreat.pad(c,s,p,a,q,t) || !Stride.clear(c,p,a,q) || !land(a,q) ||
+                            NarrowLane.unsafe(q) || Evasion.crowd(c,q,t)>.86 || Traversal.across(c,a,q)==null)continue;
+                    var brake=q.clone().add(z*.45*sign,0,-x*.45*sign);
+                    if(!AfterRetreat.pad(c,s,p,q,brake,t) || !land(q,brake) || Traversal.across(c,q,brake)==null)continue;
+                    side=sign;
+                    return s.support.guard(c,s,p,a,q,nav,t);
+                }
+            return false;
+        }
+    }
+
     // A swimmer can point a sword up at the entire lip while staying
     // below the wolf's bite. Judge the approach before the direct swim
     // controller takes it, even when Depth Strider makes the water fast.
     static boolean defended(Companion c,Pack.State s,Player p,Location a,Location b,Vector radial,
                             double facing,Pack.Role role,Pathfinder nav,long t,double bite){
         var w=c.wolf;
-        if(!p.isInWater() || facing<.5 || c.diving.active || c.motion.airborne() || c.rest.deepOwner ||
+        boolean watched=t<=role.lipThreatUntil && role.lipThreat!=null && role.lipThreat.getWorld()==b.getWorld()
+                && role.lipThreat.distanceSquared(b)<10.24 && !c.resolve.showingBack(p.getUniqueId(),a,t);
+        if(!p.isInWater() || facing<.5 && !watched || c.diving.active || c.motion.airborne() || c.rest.deepOwner ||
                 c.diving.needsRescue || c.emergencyRescue || c.escape!=null || c.kite!=null ||
                 c.intercept!=null || c.returningHome || c.returningToOwner || c.retreating ||
                 c.restricted || c.transferring || w.getFireTicks()>0 || w.getTarget()!=p ||
@@ -178,13 +228,24 @@ final class Bank {
                 .rayTrace(eye.toVector(),eye.getDirection(),reach+2.75)!=null){
             role.lipAimUntil=t+6;
             role.lipWitness=w.getUniqueId();
-        }else if(t>role.lipAimUntil || w.getUniqueId().equals(role.lipWitness) ||
-                a.getY()-b.getY()<=bite-.3 && !Footwork.watched(c,p,a,reach))return false;
+            if(facing>=.5 && !recent && t+12>role.lipThreatUntil){
+                role.lipThreat=b;role.lipThreatUntil=t+12;
+            }
+        }else if(!watched && (t>role.lipAimUntil || w.getUniqueId().equals(role.lipWitness) ||
+                a.getY()-b.getY()<=bite-.3 && !Footwork.watched(c,p,a,reach)))return false;
         if(w.isInWater()){
             if(w.isUnderWater() || w.getRemainingAir()<100 || s.surf.air.continuing(t))return false;
             return s.surf.leave(c,s,p,a,nav,null,bite);
         }
         if(clearLip(c,s,p,a,b,radial,role,nav))return true;
+        if(w.isOnGround() && exposed(c,p,a,.55)){
+            for(double turn:new double[]{0,.56,-.56,1.08,-1.08}){
+                var q=a.clone().add(radial.clone().rotateAroundY(turn).multiply(1.85));
+                if(Stride.clear(c,p,a,q) && AfterRetreat.pad(c,s,p,a,q,t) && land(a,q) &&
+                        Traversal.across(c,a,q)!=null && Evasion.crowd(c,q,t)<.86)
+                    return s.support.guard(c,s,p,a,q,nav,t);
+            }
+        }
         // No room to spread out on this piece of bank. Do not replace a
         // safe, dry stance with a dive straight through the same blade.
         if(!w.isOnGround() || exposed(c,p,a,.45) || !Stride.dry(c,p,a,null) ||

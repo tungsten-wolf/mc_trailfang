@@ -2,6 +2,7 @@ package dev.trailfang;
 
 import com.destroystokyo.paper.entity.ai.GoalKey;
 import com.destroystokyo.paper.entity.ai.MobGoals;
+import com.destroystokyo.paper.entity.ai.VanillaGoal;
 import com.destroystokyo.paper.event.entity.EntityAddToWorldEvent;
 import com.destroystokyo.paper.event.entity.EntityRemoveFromWorldEvent;
 import io.papermc.paper.event.entity.EntityMoveEvent;
@@ -95,6 +96,7 @@ public final class TrailFang extends JavaPlugin implements Listener {
     ExistingWolves existing;
     DummyOwner dummies;
     CollisionPlane collisionPlane;
+    final Mechanisms mechanisms = new Mechanisms();
     TickSample tickSample;
     Faults faults;
     InteractionGuard interactionGuard;
@@ -532,6 +534,7 @@ public final class TrailFang extends JavaPlugin implements Listener {
         this.time++;
         this.paths = this.surfacePlans = 0;
         CollisionPlane.beginTick(this.time);
+        this.faults.run("moving blocks", () -> this.mechanisms.expire(this.time));
         this.faults.run("hazards", () -> this.hazards.tick(this.time));
         this.lookout.reset(this.time);
         this.faults.run("combat state", this.combat::tick);
@@ -773,6 +776,17 @@ public final class TrailFang extends JavaPlugin implements Listener {
                 MobGoals goals = this.getServer().getMobGoals();
                 Fire.install(goals, c);
                 goals.addGoal(w, 0, c.pvpGoal);
+                // Paper starts goals in insertion order. The vanilla leap
+                // applies its impulse in start(), even if the higher priority
+                // PvP goal replaces it in that same tick. Let PvP claim JUMP
+                // first. Keep the original vanilla object and wolf priority
+                // for other targets and for when our controller is inactive.
+                var leaps = goals.getGoals(w, VanillaGoal.LEAP_AT);
+                if (leaps != null && leaps.size() == 1) {
+                    var leap = leaps.iterator().next();
+                    goals.removeGoal(w, leap);
+                    goals.addGoal(w, 4, leap);
+                }
                 goals.addGoal(w, 3, c.goal);
                 c.care.attach();
                 this.pets.put(w.getUniqueId(), c);

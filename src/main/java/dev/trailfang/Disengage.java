@@ -5,6 +5,7 @@ import org.bukkit.Location;
 import org.bukkit.block.BlockFace;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
+import org.bukkit.util.Vector;
 
 /** A wolf's own unanswered hits from one opponent. Neither group damage,
  * a weapon swing, nor an attempted bite is evidence of a lost exchange. */
@@ -12,12 +13,18 @@ final class Disengage {
     private long older=-10000,latest=-10000,replied=-10000,until=-10000,sent=-10000;
     private Location site,seen,step;
     private long measured=-100,veerUntil=-100;
+    private int shoulder;
+    private long turnUntil;
+    private long contactUntil=-1;
+    private Location contact;
+    private long faced=-1;
     private double separation;
 
     void clear(){
         older=latest=replied=until=sent=-10000;
         site=seen=step=null;
         measured=veerUntil=-100;
+        shoulder=0;turnUntil=0;contactUntil=faced=-1;contact=null;
     }
     void bite(long now){clear();replied=now;}
 
@@ -29,6 +36,7 @@ final class Disengage {
 
     void hit(long now,Location at){
         if(now==latest || now==replied)return;
+        contactUntil=faced=-1;contact=null;
         if(now<latest || site!=null && (site.getWorld()!=at.getWorld() || now>=until+80))clear();
         if(now-older<=100 || now<until){
             until=now+80;
@@ -71,6 +79,10 @@ final class Disengage {
     }
 
     private static boolean eligible(Companion c,Pack.State s,Player p,Location a){
+        return eligible(c,s,p,a,false);
+    }
+
+    private static boolean eligible(Companion c,Pack.State s,Player p,Location a,boolean landing){
         var w=c.wolf;
         return w.getTarget()==p && c.free() && c.canFight() && !c.restricted &&
                 !c.transferring && !c.motion.airborne() && !c.emergencyRescue && !c.retreating &&
@@ -82,7 +94,64 @@ final class Disengage {
                 PursuitPolicy.chasing(c,p) && Stride.inside(c,p,a) &&
                 (w.isInWater()? !c.rest.deepOwner && !c.diving.needsRescue && !s.surf.air.continuing(c.app.time) &&
                         w.getRemainingAir()>=Math.max(100,w.getMaximumAir()*.5) &&
-                        c.app.cfg.swimSpeed>0 && c.app.cfg.chaseSpeed>0 : w.isOnGround());
+                        c.app.cfg.swimSpeed>0 && c.app.cfg.chaseSpeed>0 : w.isOnGround() || landing);
+    }
+
+    // A running attacker can catch up before the wolf lands. Estimate
+    // from the two actual blows, never the player's attack meter.
+    static boolean window(long cadence,long age,double gap,double closing){
+        return cadence>=12 && cadence<=21 && age>=3 && age<cadence-1 &&
+                closing>=.09 && gap>0 && gap<=.82 && Math.ceil(gap/.19)+1<=cadence-age;
+    }
+
+    // Already inside the sword arc. If a second chase has brought the
+    // opponent almost into contact, turn on the way down for a grounded
+    // counterbite. Only MoveControl input. No change to velocity, the hit
+    // clock, gravity, attack reach or the normal landing recovery.
+    boolean counter(Companion c,Pack.State s,Pack.History h,Player p,Location a,Location b,
+                    Vector pace,Pathfinder nav,long t) {
+        var w=c.wolf;
+        long age=t-latest;
+        if(h.pushed!=latest || h.direct!=latest || h.ownBite>=older || h.chain<2 ||
+                age<3 || age>16 || w.isInWater() || p.isInWater() || p.isBlocking() ||
+                a.getY()<b.getY()-.06 || a.getY()>b.getY()+1.14 || c.ownerSneaking() ||
+                c.nextAttack>t || w.getVelocity().getY()>.24 || c.reflex.leads(t) ||
+                w.getTarget()!=p || c.motion.airborne() || c.diving.active)return false;
+        double bite=Tactics.meleeReach(w.getWidth(),p.getWidth());
+        double x=a.getX()-b.getX(),z=a.getZ()-b.getZ(),d=Math.hypot(x,z);
+        if(d<=bite || d>bite+.82)return false;
+        x/=d;z/=d;
+        double closing=x*pace.getX()+z*pace.getZ();
+        if((t>contactUntil && !window(latest-older,age,d-bite,closing)) || closing<-.04 ||
+                !eligible(c,s,p,a,true) || !Evasion.visible(c,p) || !BiteWindow.armed(c,s,p,a,t) ||
+                p.getNoDamageTicks()>p.getMaximumNoDamageTicks()/2 || !Hunt.inReach(c,p,a,0) ||
+                PursuitPolicy.ranged(p,c) || Reputation.intervening(c) || s.evasion.pressured(t) ||
+                Pack.protectOwner(c,h,c.owner(),b,s.intent,t))return false;
+        var land=a.clone();land.setY(b.getY());
+        if(!AfterRetreat.pad(c,s,p,land,land,t) || !c.motion.safeCombatPath(a,land) ||
+                NarrowLane.unsafe(land) || GuardDuty.webbed(a,w.getWidth()*.5) || w.collidesAt(land))return false;
+        var side=s.side==0?1:s.side;
+        var spot=b.clone().add(.89*x+.12*side*z,0,.89*z-.12*side*x);
+        if(!AfterRetreat.pad(c,s,p,land,spot,t) || !Survey.line(c,p,spot) ||
+                Traversal.across(c,land,spot)==null || Evasion.crowd(c,spot,t)>.52)return false;
+        if(t>contactUntil)contactUntil=latest+Math.min(latest-older-1,13);
+        Pack.hold(s,nav);s.stride.reset();s.next=0;s.flank=s.avoiding=false;
+        s.goal=contact=spot;faced=t;
+        return Precision.steer(w,spot,Math.min(1.34,c.app.cfg.chaseSpeed));
+    }
+
+    void carryContact(Companion c,Pack.State s,Player p,long t){
+        if(contact==null || s.goal!=contact || faced!=t-1 || t>contactUntil ||
+                c.wolf.getPathfinder().hasPath() || c.reflex.leads(t) ||
+                p.isBlocking() || p.isInWater() || c.wolf.isInWater() ||
+                c.ownerSneaking() || c.nextAttack>t || c.diving.active)return;
+        var a=c.wolf.getLocation();
+        if(a.getWorld()!=contact.getWorld() || !eligible(c,s,p,a,true) || !Evasion.visible(c,p) ||
+                Math.abs(contact.getY()-a.getY())>1.14 || p.getLocation().distanceSquared(contact)>2.56 ||
+                PvpTactics.aimedHazardBlock(p)!=null)return;
+        var land=a.clone();land.setY(contact.getY());
+        if(AfterRetreat.pad(c,s,p,land,contact,t) && Traversal.across(c,land,contact)!=null)
+            Precision.steer(c.wolf,contact,Math.min(1.34,c.app.cfg.chaseSpeed));
     }
 
     // A single block down is allowed only off the full floor already
@@ -133,6 +202,14 @@ final class Disengage {
         return t<veerUntil;
     }
 
+    // A good retreat has space for the next impulse as well as this step.
+    // Check the route, the extra distance and the floor on the player's
+    // radial line. A tangent at the edge of a cliff is not an escape.
+    private boolean runway(Companion c,Pack.State s,Player p,Location at,double dx,double dz,double n){
+        Location q=at.clone().add(n*dx,0,n*dz);
+        return AfterRetreat.pad(c,s,p,at,q,c.app.time) && Traversal.across(c,at,q)!=null;
+    }
+
     private Location choose(Companion c,Pack.State s,Player p,Location a,double reach,boolean visible){
         double x=a.getX()-seen.getX(),z=a.getZ()-seen.getZ(),d=Math.hypot(x,z);
         double goal=Math.clamp(reach+4.75,7.75,12.5);
@@ -142,10 +219,12 @@ final class Disengage {
         if(Math.abs(y-a.getY())>(submerged?4:1.12))return null;
         if(d>=goal-.18)return swim?route(c,s,p,a,a.clone().add(0,y-a.getY(),0)):null;
         double angle=Math.atan2(z,x),length=Math.clamp(goal-d,.55,2.36);
-        boolean aside=swim && !submerged && visible && veer(c.app.time,d,reach);
-        int side=s.side==0?1:s.side;
+        boolean aside=!submerged && visible && veer(c.app.time,d,reach);
+        boolean chased=!swim && visible && d<=reach+1.1 && c.app.time-latest<=26 && d>.1;
+        int side=chased && c.app.time<turnUntil?shoulder:s.side==0?1:s.side;
+        int turnSign=0;
         Location best=null;
-        double value=0;
+        double value=chased?-8:0;
         for(double size:new double[]{length,1.45,.83,.48}){
             if(size>length+.01)continue;
             for(double turn:new double[]{0,.55,-.55,1.06,-1.06,1.54,-1.54}){
@@ -158,12 +237,20 @@ final class Disengage {
                 if(swim && !submerged) {
                     if(!ShoreApproach.water(end))score+=1.7;
                     else if(aside && turn>.5 && turn<1.2)score+=size*.67;
+                } else if(chased) {
+                    double brake=.62;
+                    if(!runway(c,s,p,end,dx/size,dz/size,brake))continue;
+                    if(!runway(c,s,p,end,x/d,z/d,1.8))score-=2.6;
+                    if(!runway(c,s,p,end,dx/size,dz/size,2.2))score-=1.35;
+                    if(turn!=0 && aside && Math.abs(turn)<1.2)score+=size*(turn>0?.30:.24);
+                    if(turn<0 && c.app.time<turnUntil)score-=.23;
                 }
-                if(score>value){value=score;best=end;}
-                if(turn==0 && score>=size-.08 && (!swim || submerged || !ShoreApproach.water(end)))return best;
+                if(score>value){value=score;best=end;turnSign=(int)Math.signum(turn);}
+                if(turn==0 && score>=size-.08 && (!swim && (!chased || !aside) || submerged || swim && !ShoreApproach.water(end)))return best;
             }
-            if(best!=null && value>size*.55)return best;
+            if(best!=null && value>size*.55)break;
         }
+        if(chased && turnSign!=0){shoulder=turnSign*side;turnUntil=c.app.time+14;}
         if(best==null && submerged)return route(c,s,p,a,a.clone().add(0,y-a.getY(),0));
         return best;
     }
@@ -203,8 +290,9 @@ final class Disengage {
         step=s.goal=null;s.avoiding=s.controlling=false;
         return false;
     }
-    private static boolean steer(Companion c,Player p,Location from,Location goal){
-        double pace=c.wolf.isInWater()?Math.min(1.2,c.app.cfg.chaseSpeed*c.app.cfg.swimSpeed):1.2;
+    private boolean steer(Companion c,Player p,Location from,Location goal){
+        double pace=c.wolf.isInWater()?Math.min(1.2,c.app.cfg.chaseSpeed*c.app.cfg.swimSpeed):
+                c.app.time-latest<=26?Math.min(c.app.cfg.fleeSpeed,1.36):1.2;
         if(!Precision.steer(c.wolf,goal,pace))return false;
         SwimChase.shore(c,p,from,goal);
         return true;

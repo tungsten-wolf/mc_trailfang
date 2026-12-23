@@ -45,7 +45,7 @@ final class NarrowLane {
     static boolean fragile(Location at){
         if(!Traversal.loaded(at) || at.getBlockY()<at.getWorld().getMinHeight()+3)return false;
         var floor=at.getBlock().getRelative(BlockFace.DOWN);
-        if(floor.getType()!=Material.TNT)return false;
+        if(floor.getType()!=Material.TNT)return Mechanisms.loose(floor);
         var under=floor.getRelative(BlockFace.DOWN);
         return !solid(under) && !solid(under.getRelative(BlockFace.DOWN));
     }

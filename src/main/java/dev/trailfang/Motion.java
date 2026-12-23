@@ -52,6 +52,13 @@ final class Motion {
     boolean persistentDanger;
     private boolean evading;
     private UUID blastOpponent;
+    private UUID rollingCart;
+    private UUID escapeFoe;
+    private Location ledge;
+
+    boolean evading(UUID foe) {
+        return evading && foe.equals(escapeFoe);
+    }
     private List<Hazards.Zone> zones = List.of();
     private long reevaluate;
     private static final int[] TURNS = new int[]{0, 30, -30, 60, -60, 85, -85};
@@ -143,6 +150,9 @@ final class Motion {
         this.descending = false;
         this.fleeingFrom = null;
         this.blastOpponent = null;
+        this.rollingCart = null;
+        this.escapeFoe = null;
+        this.ledge = null;
         this.cooldown = this.app.time + 10L;
         this.launched = 0L;
         this.bombing = false;
@@ -161,6 +171,7 @@ final class Motion {
     }
 
     boolean safeCombatPath(Location from, Location to) {
+        if (this.app != null && this.app.mechanisms != null && !this.app.mechanisms.clear(from, to)) return false;
         return this.zones.isEmpty() || Hazards.safeCombatProgress(BlastRisk.leg(this.zones, this.pet, from, to), Hazards.body(from), Hazards.body(to));
     }
 
@@ -178,11 +189,19 @@ final class Motion {
         this.pet.intercept = null;
         this.pet.fetch = null;
         this.fleeUntil = this.app.time + 10L;
+        if (hazard.kind() == Hazards.Kind.HEAT && (this.w.isInLava() || ShoreApproach.lava(at))) {
+            Lava.rememberPour(this.pet, at);
+        }
         if (this.pet.sitHome != null) {
             this.pet.sitAlertUntil = Math.max(this.pet.sitAlertUntil, this.app.time + 60L);
+            if (hazard.kind()==Hazards.Kind.HEAT && GuardDuty.touching(at,this.w.getWidth()*.5,Material.WITHER_ROSE))
+                Pack.state(this.pet).rosePost=this.pet.sitHome;
         }
 
         Vector body = Hazards.body(at);
+        this.escapeFoe = hazard.kind()!=Hazards.Kind.TNT && hazard.kind()!=Hazards.Kind.CREEPER ? null :
+                this.w.getTarget() instanceof Player p ? p.getUniqueId() :
+                BlastRisk.assessedOpponent(this.pet,this.app.time);
         boolean keepExisting = this.evading
             && this.pet.escape != null
             && this.pet.escape.getWorld() == at.getWorld()
@@ -191,11 +210,14 @@ final class Motion {
             && !Footing.heat(at.getWorld(), this.pet.escape.getX(), this.pet.escape.getY(), this.pet.escape.getZ(), 0.45);
         if (!keepExisting && (!this.evading || this.app.time >= this.reevaluate || this.pet.escape == null || this.pet.escape.distanceSquared(at) < 0.8)) {
             Location prev = this.pet.escape;
-            Location next = Hazards.exit(this.w, this.zones, hazard);
+            var plan = BlastExit.plan(this.pet,hazard,this.escapeFoe);
+            Location next = Hazards.exit(this.w, this.zones, hazard,plan);
             if (next == null) {
-                next = Hazards.fallbackExit(this.w, this.zones);
+                next = Hazards.fallbackExit(this.w, this.zones,plan);
             }
 
+            this.ledge = hazard.kind() == Hazards.Kind.HEAT ? Lava.ledge(this.pet, at, next) : null;
+            if (this.ledge != null) next = this.ledge;
             this.pet.escape = next;
             this.reevaluate = this.app.time + 6L;
             if (prev == null || next == null || prev.getWorld() != next.getWorld() || prev.distanceSquared(next) > 2.25) {
@@ -203,10 +225,13 @@ final class Motion {
             }
         }
 
+        UUID cart = this.app.hazards.carts.single(hazard,this.zones,body);
+        this.rollingCart = !this.evading || cart != null && cart.equals(this.rollingCart) ? cart : null;
         this.evading = true;
         this.blastOpponent = hazard.kind() == Hazards.Kind.TNT ? BlastRisk.assessedOpponent(this.pet,this.app.time) : null;
         this.blastRescue = imminent(hazard.kind(), hazard.clearance(body), hazard.eta(body), this.pet.escape == null);
         this.persistentDanger = true;
+        if (hazard.kind() == Hazards.Kind.HEAT && this.walkLedge(at)) return;
         if (this.w.isInLava()) {
             this.w.setJumping(true);
         }
@@ -228,6 +253,13 @@ final class Motion {
                 }
             }
         }
+    }
+
+    boolean walkLedge(Location at) {
+        if (this.ledge == null || this.ledge != this.pet.escape || this.ledge.getWorld() != at.getWorld()
+            || this.ledge.distanceSquared(at) > 3 || !Lava.pad(this.pet, at, this.ledge)) return false;
+        this.w.getPathfinder().stopPathfinding();
+        return Precision.steer(this.w, this.ledge, Math.min(1.15, this.app.cfg.fleeSpeed));
     }
 
     void evadeHunter(Mob hunter, boolean cross, boolean covered) {
@@ -379,6 +411,7 @@ final class Motion {
             if (this.evading) {
                 if (this.pet.escape != null
                     && !BlastRisk.cleared(this.pet, this.app.time, this.blastOpponent)
+                    && !this.app.hazards.carts.stopped(this.rollingCart)
                     && this.app.time < this.fleeUntil
                     && at.getWorld() == this.pet.escape.getWorld()
                     && at.distanceSquared(this.pet.escape) > 0.64) {
@@ -387,6 +420,9 @@ final class Motion {
 
                 this.evading = false;
                 this.blastOpponent = null;
+                this.rollingCart = null;
+                this.escapeFoe = null;
+                this.ledge = null;
                 this.nextEscape = 0L;
                 this.pet.escape = null;
                 this.fleeUntil = 0L;

@@ -167,17 +167,26 @@ final class Brink {
     // A grounded wolf may only have its toes on the bank. Centre-based
     // navigation sees a void or water. Move onto that very same face before
     // asking for a new path. Never select a neighbouring island or jump.
+    static Location toes(Companion c,Player p,Location a) {
+        return support(c,p,a,c.wolf.getWidth()*.5,null,true);
+    }
+
     private static Location support(Companion c,Player p,Location a,double half,Location previous){
+        return support(c,p,a,half,previous,false);
+    }
+
+    private static Location support(Companion c,Player p,Location a,double half,Location previous,boolean slip){
         var w=c.wolf;
         if(half>.5 || w.getHeight()>1 || !Traversal.loaded(a) || !w.isValid() || !w.hasAI() ||
                 !w.isAware() || !w.getPassengers().isEmpty() || c.transferring || c.intercept!=null ||
                 c.ownerSneaking() || !PursuitPolicy.chasing(c,p) || !Evasion.threat(c,p,a) ||
                 !Stride.inside(c,p,a) || !Perch.guardRoom(c,a) || c.hazardAt(a) ||
-                GuardDuty.webbed(a,half) || Hunt.inReach(c,p,a,.25))return null;
+                GuardDuty.webbed(a,half) || !slip && Hunt.inReach(c,p,a,.25))return null;
         var below=a.clone().subtract(0,1,0).getBlock().getType();
         var v=w.getVelocity();
-        double limit=previous==null?.05:.27;
+        double limit=slip?.36:previous==null?.05:.27;
         if(v.getX()*v.getX()+v.getZ()*v.getZ()>limit*limit || Math.abs(v.getY())>.12)return null;
+        if(slip && !below.isAir())return null;
         if(below==Material.END_ROD)return offRod(c,p,a,previous);
         if(!below.isAir() && below!=Material.WATER)return ScaffoldExit.choose(c,p,a,half,previous);
         var world=a.getWorld();

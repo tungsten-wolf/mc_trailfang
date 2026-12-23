@@ -56,15 +56,23 @@ final class GuardDuty implements Listener {
     // Local steering can leave a cell already touching the body, never
     // authorize a path into fresh webbing. Full floor and free headroom only.
     static boolean webbed(Location a,double half) {
+        return touching(a,half,Material.COBWEB);
+    }
+
+    static boolean touching(Location a,double half,Material type) {
         int y=a.getBlockY();
         for(int x=Location.locToBlock(a.getX()-half);x<=Location.locToBlock(a.getX()+half);x++)
             for(int z=Location.locToBlock(a.getZ()-half);z<=Location.locToBlock(a.getZ()+half);z++)
                 if(a.getWorld().isChunkLoaded(x>>4,z>>4) &&
-                        a.getWorld().getBlockAt(x,y,z).getType()==Material.COBWEB)return true;
+                        a.getWorld().getBlockAt(x,y,z).getType()==type)return true;
         return false;
     }
 
     static Location wayOut(Companion c,Location from,double dx,double dz,double half) {
+        return wayOut(c,from,dx,dz,half,Material.COBWEB);
+    }
+
+    private static Location wayOut(Companion c,Location from,double dx,double dz,double half,Material leaving) {
         var world=from.getWorld();
         int y=from.getBlockY();
         for(int n=1;n<=11;n++) {
@@ -79,7 +87,7 @@ final class GuardDuty implements Listener {
                     if(Landing.danger(floor.getType()) || !floor.getBlockData().isFaceSturdy(BlockFace.UP,BlockSupport.FULL))
                         return null;
                     var body=world.getBlockAt(x,y,z);
-                    if(body.getType()==Material.COBWEB) {
+                    if(body.getType()==leaving) {
                         if(Math.abs(from.getX()-x-.5)>.5+half || Math.abs(from.getZ()-z-.5)>.5+half)return null;
                         tangled=true;
                     } else if(body.isLiquid() || Landing.danger(body.getType()))return null;
@@ -89,10 +97,40 @@ final class GuardDuty implements Listener {
             // A paw can be clear after .16 or .32 while a .48 stride
             // already crosses into the far wall or the opposite web.
             // Keep the original minimum for Brink's dry heat-buffer test.
-            if(!tangled && (n>=3 || (dx==0 || dz==0) && webbed(from,half)))
-                return c.hazardAt(a)?null:a;
+            if(!tangled && (n>=3 || (dx==0 || dz==0) && touching(from,half,leaving))){
+                if(!c.hazardAt(a))return a;
+                if(leaving!=Material.WITHER_ROSE)return null;
+            }
         }
         return null;
+    }
+
+    // A non-solid flower can already overlap one paw. Leave only cells
+    // touching the animal now. Never allow transit through a new rose.
+    static boolean leaveRose(Companion c,Location a){
+        var w=c.wolf;
+        double half=w.getWidth()*.5-.001;
+        if(!w.isOnGround() || w.isInWater() || w.isInLava() || w.getFireTicks()>0 ||
+                w.isSitting() || w.isLeashed() || w.isInsideVehicle() || !c.free() ||
+                c.emergencyRescue || c.transferring || c.diving.active || c.motion.airborne() ||
+                Math.abs(a.getY()-a.getBlockY())>.02 || !touching(a,half,Material.WITHER_ROSE) ||
+                Hazards.explosiveThreat(c.app.hazards.scan(a),Hazards.body(a))!=null)return false;
+        Location best=null;
+        double cost=Double.POSITIVE_INFINITY;
+        for(double angle:TURNS){
+            double x=Math.cos(angle),z=Math.sin(angle);
+            var exit=wayOut(c,a,x,z,half,Material.WITHER_ROSE);
+            if(exit==null || Landing.touchesSculk(exit))continue;
+            var brake=exit.clone().add(x*.31,0,z*.31);
+            if(!Traversal.loaded(brake) || Traversal.surface(c,brake,.05,.05)==null ||
+                    Traversal.across(c,exit,brake)==null)continue;
+            double score=exit.distanceSquared(a);
+            if(c.escape!=null && c.escape.getWorld()==a.getWorld())score+=.025*exit.distanceSquared(c.escape);
+            if(score<cost){cost=score;best=exit;}
+        }
+        if(best==null || !Precision.steer(w,best,Math.min(1.36,c.app.cfg.fleeSpeed)))return false;
+        if(w.getPathfinder().hasPath())w.getPathfinder().stopPathfinding();
+        return true;
     }
 
     private static boolean tangled(Companion c,Location from,double half) {

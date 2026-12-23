@@ -72,6 +72,9 @@ public final class TestRegistryAccess implements RegistryAccess {
                 boolean air = Set.of("air", "cave_air", "void_air").contains(id.value());
                 return stub(BlockType.Typed.class, (m, b) -> switch (m) {
                     case "isAir" -> air;
+                    case "hasGravity" -> Set.of("sand", "red_sand", "gravel", "suspicious_sand",
+                        "suspicious_gravel", "anvil", "chipped_anvil", "damaged_anvil",
+                        "dragon_egg").contains(id.value()) || id.value().endsWith("_concrete_powder");
                     case "isOccluding" -> !air;
                     case "getSlipperiness" -> 0.6F;
                     case "key" -> id;

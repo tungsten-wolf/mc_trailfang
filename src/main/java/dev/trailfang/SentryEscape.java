@@ -23,13 +23,13 @@ final class SentryEscape extends WolfGoal {
     static boolean recent(long now,long blocked){return blocked>=0 && now>=blocked && now-blocked<=5;}
     private boolean allowed(){
         var c=pet;
-        if(c.escape==null || c.sitHome==null || c.retreating || c.returningHome ||
+        if(c.sitHome==null || c.retreating || c.returningHome ||
                 c.returningToOwner || c.transferring || c.restricted || c.emergencyRescue ||
                 c.diving.active || c.urgent || c.app.syncingPack || c.app.time<c.recallUntil || !c.free())return false;
         Wolf w=c.wolf;
         if(w.isInWater() || w.isInLava() || w.getFireTicks()>0 || w.getTarget()!=null ||
                 !w.isAdult() || !w.isTamed() || !c.ownerId.equals(w.getOwnerUniqueId()) ||
-                w.getWorld()!=c.sitHome.getWorld() || w.getWorld()!=c.escape.getWorld())return false;
+                w.getWorld()!=c.sitHome.getWorld() || c.escape!=null && w.getWorld()!=c.escape.getWorld())return false;
         var owner=Bukkit.getPlayer(c.ownerId);
         return owner==null || owner.getWorld()!=w.getWorld();
     }
@@ -38,19 +38,33 @@ final class SentryEscape extends WolfGoal {
         var at=pet.wolf.getLocation();
         return Hazards.explosiveThreat(pet.app.hazards.scan(at),Hazards.body(at))!=null;
     }
+    // The same vanilla sit goal also owns MOVE after the pursuit limit
+    // clears the target. Give TrackGoal the walk home, never a new chase.
+    private boolean home(){
+        var c=pet;
+        var post=c.sitHome;
+        return post!=null && c.escape==null && c.kite==null && c.intercept==null &&
+                c.wolf.getTarget()==null && !c.wolf.isSitting() && c.app.time>=c.sitAlertUntil &&
+                !c.motion.airborne() && c.wolf.isOnGround() && !RestingPost.walking(c) &&
+                !Reputation.intervening(c) && allowed() && Traversal.loaded(post) &&
+                c.wolf.getLocation().distanceSquared(post)>.7225 && Pack.safe(c,post) && c.goal.canStart();
+    }
     boolean canStart(){
         var c=pet;
+        if(home())return true;
         if(c.escape==null || c.sitHome==null || !c.motion.persistentDanger)return false;
         var s=Pack.data.get(c);
         if(s==null || !recent(c.app.time,s.seatBlocked) || !allowed() || !c.wolf.isOnGround() ||
                 c.motion.airborne() || c.wolf.getPathfinder().hasPath())return false;
-        return blast();
+        return blast() || GuardDuty.touching(c.wolf.getLocation(),c.wolf.getWidth()*.5,Material.WITHER_ROSE);
     }
-    void begin(){route=pet.escape;}
+    void begin(){
+        route=pet.escape;
+    }
     // A short follow-through for the same exit belongs to Motion. A different
     // destination must itself be part of an ongoing explosive threat.
     boolean canContinue(){
-        return allowed() && (route==pet.escape || blast());
+        return pet.escape==null?home():allowed() && (route==pet.escape || blast());
     }
     void run(){
         if(!canContinue())return;

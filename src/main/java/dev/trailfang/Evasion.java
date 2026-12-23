@@ -260,7 +260,7 @@ final class Evasion {
                 BridgeBend.guard(c,s,focus,from,nav,t)){
             active=local=false;return true;
         }
-        if(pressing) lost=null;
+        if(pressing && !lost.beaten(t)) lost=null;
         // shooter() also reports an aimed melee weapon. Only a different
         // attacker or a ranged threat takes precedence over disengaging.
         if(hazard==null && lost!=null && (p==null || p==focus &&

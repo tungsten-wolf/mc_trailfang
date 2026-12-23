@@ -9,8 +9,11 @@ import java.util.ArrayList;
 import java.util.List;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.block.BlockFace;
+import org.bukkit.block.data.type.Door;
 import org.bukkit.entity.Player;
 import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
+import org.bukkit.util.BoundingBox;
 import org.bukkit.util.Vector;
 
 import static dev.trailfang.WolfBehaviorTest.EAST;
@@ -488,7 +491,46 @@ public final class PackRouteTest {
         check(Math.abs(BridgeBend.limit(7,4.6,0,0)-2.4)<1.e-6, "a long first arm needs no detour");
     }
 
+    private static void movingHazards() {
+        check(Mechanisms.memory(0) == 14 && Mechanisms.memory(1) == 14, "a lone stroke expires");
+        check(Mechanisms.memory(8) == 20 && Mechanisms.memory(20) == 40, "wait through the next stroke");
+        check(Mechanisms.memory(31) == 14, "two isolated events do not create a permanent barrier");
+        var role = new Pack.Role();
+        role.checked = 12;
+        check(!role.expired(112) && role.expired(113), "normal pack memory");
+        role.scorchedUntil = 192;
+        check(!role.expired(180) && role.expired(193), "a pause at a lava choke outlasts a formation");
+        var blade = new BoundingBox(0, 0, 0, 1, 1, 1);
+        var left = new Location(null, -.5, .5, .5);
+        var right = new Location(null, 1.5, .5, .5);
+        var in = new Location(null, .25, .5, .5);
+        check(Mechanisms.crosses(blade, left, right), "no long shortcut through the swept volume");
+        check(Mechanisms.crosses(blade, left, in), "endpoint inside a stroke");
+        check(!Mechanisms.crosses(blade, in, left), "allow walking back out of the edge");
+        check(Mechanisms.crosses(blade, in, right), "no exit through the far side");
+        check(!Mechanisms.crosses(blade, left.clone().add(0, 1, 0), right.clone().add(0, 1, 0)),
+              "an unrelated floor stays open");
+        check(Mechanisms.seals(BlockFace.NORTH, BlockFace.WEST, Door.Hinge.LEFT), "left hinge meets plate");
+        check(!Mechanisms.seals(BlockFace.NORTH, BlockFace.WEST, Door.Hinge.RIGHT), "open away from plate");
+        check(Mechanisms.seals(BlockFace.NORTH, BlockFace.EAST, Door.Hinge.RIGHT), "mirrored enclosure");
+        var offset = new Vector(5, 0, 0);
+        var path = new Vector(-12, 0, 0);
+        check(CartWatch.closing(offset, path, 3.6), "crossing an unlit stack");
+        check(!CartWatch.closing(offset, new Vector(-1, 0, 0), 3.6), "short of the stack");
+        check(!CartWatch.closing(offset, new Vector(0, 0, 5), 3.6), "passing alongside");
+        check(!CartWatch.closing(offset, new Vector(), 3.6), "standing still");
+        check(offset.getX() == 5 && path.getX() == -12, "inputs unchanged");
+        check(BlastExit.shared(.2) > BlastExit.shared(1.5) && BlastExit.shared(2.2) == 0,
+              "only overlapping escape routes lose priority");
+        check(Disengage.window(13, 5, .72, .25), "time left for one short step after landing");
+        check(!Disengage.window(13, 10, .72, .25), "not enough time");
+        check(!Disengage.window(13, 5, .72, -.05), "the player broke off the chase");
+        check(!Disengage.window(13, 5, .85, .25), "never span the full reach gap");
+        check(!Disengage.window(35, 5, .5, .25), "separate hits are not a combo");
+    }
+
     public static void main(String[] args) throws Exception {
+        movingHazards();
         returnsAndHazards();
         budget();
         unsupported();

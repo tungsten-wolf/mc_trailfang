@@ -214,12 +214,25 @@ final class PvpTrackGoal extends WolfGoal {
                 Location avoidAim = PvpTactics.aimedHazardBlock(foe);
                 Pathfinder nav = this.w.getPathfinder();
                 this.pet.reflex.fight(foe, avoidAim, now);
+                if (this.app.hazards.pouredNearby(foe.getUniqueId(), from, now, 200)
+                        && Lava.sidestepPour(this.pet, foe, from, avoidAim, nav, now)) {
+                    this.pet.reflex.pause(now + 2L);
+                    this.movedAt = this.nextPath = now;
+                    return;
+                }
                 if (this.dodgeAimedHazard(foe, from, nav, now, avoidAim)) {
                     this.pet.reflex.pause(now + 3L);
                     this.movedAt = now;
                     return;
                 }
 
+                var state = Pack.state(this.pet);
+                var history = state.enemies.get(foe.getUniqueId());
+                if (avoidAim == null && history != null && history.disengage.counter(
+                        this.pet,state,history,foe,from,end,this.foeMotion,nav,now)) {
+                    this.movedAt = this.nextPath = now;
+                    return;
+                }
                 if (this.handleKnockbackRecovery(foe, from, nav, now, avoidAim)) {
                     this.pet.reflex.pause(now + 3L);
                     return;

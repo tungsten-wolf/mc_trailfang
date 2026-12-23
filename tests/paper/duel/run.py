@@ -14,6 +14,11 @@ sys.path.insert(0, str(HERE.parent))
 from lanes import PROPERTIES
 
 SCENES = "bank,bank4,bankwall,bankturn,cut,cut4,abort,corner,blind,cart,carttrigger,crystal,crystallow,archer,archer4"
+PRESSURE = ("piston,piston4,wide,idle,detour,snare,plate,hall,sand,dune,neck,edge,cancel,rim,flat,trail,"
+            "shore,skirmish,shooter,scatter,fan,twin,stack,cache,drift,rose,brush,thorn,post,blockade,nearpost,pour,splash,bluff,sluice,timed,drybridge,shelf,brittle,sheet,cold,packed,icepath,cracking,iceguard")
+COUNTS = ("scene,direct,sweep,bites,exposed,falls,ports,firstAfterTurn,cycles,cut,missedCut,isolated,chain,"
+          "shots,arrows,still,panic,crowd,blastHits,blastLoss,escaped,near,passed,triggered,caught,wither,home,"
+          "coast,shared,pours,lava,burn,burning").split(",")
 HEADER = "scene,direct,sweep,bites,exposed,lip,crowded,falls,ports,firstAfterTurn,missedCut,blind,idleZone,primedZone,better,stale,worse,ignored,arrows,fireZone,fastZone".split(",")
 AUDIT = ("ground,mode,wolves,run,damage,sweeps,bites,exposed,gap,cooldown,freeze,heldHits,heldBites,heldDanger,"
          "blindTicks,blindBack,blindAmbush,backTicks,briefTicks,toggle,residue,ports,falls").split(",")
@@ -37,9 +42,13 @@ def run(args):
         (bench / "compile.args").write_text('-cp "' + os.pathsep.join(p.as_posix() for p in libs) + '"', encoding="utf8")
         pursuit = HERE.parent / "pursuit"
         probe = pursuit / "probe/Lanes.java" if args.plan else HERE / "DuelChecks.java"
+        sources = [probe]
+        if args.pressure:
+            probe = HERE / "PressureChecks.java"
+            sources.append(probe)
         subprocess.run(["javac", "-J-Dfile.encoding=UTF-8", "-encoding", "UTF-8", "--release", "25",
                         "-proc:none", "@compile.args", "-d", "classes",
-                        pursuit / "probe/Fake.java", probe], cwd=bench, check=True)
+                        pursuit / "probe/Fake.java", *sources], cwd=bench, check=True)
         meta = (pursuit / "paper-plugin.yml").read_text(encoding="utf8").replace("probe.Lanes", "probe." + probe.stem)
         with zipfile.ZipFile(plugins / "DuelChecks.jar", "w") as z:
             z.writestr("paper-plugin.yml", meta)
@@ -49,6 +58,8 @@ def run(args):
         log = out / "server.log"
         count = len(args.scenes.split(",")) * args.repeat
         header, prefix, done = HEADER, "DUELCHECK result ", "DUELCHECK done"
+        if args.pressure:
+            header = COUNTS
         if args.plan:
             header, prefix, done = AUDIT, "PROBE AUDIT ", "PROBE done"
             plan = (HERE / (args.plan + ".txt")).read_text(encoding="utf8")
@@ -85,6 +96,7 @@ if __name__ == "__main__":
     parser.add_argument("out", type=Path)
     parser.add_argument("--repeat", type=int, default=3, choices=range(1, 31))
     parser.add_argument("--scenes", default=SCENES)
+    parser.add_argument("--pressure", action="store_true")
     parser.add_argument("--trace", action="store_true")
     parser.add_argument("--guard", action="store_true")
     parser.add_argument("--plan", choices=["strict", "visibility", "switch"])
@@ -92,4 +104,12 @@ if __name__ == "__main__":
     options = parser.parse_args()
     if options.plan and (options.guard or options.trace or options.scenes != SCENES or options.repeat != 3):
         parser.error("--plan uses a fixed set of trials, only --realtime can be added")
+    if options.pressure:
+        if options.plan:
+            parser.error("--pressure and --plan are separate suites")
+        if options.scenes == SCENES:
+            options.scenes = PRESSURE
+        if not set(options.scenes.split(",")).issubset(PRESSURE.split(",")):
+            parser.error("Unknown pressure scene")
+        options.guard = True
     run(options)

@@ -36,12 +36,23 @@ final class FootingWatch implements Listener {
                 part.getMaxZ()>paw.getMinZ()+1.e-5 && part.getMinZ()<paw.getMaxZ()-1.e-5;
     }
     private Set<UUID> above(Block b){
+        return above(b,null);
+    }
+    private Set<UUID> above(Block b,Player miner){
         Set<UUID> pets=new LinkedHashSet<>();
         if(rep.app.pets.isEmpty() || b.isLiquid() || b.getType().isAir())return pets;
         var center=b.getLocation().add(.5,1,.5);
         for(var entity:b.getWorld().getNearbyLivingEntities(center,1.25,1.6,1.25,e->e instanceof Wolf)){
             var c=rep.app.pets.get(entity.getUniqueId());
-            if(c==null || c.wolf!=entity || !entity.isOnGround() || entity.isInsideVehicle())continue;
+            if(c==null || c.wolf!=entity || entity.isInsideVehicle())continue;
+            if(miner!=null && c.grudge.foes.contains(miner.getUniqueId()) && !c.ownerId.equals(miner.getUniqueId()) &&
+                    (c.wolf.getTarget()==miner || c.wolf.getTarget()==null) &&
+                    Math.abs(entity.getY()-center.getY())<.03 && Traversal.footing(b)){
+                // A threatened connector is grounds to leave, not to award
+                // an UNDERMINE penalty. Only physical contact counts below.
+                Pack.role(miner,c.ownerId).split.signal(center,rep.app.time);
+            }
+            if(!entity.isOnGround())continue;
             var paws=entity.getBoundingBox();
             for(var box:b.getCollisionShape().getBoundingBoxes()){
                 if(touches(paws,box.clone().shift(b.getX(),b.getY(),b.getZ()))){
@@ -65,7 +76,7 @@ final class FootingWatch implements Listener {
         var id=e.getPlayer().getUniqueId();
         forget(id);
         Block b=e.getBlock();
-        var pets=above(b);
+        var pets=above(b,e.getPlayer());
         if(pets.isEmpty())return;
         long t=rep.app.time;
         if(cuts.size()>=128)forget(cuts.keySet().iterator().next());
@@ -80,9 +91,14 @@ final class FootingWatch implements Listener {
         if(d==null || !e.getBlock().equals(d.block) || d.type!=e.getBlock().getType())return;
         remember(p,d.block,d.pets,rep.app.time);
     }
+    private static void cancelSplit(Player player,Block b){
+        var roles=Pack.roles.get(player);
+        if(roles!=null)for(var role:roles.values())role.split.cancel(b);
+    }
     @EventHandler(priority=EventPriority.MONITOR)
     public void abort(BlockDamageAbortEvent e){
         UUID id=e.getPlayer().getUniqueId();
+        cancelSplit(e.getPlayer(),e.getBlock());
         Dig d=cuts.get(id);
         if(d!=null && e.getBlock().equals(d.block))forget(id);
     }
@@ -93,7 +109,8 @@ final class FootingWatch implements Listener {
         Player p=e.getPlayer();
         Dig d=cuts.get(p.getUniqueId());
         if(d!=null && d.block.equals(b))forget(p.getUniqueId());
-        if(e.isCancelled() || b.getType().isAir())return;
+        if(e.isCancelled()){cancelSplit(p,b);return;}
+        if(b.getType().isAir())return;
         long t=rep.app.time;
         var pets=above(b);
         if(!pets.isEmpty())cue(b,pets,t);

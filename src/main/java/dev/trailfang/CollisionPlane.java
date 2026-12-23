@@ -357,7 +357,10 @@ final class CollisionPlane implements Listener {
     public void onBurn(BlockBurnEvent e) { changed(e.getBlock()); }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onPistonExtend(BlockPistonExtendEvent e) { rebuilt(e.getBlock().getWorld()); }
+    public void onPistonExtend(BlockPistonExtendEvent e) {
+        rebuilt(e.getBlock().getWorld());
+        if (app != null && !e.isCancelled() && !app.pets.isEmpty()) app.mechanisms.extended(e,app.time);
+    }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPistonRetract(BlockPistonRetractEvent e) { rebuilt(e.getBlock().getWorld()); }

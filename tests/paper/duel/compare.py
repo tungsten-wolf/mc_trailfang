@@ -1,11 +1,12 @@
 """Check the public paired Paper samples and print attack and avoidance counts together."""
+import argparse
 import csv
-from pathlib import Path
+from statistics import mean
 
-from run import AUDIT, HEADER, HERE, SCENES
+from run import AUDIT, COUNTS, HEADER, HERE, PRESSURE, SCENES
 
 
-ROOT = HERE.parents[1] / 'results' / '3.49.1'
+ROOT = HERE.parents[1] / 'results'
 SCHEDULE = {
     'guard': (SCENES, 12),
     'follow': ('blind,cut,cut4,abort,bank,bank4,bankturn,corner', 10),
@@ -13,11 +14,19 @@ SCHEDULE = {
 }
 
 
-def load(version, name):
-    path = ROOT / version / (name + '.csv')
-    if name in SCHEDULE:
-        scenes, count = SCHEDULE[name]
-        keys, header = ['scene'], HEADER
+ADDITIONAL = {
+    'pressure': (PRESSURE, 12),
+    'repeat': ('flat,rim,trail,skirmish,shooter,pour,splash,sluice,icepath,scatter,fan,twin,stack', 24),
+    'active': ('piston4,detour,snare,sand,edge,trail,shooter,skirmish,stack,twin,'
+               'cache,drift,rose,blockade,pour,timed,shelf,brittle,icepath,cracking,iceguard', 1),
+}
+
+
+def load(version, name, release='3.49.2'):
+    path = ROOT / release / version / (name + '.csv')
+    if name in SCHEDULE or name in ADDITIONAL:
+        scenes, count = (ADDITIONAL if name in ADDITIONAL else SCHEDULE)[name]
+        keys, header = ['scene'], COUNTS if name in ADDITIONAL else HEADER
         expected = [(s,) for s in scenes.split(',') for _ in range(count)]
     else:
         plan = (HERE / (name + '.txt')).read_text(encoding='utf8')
@@ -39,12 +48,27 @@ def load(version, name):
         if (row.get('missedCut') or row.get('mode') == 'trap' and row['freeze'] < 0 or
                 name == 'visibility' and not row['blindTicks'] or name == 'switch' and row['toggle'] < 0):
             raise ValueError(f'{path} line {i} did not exercise the test')
+        if name in ADDITIONAL:
+            scene = row['scene']
+            if (row['ports'] or row['firstAfterTurn'] > 120 or
+                    row['cut'] != {'neck': 2, 'edge': 1}.get(scene, 0) or
+                    row['shots'] != (6 if scene == 'shooter' else 0) or
+                    row['cycles'] != (30 if scene in ('piston', 'piston4', 'wide', 'detour') else 0) or
+                    scene in ('shelf', 'timed', 'sluice') and not row['pours'] or
+                    scene in ('bluff', 'drybridge') and row['pours']):
+                raise ValueError(f'{path} line {i} has an invalid trial or teleport')
     return rows
 
 
 def main():
-    for version in ('3.49.0', '3.49.1'):
-        data = {name: load(version, name) for name in (*SCHEDULE, 'strict', 'visibility', 'switch')}
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--release', choices=('3.49.1', '3.49.2'), default='3.49.2')
+    release = parser.parse_args().release
+    names = [*SCHEDULE, 'strict', 'visibility', 'switch']
+    if release == '3.49.2':
+        names.extend(ADDITIONAL)
+    for version in (('3.49.0', '3.49.1') if release == '3.49.1' else ('3.49.1', '3.49.2')):
+        data = {name: load(version, name, release) for name in names}
         print(version, sum(map(len, data.values())), 'trials')
         for name, rows in data.items():
             groups = {}
@@ -54,7 +78,15 @@ def main():
             for key, group in groups.items():
                 def total(*fields):
                     return sum(r[k] for r in group for k in fields)
-                if name in SCHEDULE:
+                if name in ADDITIONAL:
+                    hits = total('direct', 'sweep')
+                    more = {k: total(k) for k in COUNTS[5:] if k != 'firstAfterTurn' and total(k)}
+                    if key not in ('rose', 'brush', 'thorn', 'post', 'blockade', 'nearpost'):
+                        first = [r['firstAfterTurn'] for r in group if r['firstAfterTurn'] >= 0]
+                        more['resumed'] = len(first)
+                        if first:
+                            more['meanTicks'] = round(mean(first), 1)
+                elif name in SCHEDULE:
                     hits = total('direct', 'sweep')
                     more = dict(arrows=total('arrows'), falls=total('falls'))
                     if key not in ('cut', 'cut4', 'abort', 'blind', 'carttrigger'):

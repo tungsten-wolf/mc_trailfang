@@ -34,7 +34,8 @@ final class Footing {
                     }
 
                     for (int k = h - 1; k <= h + 1; k++) {
-                        if (hot(world.getBlockAt(i, k, j).getType())) {
+                        Material type = world.getBlockAt(i,k,j).getType();
+                        if (hot(type) || k == h && type == Material.WITHER_ROSE) {
                             return true;
                         }
                     }
