@@ -51,6 +51,7 @@ final class Motion {
     boolean blastRescue;
     boolean persistentDanger;
     private boolean evading;
+    private UUID blastOpponent;
     private List<Hazards.Zone> zones = List.of();
     private long reevaluate;
     private static final int[] TURNS = new int[]{0, 30, -30, 60, -60, 85, -85};
@@ -141,6 +142,7 @@ final class Motion {
         this.landing = null;
         this.descending = false;
         this.fleeingFrom = null;
+        this.blastOpponent = null;
         this.cooldown = this.app.time + 10L;
         this.launched = 0L;
         this.bombing = false;
@@ -202,6 +204,7 @@ final class Motion {
         }
 
         this.evading = true;
+        this.blastOpponent = hazard.kind() == Hazards.Kind.TNT ? BlastRisk.assessedOpponent(this.pet,this.app.time) : null;
         this.blastRescue = imminent(hazard.kind(), hazard.clearance(body), hazard.eta(body), this.pet.escape == null);
         this.persistentDanger = true;
         if (this.w.isInLava()) {
@@ -375,6 +378,7 @@ final class Motion {
         } else {
             if (this.evading) {
                 if (this.pet.escape != null
+                    && !BlastRisk.cleared(this.pet, this.app.time, this.blastOpponent)
                     && this.app.time < this.fleeUntil
                     && at.getWorld() == this.pet.escape.getWorld()
                     && at.distanceSquared(this.pet.escape) > 0.64) {
@@ -382,6 +386,7 @@ final class Motion {
                 }
 
                 this.evading = false;
+                this.blastOpponent = null;
                 this.nextEscape = 0L;
                 this.pet.escape = null;
                 this.fleeUntil = 0L;

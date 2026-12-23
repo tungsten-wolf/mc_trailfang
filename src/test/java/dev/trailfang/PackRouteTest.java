@@ -464,7 +464,32 @@ public final class PackRouteTest {
         check(TerrainMap.from(water,21) == null, "no start in deep water without air");
     }
 
+    private static void returnsAndHazards() {
+        var swim=new Disengage();
+        check(!swim.veer(10,2.6,3) && !swim.veer(23,2.7,3), "measure the swimming gap first");
+        check(swim.veer(24,2.7,3), "an equally fast pursuer calls for a side exit");
+        check(!swim.veer(38,3.27,3), "a working retreat needs no turn");
+        check(!swim.veer(60,2.8,3), "do not join separate sightings");
+        check(swim.veer(74,2.9,3) && !swim.veer(75,4.8,3), "turn only inside the danger band");
+        swim.clear();
+        check(!swim.veer(80,2.9,3), "a new exchange starts without a side preference");
+
+        check(!Hazards.cartDanger(false,false,new Vector(),0), "an idle TNT cart is not a burning fuse");
+        check(!Hazards.cartDanger(false,false,new Vector(.05,0,.04),0), "slow rail drift");
+        check(Hazards.cartDanger(true,false,new Vector(),0), "lit fuse");
+        check(Hazards.cartDanger(false,true,new Vector(),0), "fire and lava");
+        check(Hazards.cartDanger(false,false,new Vector(.08,0,.06),0), "horizontal impact speed");
+        check(Hazards.cartDanger(false,false,new Vector(0,-.25,0),1), "falling cart");
+        check(Hazards.cartDanger(false,false,new Vector(),3), "just before impact");
+
+        double lead=BridgeBend.limit(2.55,4.6,.3,0);
+        check(lead<0 && Math.hypot(2.55,lead+.3)>=4.5999, "the sword reaches across a bend");
+        check(BridgeBend.limit(2.55,4.6,.3,2)<lead-3, "leave room to retreat past two packmates");
+        check(Math.abs(BridgeBend.limit(7,4.6,0,0)-2.4)<1.e-6, "a long first arm needs no detour");
+    }
+
     public static void main(String[] args) throws Exception {
+        returnsAndHazards();
         budget();
         unsupported();
         signals();

@@ -104,6 +104,7 @@ final class Pack implements Listener {
   final AfterRetreat support=new AfterRetreat();
   final Footwork footwork=new Footwork();
   final RestingPost seat=new RestingPost();
+  final CrackingFloor crack=new CrackingFloor();
   final BlastRisk blast=new BlastRisk();
   final Perch perch=new Perch();
   long checkRoute,departure,followAt,validateAt,retryJoin,bankProbe,wetSince=-1,wetLast=-100;
@@ -162,6 +163,7 @@ final class Pack implements Listener {
   s.watch.remember(c,t);
   Enclosure.tick(c);
   s.seat.tick(c,t);
+  s.crack.carry(c,s,t);
   if(w.getTarget() instanceof Player opponent && s.avoiding){
    History recent=s.enemies.get(opponent.getUniqueId());
    if(recent!=null)recent.disengage.carry(c,s,opponent,t);
@@ -237,6 +239,12 @@ final class Pack implements Listener {
  static Role role(Player p,UUID owner){
   return roles.computeIfAbsent(p,k->new HashMap<>()).computeIfAbsent(owner,k->new Role());
  }
+ static void clearPredictions(long now){
+  for(var byOwner:roles.values())for(var role:byOwner.values()){
+   role.foresight.loseSight();
+   role.ambush.end(now,0);
+  }
+ }
  static class Role {
   // Shield pressure uses individual bite timers.
   final Habits habits=new Habits();
@@ -248,6 +256,8 @@ final class Pack implements Listener {
   final LaneWatch lane=new LaneWatch();
   UUID chosen,helper,wader;
   long wadeUntil,wetFocusUntil;
+  long lipAimUntil=-1;
+  UUID lipWitness;
   long assistUntil;
   long until, checked=-1;
   int side;
@@ -272,8 +282,20 @@ final class Pack implements Listener {
    lane.plan(group,this,p,center,front,t);
    Hunt.order(this,center,front);
    if(c.app.cfg.foresight){
-    foresight.observe(positions,center,front,t);
-    ambush.plan(group,p,center,front,foresight,t);
+    // A single witness suffices for this pack. A wall must not feed either
+    // the habit tracker or the flanking wolf the opponent's new coordinates.
+    boolean seen=false;
+    for(Companion m:group)if(m.wolf.hasLineOfSight(p)){
+     Player owner=m.owner();
+     if(owner==null || owner.canSee(p) && !owner.isAlliedTo(p)){seen=true;break;}
+    }
+    if(seen){
+     foresight.observe(positions,center,front,t);
+     ambush.plan(group,p,center,front,foresight,t);
+    }else{
+     foresight.loseSight();
+     ambush.end(t,5);
+    }
    }
    relay.select(group,p,center,front,habits,t);
    pincer.plan(group,c,p,center,front,habits,t);
@@ -372,6 +394,7 @@ final class Pack implements Listener {
   Campaign.Move move=owner==null||c.sitHome!=null?Campaign.Move.NEUTRAL:Campaign.move(owner,t);
   if(move!=s.intent){s.intent=move;s.next=0;}
   boolean urgent=protectOwner(c,h,owner,center,move,t);
+  if(!urgent && hazard==null && s.crack.move(c,s,p,here,t))return true;
   if(!urgent && !wet && hazard==null && bow && role.lane.seekCover(here,center,t)
       && PvpTactics.holdingRanged(p) && w.isOnGround() && !w.isInWater() && !w.isInLava()
       && !c.motion.airborne() && !c.diving.active && !c.emergencyRescue && !c.ownerSneaking()
@@ -408,6 +431,8 @@ final class Pack implements Listener {
       s.brink.step(c,p,here,t,visible && !wet && !p.isBlocking() && Math.abs(center.getY()-here.getY())<1.1)){
    s.stride.reset();s.goal=null;s.next=0;s.controlling=true;s.avoiding=false;s.flank=false;return true;
   }
+  if(wet && !urgent && visible && hazard==null && d<=10 &&
+      Bank.defended(c,s,p,here,center,radial,dot,role,pf,t,bite))return true;
   if((s.gear.depth>0 || hazard==null && s.swimmer.dares(c,s,p,here,center,t,bite,wet)) && hazard==null && (visible || wet && d<=SwimChase.RANGE && w.hasLineOfSight(p)) &&
       s.swimmer.pursue(c,s,p,here,center,front,pf,t,bite,wet))return true;
   if(!urgent && hazard==null && d>reach+.35 && s.surf.ashore(c,s,p,here,t))return true;
@@ -617,7 +642,7 @@ final class Pack implements Listener {
     if(e.getCause()==EntityDamageEvent.DamageCause.ENTITY_ATTACK){
      h.disengage.bite(c.app.time);
      role(p,c.ownerId).lane.bite(c.app.time);
-     role(p,c.ownerId).ambush.bite(w.getUniqueId(),c.app.time);
+     if(c.app.cfg.foresight)role(p,c.ownerId).ambush.bite(w.getUniqueId(),w.getLocation(),p.getLocation(),c.app.time);
     }
     h.ownBite=c.app.time;h.chain=0;
     for(Companion m:c.app.pets.values())if(m.ownerId.equals(c.ownerId)&&m.wolf.getTarget()==p)state(m).enemy(p.getUniqueId()).success=c.app.time;

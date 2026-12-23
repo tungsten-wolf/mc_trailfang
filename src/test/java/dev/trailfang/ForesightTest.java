@@ -67,6 +67,17 @@ public final class ForesightTest {
         check(!back.reading.backing(back.now), "standing does");
         back.run(20, -0.15, true);
         check(!back.reading.backing(back.now), "coming closer is not backing");
+        back.run(25, .18, true);
+        check(back.reading.backing(back.now), "backing again before cover");
+        back.reading.loseSight();
+        check(!back.reading.backing(back.now) && back.reading.walk().lengthSquared()==0, "no motion through a wall");
+        back.x += 2;
+        back.run(6,.18,true);
+        check(!back.reading.backing(back.now), "reacquisition starts a new observation");
+        back.run(15,.18,true);
+        check(back.reading.backing(back.now), "backing resumes with enough fresh evidence");
+        back.reading.observe(List.of(), new Location(null,9,64,0), new Vector(1,0,0), ++back.now);
+        check(!back.reading.backing(back.now), "an empty group cannot observe a target");
     }
 
     private static List<Location> way(WolfBehaviorTest.Lane lane, Location from) {
@@ -100,9 +111,32 @@ public final class ForesightTest {
         }
     }
 
+    private static void rearBite() throws Exception {
+        var wolf = new UUID(0, 11);
+        var mate = new UUID(0, 12);
+        var at = new Location(null, 2, 64, 6, 0, 0);
+        var front = at.clone().add(0,0,1);
+        var rear = at.clone().subtract(0,0,1);
+        var move = new Ambush();
+        var hunter = Ambush.class.getDeclaredField("hunter");
+        hunter.setAccessible(true);
+        hunter.set(move, wolf);
+        move.bite(mate,rear,at,5);
+        check(move.active() && !move.join(wolf,5), "only the selected wolf can signal");
+        move.bite(wolf,front,at,10);
+        check(!move.active() && !move.join(mate,11), "a frontal bite ends the approach without a rear opening");
+        hunter.set(move,wolf);
+        move.bite(wolf,rear,at,50);
+        check(!move.active() && move.join(mate,50) && !move.join(wolf,51), "a real rear bite can free a packmate");
+        check(move.join(mate,79) && !move.join(mate,80), "the opening expires");
+        move.end(53,0);
+        check(!move.join(mate,54), "lost sight or disabling prediction cancels the signal");
+    }
+
     public static void main(String[] args) throws Exception {
         habits();
         routes();
+        rearBite();
         System.out.println("ForesightTest PASSED (" + checks + " checks)");
     }
 }

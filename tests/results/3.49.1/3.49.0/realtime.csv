@@ -1,0 +1,11 @@
+scene,direct,sweep,bites,exposed,lip,crowded,falls,ports,firstAfterTurn,missedCut,blind,idleZone,primedZone,better,stale,worse,ignored,arrows,fireZone,fastZone
+bank4,11,3,0,290,114,40,0,0,33,0,0,0,0,0,0,0,0,0,0,0
+bankturn,3,0,0,12,0,0,0,0,-1,0,0,0,0,0,0,0,0,0,0,0
+corner,10,7,0,226,0,51,0,0,24,0,0,0,0,0,0,0,0,0,0,0
+cart,0,0,0,0,0,0,0,0,9,0,0,99,10,0,0,0,0,0,0,0
+carttrigger,0,0,0,0,0,0,0,0,-1,0,0,1,0,0,0,0,0,0,1,1
+crystal,0,0,8,0,0,0,0,0,3,0,0,0,0,27,9,4,0,0,0,0
+crystallow,0,0,7,0,0,0,0,0,17,0,0,0,0,0,0,20,0,0,0,0
+cut4,0,0,0,0,0,0,0,0,-1,0,0,0,0,0,0,0,0,0,0,0
+archer,0,0,0,0,0,0,0,0,-1,0,0,0,0,0,0,0,0,6,0,0
+archer4,0,0,0,0,0,0,1,0,-1,0,0,0,0,0,0,0,0,6,0,0

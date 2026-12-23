@@ -333,6 +333,21 @@ final class BlastRisk {
         b.decision=filter(zones,c,here,null,false);
         return b.decision;
     }
+    // Escape temporarily drops the combat target. In that case filter()
+    // still compares the actual visible sentry foe, never a remembered one.
+    static UUID assessedOpponent(Companion c,long now) {
+        var state=Pack.data.get(c);
+        if(state==null || c.sitHome==null)return null;
+        var risk=state.blast;
+        var target=c.wolf.getTarget();
+        return risk.assessed==now && risk.seenTick==now &&
+                (target==null || target.getUniqueId().equals(risk.opponent))?risk.opponent:null;
+    }
+
+    static boolean cleared(Companion c,long now,UUID foe) {
+        return foe!=null && foe.equals(assessedOpponent(c,now)) && Pack.data.get(c).blast.advance;
+    }
+
     static List<Hazards.Zone> route(List<Hazards.Zone> zones,Companion c,Location at) {
         return filter(zones,c,at,null,true);
     }

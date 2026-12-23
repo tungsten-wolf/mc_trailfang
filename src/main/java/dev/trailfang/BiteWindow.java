@@ -246,8 +246,11 @@ final class BiteWindow {
     }
 
     static boolean weapon(Companion c,Pack.State s,Player p,Location a,Location b,long t){
-        if(p.isBlocking() || Evasion.consuming(p) || Math.abs(a.getY()-b.getY())>.95 ||
-                !Evasion.opponent(c,p,a) || !p.hasLineOfSight(c.wolf))return false;
+        return Math.abs(a.getY()-b.getY())<=.95 && armed(c,s,p,a,t);
+    }
+
+    static boolean armed(Companion c,Pack.State s,Player p,Location a,long t){
+        if(Evasion.consuming(p) || !Evasion.opponent(c,p,a) || !p.hasLineOfSight(c.wolf))return false;
         var item=p.getInventory().getItemInMainHand();
         if(item==null)return false;
         String kind=item.getType().name();
@@ -397,7 +400,10 @@ final class BiteWindow {
         double gap=a.distance(b);
         boolean finish=!start && advance>=t-2 && advance<t && h.direct<advance && previousGap-gap>.018 &&
                 gap<=bite+.85 && Math.abs(lateral)>.22;
-        if(t>=cut && risk && !finish){
+        // A turning head can be following the sidestep perfectly. Recheck
+        // the line before crossing the reach boundary even during a cut.
+        boolean tracked=risk && Math.abs(lateral)<.19 && d>bite+.45;
+        if((t>=cut || tracked) && risk && !finish){
             if(slip<0){
                 slip=t;initial=yaw;reversed=false;
                 if(Math.abs(lateral)>.15)lane=lateral>0?1:-1;
@@ -413,10 +419,10 @@ final class BiteWindow {
             }
             // If still looking straight down both lines, do not feed a
             // stationary sword or repeat the same sidestep around the arena.
-            if(Math.abs(lateral)<.23 && Math.abs(yawRate)<.03 && d>bite+.45){
+            if(tracked || Math.abs(lateral)<.23 && Math.abs(yawRate)<.03 && d>bite+.45){
                 // In a corner there may be no separating step. Never
                 // stand still there if an open shoulder is reachable.
-                slip=-100;exit=away(c,s,p,a,b,p.getEyeLocation());
+                slip=cut=-100;exit=away(c,s,p,a,b,p.getEyeLocation());
                 if(exit!=null)return separate(c,s,a,nav,t);
             }
         }
@@ -704,7 +710,7 @@ final class BiteWindow {
             boolean contact=a.distanceSquared(b)<=bite*bite;
             // A recent bite is not permission to chase a recoil through the sword.
             // Keep contact on the far shoulder, or get out if neither side is open.
-            if(!ready && !water && !role.foresight.brief(t) && weapon(c,s,p,a,b,t) && Footwork.watched(c,p,a,radius)
+            if(!ready && !water && weapon(c,s,p,a,b,t) && Footwork.watched(c,p,a,radius)
                     && !Pack.protectOwner(c,s.enemy(p.getUniqueId()),c.owner(),b,s.intent,t)){
                 if(contact && close.follow(c,s,p,a,b,role,nav,t,bite,true,true)){
                     blocked=false;return true;

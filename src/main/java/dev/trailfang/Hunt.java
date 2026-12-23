@@ -271,13 +271,17 @@ final class Hunt {
         boolean sword=h.tactics.wide(p,t);
         boolean respond=!urgent && !p.isBlocking() && hazard==null;
         boolean missed=respond && memory.miss(t) && Vitals.of(c).exposure<.64;
-        boolean opening=h.tactics.opening(p,t) || missed;
+        boolean follow=respond && role.ambush.join(c.wolf.getUniqueId(),t) && !contact &&
+                d<=6.6 && c.nextAttack<=t && !h.disengage.beaten(t) && !s.evasion.pressured(t) &&
+                along(here,center,front)<.22*d && Evasion.visible(c,p) &&
+                !Duel.waitHit(c,p,fore/d,false) && !NarrowLane.unsafe(here) && !NarrowLane.unsafe(center);
+        boolean opening=h.tactics.opening(p,t) || missed || follow;
         boolean swap=respond && c.wolf.getUniqueId().equals(role.relay.inside);
         boolean peel=respond && c.wolf.getUniqueId().equals(role.relay.outside) && !rear;
         int obstacle=respond?memory.obstructed(p,center,front,t):0;
         Vector landing=respond && !contact && !rear && d<6.2?memory.landing(t):null;
         boolean divided=count>=2 && !urgent && d<=Math.min(13,reach+(learned!=null?8.6:6.5)) && fore>-.5;
-        if(swap || missed && d<6.6 || landing!=null || obstacle!=0 && d<=8.5)divided=true;
+        if(swap || follow || missed && d<6.6 || landing!=null || obstacle!=0 && d<=8.5)divided=true;
         // Only shape an ordinary approach. No change to attack checks, a
         // committed swap, shield pressure or a hazard/owner interception.
         WolfGear gear=s.gear;
@@ -316,7 +320,7 @@ final class Hunt {
         } else if(around && !rear) {
             action=Kind.REAR;
             width=gear.bite>0?.84:1.04;ahead=gear.sprint>0?-.96:-.82;duration=2;
-        } else if((swap || peel || missed && d<6.6 && !rear || landing!=null) && !rear) {
+        } else if((swap || peel || follow || missed && d<6.6 || landing!=null) && !rear) {
             // Trade the exposed shoulder for the blind hip. A ready ally can
             // close from the other side without waiting for a pack cooldown.
             action=peel?Kind.PEEL:landing!=null?Kind.LAND:Kind.RELIEF;

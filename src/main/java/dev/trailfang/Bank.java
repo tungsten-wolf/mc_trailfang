@@ -137,6 +137,7 @@ final class Bank {
         if(d>=range+1.15 && !exposed(c,p,here,.55) && Stride.dry(c,p,here,null) &&
                 Hunt.crowd(c,role,here,true)<.6) {
             s.stride.reset();s.flank=false;s.avoiding=false;s.next=0;
+            c.resolve.inFormation(c.app.time);
             Pack.hold(s,nav);c.wolf.lookAt(p,30,25);
             return true;
         }
@@ -150,6 +151,48 @@ final class Bank {
             if(s.stride.issue(c,s,p,here,nav,null,pad,Kind.SCREEN,5))return true;
         }
         return false;
+    }
+
+    // A swimmer can point a sword up at the entire lip while staying
+    // below the wolf's bite. Judge the approach before the direct swim
+    // controller takes it, even when Depth Strider makes the water fast.
+    static boolean defended(Companion c,Pack.State s,Player p,Location a,Location b,Vector radial,
+                            double facing,Pack.Role role,Pathfinder nav,long t,double bite){
+        var w=c.wolf;
+        if(!p.isInWater() || facing<.5 || c.diving.active || c.motion.airborne() || c.rest.deepOwner ||
+                c.diving.needsRescue || c.emergencyRescue || c.escape!=null || c.kite!=null ||
+                c.intercept!=null || c.returningHome || c.returningToOwner || c.retreating ||
+                c.restricted || c.transferring || w.getFireTicks()>0 || w.getTarget()!=p ||
+                !c.canFight() || !Stride.inside(c,p,b) || !PursuitPolicy.chasing(c,p) ||
+                !BiteWindow.armed(c,s,p,a,t) || !Evasion.visible(c,p))return false;
+        double reach=BiteWindow.reach(p);
+        if(!exposed(c,p,a,2.6) || a.distanceSquared(b)<=bite*bite && c.nextAttack<=t &&
+                !Duel.waitHit(c,p,facing,role.positions.isEmpty()))return false;
+        var h=s.enemy(p.getUniqueId());
+        boolean recent=t-h.direct<=32 && h.direct>h.ownBite;
+        // A swimmer looking elsewhere is still reachable. A blade aimed
+        // at the wolf next to us, however, can cover the very same bank.
+        // Share a short warning only, never a packmate's hit timer.
+        var eye=p.getEyeLocation();
+        if(recent || w.getBoundingBox().clone().expand(.38,.32,.38)
+                .rayTrace(eye.toVector(),eye.getDirection(),reach+2.75)!=null){
+            role.lipAimUntil=t+6;
+            role.lipWitness=w.getUniqueId();
+        }else if(t>role.lipAimUntil || w.getUniqueId().equals(role.lipWitness) ||
+                a.getY()-b.getY()<=bite-.3 && !Footwork.watched(c,p,a,reach))return false;
+        if(w.isInWater()){
+            if(w.isUnderWater() || w.getRemainingAir()<100 || s.surf.air.continuing(t))return false;
+            return s.surf.leave(c,s,p,a,nav,null,bite);
+        }
+        if(clearLip(c,s,p,a,b,radial,role,nav))return true;
+        // No room to spread out on this piece of bank. Do not replace a
+        // safe, dry stance with a dive straight through the same blade.
+        if(!w.isOnGround() || exposed(c,p,a,.45) || !Stride.dry(c,p,a,null) ||
+                !Perch.guardRoom(c,a) || c.hazardAt(a) || Landing.touchesSculk(a))return false;
+        s.stride.reset();s.precision.fine.clearGuide();s.next=0;s.flank=s.avoiding=false;
+        Pack.hold(s,nav);
+        c.resolve.inFormation(t);
+        return Precision.steer(w,a,1.);
     }
 
     static boolean move(Companion c,Pack.State s,Pack.History h,Player p,Location here,Location center,

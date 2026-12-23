@@ -15,11 +15,11 @@ final class BridgeApproach {
 
     // Honey is a solid but inset walking surface. Use the open cell
     // above it for inspecting the side drops. Keep physical step heights.
-    private static double plane(Location a){
+    static double plane(Location a){
         return Math.abs(a.getY()-a.getBlockY()-.9375)<.002 && Traversal.loaded(a) &&
                 a.getBlock().getType()==org.bukkit.Material.HONEY_BLOCK?a.getBlockY()+1:a.getY();
     }
-    private static boolean deck(Companion c,Player p,Location at){
+    static boolean deck(Companion c,Player p,Location at){
         if(!Traversal.loaded(at))return false;
         var floor=at.getBlock().getRelative(BlockFace.DOWN);
         if(floor.getType()!=org.bukkit.Material.HONEY_BLOCK)return floor(c,p,at);
@@ -61,7 +61,7 @@ final class BridgeApproach {
         return thin>=2;
     }
 
-    private static boolean path(Companion c,Pack.State s,Player p,Location from,Location goal,long now){
+    static boolean path(Companion c,Pack.State s,Player p,Location from,Location goal,long now){
         goal.setY(plane(from));
         if(!deck(c,p,goal) || s.survey.rejected(from,goal) || s.survey.trap(from,goal) ||
                 s.enemy(p.getUniqueId()).tactics.trapCost(goal,now)>0)return false;
@@ -123,12 +123,18 @@ final class BridgeApproach {
         boolean guarded = aimed && !rescue && !Evasion.consuming(p) && !role.habits.miss(t)
                 && Footwork.watched(c,p,entry,radius);
         // Its back is turned. Waiting for the next bite is no reason to leave sword range.
-        // It runs on in a moment. From here the way out is as long as the way in.
+        // A short glance can shorten our wait, never buy a bite on cooldown
+        // or make a watched approach across a whole sword length safe.
         boolean brief=role.foresight.brief(t);
-        if(brief && d<=radius+.9)guarded=false;
+        if(ready && brief && d<=bite+.25)guarded=false;
         if(c.resolve.presses(t) && (!guarded && (ready || c.resolve.chasing(p.getUniqueId(),t)) || NarrowLane.cornered(c,p,a,b)))return null;
         boolean wait=!ready || guarded || (window.aimed(c,s,p,a,b,role,t,bite) || aimed) && c.resolve.holds(c,t);
-        double gap=wait?radius+(brief?.95:1.54):Math.min(1.16,bite-.24);
+        boolean leaving=!aimed && Hunt.along(a,b,b.getDirection().setY(0))<-.55*d &&
+                c.resolve.showingBack(p.getUniqueId(),a,t);
+        double gap=wait?radius+(brief || leaving?.95:1.54):Math.min(1.16,bite-.24);
+        // A fleeing opponent may be pulling away between real bites.
+        // Keep our current distance instead of opening an even larger gap.
+        if(!ready && leaving && !p.isBlocking())gap=Math.min(gap,d);
         int aheadCount=0;
         var self=c.wolf.getUniqueId();
         for(var mate:role.positions){

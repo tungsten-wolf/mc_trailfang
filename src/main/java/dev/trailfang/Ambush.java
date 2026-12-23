@@ -37,7 +37,7 @@ final class Ambush {
     private static final int STRIKE = 30;
     private static final int[][] STEPS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
 
-    private UUID hunter;
+    private UUID hunter, striker;
     private long since, planned = -1000, strikeUntil = -1000, quietUntil = -1000, lost = -1000, spotted;
     private List<Location> way = List.of();
     private Location order;
@@ -52,13 +52,25 @@ final class Ambush {
         this.way = List.of();
         this.order = null;
         this.quietUntil = now + rest;
+        this.striker = null;
+        this.strikeUntil = -1000;
     }
 
     /** The hunter has bitten, or was hit. Either way the opponent knows about it now. */
-    void bite(UUID wolf, long now) {
+    void bite(UUID wolf, Location from, Location at, long now) {
         if (!wolf.equals(this.hunter)) return;
         this.end(now, REST);
+        var front=at.getDirection().setY(0);
+        if(front.lengthSquared()<.01 || from.getWorld()!=at.getWorld() ||
+                Hunt.along(from,at,front.normalize())>=-.25*Math.sqrt(OwnerIntent.horizontalSquared(from,at)))return;
+        this.striker = wolf;
         this.strikeUntil = now + STRIKE;
+    }
+
+    // A rear bite frees the other wing. It cannot create a hit, share
+    // a cooldown, or make a wolf on the watched side cross the sword.
+    boolean join(UUID wolf,long now) {
+        return striker!=null && !wolf.equals(striker) && now>=strikeUntil-STRIKE && now<strikeUntil;
     }
 
     void hurt(UUID wolf, long now) {
@@ -124,9 +136,13 @@ final class Ambush {
     }
 
     boolean move(Companion c, Pack.State s, Player p, Location from, Location at, Vector front, Foresight reading, Pathfinder nav, long now) {
-        if (this.hunter == null || !able(c, p) || !c.wolf.isOnGround() || Math.abs(from.getY() - at.getY()) > 2.2) return false;
+        if (this.hunter == null || !able(c, p) || !c.wolf.isOnGround() || Math.abs(from.getY() - at.getY()) > 2.2 ||
+                s.evasion.pressured(now) || s.enemy(p.getUniqueId()).disengage.beaten(now)) return false;
         if (from.distance(at) <= Tactics.meleeReach(c.wolf.getWidth(), p.getWidth())) return false;
-        return c.wolf.getUniqueId().equals(this.hunter) ? this.stalk(c, s, p, from, at, front, reading, nav, now)
+        boolean chosen = c.wolf.getUniqueId().equals(this.hunter);
+        if ((chosen || Hunt.inReach(c,p,from,.35)) && Footwork.watched(c,p,from,BiteWindow.reach(p))
+                && Evasion.visible(c,p)) return false;
+        return chosen ? this.stalk(c, s, p, from, at, front, reading, nav, now)
             : this.decoy(c, s, p, from, at, front, reading, nav, now);
     }
 
@@ -139,7 +155,7 @@ final class Ambush {
             Location hip = at.clone().add(walk.clone().multiply(Math.clamp((d - 1) / 0.35, 0, 8))).subtract(front.clone().multiply(0.7));
             hip.setY(from.getY());
             Location end = Hunt.ground(c, p, from, hip, null);
-            return end != null && this.go(c, s, nav, end, c.app.cfg.chaseSpeed, now, true);
+            return end != null && this.go(c, s, p, from, nav, end, c.app.cfg.chaseSpeed, now, true);
         }
         if (now - this.planned >= 6 || this.way.isEmpty()) {
             this.planned = now;
@@ -153,7 +169,7 @@ final class Ambush {
         }
         while (this.way.size() > 1 && OwnerIntent.horizontalSquared(from, this.way.getFirst()) < 1.2) this.way.removeFirst();
         Location leg = this.way.get(Math.min(3, this.way.size() - 1));
-        return this.go(c, s, nav, leg, c.app.cfg.chaseSpeed, now, true);
+        return this.go(c, s, p, from, nav, leg, c.app.cfg.chaseSpeed, now, true);
     }
 
     /** Stays in view and out of reach, a little to one side and then to the other. */
@@ -171,18 +187,26 @@ final class Ambush {
         }
         double side = rank * 0.95 + beat * 0.6;
         double depth = reach + 1.25 + (beat > 0 ? 0 : 0.35);
-        Location spot = Hunt.position(at.clone().add(reading.walk().multiply(6)), front, depth, side);
+        // A player backing away may stop this tick. Keep the lateral lead
+        // without spending the braking distance on a predicted retreat.
+        var lead = reading.walk().multiply(6);
+        depth = Math.max(depth, reach + 1.05 - lead.dot(front));
+        Location spot = Hunt.position(at.clone().add(lead), front, depth, side);
         spot.setY(from.getY());
         Location end = Hunt.ground(c, p, from, spot, null);
-        if (end == null) return false;
+        if (end == null || BiteWindow.gap(c,p.getEyeLocation(),end)<reach+.4) return false;
         if (OwnerIntent.horizontalSquared(from, end) < 0.2) {
             settle(s);
             Pack.hold(s, nav);
             c.wolf.lookAt(p, 35, 35);
             return true;
         }
-        if (s.goal == s.chased && s.goal != null && nav.hasPath() && s.goal.distanceSquared(end) < 0.5) return true;
-        return this.go(c, s, nav, end, Math.min(1.2, c.app.cfg.chaseSpeed), now, false);
+        if (s.goal == s.chased && s.goal != null && nav.hasPath() && s.goal.distanceSquared(end) < 0.5) {
+            var path = nav.getCurrentPath();
+            if (path != null && Stride.clearRoute(c,p,from,path)) return true;
+            Pack.hold(s,nav);
+        }
+        return this.go(c, s, p, from, nav, end, Math.min(1.2, c.app.cfg.chaseSpeed), now, false);
     }
 
     private static void settle(Pack.State s) {
@@ -193,13 +217,14 @@ final class Ambush {
         s.controlling = true;
     }
 
-    private boolean go(Companion c, Pack.State s, Pathfinder nav, Location end, double speed, long now, boolean chosen) {
+    private boolean go(Companion c, Pack.State s, Player p, Location from, Pathfinder nav, Location end, double speed, long now, boolean chosen) {
         if (chosen && this.order != null && s.goal == this.order && nav.hasPath() && now - this.ordered < 5
             && this.order.distanceSquared(end) < 0.7) return true;
         // Someone else had this tick's searches. The old way is still good.
-        if (!c.app.reservePath()) return nav.hasPath() && s.controlling;
+        if (!c.app.reservePath()) return chosen && nav.hasPath() && s.controlling && s.goal == this.order;
         var route = NavRange.find(c, nav, end);
-        if (!Routes.usable(c, route, end, true) || !nav.moveTo(route, speed)) return false;
+        if (!Routes.usable(c, route, end, true) || !chosen && !Stride.clearRoute(c,p,from,route)
+                || !nav.moveTo(route, speed)) return false;
         settle(s);
         s.goal = s.chased = end.clone();
         s.validateAt = now + 1;

@@ -144,7 +144,7 @@ final class SwimChase {
 
     // At a checked shore lip, ask the normal swim controller for the
     // same lift as the return-to-land path. Do not jump in open water.
-    private static void shore(Companion c,Player p,Location from,Location goal){
+    static void shore(Companion c,Player p,Location from,Location goal){
         if(!c.wolf.isInWater() || c.wolf.isUnderWater() || goal.getY()<=from.getY()+.12)return;
         double d=Math.sqrt(OwnerIntent.horizontalSquared(from,goal));
         if(d<.1)return;
@@ -435,6 +435,6 @@ final class SwimChase {
         if(OwnerIntent.horizontalSquared(goal,center)>2.25 || center.getY()>goal.getY()+.6 ||
                 goal.getY()-center.getY()>2.07 && s.gear.breath==0 && !c.app.cfg.dive ||
                 !clear(c,p,from,goal))return;
-        steer(c,goal);
+        if(steer(c,goal))shore(c,p,from,goal);
     }
 }

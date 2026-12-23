@@ -40,7 +40,21 @@ final class Foresight {
     private final int[] faced = new int[3];
     private int count;
 
+    // Never infer speed or an about-turn from two points separated by a blind interval.
+    void loseSight() {
+        last = null;
+        seen = -1000;
+        facing = true;
+        retreating = false;
+        vx = vz = ran = 0;
+        backing = turns = count = 0;
+    }
+
     void observe(List<Pack.Role.Member> pack, Location at, Vector front, long now) {
+        if (pack.isEmpty()) {
+            loseSight();
+            return;
+        }
         long gap = now - this.seen;
         if (gap <= 0) return;
         double dx = 0, dz = 0;
@@ -57,6 +71,7 @@ final class Foresight {
             this.vx = this.vz = this.ran = 0;
             this.backing = this.turns = this.count = 0;
             this.retreating = false;
+            this.facing = true;
             this.changed = now;
             return;
         }

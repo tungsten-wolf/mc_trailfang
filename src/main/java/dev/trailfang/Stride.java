@@ -78,7 +78,7 @@ final class Stride {
 
     // Check the closest point on the whole segment, including Paper paths
     // that skip intermediate nodes. A pushed wolf may leave an unsafe band.
-    private static boolean clear(Companion c,Player p,Location from,Location end) {
+    static boolean clear(Companion c,Player p,Location from,Location end) {
         Location eye=p.getEyeLocation();
         Vector delta=end.toVector().subtract(from.toVector()).setY(0);
         if(delta.lengthSquared()<.001)return true;
@@ -93,6 +93,10 @@ final class Stride {
     private static boolean clearRoute(Companion c,Player p,Location from,Pathfinder nav) {
         var path=nav.getCurrentPath();
         if(path==null)return false;
+        return clearRoute(c,p,from,path);
+    }
+
+    static boolean clearRoute(Companion c,Player p,Location from,Pathfinder.PathResult path) {
         var points=PathNodes.steps(c,path);
         for(int i=Math.max(0,path.getNextPointIndex());i<points.size();i++) {
             Location at=points.get(i);

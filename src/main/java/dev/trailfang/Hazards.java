@@ -16,6 +16,7 @@ import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.World;
 import org.bukkit.block.Block;
+import org.bukkit.entity.AbstractArrow;
 import org.bukkit.entity.AbstractWindCharge;
 import org.bukkit.entity.AreaEffectCloud;
 import org.bukkit.entity.ComplexEntityPart;
@@ -54,6 +55,7 @@ final class Hazards implements Listener {
     private final TrailFang app;
     private final Map<Hazards.Cell, List<Hazards.Zone>> cache = new HashMap<>();
     private final Map<Hazards.Cell, List<Creeper>> bombs = new HashMap<>();
+    private final Map<Hazards.Cell, List<AbstractArrow>> burningArrows = new HashMap<>();
     private final Map<UUID, Hazards.Seen> dragons = new HashMap<>();
     private final Map<UUID, Set<Entity>> special = new HashMap<>();
     private final Map<UUID, Set<UUID>> creepers = new HashMap<>();
@@ -241,6 +243,7 @@ final class Hazards implements Listener {
 
         this.cache.clear();
         this.bombs.clear();
+        this.burningArrows.clear();
         if (now % 40L == 0L) {
             this.dragons.values().removeIf(s -> now - s.tick > 40L);
         }
@@ -501,6 +504,33 @@ final class Hazards implements Listener {
         return delta;
     }
 
+    // A parked cart has no ticking fuse. Fast impacts, a fall and fire
+    // remain dangerous even before the next positive fuse reading.
+    static boolean cartDanger(boolean ignited, boolean burning, Vector velocity, double fall) {
+        return ignited || burning || fall >= 2.0 || velocity.getY() < -.18
+            || velocity.getX()*velocity.getX() + velocity.getZ()*velocity.getZ() >= .0099999997;
+    }
+
+    private boolean incomingFire(ExplosiveMinecart cart) {
+        // A row of parked carts needs one cell query per tick, even if
+        // several nearby wolves inspect it from different cells.
+        var arrows = this.burningArrows.computeIfAbsent(cell(cart.getLocation()), k -> {
+            var world = cart.getWorld();
+            var center = new Location(world,16*k.x+8,16*k.y+8,16*k.z+8);
+            return new ArrayList<>(world.getNearbyEntitiesByType(AbstractArrow.class,center,20.0,
+                    a -> a.getFireTicks()>0 && !a.isInBlock() && !a.isDead()));
+        });
+        if (arrows.isEmpty()) return false;
+        var box = cart.getBoundingBox().expand(.35);
+        for (var arrow : arrows) {
+            var v = arrow.getVelocity();
+            if (v.lengthSquared() < .0001) continue;
+            var start = arrow.getLocation().toVector();
+            if (box.contains(start) || box.rayTrace(start, v, Math.min(12, 4*v.length())) != null) return true;
+        }
+        return false;
+    }
+
     private Hazards.Zone project(Entity e) {
         Vector from = e.getLocation().toVector();
         if (e instanceof AreaEffectCloud cloud) {
@@ -540,8 +570,12 @@ final class Hazards implements Listener {
                     new Hazards.Zone(Hazards.Kind.CREEPER, from, new Vector(), c.isPowered() ? 12.0 : 7.0, c.getMaxFuseTicks() - c.getFuseTicks()), e
                 );
         } else if (e instanceof ExplosiveMinecart cart) {
-            int fuse = cart.isIgnited() ? cart.getFuseTicks() : 4;
-            Vector travel = cart.getVelocity().multiply(Math.clamp((long)fuse, 0, 8));
+            boolean primed = cart.isIgnited();
+            Vector speed = cart.getVelocity();
+            if (!cartDanger(primed, cart.getFireTicks() > 0 || cart.isInLava(), speed, cart.getFallDistance())
+                    && !incomingFire(cart)) return null;
+            int fuse = primed ? cart.getFuseTicks() : 4;
+            Vector travel = speed.multiply(Math.clamp((long)fuse, 0, 8));
             double radius = Math.max(7.5, blastRadius(cart.getYield()));
             return BlastRisk.source(PackRelations.project(new Hazards.Zone(Hazards.Kind.TNT, from, travel, radius, fuse), e), e);
         } else if (e instanceof Explosive explosive) {

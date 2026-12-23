@@ -1,6 +1,6 @@
 name: TrailFang
 main: dev.trailfang.TrailFang
 bootstrapper: dev.trailfang.VoiceBootstrap
-version: '3.49.0'
+version: '3.49.1'
 api-version: '26.4'
 description: 길들인 늑대의 이동, 협동 전투, 경비·평판과 장비를 개선합니다.

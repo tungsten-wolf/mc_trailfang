@@ -251,6 +251,15 @@ final class Evasion {
                 s.footstep.crossing.exposed(c,s,focus,from,t,visible)){
             active=local=false;return true;
         }
+        if(lost!=null && visible && hazard==null && (p==null || p==focus) &&
+                !lost.beaten(t) && BridgeBend.archer(c,s,focus,from,nav,t,p==focus)){
+            active=local=false;return true;
+        }
+        if(lost!=null && visible && hazard==null && (p==null || p==focus) &&
+                !projectile(focus.getInventory().getItemInOffHand().getType()) &&
+                BridgeBend.guard(c,s,focus,from,nav,t)){
+            active=local=false;return true;
+        }
         if(pressing) lost=null;
         // shooter() also reports an aimed melee weapon. Only a different
         // attacker or a ranged threat takes precedence over disengaging.

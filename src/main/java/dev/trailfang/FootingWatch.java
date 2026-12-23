@@ -54,7 +54,9 @@ final class FootingWatch implements Listener {
     private void cue(Block b,Set<UUID> pets,long t){
         for(var id:pets){
             var c=rep.app.pets.get(id);
-            if(c!=null)Pack.state(c).seat.mining(c,b,t);
+            if(c==null)continue;
+            Pack.state(c).seat.mining(c,b,t);
+            if(c.wolf.getTarget() instanceof Player p)CrackingFloor.warn(c,b,p,pets,t);
         }
     }
     @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)

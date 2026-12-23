@@ -15,6 +15,9 @@ import org.bukkit.util.Vector;
 /** Wolves on ways one block wide. plan.txt: "ground mode wolves repeats" per line. */
 public final class Lanes extends JavaPlugin implements Listener {
     static final int F = 100;
+    // Only duel/run.py enables this on its disposable server. Preserve
+    // the original pursuit measurements and their attack-attempt counter.
+    static final boolean AUDIT = Boolean.getBoolean("duelChecks");
     final ArrayDeque<Runnable> queue = new ArrayDeque<>();
     World world; Fake owner, enemy; Trial trial; int settle; boolean dump = System.getProperty("dump") != null;
 
@@ -40,11 +43,11 @@ public final class Lanes extends JavaPlugin implements Listener {
     void tick() {
         try {
             owner.tick(); enemy.tick(); owner.bukkit.setHealth(20); enemy.bukkit.setHealth(20);
-            if (trial != null) { if (trial.step()) return; trial.close(); trial = null; settle = 30; }
+            if (trial != null) { if (trial.step()) return; trial.close(); trial = null; settle = AUDIT ? 155 : 30; }
             else if (settle > 0) settle--;
             else if (!queue.isEmpty()) queue.poll().run();
             else { say("done"); Bukkit.shutdown(); }
-        } catch (Throwable t) { t.printStackTrace(System.out); if (trial != null) trial.close(); trial = null; settle = 30; }
+        } catch (Throwable t) { t.printStackTrace(System.out); if (AUDIT) { Bukkit.shutdown(); return; } if (trial != null) trial.close(); trial = null; settle = 30; }
     }
     static Object get(Object o, String name) throws Exception {
         for (Class<?> k = o.getClass(); k != null; k = k.getSuperclass()) for (Field f : k.getDeclaredFields()) if (f.getName().equals(name)) { f.setAccessible(true); return f.get(o); }
@@ -56,7 +59,73 @@ public final class Lanes extends JavaPlugin implements Listener {
     }
     Object pet(Wolf w) throws Exception { return ((Map<?, ?>) get(plugin(), "pets")).get(w.getUniqueId()); }
 
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void recordDamage(EntityDamageByEntityEvent e) {
+        if (!AUDIT || trial == null || e.getFinalDamage() <= 0) return;
+        if (e.getDamager() == enemy.bukkit && trial.wolves.contains(e.getEntity())) {
+            trial.damage++;
+            if (e.getCause() == EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK) trial.sweeps++;
+            if (trial.freeze >= 0) trial.heldHits++;
+        }
+        if (e.getEntity() == enemy.bukkit && trial.wolves.contains(e.getDamager())) {
+            trial.landed++;
+            if (trial.freeze >= 0) trial.heldBites++;
+        }
+    }
+
     final class Trial {
+        int damage, sweeps, landed, exposed, gapTicks, cooldown, freeze = -1, heldHits, heldBites, heldDanger;
+        int blindRun, blindTicks, blindBack, blindAmbush, backTicks, briefTicks, toggle = -1, residue;
+
+        void measure() throws Exception {
+            if (trap() && phase >= 2 && freeze < 0) freeze = t;
+            Player p = enemy.bukkit;
+            Wolf w = mark();
+            long now = (long) get(plugin(), "time");
+            boolean aimed = p.getLocation().getDirection().dot(w.getLocation().add(0,.42,0).toVector()
+                    .subtract(p.getEyeLocation().toVector()).normalize()) > .995;
+            if (aimed && inLine(p,w)) {
+                exposed++;
+                boolean outside = w.getLocation().distance(p.getLocation()) > Math.clamp(1.05+(w.getWidth()+p.getWidth())*.5,1.35,2.5);
+                boolean waiting = (long) get(pet(w),"nextAttack") > now;
+                if (outside) gapTicks++;
+                if (waiting) cooldown++;
+                if (freeze >= 0 && (outside || waiting)) heldDanger++;
+            }
+            Class<?> pack = Class.forName("dev.trailfang.Pack",true,plugin().getClass().getClassLoader());
+            Object role = call(pack,"role",p,owner.bukkit.getUniqueId());
+            Object prediction = get(role,"foresight");
+            boolean backing = (boolean) call(prediction,"backing",now);
+            boolean briefTurn = (boolean) call(prediction,"brief",now);
+            if (backing) backTicks++;
+            if (briefTurn) briefTicks++;
+            if (wallTest() && t >= 31 && t < 80) {
+                blindRun = wolves.stream().anyMatch(a -> a.isValid() && a.hasLineOfSight(p)) ? 0 : blindRun + 1;
+                if (blindRun >= 8) {
+                    blindTicks++;
+                    if (backing) blindBack++;
+                    if (get(get(role,"ambush"),"hunter") != null) blindAmbush++;
+                }
+            }
+            // The toggle plan runs alone in a temporary directory.
+            if (mode.equals("toggle") && briefTurn && toggle < 0) {
+                Path config = plugin().getDataFolder().toPath().resolve("config.yml");
+                Files.writeString(config, Files.readString(config).replace("  foresight: true","  foresight: false"));
+                call(plugin(),"reloadPluginConfig");
+                if ((boolean) get(get(plugin(),"cfg"),"foresight")) throw new IllegalStateException("toggle failed");
+                toggle = t;
+            }
+            if (toggle >= 0 && ((boolean) call(prediction,"brief",now) || (boolean) call(prediction,"backing",now)
+                    || get(get(role,"ambush"),"hunter") != null)) residue++;
+        }
+
+        void summary() {
+            say("AUDIT " + String.join(",",ground,mode,""+wolves.size(),""+run,""+damage,""+sweeps,""+landed,
+                ""+exposed,""+gapTicks,""+cooldown,""+freeze,""+heldHits,""+heldBites,""+heldDanger,
+                ""+blindTicks,""+blindBack,""+blindAmbush,""+backTicks,""+briefTicks,""+toggle,""+residue,
+                ""+ports,""+fallen.size()));
+        }
+
         final String ground, mode; final int run; final List<Wolf> wolves = new ArrayList<>(); int t = -1, bites, hits, ports, first = -1, near, overlap, swing; double far; StringBuilder line = new StringBuilder(); int limit; boolean own, bow;
         final double start = -40.5;
         Trial(String ground, String mode, int n, int run) {
@@ -74,7 +143,23 @@ public final class Lanes extends JavaPlugin implements Listener {
             for (int i = 0; i < n; i++) wolves.add(world.spawn(new Location(world, start - 1.2 * i, F, 0.5), Wolf.class, w -> { w.setAdult(); w.setTamed(true); w.setOwner(owner.bukkit); w.setSitting(false); w.getAttribute(Attribute.MAX_HEALTH).setBaseValue(400); w.setHealth(400); }));
         }
         final Set<UUID> fallen = new HashSet<>(); int b250 = -1, h250 = -1; int delay; final Random random; Location spot;
-        void strike(boolean hit) { new io.papermc.paper.event.player.PlayerArmSwingEvent(enemy.bukkit, org.bukkit.inventory.EquipmentSlot.HAND).callEvent(); if (hit) { hits++; if (backer()) { if (mark().getUniqueId().equals(who0)) hunterHit++; } mark().setNoDamageTicks(0); enemy.bukkit.attack(mark()); } else misses++; }
+        void strike(boolean hit) {
+            Wolf target = mark();
+            if (wallTest() && !enemy.bukkit.hasLineOfSight(target)) return;
+            new io.papermc.paper.event.player.PlayerArmSwingEvent(enemy.bukkit, org.bukkit.inventory.EquipmentSlot.HAND).callEvent();
+            if (!hit || AUDIT && !inLine(enemy.bukkit, target)) { misses++; return; }
+            hits++;
+            if (backer() && target.getUniqueId().equals(who0)) hunterHit++;
+            if (!AUDIT) target.setNoDamageTicks(0);
+            enemy.bukkit.attack(target);
+        }
+        boolean inLine(Player p, Wolf wolf) {
+            var eye = p.getEyeLocation();
+            double reach = p.getAttribute(Attribute.ENTITY_INTERACTION_RANGE).getValue();
+            return p.hasLineOfSight(wolf) && wolf.getBoundingBox().rayTrace(eye.toVector(), eye.getDirection(), reach) != null;
+        }
+        boolean wallTest() { return mode.equals("backblind") || mode.equals("backstill"); }
+        boolean trap() { return mode.equals("trap") || mode.equals("toggle"); }
         int misses; boolean turned(int k) { return (k - 250) % 55 >= 40; }
         double ex(int t) {
             if (own) { double p = Math.max(0, t - 20) * .216 % 150; return start + 3 + (p < 75 ? p : 150 - p); }
@@ -89,10 +174,16 @@ public final class Lanes extends JavaPlugin implements Listener {
         }
         // Opponents with a habit, but never the same timing twice.
         double px = Double.NaN; boolean faces = true; int until = 60; int phase;
-        boolean habit() { return mode.equals("hitrun") || mode.equals("hitwalk") || mode.equals("baiter") || mode.equals("glancer"); }
+        boolean habit() { return mode.equals("hitrun") || mode.equals("hitwalk") || mode.equals("baiter") || mode.equals("glancer") || trap(); }
         double pz = .5, vx = 1, vz = 0; int rear, stalk, seenTicks, hunts; Object who0; int hunterHit; final Map<UUID, Integer> heard = new HashMap<>(); int backing, turnedAt = -99, seenBites; Wolf eyed, biter; int eyeAt, biterAt;
         boolean backer() { return mode.startsWith("back") && !mode.equals("back") && !mode.equals("backpedal"); }
         void back(int t) {
+            if (wallTest()) {
+                if (t == 18) fill(-33, -33, F, F+4, -13, 13, Material.STONE);
+                px = start + 10 + (mode.equals("backstill") ? 0 : Math.clamp(t-31,0,48)*.108);
+                eyed = nearest();
+                return;
+            }
             if (Double.isNaN(px)) px = start + 7;
             // It keeps its eyes on one wolf and changes over to a nearer one that it can see, or to one that bit it, a moment later.
             Location me = enemy.bukkit.getLocation();
@@ -116,7 +207,8 @@ public final class Lanes extends JavaPlugin implements Listener {
         void act(int t) {
             if (Double.isNaN(px)) px = start + 10;
             double d = nearest().getLocation().distance(enemy.bukkit.getLocation());
-            if (mode.equals("baiter")) {
+            if (mode.equals("baiter") || trap()) {
+                if (trap() && phase >= 2) { faces = true; return; }
                 if (faces) { if (t >= until) { faces = false; until = t + 14 + random.nextInt(8); } }
                 else if (t >= until && d < 3.7) { faces = true; until = t + 12 + random.nextInt(8); phase++; }
             } else if (t >= until) {
@@ -148,12 +240,15 @@ public final class Lanes extends JavaPlugin implements Listener {
             for (Wolf w : wolves) if (w.getLocation().getY() < F - 1.6) fallen.add(w.getUniqueId()); if (t == 250) { b250 = bites; h250 = hits; }
             double least = 99; for (Wolf w : wolves) { double d = w.getLocation().distance(who.bukkit.getLocation()); least = Math.min(least, d); far = Math.max(far, d); }
             if (least < 2.5) near++; if (least < .6) overlap++;
+            if (AUDIT && t >= 6) measure();
             if (t % 10 == 9) line.append(String.format("%.0f ", wolves.getFirst().getLocation().distance(who.bukkit.getLocation())));
             if (dump) { Wolf w = wolves.get(Integer.getInteger("who", 0)); Object c = plugin() == null ? null : pet(w); Location a = w.getLocation(); var path = w.getPathfinder().getCurrentPath(); Object s = c == null ? null : call(Class.forName("dev.trailfang.Pack", true, plugin().getClass().getClassLoader()), "state", c);
                 StringBuilder b = new StringBuilder(); if (path != null) { b.append(path.getNextPointIndex()).append("/").append(path.getPoints().size()); for (Location q : path.getPoints()) b.append(String.format(" %.1f,%.0f,%.1f", q.getX(), q.getY(), q.getZ())); }
                 Object goal = c == null ? null : get(c, "goal"); StringBuilder run = new StringBuilder(); for (var g : Bukkit.getMobGoals().getRunningGoals(w)) run.append(g.getKey().getNamespacedKey().getKey()).append(' ');
                 say(String.format("%s t=%d w=%.2f,%.2f,%.2f v=%.3f,%.3f foe=%.2f d=%.1f target=%s goals=[%s] path=%s sgoal=%s ctl=%s focus=%s | %s", ground + "-" + mode, t, a.getX(), a.getY() - F, a.getZ(), w.getVelocity().getX(), w.getVelocity().getZ(), x, least, w.getTarget() == null ? "-" : w.getTarget().getName(), run, b, s == null ? null : get(s, "goal") instanceof Location q ? String.format("%.1f,%.1f", q.getX(), q.getZ()) : "-", s == null ? null : get(s, "controlling"), c == null ? null : get(c, "focus") != null, dbg())); }
-            return t < limit && wolves.getFirst().isValid();
+            boolean keep = t < limit && wolves.getFirst().isValid() && (!wallTest() || t < 110) && (freeze < 0 || t - freeze < 119);
+            if (AUDIT && !keep) summary();
+            return keep;
         }
         String dbg() { try { Class<?> k = Class.forName("dev.trailfang.Dbg", true, plugin().getClass().getClassLoader()); StringBuilder b = (StringBuilder) k.getField("log").get(null); String r = b.toString(); b.setLength(0); return r; } catch (Throwable e) { return ""; } }
         void close() { for (Entity e : world.getEntitiesByClass(AbstractArrow.class)) e.remove(); say(String.format("%-9s %-10s n%d #%d first %4d bites %2d hits %2d miss %2d near %3d ports %2d overlap %3d far %4.1f falls %d at250 %d/%d REAR %d BACK %d STALK %d SEEN %d HUNTS %d (hit %d) | %s", ground, mode, wolves.size(), run, first, bites, hits, misses, near, ports, overlap, far, fallen.size(), b250, h250, rear, backing, stalk, seenTicks, hunts, hunterHit, line)); for (Wolf w : wolves) w.remove(); }

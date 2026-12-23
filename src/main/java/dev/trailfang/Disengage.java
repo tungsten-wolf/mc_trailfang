@@ -11,10 +11,13 @@ import org.bukkit.entity.Player;
 final class Disengage {
     private long older=-10000,latest=-10000,replied=-10000,until=-10000,sent=-10000;
     private Location site,seen,step;
+    private long measured=-100,veerUntil=-100;
+    private double separation;
 
     void clear(){
         older=latest=replied=until=sent=-10000;
         site=seen=step=null;
+        measured=veerUntil=-100;
     }
     void bite(long now){clear();replied=now;}
 
@@ -118,7 +121,19 @@ final class Disengage {
                 !Landing.touchesSculk(end) && Stride.inside(c,p,end) && Perch.guardRoom(c,end)?end:null;
     }
 
-    private Location choose(Companion c,Pack.State s,Player p,Location a,double reach){
+    // The swimmer may keep pace even when we have travelled a long way.
+    // Judge the gap to the visible opponent, not progress toward a moving goal.
+    boolean veer(long t,double gap,double reach) {
+        if(gap>reach+1 || t<measured || t-measured>20) {
+            separation=gap;measured=t;veerUntil=-100;
+        }else if(t-measured>=14) {
+            if(gap-separation<.35)veerUntil=t+10;
+            separation=gap;measured=t;
+        }
+        return t<veerUntil;
+    }
+
+    private Location choose(Companion c,Pack.State s,Player p,Location a,double reach,boolean visible){
         double x=a.getX()-seen.getX(),z=a.getZ()-seen.getZ(),d=Math.hypot(x,z);
         double goal=Math.clamp(reach+4.75,7.75,12.5);
         boolean swim=c.wolf.isInWater();
@@ -127,6 +142,7 @@ final class Disengage {
         if(Math.abs(y-a.getY())>(submerged?4:1.12))return null;
         if(d>=goal-.18)return swim?route(c,s,p,a,a.clone().add(0,y-a.getY(),0)):null;
         double angle=Math.atan2(z,x),length=Math.clamp(goal-d,.55,2.36);
+        boolean aside=swim && !submerged && visible && veer(c.app.time,d,reach);
         int side=s.side==0?1:s.side;
         Location best=null;
         double value=0;
@@ -139,8 +155,12 @@ final class Disengage {
                 double gain=Math.sqrt(OwnerIntent.horizontalSquared(end,seen))-d;
                 if(gain<.02)continue;
                 double score=gain-.32*Evasion.crowd(c,end,c.app.time);
+                if(swim && !submerged) {
+                    if(!ShoreApproach.water(end))score+=1.7;
+                    else if(aside && turn>.5 && turn<1.2)score+=size*.67;
+                }
                 if(score>value){value=score;best=end;}
-                if(turn==0 && score>=size-.08)return best;
+                if(turn==0 && score>=size-.08 && (!swim || submerged || !ShoreApproach.water(end)))return best;
             }
             if(best!=null && value>size*.55)return best;
         }
@@ -150,6 +170,15 @@ final class Disengage {
 
     boolean move(Companion c,Pack.State s,Player p,Location a,Pathfinder nav,long t,boolean visible){
         if(site==null || !active(t,p.getLocation(),visible) || !ready(c,s,p,a))return false;
+        // After making space, a sustained turn is a new fight. A glance,
+        // a hidden target or a pursuer still swinging is not an opening.
+        if(visible && t-latest>=12 && !c.wolf.isInWater() && !p.isBlocking() &&
+                c.resolve.showingBack(p.getUniqueId(),a,t) && Evasion.visible(c,p) &&
+                !Bank.exposed(c,p,a,.48) && !s.evasion.pressured(t) &&
+                Hunt.along(a,seen,seen.getDirection().setY(0))<-.3*Math.sqrt(OwnerIntent.horizontalSquared(a,seen))){
+            clear();
+            return false;
+        }
         if(visible){
             var role=Pack.role(p,c.ownerId);
             if(role.watch.warning(c,p,seen,role,t,seen.getY()-a.getY()>=1.72)!=null)return false;
@@ -162,7 +191,7 @@ final class Disengage {
             step=null;sent=-100;
             return true;
         }
-        Location aim=choose(c,s,p,a,reach);
+        Location aim=choose(c,s,p,a,reach,visible);
         // Leave breathing, getting ashore and escaping a hazard to their
         // own controllers if there is no safe way to back up in water.
         if(aim==null && (c.wolf.isInWater() || Traversal.surface(c,a,.02,.02)==null ||
@@ -170,13 +199,15 @@ final class Disengage {
         Pack.hold(s,nav);s.stride.reset();s.next=0;s.flank=false;s.avoiding=true;
         s.precision.fine.clearGuide();
         s.goal=step=aim==null?a.clone():aim;sent=t;
-        if(steer(c,step))return true;
+        if(steer(c,p,a,step))return true;
         step=s.goal=null;s.avoiding=s.controlling=false;
         return false;
     }
-    private static boolean steer(Companion c,Location goal){
+    private static boolean steer(Companion c,Player p,Location from,Location goal){
         double pace=c.wolf.isInWater()?Math.min(1.2,c.app.cfg.chaseSpeed*c.app.cfg.swimSpeed):1.2;
-        return Precision.steer(c.wolf,goal,pace);
+        if(!Precision.steer(c.wolf,goal,pace))return false;
+        SwimChase.shore(c,p,from,goal);
+        return true;
     }
 
     // MoveControl consumes each position once. Renew only our own command
@@ -191,6 +222,6 @@ final class Disengage {
                 !BiteWindow.outward(a.getX()-seen.getX(),a.getZ()-seen.getZ(),
                         step.getX()-a.getX(),step.getZ()-a.getZ(),BiteWindow.reach(p)+.60))return;
         Location end=route(c,s,p,a,step);
-        if(end!=null && end.distanceSquared(step)<.01)steer(c,end);
+        if(end!=null && end.distanceSquared(step)<.01)steer(c,p,a,end);
     }
 }

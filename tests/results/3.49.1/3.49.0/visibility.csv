@@ -1,0 +1,11 @@
+ground,mode,wolves,run,damage,sweeps,bites,exposed,gap,cooldown,freeze,heldHits,heldBites,heldDanger,blindTicks,blindBack,blindAmbush,backTicks,briefTicks,toggle,residue,ports,falls
+open,backblind,3,0,0,0,0,0,0,0,-1,0,0,0,42,34,1,65,0,-1,0,0,0
+open,backblind,3,1,0,0,0,0,0,0,-1,0,0,0,42,33,0,64,0,-1,0,0,0
+open,backblind,3,2,0,0,0,0,0,0,-1,0,0,0,42,33,1,64,0,-1,0,0,0
+open,backblind,3,3,0,0,0,0,0,0,-1,0,0,0,42,34,1,65,0,-1,0,0,0
+open,backblind,3,4,0,0,0,0,0,0,-1,0,0,0,42,33,1,64,0,-1,0,0,0
+open,backstill,3,0,0,0,0,0,0,0,-1,0,0,0,42,0,0,0,0,-1,0,0,0
+open,backstill,3,1,0,0,0,0,0,0,-1,0,0,0,42,0,0,0,0,-1,0,0,0
+open,backstill,3,2,0,0,0,0,0,0,-1,0,0,0,42,0,0,0,0,-1,0,0,0
+open,backstill,3,3,0,0,0,0,0,0,-1,0,0,0,42,0,0,0,0,-1,0,0,0
+open,backstill,3,4,0,0,0,0,0,0,-1,0,0,0,42,0,0,0,0,-1,0,0,0
