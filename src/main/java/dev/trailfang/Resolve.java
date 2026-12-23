@@ -144,7 +144,7 @@ final class Resolve {
         this.facing = seen > 0.6 && !leaving ? this.facing + 1 : 0;
         if (this.back >= SIGNS) {
             this.chaseUntil = now + CHASE;
-        } else if (this.facing >= FACED) {
+        } else if (this.facing >= FACED && !Pack.role(enemy, c.ownerId).foresight.brief(now)) {
             this.chaseUntil = Math.min(this.chaseUntil, now);
         }
 

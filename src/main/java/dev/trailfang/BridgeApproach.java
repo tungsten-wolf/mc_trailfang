@@ -123,9 +123,12 @@ final class BridgeApproach {
         boolean guarded = aimed && !rescue && !Evasion.consuming(p) && !role.habits.miss(t)
                 && Footwork.watched(c,p,entry,radius);
         // Its back is turned. Waiting for the next bite is no reason to leave sword range.
+        // It runs on in a moment. From here the way out is as long as the way in.
+        boolean brief=role.foresight.brief(t);
+        if(brief && d<=radius+.9)guarded=false;
         if(c.resolve.presses(t) && (!guarded && (ready || c.resolve.chasing(p.getUniqueId(),t)) || NarrowLane.cornered(c,p,a,b)))return null;
         boolean wait=!ready || guarded || (window.aimed(c,s,p,a,b,role,t,bite) || aimed) && c.resolve.holds(c,t);
-        double gap=wait?radius+1.54:Math.min(1.16,bite-.24);
+        double gap=wait?radius+(brief?.95:1.54):Math.min(1.16,bite-.24);
         int aheadCount=0;
         var self=c.wolf.getUniqueId();
         for(var mate:role.positions){

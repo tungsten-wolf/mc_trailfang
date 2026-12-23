@@ -704,7 +704,7 @@ final class BiteWindow {
             boolean contact=a.distanceSquared(b)<=bite*bite;
             // A recent bite is not permission to chase a recoil through the sword.
             // Keep contact on the far shoulder, or get out if neither side is open.
-            if(!ready && !water && weapon(c,s,p,a,b,t) && Footwork.watched(c,p,a,radius)
+            if(!ready && !water && !role.foresight.brief(t) && weapon(c,s,p,a,b,t) && Footwork.watched(c,p,a,radius)
                     && !Pack.protectOwner(c,s.enemy(p.getUniqueId()),c.owner(),b,s.intent,t)){
                 if(contact && close.follow(c,s,p,a,b,role,nav,t,bite,true,true)){
                     blocked=false;return true;
