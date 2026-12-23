@@ -34,6 +34,9 @@ public final class TestRegistryAccess implements RegistryAccess {
         }));
     }
 
+    /** Looking a sound up twice gives the same object, as on a server. */
+    private static final Map<Key, Sound> SOUNDS = new java.util.concurrent.ConcurrentHashMap<>();
+
     private static final ItemStack EMPTY_STACK = new ItemStack() {
         @Override public Material getType() { return Material.AIR; }
         @Override public int getAmount() { return 0; }
@@ -112,11 +115,14 @@ public final class TestRegistryAccess implements RegistryAccess {
             return stub(Registry.class, (n, a) -> {
                 if (!"getOrThrow".equals(n) && !"get".equals(n)) return null;
                 Key id = (Key) a[0];
-                return stub(Sound.class, (m, b) -> switch (m) {
+                // Not computeIfAbsent: the first stub initializes Sound, which looks up every other sound.
+                Sound made = stub(Sound.class, (m, b) -> switch (m) {
                     case "key", "location" -> id;
                     case "getKey" -> NamespacedKey.minecraft(id.value());
                     default -> null;
                 });
+                Sound known = SOUNDS.putIfAbsent(id, made);
+                return known != null ? known : made;
             });
         }
         if (key == RegistryKey.MOB_EFFECT) {
