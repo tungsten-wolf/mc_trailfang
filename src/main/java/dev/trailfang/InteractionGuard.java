@@ -63,6 +63,13 @@ final class InteractionGuard implements Listener {
         Material.BOW,
         Material.CROSSBOW,
         Material.TRIDENT,
+        Material.WOODEN_SPEAR,
+        Material.STONE_SPEAR,
+        Material.COPPER_SPEAR,
+        Material.GOLDEN_SPEAR,
+        Material.IRON_SPEAR,
+        Material.DIAMOND_SPEAR,
+        Material.NETHERITE_SPEAR,
         Material.SHIELD,
         Material.SPYGLASS,
         Material.GOAT_HORN,
@@ -155,6 +162,17 @@ final class InteractionGuard implements Listener {
         Material.ROTTEN_FLESH
     );
 
+    /** The rest of vanilla's wolf_food. It heals and breeds wolves by hand but does not go into the bag. */
+    private static final Set<Material> WOLF_SIDE_DISH = EnumSet.of(
+        Material.COD,
+        Material.COOKED_COD,
+        Material.SALMON,
+        Material.COOKED_SALMON,
+        Material.TROPICAL_FISH,
+        Material.PUFFERFISH,
+        Material.RABBIT_STEW
+    );
+
     private final TrailFang app;
     // ownerId -> (wolfId -> Wolf currently spoofed as non-owned on owner's client)
     private final Map<UUID, Map<UUID, Wolf>> spoofed = new HashMap<>();
@@ -174,6 +192,11 @@ final class InteractionGuard implements Listener {
         Material m = item.getType();
         if (WOLF_MEAT.contains(m)) return true;
         return cfg != null && cfg.heal != null && cfg.heal.containsKey(m);
+    }
+
+    /** Everything a vanilla wolf eats from a hand. Only {@link #isWolfMeat} also goes into the bag. */
+    static boolean isWolfFood(ItemStack item, Settings cfg) {
+        return !isAir(item) && (WOLF_SIDE_DISH.contains(item.getType()) || isWolfMeat(item, cfg));
     }
 
     static boolean isConsumable(ItemStack item) {
@@ -328,8 +351,8 @@ final class InteractionGuard implements Listener {
 
         // 2. Wolf meat in main hand: allow sneaking pantry storage, healing, and peaceful breeding;
         //    otherwise block so player can eat their own steak without sitting the wolf!
-        if (isWolfMeat(mainHand, this.app.cfg)) {
-            if (sneaking) return false;
+        if (isWolfFood(mainHand, this.app.cfg)) {
+            if (sneaking && isWolfMeat(mainHand, this.app.cfg)) return false;
             return !wolfCanEatOrBreed(wolf, inCombat);
         }
 
@@ -343,7 +366,7 @@ final class InteractionGuard implements Listener {
         if (isWolfUtilityItem(wolf, offHand)) {
             return false;
         }
-        if (isWolfMeat(offHand, this.app.cfg) && wolfCanEatOrBreed(wolf, inCombat)) {
+        if (isWolfFood(offHand, this.app.cfg) && wolfCanEatOrBreed(wolf, inCombat)) {
             return false;
         }
         return shouldOffhandBlock(owner, pet, offHand, inCombat);

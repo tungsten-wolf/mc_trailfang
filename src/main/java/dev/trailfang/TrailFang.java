@@ -7,6 +7,8 @@ import com.destroystokyo.paper.event.entity.EntityRemoveFromWorldEvent;
 import io.papermc.paper.event.entity.EntityMoveEvent;
 import io.papermc.paper.event.entity.EntityToggleSitEvent;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
+import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -18,6 +20,8 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.Map.Entry;
 import java.util.logging.Level;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
@@ -28,6 +32,8 @@ import org.bukkit.SoundCategory;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.configuration.InvalidConfigurationException;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Mob;
@@ -115,10 +121,39 @@ public final class TrailFang extends JavaPlugin implements Listener {
         }
     }
 
+    /** Why config.yml cannot be read, or null. Bukkit itself only logs this and falls back to all defaults. */
+    String configError() {
+        File file = new File(this.getDataFolder(), "config.yml");
+        if (!file.isFile()) {
+            return null;
+        }
+
+        try {
+            new YamlConfiguration().load(file);
+            return null;
+        } catch (IOException | InvalidConfigurationException ex) {
+            // The parser names the start of the block first and the broken spot last.
+            Matcher spot = Pattern.compile("line (\\d+), column (\\d+)").matcher(String.valueOf(ex.getMessage()));
+            String at = null;
+            while (spot.find()) {
+                at = LocaleText.msg(spot.group(1) + "번째 줄 " + spot.group(2) + "번째 글자", "line " + spot.group(1) + ", column " + spot.group(2));
+            }
+
+            return at == null ? ex.getClass().getSimpleName() : at;
+        }
+    }
+
+    private void logConfigProblems() {
+        for (String problem : this.cfg.problems) {
+            this.getLogger().warning("config.yml " + problem);
+        }
+    }
+
     int reloadPluginConfig() {
         this.reloadConfig();
         this.cfg = new Settings(this.getConfig());
         this.applySubsystemSettings(this.cfg);
+        this.logConfigProblems();
         CollisionPlane.clearAll();
         Reputation.onSettingsReload(this);
         this.contact.markDirty();
@@ -220,6 +255,7 @@ public final class TrailFang extends JavaPlugin implements Listener {
         if (this.grudgeKey != null) pdc.remove(this.grudgeKey);
         if (this.waryKey != null) pdc.remove(this.waryKey);
         if (this.sitHomeKey != null) pdc.remove(this.sitHomeKey);
+        SitLevel.clear(wolf);
 
         wolf.setTarget(null);
         wolf.setAngry(false);
@@ -259,6 +295,7 @@ public final class TrailFang extends JavaPlugin implements Listener {
         this.saveDefaultConfig();
         this.cfg = new Settings(this.getConfig());
         this.applySubsystemSettings(this.cfg);
+        this.logConfigProblems();
         Pack.install(this);
         WorkSpace.install(this);
         this.swordKey = new NamespacedKey(this, "sword");
@@ -583,7 +620,7 @@ public final class TrailFang extends JavaPlugin implements Listener {
     private void forgetOldInput() {
         this.digging.values().removeIf(d -> this.time >= d.until);
         this.shafts.values().removeIf(s -> this.time >= s.until);
-        this.sitIntents.values().removeIf(s -> this.time - s.tick > 4L);
+        this.sitIntents.values().removeIf(s -> this.time - s.tick > SitIntent.LIFETIME);
         this.lastInteractTick.values().removeIf(t -> this.time - t > 10L);
         this.lastToggleTick.values().removeIf(t -> this.time - t > 10L);
     }
@@ -697,7 +734,7 @@ public final class TrailFang extends JavaPlugin implements Listener {
 
                 ItemStack held = p.getInventory().getItem(event.getHand());
                 boolean empty = (held == null || held.isEmpty()) && p.getInventory().getItemInMainHand().isEmpty();
-                this.sitIntents.put(wid, new TrailFang.SitIntent(p.getUniqueId(), this.time, empty, p.isSneaking(), event.getHand()));
+                this.sitIntents.put(wid, new TrailFang.SitIntent(p.getUniqueId(), this.time, empty, p.isSneaking(), event.getHand(), !w.isSitting()));
             }
         }
     }
@@ -878,6 +915,15 @@ public final class TrailFang extends JavaPlugin implements Listener {
 
             Companion pet = this.pet(w);
             TrailFang.SitIntent intent = this.syncingPack ? null : this.sitIntents.remove(wid);
+            // Only the owner's own click changes the level. Getting up after a hit or for a fight does not.
+            if (intent != null && intent.explains(nextSit, this.time)) {
+                if (nextSit) {
+                    SitLevel.post(w);
+                } else {
+                    SitLevel.clear(w);
+                }
+            }
+
             if (pet != null) {
                 if (nextSit) {
                     if (pet.returningHome) {
@@ -926,7 +972,16 @@ public final class TrailFang extends JavaPlugin implements Listener {
     private record Digging(UUID world, Vector dir, long until) {
     }
 
-    private record SitIntent(UUID owner, long tick, boolean emptyHand, boolean sneaking, EquipmentSlot hand) {
+    record SitIntent(UUID owner, long tick, boolean emptyHand, boolean sneaking, EquipmentSlot hand, boolean sit) {
+        static final long LIFETIME = 4L;
+
+        /**
+         * Whether this click caused the wolf to change pose now. A click only gives the order; the pose
+         * follows when the wolf's goals run next, up to a few ticks later.
+         */
+        boolean explains(boolean nextSit, long now) {
+            return this.sit == nextSit && now - this.tick <= LIFETIME;
+        }
     }
 
     record VerticalShaft(UUID world, int x, int z, int topY, long until) {

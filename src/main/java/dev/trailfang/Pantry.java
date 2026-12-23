@@ -15,13 +15,11 @@ import org.bukkit.persistence.PersistentDataType;
 
 final class Pantry {
     private final Companion pet;
-    private final Settings cfg;
     private boolean locked;
     private final List<ItemStack> items = new ArrayList<>();
 
     Pantry(Companion pet) {
         this.pet = pet;
-        this.cfg = pet.app.cfg;
         PersistentDataContainer data = pet.wolf.getPersistentDataContainer();
 
         try {
@@ -52,6 +50,11 @@ final class Pantry {
                     (Throwable)ex
                 );
         }
+    }
+
+    // Asked every time: /tf reload replaces the settings while wolves keep their bags.
+    private Settings cfg() {
+        return this.pet.app.cfg;
     }
 
     boolean locked() {
@@ -98,7 +101,7 @@ final class Pantry {
     }
 
     double heal(ItemStack stack) {
-        return this.cfg.heal.getOrDefault(stack.getType(), 0.0);
+        return this.cfg().heal.getOrDefault(stack.getType(), 0.0);
     }
 
     ItemStack first() {
@@ -115,7 +118,7 @@ final class Pantry {
 
     int accepts(ItemStack stack, boolean replace) {
         if (!this.locked && !(this.heal(stack) <= 0.0) && stack.getAmount() > 0) {
-            int space = this.cfg.capacity - this.count();
+            int space = this.cfg().capacity - this.count();
             if (space > 0) {
                 return Math.min(space, stack.getAmount());
             }
@@ -154,7 +157,7 @@ final class Pantry {
     ItemStack accept(ItemStack stack, boolean replace) {
         if (!stack.isEmpty() && this.accepts(stack, replace) == stack.getAmount()) {
             ItemStack removed = null;
-            if (this.count() == this.cfg.capacity) {
+            if (this.count() == this.cfg().capacity) {
                 ItemStack worst = this.worst();
                 removed = worst.asQuantity(stack.getAmount());
                 this.subtract(worst, stack.getAmount());
@@ -249,7 +252,7 @@ final class Pantry {
             double health = this.pet.wolf.getHealth();
             double maxHealth = this.pet.maxHP();
             double missing = maxHealth - health;
-            if (!(missing < this.cfg.missing)) {
+            if (!(missing < this.cfg().missing)) {
                 ItemStack best = null;
                 double bestValue = Double.NEGATIVE_INFINITY;
 
@@ -263,9 +266,9 @@ final class Pantry {
                 }
 
                 if (best != null) {
-                    double healed = Rules.meal(health, maxHealth, this.cfg.missing, this.heal(best), now, this.pet.nextMeal);
+                    double healed = Rules.meal(health, maxHealth, this.cfg().missing, this.heal(best), now, this.pet.nextMeal);
                     if (!(healed <= 0.0)) {
-                        this.pet.nextMeal = now + this.cfg.eatTicks;
+                        this.pet.nextMeal = now + this.cfg().eatTicks;
                         this.pet.wolf.heal(healed, RegainReason.EATING);
                         if (!this.pet.wolf.isDead() && !(this.pet.wolf.getHealth() <= health) && this.items.contains(best)) {
                             Location mouth = this.pet.wolf.getEyeLocation();
@@ -327,7 +330,7 @@ final class Pantry {
 
                 if (donor != null) {
                     boolean weaker = receiver.wolf.getHealth() < receiver.maxHP() && receiver.wolf.getHealth() / receiver.maxHP() < donor.wolf.getHealth() / donor.maxHP();
-                    int shared = Math.min(Math.max(0, bag.cfg.capacity - bag.count()), Rules.share(mostFood, bag.usableCount(), bag.cfg.capacity, weaker));
+                    int shared = Math.min(Math.max(0, bag.cfg().capacity - bag.count()), Rules.share(mostFood, bag.usableCount(), bag.cfg().capacity, weaker));
                     if (shared > 0) {
                         donor.bag.transfer(bag, shared);
                     }

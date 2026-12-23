@@ -316,6 +316,50 @@ public final class YieldTest {
         check(!Manners.poor(behind.wolf().at), "the back of a chest is fine");
     }
 
+    /** Seated wolves by level, then a middle click on one of them. */
+    private static void testSitLevels() throws Exception {
+        for (int clicked : new int[]{0, 2}) {
+            Yard yard = levels();
+            pick(yard, clicked);
+            check(!yard.wolves.get(0).sitting && !yard.wolves.get(1).sitting, "the resting pack gets up");
+            check(yard.wolves.get(2).sitting == (clicked == 0), "a posted wolf gets up only for a posted wolf");
+            check(yard.wolves.get(3).sitting && SitLevel.of((Wolf) yard.wolves.get(3).entity) == SitLevel.POST, "wolves out of range keep their order");
+            check(SitLevel.of((Wolf) yard.wolves.get(2).entity) == (clicked == 0 ? SitLevel.POST : SitLevel.PACK), "getting up on an order ends the post");
+        }
+
+        Yard yard = levels();
+        pick(yard, 0);
+        Companion guard = yard.pack.get(2);
+        yard.wolves.get(2).sitting = false; // Up for an intruder.
+        guard.setSitHome(yard.wolves.get(2).at);
+        yard.app.time += 10;
+        pick(yard, 0);
+        check(yard.wolves.get(0).sitting && yard.wolves.get(1).sitting, "the pack sits down");
+        check(!yard.wolves.get(2).sitting && guard.sitHome != null, "a guard on duty goes on");
+        yard.app.time += 10;
+        pick(yard, 0);
+        check(!yard.wolves.get(0).sitting && guard.sitHome != null && SitLevel.of(guard.wolf) == SitLevel.POST, "calling the pack leaves the guard its post");
+
+        TrailFang.SitIntent click = new TrailFang.SitIntent(java.util.UUID.randomUUID(), 100L, true, false, org.bukkit.inventory.EquipmentSlot.HAND, true);
+        check(click.explains(true, 100L) && click.explains(true, 102L), "the pose may follow the click a few ticks later");
+        check(!click.explains(false, 101L) && !click.explains(true, 105L), "a wolf knocked up, or seated much later, was not clicked");
+    }
+
+    /** Two resting wolves, a posted one, and a posted one 20 blocks away. */
+    private static Yard levels() throws Exception {
+        Yard yard = new Yard(2.5, 3.5, 4.5, 24.5);
+        for (CombatScenarioTest.Actor wolf : yard.wolves) wolf.sitting = true;
+        SitLevel.post((Wolf) yard.wolves.get(2).entity);
+        SitLevel.post((Wolf) yard.wolves.get(3).entity);
+        return yard;
+    }
+
+    private static void pick(Yard yard, int wolf) {
+        CombatScenarioTest.Actor to = yard.wolves.get(wolf);
+        yard.owner.at.setX(to.at.getX() - 1.5);
+        new Forage(yard.app).pick(new io.papermc.paper.event.player.PlayerPickEntityEvent(yard.player(), to.entity, null, false, 0, 0));
+    }
+
     public static void main(String[] args) throws Exception {
         testSeatedWolfMakesRoom();
         testClicksWhileBuilding();
@@ -324,6 +368,7 @@ public final class YieldTest {
         testFriends();
         testFullVehicles();
         testWhereWolvesSettle();
+        testSitLevels();
         CombatScenarioTest.FAILURES.forEach((where, cause) -> {
             System.out.println("Error during simulation: " + where + ": " + cause);
         });
