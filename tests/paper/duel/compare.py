@@ -3,7 +3,7 @@ import argparse
 import csv
 from statistics import mean
 
-from run import AUDIT, COUNTS, HEADER, HERE, PRESSURE, SCENES
+from run import AUDIT, BLUFF, CORNER_HEADER, CORNERS, COUNTS, HEADER, HERE, PILE_HEADER, PRESSURE, SCENES
 
 
 ROOT = HERE.parents[1] / 'results'
@@ -22,11 +22,33 @@ ADDITIONAL = {
 }
 
 
-def load(version, name, release='3.49.2'):
+WALLS = {
+    'corners': (CORNERS, 12),
+    'cornerlive': ('pot,crate,reverse,hot,wall,quick,water,trench,roof,remove,shut', 1),
+}
+PILES = {'piles': (BLUFF, 22), 'shieldrepeat': (BLUFF, 22), 'pilelive': (BLUFF, 1)}
+ARCHERS = {'archers': ('archer,archer4,bankwall', 30), 'solo1': ('archer', 30), 'solo2': ('archer', 30)}
+SCENARIOS = {**SCHEDULE, **ADDITIONAL, **WALLS, **PILES, **ARCHERS}
+VERSIONS = {
+    '3.49.1': ('3.49.0', '3.49.1'),
+    '3.49.2': ('3.49.1', '3.49.2'),
+    '3.49.3': ('3.49.2', '3.49.3'),
+}
+
+
+def columns(name):
+    if name in WALLS:
+        return CORNER_HEADER
+    if name in PILES:
+        return PILE_HEADER
+    return COUNTS if name in ADDITIONAL else HEADER
+
+
+def load(version, name, release='3.49.3'):
     path = ROOT / release / version / (name + '.csv')
-    if name in SCHEDULE or name in ADDITIONAL:
-        scenes, count = (ADDITIONAL if name in ADDITIONAL else SCHEDULE)[name]
-        keys, header = ['scene'], COUNTS if name in ADDITIONAL else HEADER
+    if name in SCENARIOS:
+        scenes, count = SCENARIOS[name]
+        keys, header = ['scene'], columns(name)
         expected = [(s,) for s in scenes.split(',') for _ in range(count)]
     else:
         plan = (HERE / (name + '.txt')).read_text(encoding='utf8')
@@ -43,15 +65,28 @@ def load(version, name, release='3.49.2'):
             raise ValueError(f'{path} line {i} has missing or extra fields')
         for k in header[len(keys):]:
             row[k] = int(row[k])
-            if row[k] < (-1 if k in ('firstAfterTurn', 'freeze', 'toggle') else 0):
+            if row[k] < (-1 if k in ('firstAfterTurn', 'freeze', 'toggle', 'fuseAt') else 0):
                 raise ValueError(f'{path} line {i} has invalid {k}')
         if (row.get('missedCut') or row.get('mode') == 'trap' and row['freeze'] < 0 or
                 name == 'visibility' and not row['blindTicks'] or name == 'switch' and row['toggle'] < 0):
             raise ValueError(f'{path} line {i} did not exercise the test')
+        if name in ADDITIONAL or name in WALLS or name in PILES:
+            if row['ports'] or row['firstAfterTurn'] > 120:
+                raise ValueError(f'{path} line {i} has an invalid time or teleport')
+        if name in WALLS:
+            empty = {'wall', 'quick', 'mirror', 'offset', 'water', 'trench', 'cliff'}
+            attempts = 0 if row['scene'] in empty else 2
+            if (row['attempts'] != attempts or row['placed'] > attempts or row['chain'] > row['direct'] or
+                    any(row[k] > 1 for k in ('before', 'escaped', 'side', 'outside', 'falls'))):
+                raise ValueError(f'{path} line {i} has invalid corner measurements')
+        if name in PILES:
+            fuse = 82 + 4 * ((i - 2) % count) if row['scene'] in ('late', 'ignited') else -1
+            if (row['fuseAt'] != fuse or row['beforeFuse'] > row['bites'] or
+                    fuse == -1 and row['beforeFuse'] != row['bites']):
+                raise ValueError(f'{path} line {i} does not match the fuse schedule')
         if name in ADDITIONAL:
             scene = row['scene']
-            if (row['ports'] or row['firstAfterTurn'] > 120 or
-                    row['cut'] != {'neck': 2, 'edge': 1}.get(scene, 0) or
+            if (row['cut'] != {'neck': 2, 'edge': 1}.get(scene, 0) or
                     row['shots'] != (6 if scene == 'shooter' else 0) or
                     row['cycles'] != (30 if scene in ('piston', 'piston4', 'wide', 'detour') else 0) or
                     scene in ('shelf', 'timed', 'sluice') and not row['pours'] or
@@ -62,12 +97,14 @@ def load(version, name, release='3.49.2'):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--release', choices=('3.49.1', '3.49.2'), default='3.49.2')
+    parser.add_argument('--release', choices=VERSIONS, default='3.49.3')
     release = parser.parse_args().release
     names = [*SCHEDULE, 'strict', 'visibility', 'switch']
-    if release == '3.49.2':
+    if release != '3.49.1':
         names.extend(ADDITIONAL)
-    for version in (('3.49.0', '3.49.1') if release == '3.49.1' else ('3.49.1', '3.49.2')):
+    if release == '3.49.3':
+        names.extend([*WALLS, *PILES, *ARCHERS])
+    for version in VERSIONS[release]:
         data = {name: load(version, name, release) for name in names}
         print(version, sum(map(len, data.values())), 'trials')
         for name, rows in data.items():
@@ -78,15 +115,18 @@ def main():
             for key, group in groups.items():
                 def total(*fields):
                     return sum(r[k] for r in group for k in fields)
-                if name in ADDITIONAL:
+                if name in ADDITIONAL or name in WALLS or name in PILES:
                     hits = total('direct', 'sweep')
-                    more = {k: total(k) for k in COUNTS[5:] if k != 'firstAfterTurn' and total(k)}
+                    more = {k: total(k) for k in columns(name)[5:]
+                            if k not in ('firstAfterTurn', 'fuseAt') and total(k)}
+                    if name in PILES:
+                        more['earlyTrials'] = sum(r['beforeFuse'] > 0 for r in group)
                     if key not in ('rose', 'brush', 'thorn', 'post', 'blockade', 'nearpost'):
                         first = [r['firstAfterTurn'] for r in group if r['firstAfterTurn'] >= 0]
                         more['resumed'] = len(first)
                         if first:
                             more['meanTicks'] = round(mean(first), 1)
-                elif name in SCHEDULE:
+                elif name in SCHEDULE or name in ARCHERS:
                     hits = total('direct', 'sweep')
                     more = dict(arrows=total('arrows'), falls=total('falls'))
                     if key not in ('cut', 'cut4', 'abort', 'blind', 'carttrigger'):

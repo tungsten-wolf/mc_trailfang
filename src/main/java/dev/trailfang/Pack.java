@@ -99,6 +99,7 @@ final class Pack implements Listener {
   final Watch watch=new Watch();
   final Stride stride=new Stride();
   final Surf surf=new Surf();
+  final WallExit wallExit=new WallExit();
   final SwimChase swimmer=new SwimChase();
   final Brink brink=new Brink();
   final Waypoint waypoint=new Waypoint();
@@ -115,6 +116,7 @@ final class Pack implements Listener {
    duel.reset();perch.reset();surf.reset();brink.reset();waypoint.reset();support.reset();footwork.reset();footstep.crossing.clear();evasion.reset();stride.reset();intent=Campaign.Move.NEUTRAL;
    crossing.reset();
    bankArcher.reset();
+   wallExit.reset();
    foe=id;started=t;next=failed=approachUntil=arcUntil=retryJoin=0;
    controlling=flank=avoiding=false;goal=null;
    random.setSeed(31L*seed+t);side=random.nextBoolean()?1:-1;
@@ -178,6 +180,7 @@ final class Pack implements Listener {
    if(recent!=null)recent.disengage.carry(c,s,opponent,t);
    s.support.carry(c,s,opponent,t);
    s.footwork.carry(c,s,opponent,t);
+   s.wallExit.carry(c,s,opponent,t);
   }
   s.precision.mesh.carry(c,t);
   s.precision.fine.carry(c,s,t);
@@ -275,6 +278,8 @@ final class Pack implements Listener {
   long lipThreatUntil=-1;
   Location lipThreat,scorched;
   long scorchedUntil=-1;
+  CartWatch.Rail rail;
+  long railUntil;
   UUID lipWitness;
   long assistUntil;
   long until, checked=-1;
@@ -418,7 +423,9 @@ final class Pack implements Listener {
   if(!urgent && hazard==null && s.crack.move(c,s,p,here,t))return true;
   if(!urgent && hazard==null && d>bite && role.split.leave(c,s,p,here,t))return true;
   if(!urgent && hazard==null && d>bite && s.crossing.avoid(c,s,p,here,center,t))return true;
-  if(!urgent && hazard==null && d>bite && c.app.hazards.carts.circle(c,s,p,here,center,t))return true;
+  if(!urgent && visible && !bow && hazard==null && s.wallExit.move(c,s,h,p,here,center,pf,t,
+      dot>.62 && d>bite+.22 && (!wet || w.isInWater())))return true;
+  if(!urgent && hazard==null && (d>bite || c.nextAttack>t) && c.app.hazards.carts.circle(c,s,p,here,center,t))return true;
   if(!urgent && !wet && visible && hazard==null && role.split.rejoined(c,s,p,here,center,d,bite,t))return true;
   if(!urgent && !wet && bow && visible && hazard==null && d>bite+.35 && d<=12 &&
       s.bankArcher.move(c,s,p,here,center,pf,t))return true;

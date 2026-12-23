@@ -40,7 +40,17 @@ public final class PressureChecks extends DuelChecks {
     }
     private boolean broken() { return scene.equals("neck") || scene.equals("edge") || scene.equals("cancel"); }
     private boolean twin() { return scene.equals("twin"); }
-    private boolean explosives() { return twin() || scene.equals("cache") || scene.equals("fan") || scene.equals("scatter") || scene.equals("stack") || scene.equals("drift"); }
+    // The shield stays pointed at the carts even if a wolf gets behind it.
+    private boolean coversRail() {
+        return switch (scene) {
+            case "facing","watching","late","close","ignited","solo","alone" -> true;
+            default -> false;
+        };
+    }
+    private final Map<String,Integer> fuseTrials=new HashMap<>();
+    private int fuseAt,beforeFuse;
+    private boolean lateFuse() { return scene.equals("late") || scene.equals("ignited"); }
+    private boolean explosives() { return twin() || coversRail() || scene.equals("cache") || scene.equals("fan") || scene.equals("scatter") || scene.equals("stack") || scene.equals("drift"); }
     private boolean pool() { return scene.equals("shore") || scene.equals("skirmish") || scene.equals("shooter"); }
     private boolean plate() { return scene.equals("snare") || scene.equals("plate") || scene.equals("hall"); }
     private boolean sand() { return scene.equals("sand") || scene.equals("dune"); }
@@ -84,6 +94,10 @@ public final class PressureChecks extends DuelChecks {
 
     @Override void prepare() {
         resetScene();
+        // Stagger ignition across approach, bite and recovery. Independent
+        // counters keep each scene reproducible when run on its own.
+        beforeFuse=0;
+        fuseAt=lateFuse() ? 82+4*((fuseTrials.merge(scene,1,Integer::sum)-1)%22) : -1;
         cycles = cut = isolated = chain = worst = shots = still = panic = crowd = 0;
         blastHits = escaped = near = passed = 0;
         blastLoss = 0;
@@ -102,7 +116,7 @@ public final class PressureChecks extends DuelChecks {
         fill(-18,18,f-7,f+5,-16,16,Material.AIR);
         fill(-18,18,f-7,f-7,-16,16,Material.STONE);
         int count = switch (scene) {
-            case "piston", "rim", "flat", "trail", "shore", "edge", "neck", "cancel", "rose", "brush", "thorn" -> 1;
+            case "piston", "solo", "alone", "rim", "flat", "trail", "shore", "edge", "neck", "cancel", "rose", "brush", "thorn" -> 1;
             case "shooter" -> 3;
             default -> 4;
         };
@@ -253,7 +267,7 @@ public final class PressureChecks extends DuelChecks {
 
     private void cart() {
         boolean drift=scene.equals("drift");
-        boolean pile=scene.equals("stack") || scene.equals("cache");
+        boolean pile=scene.equals("stack") || scene.equals("cache") || coversRail();
         if (t==(pile ? 1 : twin() || scene.equals("fan") ? 7 : 27)) {
             int n=pile ? 6 : twin() ? 2 : 1;
             for(int i=0; i<n; i++) {
@@ -265,7 +279,13 @@ public final class PressureChecks extends DuelChecks {
         }
         if (drift && t==31) carts.getFirst().setVelocity(new Vector());
         if (scene.equals("stack") && t==38) carts.getFirst().setFuseTicks(12);
-        if (t==100 && !scene.equals("cache")) for (var c:carts) c.remove();
+        if (lateFuse() && t==fuseAt) {
+            beforeFuse=bites;
+            if (!carts.getFirst().isValid()) throw new AssertionError("No cart left to light");
+            carts.getFirst().setFuseTicks(12);
+            if (!carts.getFirst().isIgnited()) throw new AssertionError("Cart failed to ignite");
+        }
+        if (t==100 && !scene.equals("cache") && !coversRail() || t==184 && lateFuse()) for (var c:carts) c.remove();
     }
 
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true)
@@ -407,6 +427,7 @@ public final class PressureChecks extends DuelChecks {
         boolean chase=scene.equals("rim") || scene.equals("flat") || scene.equals("trail");
         double x=.5, y=FLOOR, z=gate() ? 6.5 : broken() ? 4.45 : 5;
         if (scene.equals("iceguard")) {z=4.6; y+=1;}
+        if (scene.equals("close") || scene.equals("ignited") || scene.equals("alone")) z=3.9;
         if (scene.equals("fan")) z=2.6;
         if (twin()) {x=1.65;z=-.32;}
         if (bucket()) z=bridgePour()?4.42:3.75;
@@ -442,6 +463,8 @@ public final class PressureChecks extends DuelChecks {
         var nearest=pack.stream().min(Comparator.comparingDouble(w -> w.getLocation().distanceSquared(pos))).orElseThrow();
         if (open && shelf()) enemy.look(pos.clone().add(-8,1.62,0));
         else if (open) enemy.look(pos.clone().add(0,1.62,pool() || chase ? -8 : 8));
+        else if (coversRail() && (!scene.equals("watching") || t<105))
+            enemy.look(new Location(world,.5,FLOOR+.4,2.5));
         else if (scene.equals("trail")) enemy.look(track.peekFirst().clone().add(0,.42,0));
         else if (pool() && !shooter && t%55<13) enemy.look(pos.clone().add(6,1,0));
         else enemy.look(nearest.getLocation().add(0,.42,0));
@@ -513,7 +536,8 @@ public final class PressureChecks extends DuelChecks {
                         if (scene.equals("drift") && t>=33 && t<=40 && carts.getFirst().isValid()
                                 && !carts.getFirst().isIgnited() && carts.getFirst().getVelocity().lengthSquared()<.0016)coast++;
                     }
-                    if ((scene.equals("stack") && t<38 || scene.equals("cache")) &&
+                    if ((scene.equals("stack") && t<38 || scene.equals("cache") ||
+                        coversRail() && (!lateFuse() || t<fuseAt)) &&
                             at.distanceSquared(carts.getFirst().getLocation())<4) near++;
                 }
             }
@@ -524,11 +548,13 @@ public final class PressureChecks extends DuelChecks {
         if (panicNow>0) escaped++;
         if (panicNow>=3) crowd++;
         if (t>=310) {
-            log("result " + String.join(",",scene,""+direct,""+sweep,""+bites,""+gapTicks,""+fallen.size(),
+            String row=String.join(",",scene,""+direct,""+sweep,""+bites,""+gapTicks,""+fallen.size(),
                     ""+ports,""+first,""+cycles,""+cut,""+missed,""+isolated,""+worst,""+shots,""+arrows,
                     ""+still,""+panic,""+crowd,""+blastHits,""+(int)Math.round(blastLoss*10),""+escaped,""+near,""+passed,
                     ""+stepped.size(),""+caught,""+wither,""+home,""+coast,""+shared,
-                    ""+pours,""+lava,""+burn,""+burning));
+                    ""+pours,""+lava,""+burn,""+burning);
+            if (coversRail()) row+=","+fuseAt+","+(lateFuse()?beforeFuse:bites);
+            log("result "+row);
             for (var c:carts) c.remove();
             carts.clear();
             cleanUp();

@@ -231,6 +231,18 @@ final class LowStep {
         var end=crossing.prepared(c,from,to)?to:choose(c,from,to);
         if(end==null)return;
         if(step==null){step=new Step();Step.states.put(c,step);}
+        press(c,step,end,t);
+    }
+
+    // WallExit has checked the rim and the dry floor beyond it.
+    void leavePen(Companion c,Location end){
+        long t=c.app.time;
+        if(t-jumped<10 || !eligible(c))return;
+        var step=Step.states.computeIfAbsent(c,k->new Step());
+        if(t>=step.next)press(c,step,end,t);
+    }
+
+    private void press(Companion c,Step step,Location end,long t){
         // Step.hop releases the button. Share its own cooldown so a second
         // route cannot issue another request on the following tick.
         c.wolf.setJumping(true);

@@ -108,7 +108,7 @@ final class Enclosure implements Listener {
         return mask;
     }
 
-    private static int walls(Location at,double half,double height){
+    static int walls(Location at,double half,double height){
         int mask=0;
         var world=at.getWorld();
         double span=half+1.16;
@@ -124,6 +124,16 @@ final class Enclosure implements Listener {
     private static int current(Location block,Location at,double half,double height){
         return block!=null && block.getWorld()==at.getWorld() && block.distanceSquared(at)<10 &&
                 Traversal.loaded(block)?wall(block.getBlock(),at,half,height):0;
+    }
+
+    static int closingSides(Companion c,Location at,long t) {
+        Room r=rooms.get(c);
+        if(r==null || r.start!=null || !r.fresh || t<r.placed || t-r.placed>8)return 0;
+        double half=c.wolf.getWidth()*.5,height=c.wolf.getHeight();
+        int change=current(r.latest,at,half,height);
+        if(change==0)return 0;
+        int sides=walls(at,half,height);
+        return closing(0,change,sides)?sides:0;
     }
 
     static boolean closing(int old,int recent,int sides){

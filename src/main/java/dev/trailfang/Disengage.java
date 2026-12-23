@@ -82,7 +82,7 @@ final class Disengage {
         return eligible(c,s,p,a,false);
     }
 
-    private static boolean eligible(Companion c,Pack.State s,Player p,Location a,boolean landing){
+    static boolean eligible(Companion c,Pack.State s,Player p,Location a,boolean landing){
         var w=c.wolf;
         return w.getTarget()==p && c.free() && c.canFight() && !c.restricted &&
                 !c.transferring && !c.motion.airborne() && !c.emergencyRescue && !c.retreating &&
@@ -99,9 +99,10 @@ final class Disengage {
 
     // A running attacker can catch up before the wolf lands. Estimate
     // from the two actual blows, never the player's attack meter.
-    static boolean window(long cadence,long age,double gap,double closing){
-        return cadence>=12 && cadence<=21 && age>=3 && age<cadence-1 &&
-                closing>=.09 && gap>0 && gap<=.82 && Math.ceil(gap/.19)+1<=cadence-age;
+    static boolean window(long cadence,long age,double gap,double closing,boolean pinned) {
+        return (closing>=.09 || pinned && closing>=-.04) &&
+                cadence>=12 && cadence<=21 && age>=3 && age<cadence-1 &&
+                gap>0 && gap<=.82 && Math.ceil(gap/.19)+1<=cadence-age;
     }
 
     // Already inside the sword arc. If a second chase has brought the
@@ -122,12 +123,16 @@ final class Disengage {
         if(d<=bite || d>bite+.82)return false;
         x/=d;z/=d;
         double closing=x*pace.getX()+z*pace.getZ();
-        if((t>contactUntil && !window(latest-older,age,d-bite,closing)) || closing<-.04 ||
+        boolean pinned=closing<.09 && s.wallExit.boxed(t);
+        if(closing<-.04 || t>contactUntil && !window(latest-older,age,d-bite,closing,pinned) ||
                 !eligible(c,s,p,a,true) || !Evasion.visible(c,p) || !BiteWindow.armed(c,s,p,a,t) ||
                 p.getNoDamageTicks()>p.getMaximumNoDamageTicks()/2 || !Hunt.inReach(c,p,a,0) ||
                 PursuitPolicy.ranged(p,c) || Reputation.intervening(c) || s.evasion.pressured(t) ||
                 Pack.protectOwner(c,h,c.owner(),b,s.intent,t))return false;
         var land=a.clone();land.setY(b.getY());
+        // Two real walls can hold a wolf inside the same blade without a chase.
+        if(t>contactUntil && pinned &&
+                !WallExit.trapped(Enclosure.walls(land,w.getWidth()*.5,w.getHeight()),x,z))return false;
         if(!AfterRetreat.pad(c,s,p,land,land,t) || !c.motion.safeCombatPath(a,land) ||
                 NarrowLane.unsafe(land) || GuardDuty.webbed(a,w.getWidth()*.5) || w.collidesAt(land))return false;
         var side=s.side==0?1:s.side;

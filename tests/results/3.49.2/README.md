@@ -5,7 +5,7 @@
 [변경 내역](../../../docs/RELEASE-3.49.2.md) · [오프라인 검사 발췌](3.49.2/offline.txt) · [기존 6개 파일의 검사 방법](../../paper/duel/README.md) · [추가 3개 파일의 장면과 열 정의](../../paper/duel/PRESSURE.md)
 
 ```text
-python -B tests/paper/duel/compare.py
+python -B tests/paper/duel/compare.py --release 3.49.2
 ```
 
 | 파일 | 버전당 횟수 | 구성 |

@@ -1,8 +1,8 @@
-# TrailFang 3.49.2
+# TrailFang 3.49.3
 
 Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와 평판을 다루는 플러그인입니다. 3.44.0의 공유 지형 지도를 바탕으로 늑대가 지나갈 수 있는 길과 싸우기 좋은 자리를 구분합니다. 이동에는 바닐라 길찾기와 보행을 사용합니다.
 
-[설치용 JAR](releases/TrailFang-3.49.2.jar) · [SHA-256](releases/TrailFang-3.49.2.jar.sha256) · [전체 ZIP](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.49.2/TrailFang-3.49.2-full.zip) · [변경 내역과 확인 결과](docs/RELEASE-3.49.2.md) · [검사 방법](tests/paper/README.md)
+[설치용 JAR](releases/TrailFang-3.49.3.jar) · [SHA-256](releases/TrailFang-3.49.3.jar.sha256) · [전체 ZIP](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.49.3/TrailFang-3.49.3-full.zip) · [변경 내역과 확인 결과](docs/RELEASE-3.49.3.md) · [검사 방법](tests/paper/README.md)
 
 ## 공격하거나 피하거나
 
@@ -15,10 +15,18 @@ Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와
 ## 설치
 
 1. 서버를 저장하고 종료합니다. 월드와 `plugins/TrailFang/`을 백업합니다.
-2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.49.2.jar` 한 개를 넣습니다.
-3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.49.2`가 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
+2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.49.3.jar` 한 개를 넣습니다.
+3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.49.3`가 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
 
 3.43.0 이하에서 올릴 때는 아래의 광물 갑옷 전환 안내를 먼저 읽어 주세요. 예전 버전으로 되돌릴 때는 월드와 플러그인 데이터도 함께 복원해야 합니다. `/guard`는 대련 도구 GuardLab의 명령입니다. TrailFang 자체를 설치할 때 GuardLab은 필요하지 않습니다.
+
+## 3.49.3 변경 사항
+
+- **방패가 수레 쪽을 향하면 드러난 등을 노립니다.** 같은 칸에 멈춘 미점화 TNT 수레가 세 대 이상일 때 뒤쪽에서 물고 멈출 자리가 있는 늑대 한 마리가 짧게 들어갑니다. 물고 나면 수레에서 멀어지고 같은 무리의 다음 진입에도 간격을 둡니다. 실제 점화와 다른 급한 위험에는 기존 회피가 우선입니다.
+- **구석으로 밀리면 벽을 따라 빠집니다.** 양쪽 길을 검 사거리 밖까지 확인하고, 수면에서는 가까운 뭍으로 오르는 길을 우선합니다. 양쪽이 막혔을 때만 최근 두 타의 간격으로 짧은 반격이 가능한지 봅니다.
+- **갇히기 전에 착지할 곳을 찾습니다.** 전투 중 새 블록이 세 번째 방향까지 막으면 남은 출구와 낮은 턱 너머를 살핍니다. 천장, 뜨거운 바닥, 낭떠러지와 제동 공간을 확인하고 바닐라 점프로 넘습니다. 발판이 사라지면 경로를 다시 판단합니다.
+
+[검사 수치와 남은 한계](docs/RELEASE-3.49.3.md) · [두 버전의 Paper 측정값](tests/results/3.49.3/README.md) · [수레와 모서리 장면 재현](tests/paper/duel/CORNERS.md)
 
 ## 3.49.2 변경 사항
 

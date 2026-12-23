@@ -522,14 +522,36 @@ public final class PackRouteTest {
         check(offset.getX() == 5 && path.getX() == -12, "inputs unchanged");
         check(BlastExit.shared(.2) > BlastExit.shared(1.5) && BlastExit.shared(2.2) == 0,
               "only overlapping escape routes lose priority");
-        check(Disengage.window(13, 5, .72, .25), "time left for one short step after landing");
-        check(!Disengage.window(13, 10, .72, .25), "not enough time");
-        check(!Disengage.window(13, 5, .72, -.05), "the player broke off the chase");
-        check(!Disengage.window(13, 5, .85, .25), "never span the full reach gap");
-        check(!Disengage.window(35, 5, .5, .25), "separate hits are not a combo");
+        check(Disengage.window(13, 5, .72, .25, false), "time left for one short step after landing");
+        check(!Disengage.window(13, 10, .72, .25, false), "not enough time");
+        check(!Disengage.window(13, 5, .72, -.05, false), "the player broke off the chase");
+        check(!Disengage.window(13, 5, .85, .25, false), "never span the full reach gap");
+        check(!Disengage.window(35, 5, .5, .25, false), "separate hits are not a combo");
+    }
+
+    private static void cornersAndCarts() {
+        check(WallExit.trapped(10, -1, -1), "west and north block retreat");
+        check(WallExit.trapped(5, 1, 1), "mirror the direction of the push");
+        check(!WallExit.trapped(10, 1, 1), "two walls on the player's side leave an exit");
+        check(!WallExit.trapped(3, 1, 1) && !WallExit.trapped(12, -1, -1), "parallel walls");
+        check(Enclosure.closing(0, 4, 7), "a new third wall");
+        check(!Enclosure.closing(0, 4, 3) && !Enclosure.closing(0, 2, 3), "no pen in an open lane");
+        check(Disengage.window(13, 5, .72, 0, true), "counter a stationary player only if pinned");
+        check(!Disengage.window(13, 5, .72, 0, false), "no stationary rush on open ground");
+        check(!Disengage.window(13, 10, .72, 0, true), "a corner cannot extend the bite window");
+        check(!Disengage.window(13, 5, .72, -.05, true), "do not chase out of a corner");
+        check(CartWatch.rearBuffer(1.4, true) == 2.62, "leave a minimum buffer at a shield");
+        check(Math.abs(CartWatch.rearBuffer(2.5, true) - 3.66) < 1.e-6, "widen with the gap");
+        check(CartWatch.rearBuffer(4, true) == 3.72 && CartWatch.rearBuffer(1.4, false) == 3.72,
+                "keep the full buffer at a distance or without a shield");
+        var from = new Vector(5, 0, 0);
+        var step = new Vector(-2.36, 0, 0);
+        check(!CartWatch.closing(from, step, 2.62), "the bite alone would fit");
+        check(CartWatch.closing(from, step.multiply(1.15), 2.31), "reject a short stop at the rail");
     }
 
     public static void main(String[] args) throws Exception {
+        cornersAndCarts();
         movingHazards();
         returnsAndHazards();
         budget();

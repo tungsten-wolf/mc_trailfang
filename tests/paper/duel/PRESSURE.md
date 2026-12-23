@@ -8,7 +8,7 @@ python -B tests/paper/duel/run.py PAPER_DIR releases/TrailFang-3.49.2.jar out/re
 python -B tests/paper/duel/run.py PAPER_DIR releases/TrailFang-3.49.2.jar out/active --pressure --repeat 1 --realtime --scenes piston4,detour,snare,sand,edge,trail,shooter,skirmish,stack,twin,cache,drift,rose,blockade,pour,timed,shelf,brittle,icepath,cracking,iceguard
 ```
 
-3.49.1에서도 JAR 이름과 출력 폴더를 바꿔 실행합니다. 기본은 틱 가속이고 `--realtime`은 정상 속도입니다. `--trace`로 늑대의 위치와 이동 목표를 더 볼 수 있습니다. 공개 비교 파일을 검사할 때는 저장소 루트에서 `python -B tests/paper/duel/compare.py`를 실행합니다.
+3.49.1에서도 JAR 이름과 출력 폴더를 바꿔 실행합니다. 기본은 틱 가속이고 `--realtime`은 정상 속도입니다. `--trace`로 늑대의 위치와 이동 목표를 더 볼 수 있습니다. 공개 비교 파일을 검사할 때는 저장소 루트에서 `python -B tests/paper/duel/compare.py --release 3.49.2`를 실행합니다.
 
 ## 재현 조건
 

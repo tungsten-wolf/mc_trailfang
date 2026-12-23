@@ -1,6 +1,6 @@
 # 경비와 추격을 같은 조건에서 다시 보기
 
-[저장된 측정값과 비교표](../../results/3.49.2/README.md) · [변경 내역](../../../docs/RELEASE-3.49.2.md)
+[저장된 측정값과 비교표](../../results/3.49.3/README.md) · [변경 내역](../../../docs/RELEASE-3.49.3.md)
 
 저장된 두 버전을 다시 집계하려면 저장소 최상위에서 다음 명령을 실행합니다. Python 표준 라이브러리만 필요합니다.
 
@@ -10,19 +10,22 @@ python -B tests/paper/duel/compare.py
 
 장면 순서, 반복 수, 열 형식, 실제 채굴 시도, 두 번째 반전, 시야 차단과 설정 전환이 있었는지 확인합니다. 각 장면의 피격과 물기를 나란히 출력합니다. 숫자는 실행마다 달라질 수 있으므로 이 명령은 특정한 승률을 요구하지 않습니다.
 
-3.49.2의 [45가지 추가 장면과 실행 명령](PRESSURE.md)은 별도로 설명합니다. 3.49.0과 3.49.1의 이전 비교는 `python -B tests/paper/duel/compare.py --release 3.49.1`로 확인할 수 있습니다.
+[45가지 지형·위험 장면](PRESSURE.md)과 [수레 옆 방패와 구석 탈출 30종](CORNERS.md)도 함께 비교합니다. 3.49.1과 3.49.2를 비교하려면 `--release 3.49.2`를 붙입니다. 3.49.0과 3.49.1의 이전 비교는 `python -B tests/paper/duel/compare.py --release 3.49.1`로 확인할 수 있습니다.
 
 ## 새로 측정하기
 
-Java 25의 `java`와 `javac`, Python 3.12, EULA에 동의하고 한 번 실행한 Paper 26.4 폴더가 필요합니다. 아래 예시의 `PAPER_DIR`을 그 폴더로 바꾸세요. 경로에 공백이 있으면 따옴표로 감쌉니다. 결과 폴더는 매번 새 경로를 지정합니다. 3.49.1을 측정할 때는 JAR 이름과 출력 폴더를 함께 바꿉니다.
+Java 25의 `java`와 `javac`, Python 3.12, EULA에 동의하고 한 번 실행한 Paper 26.4 폴더가 필요합니다. 아래 예시의 `PAPER_DIR`을 그 폴더로 바꾸세요. 경로에 공백이 있으면 따옴표로 감쌉니다. 결과 폴더는 매번 새 경로를 지정합니다. 3.49.2를 측정할 때는 JAR 이름과 출력 폴더를 함께 바꿉니다.
 
 ```text
-python -B tests/paper/duel/run.py PAPER_DIR releases/TrailFang-3.49.2.jar out/guard --guard --repeat 12
-python -B tests/paper/duel/run.py PAPER_DIR releases/TrailFang-3.49.2.jar out/follow --repeat 10 --scenes blind,cut,cut4,abort,bank,bank4,bankturn,corner
-python -B tests/paper/duel/run.py PAPER_DIR releases/TrailFang-3.49.2.jar out/strict --plan strict
-python -B tests/paper/duel/run.py PAPER_DIR releases/TrailFang-3.49.2.jar out/visibility --plan visibility --realtime
-python -B tests/paper/duel/run.py PAPER_DIR releases/TrailFang-3.49.2.jar out/switch --plan switch
-python -B tests/paper/duel/run.py PAPER_DIR releases/TrailFang-3.49.2.jar out/realtime --guard --repeat 1 --realtime --scenes bank4,bankturn,corner,cart,carttrigger,crystal,crystallow,cut4,archer,archer4
+python -B tests/paper/duel/run.py PAPER_DIR releases/TrailFang-3.49.3.jar out/guard --guard --repeat 12
+python -B tests/paper/duel/run.py PAPER_DIR releases/TrailFang-3.49.3.jar out/archers --guard --repeat 30 --scenes archer,archer4,bankwall
+python -B tests/paper/duel/run.py PAPER_DIR releases/TrailFang-3.49.3.jar out/solo1 --guard --repeat 30 --scenes archer --trace
+python -B tests/paper/duel/run.py PAPER_DIR releases/TrailFang-3.49.3.jar out/solo2 --guard --repeat 30 --scenes archer --trace
+python -B tests/paper/duel/run.py PAPER_DIR releases/TrailFang-3.49.3.jar out/follow --repeat 10 --scenes blind,cut,cut4,abort,bank,bank4,bankturn,corner
+python -B tests/paper/duel/run.py PAPER_DIR releases/TrailFang-3.49.3.jar out/strict --plan strict
+python -B tests/paper/duel/run.py PAPER_DIR releases/TrailFang-3.49.3.jar out/visibility --plan visibility --realtime
+python -B tests/paper/duel/run.py PAPER_DIR releases/TrailFang-3.49.3.jar out/switch --plan switch
+python -B tests/paper/duel/run.py PAPER_DIR releases/TrailFang-3.49.3.jar out/realtime --guard --repeat 1 --realtime --scenes bank4,bankturn,corner,cart,carttrigger,crystal,crystallow,cut4,archer,archer4
 ```
 
 - 실행기는 `server.jar`, `eula.txt`, `cache`, `libraries`, `versions`와 지정한 TrailFang JAR을 임시 폴더로 복사합니다. 새 평지 월드에서 로컬 주소와 임의 포트를 사용합니다. 개인 월드, 플레이어 정보, 설정과 GuardLab은 가져오지 않습니다.

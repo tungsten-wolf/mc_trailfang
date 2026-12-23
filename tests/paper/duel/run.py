@@ -16,9 +16,15 @@ from lanes import PROPERTIES
 SCENES = "bank,bank4,bankwall,bankturn,cut,cut4,abort,corner,blind,cart,carttrigger,crystal,crystallow,archer,archer4"
 PRESSURE = ("piston,piston4,wide,idle,detour,snare,plate,hall,sand,dune,neck,edge,cancel,rim,flat,trail,"
             "shore,skirmish,shooter,scatter,fan,twin,stack,cache,drift,rose,brush,thorn,post,blockade,nearpost,pour,splash,bluff,sluice,timed,drybridge,shelf,brittle,sheet,cold,packed,icepath,cracking,iceguard")
+BLUFF = "facing,watching,late,close,ignited,solo,alone"
+CORNERS = ("pot,compost,perch,crate,stone,glass,reverse,slab,shriek,poppy,hot,wall,mirror,"
+           "quick,offset,water,trench,cliff,roof,embers,gap,remove,shut")
+CORNER_HEADER = ("scene,direct,sweep,bites,exposed,falls,ports,firstAfterTurn,attempts,placed,before,pinned,"
+                 "chain,hot,escaped,side,entered,water,outside").split(",")
 COUNTS = ("scene,direct,sweep,bites,exposed,falls,ports,firstAfterTurn,cycles,cut,missedCut,isolated,chain,"
           "shots,arrows,still,panic,crowd,blastHits,blastLoss,escaped,near,passed,triggered,caught,wither,home,"
           "coast,shared,pours,lava,burn,burning").split(",")
+PILE_HEADER = COUNTS + ["fuseAt", "beforeFuse"]
 HEADER = "scene,direct,sweep,bites,exposed,lip,crowded,falls,ports,firstAfterTurn,missedCut,blind,idleZone,primedZone,better,stale,worse,ignored,arrows,fireZone,fastZone".split(",")
 AUDIT = ("ground,mode,wolves,run,damage,sweeps,bites,exposed,gap,cooldown,freeze,heldHits,heldBites,heldDanger,"
          "blindTicks,blindBack,blindAmbush,backTicks,briefTicks,toggle,residue,ports,falls").split(",")
@@ -43,8 +49,8 @@ def run(args):
         pursuit = HERE.parent / "pursuit"
         probe = pursuit / "probe/Lanes.java" if args.plan else HERE / "DuelChecks.java"
         sources = [probe]
-        if args.pressure:
-            probe = HERE / "PressureChecks.java"
+        if args.pressure or args.corners or args.piles:
+            probe = HERE / ("CornerChecks.java" if args.corners else "PressureChecks.java")
             sources.append(probe)
         subprocess.run(["javac", "-J-Dfile.encoding=UTF-8", "-encoding", "UTF-8", "--release", "25",
                         "-proc:none", "@compile.args", "-d", "classes",
@@ -60,6 +66,10 @@ def run(args):
         header, prefix, done = HEADER, "DUELCHECK result ", "DUELCHECK done"
         if args.pressure:
             header = COUNTS
+        elif args.corners:
+            header = CORNER_HEADER
+        elif args.piles:
+            header = PILE_HEADER
         if args.plan:
             header, prefix, done = AUDIT, "PROBE AUDIT ", "PROBE done"
             plan = (HERE / (args.plan + ".txt")).read_text(encoding="utf8")
@@ -96,7 +106,10 @@ if __name__ == "__main__":
     parser.add_argument("out", type=Path)
     parser.add_argument("--repeat", type=int, default=3, choices=range(1, 31))
     parser.add_argument("--scenes", default=SCENES)
-    parser.add_argument("--pressure", action="store_true")
+    extra = parser.add_mutually_exclusive_group()
+    extra.add_argument("--pressure", action="store_true")
+    extra.add_argument("--corners", action="store_true")
+    extra.add_argument("--piles", action="store_true")
     parser.add_argument("--trace", action="store_true")
     parser.add_argument("--guard", action="store_true")
     parser.add_argument("--plan", choices=["strict", "visibility", "switch"])
@@ -104,12 +117,13 @@ if __name__ == "__main__":
     options = parser.parse_args()
     if options.plan and (options.guard or options.trace or options.scenes != SCENES or options.repeat != 3):
         parser.error("--plan uses a fixed set of trials, only --realtime can be added")
-    if options.pressure:
+    if options.pressure or options.corners or options.piles:
+        scenes = CORNERS if options.corners else BLUFF if options.piles else PRESSURE
         if options.plan:
-            parser.error("--pressure and --plan are separate suites")
+            parser.error("--pressure, --corners, --piles and --plan are separate suites")
         if options.scenes == SCENES:
-            options.scenes = PRESSURE
-        if not set(options.scenes.split(",")).issubset(PRESSURE.split(",")):
-            parser.error("Unknown pressure scene")
+            options.scenes = scenes
+        if not set(options.scenes.split(",")).issubset(scenes.split(",")):
+            parser.error("Unknown scene for this suite")
         options.guard = True
     run(options)
