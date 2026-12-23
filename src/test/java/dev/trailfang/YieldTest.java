@@ -10,6 +10,7 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
+import org.bukkit.damage.DamageSource;
 import org.bukkit.entity.Arrow;
 import org.bukkit.entity.Boat;
 import org.bukkit.entity.Entity;
@@ -20,6 +21,7 @@ import org.bukkit.entity.Wolf;
 import org.bukkit.entity.Zombie;
 import org.bukkit.entity.minecart.RideableMinecart;
 import org.bukkit.event.block.BlockCanBuildEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.util.Vector;
 
@@ -345,6 +347,32 @@ public final class YieldTest {
         check(!click.explains(false, 101L) && !click.explains(true, 105L), "a wolf knocked up, or seated much later, was not clicked");
     }
 
+    private static void testHurtWolfReturns() throws Exception {
+        record Case(int wolf, double ownerX, boolean returns) {
+        }
+        for (Case c : List.of(new Case(0, 0.5, false), new Case(0, -47.0, false), new Case(0, -48.0, true), new Case(2, 0.5, true), new Case(2, -48.0, true))) {
+            Yard yard = levels();
+            yard.owner.at.setX(c.ownerX);
+            CombatScenarioTest.Actor wolf = yard.wolves.get(c.wolf);
+            Companion pet = yard.pack.get(c.wolf);
+            Location seat = wolf.at.clone();
+            new CombatEvents(yard.app, yard.app.combat).hurt(new EntityDamageEvent(wolf.entity, EntityDamageEvent.DamageCause.CONTACT,
+                CombatScenarioTest.proxy(DamageSource.class, (name, args) -> name.equals("getCausingEntity") ? null : CombatScenarioTest.UNSET), 1));
+            if (!c.returns) {
+                check(pet.sitHome == null, "a resting wolf near its owner just gets up, as in vanilla: " + c);
+                continue;
+            }
+
+            check(!wolf.sitting && seat.equals(pet.sitHome), "a wolf that gets hurt remembers its place: " + c);
+            check(yard.wolves.get(1).sitting, "the others keep resting");
+            pet.reSitAtHome();
+            check(!wolf.sitting && pet.sitHome != null, "it does not sit down while the knockback carries it");
+            yard.app.time += 20;
+            pet.reSitAtHome();
+            check(wolf.sitting && pet.sitHome == null && SitLevel.of(pet.wolf) == (c.wolf == 2 ? SitLevel.POST : SitLevel.PACK), "it sits down again with the same order");
+        }
+    }
+
     /** Two resting wolves, a posted one, and a posted one 20 blocks away. */
     private static Yard levels() throws Exception {
         Yard yard = new Yard(2.5, 3.5, 4.5, 24.5);
@@ -369,6 +397,7 @@ public final class YieldTest {
         testFullVehicles();
         testWhereWolvesSettle();
         testSitLevels();
+        testHurtWolfReturns();
         CombatScenarioTest.FAILURES.forEach((where, cause) -> {
             System.out.println("Error during simulation: " + where + ": " + cause);
         });

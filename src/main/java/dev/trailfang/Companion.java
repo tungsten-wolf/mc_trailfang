@@ -89,6 +89,7 @@ final class Companion {
     static final double SENTRY_DETECT_RADIUS = 12.0;
     Location sitHome;
     long sitAlertUntil;
+    private long unsteadyUntil;
     boolean returningHome;
     Location pvpPost;
     long pvpPostUntil;
@@ -378,6 +379,12 @@ final class Companion {
     }
 
     void wakeFromSit(long now) {
+        this.leavePost(now);
+        this.cueGrowl(now);
+    }
+
+    /** Gets up for a moment and remembers where to sit down again. */
+    void leavePost(long now) {
         if (this.sitHome == null) {
             this.setSitHome(this.wolf.getLocation());
         }
@@ -391,11 +398,21 @@ final class Companion {
                 }
             });
         }
+    }
 
-        this.cueGrowl(now);
+    /** Knockback would carry a wolf that sat down right away off its place, so it waits a second after a hit. */
+    void hurtOnDuty(long now) {
+        this.unsteadyUntil = now + 20L;
+        if (this.wolf.isSitting()) {
+            this.leavePost(now);
+        }
     }
 
     void reSitAtHome() {
+        if (this.app.time < this.unsteadyUntil) {
+            return;
+        }
+
         this.clearSitHome();
         this.wolf.getPathfinder().stopPathfinding();
         this.sitIdle();
@@ -776,7 +793,7 @@ final class Companion {
                                 this.disengage();
                             }
 
-                            if (this.escape == null && now >= this.sitAlertUntil) {
+                            if (this.escape == null && now >= this.sitAlertUntil && now >= this.unsteadyUntil) {
                                 boolean homeSafe = Landing.platform(this.sitHome) && !this.hazardAt(this.sitHome);
                                 if (homeSafe) {
                                     if (this.wolf.getLocation().distanceSquared(this.sitHome) <= 0.7224999999999999) {
