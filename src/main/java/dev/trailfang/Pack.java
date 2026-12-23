@@ -240,6 +240,8 @@ final class Pack implements Listener {
  static class Role {
   // Shield pressure uses individual bite timers.
   final Habits habits=new Habits();
+  final Foresight foresight=new Foresight();
+  final Ambush ambush=new Ambush();
   final Perch.Watch watch=new Perch.Watch();
   final Relay relay=new Relay();
   final Pincer pincer=new Pincer();
@@ -269,6 +271,10 @@ final class Pack implements Listener {
    }
    lane.plan(group,this,p,center,front,t);
    Hunt.order(this,center,front);
+   if(c.app.cfg.foresight){
+    foresight.observe(positions,center,front,t);
+    ambush.plan(group,p,center,front,foresight,t);
+   }
    relay.select(group,p,center,front,habits,t);
    pincer.plan(group,c,p,center,front,habits,t);
    choose(group,p,center,front,t);
@@ -376,6 +382,8 @@ final class Pack implements Listener {
    s.controlling=s.avoiding=true;s.flank=false;s.next=0;s.goal=null;
    return true;
   }
+  if(!wet && !urgent && hazard==null && !w.isInWater() && c.app.cfg.foresight && role.ambush.active()
+      && role.ambush.move(c,s,p,here,center,front,role.foresight,pf,t))return true;
   if(w.isInWater()) {
    if(t-s.wetLast>5)s.wetSince=t;
    s.wetLast=t;
@@ -594,6 +602,7 @@ final class Pack implements Listener {
     }
     if(e.getCause()==EntityDamageEvent.DamageCause.ENTITY_ATTACK && c.grudge.foes.contains(p.getUniqueId())) {
      role(p,c.ownerId).habits.hurt(w.getUniqueId(),c.app.time);
+     role(p,c.ownerId).ambush.hurt(w.getUniqueId(),c.app.time);
      if(c.app.time-h.direct<=18 && c.app.time>h.direct)Pincer.alert(c,p);
      h.direct=c.app.time;
      entry.getValue().survey.strike(p,w.getLocation(),c.app.time,h.ownBite);
@@ -608,6 +617,7 @@ final class Pack implements Listener {
     if(e.getCause()==EntityDamageEvent.DamageCause.ENTITY_ATTACK){
      h.disengage.bite(c.app.time);
      role(p,c.ownerId).lane.bite(c.app.time);
+     role(p,c.ownerId).ambush.bite(w.getUniqueId(),c.app.time);
     }
     h.ownBite=c.app.time;h.chain=0;
     for(Companion m:c.app.pets.values())if(m.ownerId.equals(c.ownerId)&&m.wolf.getTarget()==p)state(m).enemy(p.getUniqueId()).success=c.app.time;

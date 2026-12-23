@@ -72,6 +72,7 @@ public final class TestRegistryAccess implements RegistryAccess {
                 boolean air = Set.of("air", "cave_air", "void_air").contains(id.value());
                 return stub(BlockType.Typed.class, (m, b) -> switch (m) {
                     case "isAir" -> air;
+                    case "isOccluding" -> !air;
                     case "getSlipperiness" -> 0.6F;
                     case "key" -> id;
                     case "getKey" -> NamespacedKey.minecraft(id.value());

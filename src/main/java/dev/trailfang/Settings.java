@@ -29,6 +29,8 @@ final class Settings {
     final double followSpeed;
     final double catchUpSpeed;
     final double chaseSpeed;
+    /** Whether wolves expect an opponent to repeat what it did before in the same fight. */
+    final boolean foresight;
     final double fleeSpeed;
     final boolean jump;
     final boolean current;
@@ -170,6 +172,7 @@ final class Settings {
         this.attackTicks = (int) read(c, "combat.attack-interval-ticks", 18.0, 10.0, 60.0);
         this.retreat = read(c, "combat.retreat-ratio", 0.3, 0.05, 0.75);
         this.ownerProtection = flag(c, "combat.protect-from-owner", true);
+        this.foresight = flag(c, "combat.foresight", true);
         ArrowDodgeMode dodge = parseArrowDodgeMode(choice(c, "combat.arrow-dodge-mode", "aware", "instant", "dash", "vanilla", "natural", "walk", "off", "none", "false"));
         this.arrowDodgeMode = before42 && dodge == ArrowDodgeMode.INSTANT ? ArrowDodgeMode.AWARE : dodge;
         this.vanillaUnreachableRangedExtraDistance = read(c, "combat.vanilla-unreachable-ranged-extra-distance", 6.0, 0.0, 16.0);
