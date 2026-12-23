@@ -102,6 +102,17 @@ final class HitboxMesh {
         }
     }
 
+    // Unique across replacement meshes too. Retaining a stamp never retains a world or its map.
+    private Object revision = new Object();
+
+    Object revision() {
+        return this.revision;
+    }
+
+    void retire() {
+        this.revision = new Object();
+    }
+
     private final Blocks blocks;
     private final Map<Key, Shape> shapes = new HashMap<>();
     private final Map<Key, List<Rect>> tiles = new HashMap<>();
@@ -114,21 +125,65 @@ final class HitboxMesh {
         return this.tiles.size();
     }
 
-    /** After a block changed: works out everything it could have an effect on again when needed. */
+    /** A pane can lose an arm, or a door its other half, when a neighbour changes. */
     void forget(int x, int y, int z) {
-        this.shapes.remove(new Key(x, y, z));
-        for (int i = x - 2; i <= x + 2; i++) {
-            for (int k = z - 2; k <= z + 2; k++) {
-                for (int j = y - 5; j <= y + 6; j++) {
+        boolean touched = false;
+        for (int i = x - 1; i <= x + 1; i++) {
+            for (int k = z - 1; k <= z + 1; k++) {
+                for (int j = y - 1; j <= y + 1; j++) {
+                    touched |= this.shapes.remove(new Key(i, j, k)) != null;
+                }
+            }
+        }
+        if (!touched) return;
+        this.retire();
+        // Tiles consult one column either side, one block above and four below.
+        // Portals can enter such a tile from another column, up one level or down three.
+        for (int i = x - 3; i <= x + 3; i++) {
+            for (int k = z - 3; k <= z + 3; k++) {
+                for (int j = y - 3; j <= y + 8; j++) {
                     Key key = new Key(i, j, k);
-                    if (Math.abs(i - x) <= 1 && Math.abs(k - z) <= 1) {
+                    if (Math.abs(i - x) <= 2 && Math.abs(k - z) <= 2 && j >= y - 2 && j <= y + 5) {
                         this.tiles.remove(key);
                     } else {
-                        for (Rect r : this.tiles.getOrDefault(key, List.of())) r.portals = null;
+                        List<Rect> rim = this.tiles.get(key);
+                        if (rim != null) for (Rect r : rim) r.portals = null;
                     }
                 }
             }
         }
+    }
+
+    /** Re-read the next stride, including the landing, in case a silent edit bypassed events. */
+    boolean unchanged(Point at, Mark next) {
+        Point to = next.at;
+        double range = at.flat(to);
+        double fraction = range < 1.5 ? 1 : 1.5 / range;
+        double x = at.x + (to.x - at.x) * fraction;
+        double z = at.z + (to.z - at.z) * fraction;
+        if (next.leap && fraction == 1) {
+            x += next.nx * 0.6;
+            z += next.nz * 0.6;
+        }
+        double endY = fraction == 1 ? to.y : at.y;
+        int low = floor(Math.min(at.y, endY) + EPS) - 1;
+        int high = floor(Math.max(at.y, endY) + EPS) + 1;
+        for (int i = floor(Math.min(at.x, x) - HALF); i <= floor(Math.max(at.x, x) + HALF); i++) {
+            for (int k = floor(Math.min(at.z, z) - HALF); k <= floor(Math.max(at.z, z) + HALF); k++) {
+                for (int j = low; j <= high; j++) {
+                    Shape known = this.shapes.get(new Key(i, j, k));
+                    if (known == null) continue;
+                    Shape live = this.blocks.at(i, j, k);
+                    if (live == known) continue;
+                    if (live.floor != known.floor || live.closed != known.closed || live.harmful != known.harmful
+                            || !Arrays.deepEquals(live.boxes, known.boxes)) {
+                        this.forget(i, j, k);
+                        return false;
+                    }
+                }
+            }
+        }
+        return true;
     }
 
     // ---- surface ----
@@ -396,6 +451,7 @@ final class HitboxMesh {
     /** One search that can be spread over several ticks. */
     final class Search {
         final Point start, end;
+        private final Object started = revision;
         private final Rect goal;
         private final Map<Rect, Visit> visits = new HashMap<>();
         private final PriorityQueue<Open> open = new PriorityQueue<>();
@@ -420,6 +476,8 @@ final class HitboxMesh {
 
         /** True once there is an answer. */
         boolean run(int steps) {
+            // A queued visit can still point through a portal in a tile that was removed.
+            if (this.started != revision) return true;
             while (steps-- > 0 && this.found == null && this.looked < this.limit) {
                 Open next = this.open.poll();
                 if (next == null) return true;
@@ -456,12 +514,12 @@ final class HitboxMesh {
         }
 
         boolean arrived() {
-            return this.found != null;
+            return this.started == revision && this.found != null;
         }
 
         /** The shortest line through the rectangles that were found, or an empty list. */
         List<Mark> route() {
-            if (this.found == null) return List.of();
+            if (!this.arrived()) return List.of();
             List<Portal> way = new ArrayList<>();
             for (Visit v = this.found; v.by != null; v = v.from) way.add(v.by);
             Collections.reverse(way);

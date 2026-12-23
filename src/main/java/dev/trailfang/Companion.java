@@ -713,7 +713,7 @@ final class Companion {
                         && this.wolf.hasAI()
                         && this.wolf.isAware()
                         && CombatRules.pvpAllowed(this.wolf.getWorld())) {
-                        Player foe = this.findSentryFoe(this.wolf.getLocation(), 12.0);
+                        Player foe = this.sentryThreat();
                         if (foe != null) {
                             this.wakeFromSit(now);
                             this.focus = foe.getUniqueId();
@@ -1037,6 +1037,15 @@ final class Companion {
         } else {
             return false;
         }
+    }
+
+    Player sentryThreat() {
+        Location here = this.wolf.getLocation();
+        Player foe = this.findSentryFoe(here, WARY_NEAR_RADIUS);
+        if (foe == null || here.distanceSquared(foe.getLocation()) <= SENTRY_DETECT_RADIUS * SENTRY_DETECT_RADIUS) {
+            return foe;
+        }
+        return Cohesion.sentryAlert(this, foe, here) ? foe : null;
     }
 
     Player findSentryFoe(Location anchor, double radius) {

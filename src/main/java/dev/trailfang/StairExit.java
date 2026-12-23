@@ -25,15 +25,34 @@ final class StairExit {
     // Is the bridge mouth also the top of a flight of stairs? Spotting a
     // watched ascent grants no movement; choose() still sweeps every exit.
     static boolean below(Location bank, boolean alongX, int away){
+        return depth(bank,alongX,away,2)==2;
+    }
+
+    static int depth(Location bank,boolean alongX,int away){
+        return depth(bank,alongX,away,4);
+    }
+
+    private static int depth(Location bank,boolean alongX,int away,int limit){
         if(!Traversal.loaded(bank) || bank.getY()<bank.getWorld().getMinHeight()+3 ||
-                !full(bank.getBlock().getRelative(org.bukkit.block.BlockFace.DOWN)))return false;
+                !full(bank.getBlock().getRelative(org.bukkit.block.BlockFace.DOWN)))return 0;
         var step=bank.clone();
-        for(int i=0;i<2;i++){
+        for(int i=0;i<limit;i++){
             step.add(alongX?away:0,-1,alongX?0:away);
-            if(!Traversal.loaded(step) || !step.getBlock().getType().isAir() ||
-                    !full(step.getBlock().getRelative(org.bukkit.block.BlockFace.DOWN)))return false;
+            if(!Traversal.loaded(step) || step.getBlockY()<=step.getWorld().getMinHeight()
+                    || !step.getBlock().getType().isAir() ||
+                    !full(step.getBlock().getRelative(org.bukkit.block.BlockFace.DOWN)))return i;
         }
-        return true;
+        return limit;
+    }
+
+    // The centre can be over the edge while a paw still rests on the upper tread.
+    static boolean onLip(Companion c,Location a) {
+        if (!c.wolf.isOnGround() || a.getY()!=a.getBlockY()) return false;
+        double half=c.wolf.getWidth()*.5-.00001;
+        for(int x=Location.locToBlock(a.getX()-half);x<=Location.locToBlock(a.getX()+half);x++)
+            for(int z=Location.locToBlock(a.getZ()-half);z<=Location.locToBlock(a.getZ()+half);z++)
+                if(a.getWorld().isChunkLoaded(x>>4,z>>4) && full(a.getWorld().getBlockAt(x,a.getBlockY()-1,z)))return true;
+        return false;
     }
 
     private static boolean under(Location a,double half,int x,int z){
@@ -87,12 +106,17 @@ final class StairExit {
     }
 
     private static boolean landing(Companion c,Pack.State s,Player p,Location a,Location q){
+        return landing(c,s,p,a,q,true);
+    }
+
+    private static boolean landing(Companion c,Pack.State s,Player p,Location a,Location q,boolean checkPack){
         if(!Traversal.loaded(q) || !full(q.getBlock().getRelative(org.bukkit.block.BlockFace.DOWN)) ||
                 !Stride.inside(c,p,q) || !Perch.guardRoom(c,q) || !Bypass.within(c,q) ||
                 Landing.touchesSculk(q) || c.hazardAt(q) || GuardDuty.webbed(q,c.wolf.getWidth()*.5) ||
                 s.survey.rejected(a,q) || s.survey.trap(a,q) ||
                 s.enemy(p.getUniqueId()).tactics.trapCost(q,c.app.time)>0 ||
                 !c.motion.safeCombatPath(a,q) || Traversal.surface(c,q,.002,.002)==null)return false;
+        if(!checkPack)return true;
         for(var m:Pack.role(p,c.ownerId).positions){
             if(m.id().equals(c.wolf.getUniqueId()) || m.at().getWorld()!=q.getWorld())continue;
             if(Math.abs(m.at().getY()-q.getY())<.85 && Math.abs(m.at().getX()-q.getX())<.61 &&
@@ -175,7 +199,9 @@ final class StairExit {
                         if(!Traversal.loaded(beyond))continue;
                         if(!full(beyond.getBlock().getRelative(org.bukkit.block.BlockFace.DOWN)))
                             beyond.subtract(0,1,0);
-                        if(!landing(c,s,p,q,beyond))continue;
+                        // Reserve the landing and its braking room. A mate on a different,
+                        // lower tread cannot block that space. Still check the ground beyond.
+                        if(!landing(c,s,p,q,beyond,beyond.getY()==q.getY()))continue;
                         Location end=Traversal.dismount(c,a,q.clone().add(0,1,0),lip.getBoundingBox());
                         if(end==null || end.distanceSquared(q)>.001)continue;
                     }

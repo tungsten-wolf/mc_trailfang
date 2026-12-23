@@ -208,6 +208,15 @@ public final class RefactoredSuiteTest {
         check(Files.isRegularFile(cfgPath), "config.yml exists");
         FileConfiguration yaml = loadYaml(Files.readString(cfgPath));
         Settings s = new Settings(yaml);
+        check(!s.hitboxMeshFollow && !s.hitboxMeshCombat, "mesh stays opt-in for both roles");
+        Settings legacy = new Settings(loadYaml("compatibility:\n  hitbox-mesh: true\n"));
+        check(legacy.hitboxMeshFollow && legacy.hitboxMeshCombat, "legacy mesh key covers both roles");
+        Settings follow = new Settings(loadYaml("compatibility:\n  hitbox-mesh: true\n  hitbox-mesh-combat: false\n"));
+        check(follow.hitboxMeshFollow && !follow.hitboxMeshCombat, "combat can opt out independently");
+        Settings combat = new Settings(loadYaml("compatibility:\n  hitbox-mesh-combat: true\n"));
+        check(!combat.hitboxMeshFollow && combat.hitboxMeshCombat, "combat only");
+        Settings split = new Settings(loadYaml("compatibility:\n  hitbox-mesh-follow: true\n  hitbox-mesh-combat: false\n"));
+        check(split.hitboxMeshFollow && !split.hitboxMeshCombat, "follow only without legacy key");
 
         check(yaml.getInt("settings-version") == 43, "settings-version is 43");
         check(s.pathBudget == 14, "default pathBudget=14");

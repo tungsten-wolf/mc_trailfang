@@ -1,7 +1,10 @@
 package dev.trailfang;
 
 import java.util.List;
+import java.util.UUID;
 import org.bukkit.Location;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
 import org.bukkit.entity.Wolf;
 
 /**
@@ -25,6 +28,10 @@ final class MeshRoute {
     private static final int PAUSE = 30;
 
     private HitboxMesh.Search search;
+    private Object revision;
+    private UUID target;
+    private boolean combat;
+    private Location lastPosition;
     private List<HitboxMesh.Mark> marks = List.of();
     private int next;
     private Location goal;
@@ -43,27 +50,45 @@ final class MeshRoute {
     }
 
     /** Called by the goal that wants the wolf to go there. False leaves the way to others. */
-    boolean move(Companion c, Location from, Location end, double speed) {
+    boolean move(Companion c, Location from, Location end, double speed, boolean fighting) {
         long now = c.app.time;
-        if (!allowed(c, from, end) || now < this.pausedUntil) {
+        if (!enabled(c, fighting)) {
             this.stop();
             return false;
         }
-
-        double distance = Math.sqrt(OwnerIntent.horizontalSquared(from, end));
-        // A step down is a short fall too. Until the wolf lands, it keeps its heading.
-        boolean midway = this.leaping() || !c.wolf.isOnGround() && this.steering(now);
-        if (!midway && (distance < NEAR || distance > FAR || !c.wolf.isOnGround())) {
+        LivingEntity foe = c.wolf.getTarget();
+        if (!allowed(c, from, end, foe, fighting)) {
             this.stop();
             return false;
         }
+        UUID destination = fighting ? foe.getUniqueId() : c.ownerId;
+        if (this.combat != fighting || !destination.equals(this.target)) {
+            this.stop();
+            this.target = destination;
+            this.combat = fighting;
+            this.pausedUntil = 0;
+        }
+        if (now < this.pausedUntil) return false;
 
-        if (now - this.askedAt > 5) {
-            this.marks = List.of();
-            this.search = null;
-            this.anchor = null;
+        HitboxMesh mesh = c.app.meshes.of(from.getWorld(), now);
+        if (this.revision != mesh.revision() || now - this.askedAt > 5 || this.displaced(from)) {
+            this.stop();
+            this.revision = mesh.revision();
         }
         this.askedAt = now;
+        this.lastPosition = from.clone();
+        double distance = Math.sqrt(OwnerIntent.horizontalSquared(from, end));
+        // A step down is a short fall too. Until the wolf lands, it keeps its heading.
+        boolean onGround = c.wolf.isOnGround();
+        if (onGround && this.goal != null && this.goal.distanceSquared(end) > 2.25) {
+            this.marks = List.of();
+            this.search = null;
+        }
+        boolean midway = this.leaping() || !onGround && this.steering(now);
+        if (!midway && (distance < NEAR || distance > FAR || !onGround)) {
+            this.stop();
+            return false;
+        }
 
         if (this.anchor == null || this.anchor.getWorld() != from.getWorld() || this.anchor.distanceSquared(from) > 0.16) {
             this.anchor = from.clone();
@@ -74,8 +99,15 @@ final class MeshRoute {
             return this.pause(now);
         }
 
-        if (!midway && !this.plan(c, from, end, distance, now)) {
-            return this.pause(now);
+        if (!midway) {
+            long start = System.nanoTime();
+            // Defer an unfinished search without triggering the no-route cooldown.
+            if (!c.app.meshes.available(start)) return false;
+            try {
+                if (!this.plan(c.app.meshes, mesh, from, end, distance, now, start)) return this.pause(now);
+            } finally {
+                c.app.meshes.charge(start);
+            }
         }
 
         if (this.marks.isEmpty()) {
@@ -93,17 +125,30 @@ final class MeshRoute {
 
     /** A goal runs on every other tick, but the movement control needs its input on each. */
     void carry(Companion c, long now) {
+        if (this.revision != null && (now - this.askedAt > 5 || !c.app.meshes.current(c.wolf.getWorld(), this.revision))) {
+            this.stop();
+            return;
+        }
         if (this.marks.isEmpty() || this.drivenAt == now || now - this.issuedAt > 1) {
             return;
         }
-        if (allowed(c, c.wolf.getLocation(), this.goal) && !c.wolf.getPathfinder().hasPath()) {
-            this.drive(c, now);
+        Location from = c.wolf.getLocation();
+        LivingEntity foe = c.wolf.getTarget();
+        if (!enabled(c, this.combat) || !allowed(c, from, this.goal, foe, this.combat)
+                || (this.combat ? !this.target.equals(foe.getUniqueId()) : !this.target.equals(c.ownerId))
+                || this.combat && this.goal.distanceSquared(foe.getLocation()) > 2.25 && c.wolf.isOnGround()
+                || this.displaced(from) || c.wolf.getPathfinder().hasPath()) {
+            this.stop();
+            return;
         }
+        this.drive(c, now);
     }
 
     /** Vanilla hops whenever a block holds any collision box. On the mesh, only a leap needs one. */
     boolean walking(Companion c) {
-        return this.steering(c.app.time) && !this.marks.isEmpty() && !this.leaping();
+        return this.steering(c.app.time) && !this.marks.isEmpty() && !this.leaping()
+            && enabled(c, this.combat) && c.app.meshes.current(c.wolf.getWorld(), this.revision)
+            && this.combat == (c.wolf.getTarget() != null);
     }
 
     private boolean leaping() {
@@ -113,6 +158,15 @@ final class MeshRoute {
     private void stop() {
         this.marks = List.of();
         this.search = null;
+        this.drivenAt = this.issuedAt = -99;
+        this.next = 0;
+        this.anchor = this.goal = this.lastPosition = null;
+        this.revision = null;
+    }
+
+    private boolean displaced(Location from) {
+        return this.lastPosition != null && (from.getWorld() != this.lastPosition.getWorld()
+            || this.lastPosition.distanceSquared(from) > 9);
     }
 
     private boolean pause(long now) {
@@ -121,10 +175,23 @@ final class MeshRoute {
         return false;
     }
 
-    private static boolean allowed(Companion c, Location from, Location end) {
+    private static boolean enabled(Companion c, boolean fighting) {
+        return c.app.cfg != null && c.app.cfg.initialized
+            && (fighting ? c.app.cfg.hitboxMeshCombat : c.app.cfg.hitboxMeshFollow);
+    }
+
+    private static boolean allowed(Companion c, Location from, Location end, LivingEntity foe, boolean fighting) {
         Wolf w = c.wolf;
-        return c.app.cfg != null && c.app.cfg.initialized && c.app.cfg.hitboxMesh
-            && end != null && from.getWorld() == end.getWorld()
+        if (fighting) {
+            if (foe == null || !foe.isValid() || foe.isDead() || foe.getWorld() != from.getWorld()) return false;
+            if (foe instanceof Player player) {
+                Pack.State s = Pack.state(c);
+                if (from.distanceSquared(player.getLocation()) <= APPROACH * APPROACH
+                        || c.reflex.leads(c.app.time) || s.standsBack(c.app.time)
+                        || s.controlling && s.avoiding || Pack.role(player, c.ownerId).lane.covers(from, c.app.time)) return false;
+            }
+        } else if (foe != null || !c.goal.followingOwner() || c.sitHome != null || c.rest.deepOwner) return false;
+        return end != null && from.getWorld() == end.getWorld() && c.intercept == null
             && Precision.controlled(w)
             && w.getWidth() <= HitboxMesh.HALF * 2 && w.getHeight() <= HitboxMesh.HEIGHT + 0.001
             && c.free() && !c.restricted && !c.transferring && !c.emergencyRescue && !c.diving.active && !c.motion.airborne()
@@ -134,15 +201,21 @@ final class MeshRoute {
     }
 
     /** Keeps the route up to date. False when there is no way. */
-    private boolean plan(Companion c, Location from, Location end, double distance, long now) {
-        HitboxMesh mesh = c.app.meshes.of(from.getWorld(), now);
+    private boolean plan(HitboxMeshes budget, HitboxMesh mesh, Location from, Location end, double distance, long now, long start) {
         double moved = this.goal == null || this.goal.getWorld() != end.getWorld() ? Double.MAX_VALUE : Math.sqrt(this.goal.distanceSquared(end));
+        if (moved >= Math.max(0.5, distance * 0.1)) {
+            this.search = null;
+            this.marks = List.of();
+        }
         boolean valid = !this.marks.isEmpty() && this.next < this.marks.size() && mesh.walk(point(from), this.marks.get(this.next).at());
-        if (valid && this.search == null && now - this.plannedAt < KEEP && moved < Math.max(0.5, distance * 0.1)) {
+        if (valid && this.search == null && now - this.plannedAt < KEEP) {
             return true;
         }
 
-        if (this.search == null || !valid && now - this.plannedAt > 5) {
+        if (!valid) this.marks = List.of();
+        if (!budget.available(start)) return true;
+        if (this.search == null || this.search.start.flat(point(from)) > 1.5
+                || Math.abs(this.search.start.y() - from.getY()) > HitboxMesh.STEP) {
             // Most of the time the way is open and needs no search.
             if (distance < 20 && mesh.walk(point(from), point(end))) {
                 this.marks = List.of(new HitboxMesh.Mark(point(end)));
@@ -152,29 +225,47 @@ final class MeshRoute {
                 this.search = null;
                 return true;
             }
+            if (!budget.available(start)) return true;
             this.search = mesh.new Search(point(from), point(end), MOST_VISITS);
             this.goal = end.clone();
             this.plannedAt = now;
         }
 
-        if (c.app.meshes.run(this.search)) {
+        if (budget.run(this.search, start)) {
             List<HitboxMesh.Mark> found = this.search.route();
+            double drift = this.search.start.flat(point(from));
             this.search = null;
             if (found.isEmpty()) return false;
+            // Ordinary navigation can move the wolf while a search is queued.
+            if (drift > .35 && !mesh.walk(point(from), found.getFirst().at())) {
+                this.marks = List.of();
+                return true;
+            }
             this.marks = found;
             this.next = 0;
-        } else if (!valid) {
-            this.marks = List.of();
         }
 
         return true;
     }
 
     private boolean drive(Companion c, long now) {
+        long start = System.nanoTime();
+        try {
+            return this.advance(c, now, start);
+        } finally {
+            c.app.meshes.charge(start);
+        }
+    }
+
+    private boolean advance(Companion c, long now, long start) {
         Wolf w = c.wolf;
         Location here = w.getLocation();
         HitboxMesh.Point at = point(here);
         HitboxMesh mesh = c.app.meshes.of(here.getWorld(), now);
+        if (mesh.revision() != this.revision) {
+            this.stop();
+            return false;
+        }
         Location aim = null;
         while (aim == null) {
             if (this.next >= this.marks.size()) {
@@ -195,13 +286,17 @@ final class MeshRoute {
             }
             HitboxMesh.Mark after = this.next + 1 < this.marks.size() ? this.marks.get(this.next + 1) : null;
             double left = at.flat(to);
-            if (left < REACHED || after != null && (after.leap() ? left < 0.4 : mesh.walk(at, after.at()))) {
+            if (left < REACHED || after != null && (after.leap() ? left < 0.4 : c.app.meshes.available(start) && mesh.walk(at, after.at()))) {
                 this.next++;
             } else {
                 aim = new Location(here.getWorld(), to.x(), to.y(), to.z());
             }
         }
 
+        if (!mesh.unchanged(at, this.marks.get(this.next))) {
+            this.stop();
+            return false;
+        }
         if (!Precision.steer(w, aim, this.speed)) {
             return false;
         }

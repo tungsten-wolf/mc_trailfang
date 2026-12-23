@@ -203,13 +203,19 @@ final class NarrowLane {
 
     // Only a pursuit jump. Water, rescue, following an owner and a verified
     // isolated obstacle with a real landing keep the ordinary movement.
+    private static boolean leavingSteps(Companion c,Player p,Location at) {
+        var s=Pack.data.get(c);
+        return s!=null && s.support.guarding(s,p,at,c.app.time) && Pack.role(p,c.ownerId).lane.atSteps(at,c.app.time);
+    }
+
     static boolean unsafeJump(Companion c) {
         var w=c.wolf;
         return w.getTarget() instanceof Player p && !w.isInWater() && !w.isInLava()
             && w.getFireTicks()<=0 && !w.isLeashed() && !w.isInsideVehicle() && !w.isSitting()
             && !c.diving.active && !c.emergencyRescue && c.kite==null && c.intercept==null && c.escape==null
             && !c.retreating && !c.returningHome && !c.returningToOwner && c.app.time>=c.recallUntil
-            && PursuitPolicy.chasing(c,p) && (fencedIn(w.getLocation())!=null || unplanned(c,p,w.getLocation()));
+            && PursuitPolicy.chasing(c,p) && (leavingSteps(c,p,w.getLocation()) ||
+                    fencedIn(w.getLocation())!=null || unplanned(c,p,w.getLocation()));
     }
 
     static boolean backFromPost(Companion c, Pack.State s, Player p, Location a, Pathfinder nav, long now) {
@@ -269,10 +275,12 @@ final class NarrowLane {
             || GuardDuty.webbed(a,c.wolf.getWidth()*.5) || s.survey.trap(a,a)
             || !Traversal.loaded(a)) return false;
         if(!Evasion.visible(c,p)) {
-            // A packmate can see over the lip for us. Wait in cover without
-            // starting an attack, or following an unseen player through it.
-            return lane.onSteps(a) && Traversal.surface(c,a,.02,.02)!=null &&
-                    s.support.guard(c,s,p,a,lane.makeRoom(c,s,p,a,role,t),nav,t);
+            // Move only relative to the last observed lip and the rest of the pack.
+            if (!lane.onSteps(a)) return false;
+            Location clear = lane.makeRoom(c,s,p,a,role,t);
+            if (clear==null) clear=lane.vantage(c,s,p,a,t);
+            return (clear!=null || Traversal.surface(c,a,.02,.02)!=null || StairExit.onLip(c,a)) &&
+                    s.support.guard(c,s,p,a,clear,nav,t);
         }
         Location b = p.getLocation();
         double gap = Math.sqrt(OwnerIntent.horizontalSquared(a,b));
@@ -282,7 +290,7 @@ final class NarrowLane {
         boolean strip = lane.onStrip(a);
         boolean steps=lane.atSteps(a,t);
         double keep = lane.clearance(reach + (lead ? (steps?2:1.25) : back ? 4.75 : 2.3),lead);
-        if (gap > Math.max(reach + (lead ? 2.8 : 5.0),keep+1.25) || a.distance(b) <= Tactics.meleeReach(c.wolf.getWidth(),p.getWidth())
+        if ((!steps && gap > Math.max(reach + (lead ? 2.8 : 5.0),keep+1.25)) || a.distance(b) <= Tactics.meleeReach(c.wolf.getWidth(),p.getWidth())
             || !Stride.inside(c,p,b) || role.watch.warning(c,p,b,role,t,false) != null) return false;
         boolean x = Math.abs(b.getX()-a.getX()) >= Math.abs(b.getZ()-a.getZ());
         double dir = Math.copySign(1,x ? a.getX()-b.getX() : a.getZ()-b.getZ());
@@ -290,16 +298,23 @@ final class NarrowLane {
         if (lane.onSteps(a)) {
             if(supported && lane.counter(c,s,p,a,b,role,t))return true;
             double room = BiteWindow.gap(c,p.getEyeLocation(),a) - reach;
-            Location down = room < (b.getY()-a.getY()>1.5 ? .16 : 1.6) ? StairExit.choose(c,s,p,a,b,false) : null;
-            if (!supported && down == null) return false;
-            if (down==null && room>.3) down=lane.makeRoom(c,s,p,a,role,t);
+            // Leave space for the descending lookout before the sword reaches the upper tread.
+            double drop = b.getY()-a.getY();
+            boolean withdraw = drop < 1.5 && (!lead || room < 2.25)
+                    || drop < 2.5 && (room < (lead?.16:.28) || lane.closing(c,p,a,b,reach,t));
+            Location down = withdraw || !supported ? StairExit.choose(c,s,p,a,b,false) : null;
+            if (down==null) down=lane.makeRoom(c,s,p,a,role,t);
+            if (down==null && !withdraw) down=lane.vantage(c,s,p,a,t);
+            if (!supported && down==null && !StairExit.onLip(c,a)) return false;
             c.resolve.watching(t);
             return s.support.guard(c,s,p,a,down,nav,t);
         }
-        if (lead && steps && supported && !strip && lane.lineUp(c,s,p,a,nav,t,reach))return true;
-        Location exit = supported && gap < keep ? out(c,s,p,a,b,x,dir,strip,t,reach,keep) : null;
-        if (exit == null && !strip && gap < keep) exit = StairExit.choose(c,s,p,a,b,false);
-        if (!supported && exit == null) return false;
+        boolean vacate = steps && !strip && (!lead || gap < keep+.55 || !supported);
+        if (!vacate && lead && steps && supported && !strip && lane.lineUp(c,s,p,a,nav,t,reach))return true;
+        Location exit = vacate ? StairExit.choose(c,s,p,a,b,false) : null;
+        if (exit == null && supported && gap < keep) exit = out(c,s,p,a,b,x,dir,strip,t,reach,keep);
+        if (exit == null && !vacate && !strip && gap < keep) exit = StairExit.choose(c,s,p,a,b,false);
+        if (!supported && exit == null && !(steps && StairExit.onLip(c,a))) return false;
         c.resolve.watching(t);
         if (exit == null && !strip && !steps && gap >= keep && s.support.move(c,s,p,a,b,nav,t,reach,back)) return true;
         return s.support.guard(c,s,p,a,exit,nav,t);
@@ -327,6 +342,15 @@ final class NarrowLane {
             || p.isBlocking() || PursuitPolicy.ranged(p,c) || !c.wolf.isOnGround() || c.motion.airborne()
             || !c.resolve.chasing(p.getUniqueId(),now) || !unsafe(b) || !unsafe(a)
             || s.survey.trap(a,b) || s.enemy(p.getUniqueId()).tactics.trapCost(b,now)>0) return false;
+        // A navigation path straight at the enemy can start a sideways jump
+        // during a turn. Leave a raised obstacle on a narrow deck to StepAcross.
+        boolean x=Math.abs(b.getX()-a.getX())>=Math.abs(b.getZ()-a.getZ());
+        int dir=(x?b.getX()-a.getX():b.getZ()-a.getZ())>=0?1:-1;
+        var cell=a.toBlockLocation().add(.5,0,.5);
+        for(int i=0;i<2;i++,cell=shift(cell,x,dir)){
+            if(!Traversal.loaded(cell))return false;
+            if((lowObstacle(cell.getBlock()) || StepAcross.rod(cell.getBlock())) && blockedSides(cell,x))return false;
+        }
         // A real path, not steering. Goals run every other tick, and steering alone halves the speed.
         if(s.chased==null || s.goal!=s.chased || !nav.hasPath() || s.chased.getWorld()!=b.getWorld() || s.chased.distanceSquared(b)>.36
             || !Routes.continuePath(c,s,nav,now,null)) {

@@ -117,7 +117,60 @@ public final class HitboxMeshTest {
         return new Point(x, y, z);
     }
 
+    private static void changedGround() {
+        boolean[] broken = {false};
+        HitboxMesh mesh = new HitboxMesh((x,y,z) -> z == 0 && y == -1 && x >= 0 && x <= 33
+            && (!broken[0] || x < 5 || x > 8) ? Shape.CUBE : Shape.EMPTY);
+        Point from = at(.5,0,.5), to = at(32.5,0,.5);
+        var partial = mesh.new Search(from,to,6000);
+        check(!partial.run(32), "incomplete search on intact bridge");
+        var ready = mesh.new Search(from,to,6000);
+        check(ready.run(6000) && ready.arrived(), "intact bridge reaches far bank");
+        mesh.forget(600,0,0);
+        check(ready.arrived(), "unrelated uncached change keeps the search");
+        broken[0] = true;
+        for (int i = 5; i <= 8; i++) mesh.forget(i,-1,0);
+        check(partial.run(6000) && !partial.arrived() && partial.route().isEmpty(), "discard queued crossings");
+        check(!ready.arrived() && ready.route().isEmpty(), "discard result waiting to be adopted");
+        var fresh = mesh.new Search(from,to,6000);
+        check(fresh.run(6000) && !fresh.arrived() && !mesh.walk(from,to), "cannot walk over the cut");
+        broken[0] = false;
+        for (int i = 5; i <= 8; i++) mesh.forget(i,-1,0);
+        check(mesh.walk(from,to), "reopen repaired bridge");
+        broken[0] = true;
+        check(!mesh.unchanged(at(3.9,0,.5),new Mark(to)), "silent cut before next stride");
+        check(!mesh.walk(from,to), "silent cut invalidates tiles");
+
+        boolean[] open = {false};
+        Shape arm = box(.4375,0,0,.5625,1,.5625), post = box(.4375,0,.4375,.5625,1,.5625);
+        HitboxMesh pane = new HitboxMesh((x,y,z) -> y == -1 ? Shape.CUBE : y != 0 || x != 0 ? Shape.EMPTY
+            : z == 0 ? (open[0] ? post : arm) : z == -1 && !open[0] ? Shape.CUBE : Shape.EMPTY);
+        Point a = at(-2.5,0,.05), b = at(2.5,0,.05);
+        check(!pane.walk(a,b), "connected pane blocks passage");
+        open[0] = true;
+        pane.forget(0,0,-1);
+        check(pane.walk(a,b), "pane loses arm when adjacent wall is removed");
+        open[0] = false;
+        pane.forget(0,0,-1);
+        check(!pane.walk(a,b), "pane reconnects when wall returns");
+
+        Ground ground = new Ground();
+        HitboxMesh pad = new HitboxMesh(ground);
+        Point lip = at(1.2,0,.5);
+        Mark landing = new Mark(at(1.68,1,.5),true,1,0);
+        ground.set(2,0,0,Shape.CUBE);
+        pad.tile(2,1,0);
+        check(pad.unchanged(lip,landing), "clear landing");
+        ground.set(2,1,0,LAVA);
+        check(!pad.unchanged(lip,landing), "changed hazard on landing");
+        ground.set(2,1,0,Shape.EMPTY);
+        pad.tile(2,1,0);
+        ground.set(2,2,0,Shape.CUBE);
+        check(!pad.unchanged(lip,landing), "changed ceiling above landing");
+    }
+
     public static void main(String[] args) {
+        changedGround();
         Point west = at(0.5, 0, 0.5), east = at(10.3, 0, 4.7);
 
         List<Mark> open = route(new Ground(), west, east);

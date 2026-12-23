@@ -2,8 +2,10 @@ package dev.trailfang;
 
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.Map;
+import java.util.Set;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
@@ -12,7 +14,7 @@ import org.bukkit.util.BoundingBox;
 
 /** The hitbox mesh of each world, and what all wolves together may spend on it. */
 final class HitboxMeshes {
-    /** All searches together, in nanoseconds per tick. New ground costs about twenty times as much as known ground. */
+    /** Soft planning budget. A started batch and the safety checks on a current stride always finish. */
     private static final long TIME_PER_TICK = 1_000_000;
     private static final int VISITS_AT_ONCE = 16;
     /** Commands and other plugins change blocks without an event, so nothing is kept for longer. */
@@ -23,9 +25,13 @@ final class HitboxMeshes {
     private static final class Entry {
         final HitboxMesh mesh;
         final long builtAt;
+        final Set<Long> chunks = new HashSet<>();
 
-        Entry(HitboxMesh mesh, long now) {
-            this.mesh = mesh;
+        Entry(World world, long now) {
+            this.mesh = new HitboxMesh((x, y, z) -> {
+                this.chunks.add(chunk(x >> 4, z >> 4));
+                return look(world, x, y, z);
+            });
             this.builtAt = now;
         }
     }
@@ -36,28 +42,50 @@ final class HitboxMeshes {
     HitboxMesh of(World world, long now) {
         Entry entry = this.entries.get(world);
         if (entry == null || now < entry.builtAt || now - entry.builtAt > RENEW || entry.mesh.tiles() > MOST_TILES) {
-            entry = new Entry(new HitboxMesh((x, y, z) -> look(world, x, y, z)), now);
+            if (entry != null) entry.mesh.retire();
+            entry = new Entry(world, now);
             this.entries.put(world, entry);
         }
         return entry.mesh;
     }
 
-    /** Lets a search go on within what is left of this tick. True once it has an answer. */
-    boolean run(HitboxMesh.Search search) {
-        boolean done = false;
-        long last = System.nanoTime();
-        while (!done && this.spent < TIME_PER_TICK) {
-            done = search.run(VISITS_AT_ONCE);
-            long now = System.nanoTime();
-            this.spent += now - last;
-            last = now;
+    boolean current(World world, Object revision) {
+        Entry entry = this.entries.get(world);
+        return entry != null && entry.mesh.revision() == revision;
+    }
+
+    boolean available(long start) {
+        return this.spent + (System.nanoTime() - start) < TIME_PER_TICK;
+    }
+
+    void charge(long start) {
+        this.spent += System.nanoTime() - start;
+    }
+
+    /** Includes the direct walk and the search constructor in this tick's planning decision. */
+    boolean run(HitboxMesh.Search search, long start) {
+        while (this.available(start)) {
+            if (search.run(VISITS_AT_ONCE)) return true;
         }
-        return done;
+        return false;
+    }
+
+    private static long chunk(int x, int z) {
+        return ((long) x << 32) | (z & 0xffffffffL);
+    }
+
+    void chunkChanged(World world, int x, int z) {
+        Entry entry = this.entries.get(world);
+        if (entry != null && entry.chunks.contains(chunk(x, z))) this.forget(world);
     }
 
     void tick(long now) {
         this.spent = 0;
-        this.entries.values().removeIf(entry -> now < entry.builtAt || now - entry.builtAt > RENEW);
+        this.entries.values().removeIf(entry -> {
+            if (now >= entry.builtAt && now - entry.builtAt <= RENEW) return false;
+            entry.mesh.retire();
+            return true;
+        });
     }
 
     void changed(Block block) {
@@ -68,11 +96,12 @@ final class HitboxMeshes {
     /** A wolf got stuck where there should be a way. */
     void doubt(World world, long now) {
         Entry entry = this.entries.get(world);
-        if (entry != null && now - entry.builtAt > DOUBT) this.entries.remove(world);
+        if (entry != null && now - entry.builtAt > DOUBT) this.forget(world);
     }
 
     void forget(World world) {
-        this.entries.remove(world);
+        Entry removed = this.entries.remove(world);
+        if (removed != null) removed.mesh.retire();
     }
 
     private static HitboxMesh.Shape look(World world, int x, int y, int z) {

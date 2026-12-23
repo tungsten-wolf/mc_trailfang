@@ -632,6 +632,41 @@ public final class WolfBehaviorTest {
 
     static final double EAST = -90, WEST = 90;
 
+    private static void testSentryAlarm() throws Exception {
+        Lane lane = new Lane(Way.BRIDGE, 2.5, 1.2, -.1).enemy(14.5, .5);
+        Companion front = lane.stage.pet();
+        Companion rear = lane.stage.pack.getLast();
+        var player = (Player) lane.walker.entity;
+        for (Companion member : lane.stage.pack) member.sitHome = member.wolf.getLocation();
+        check(front.sentryThreat() == player, "the first guard sees its own enemy at twelve blocks");
+        check(rear.sentryThreat() == null, "a lone distant grudge does not wake the rear guard");
+        lane.stage.wolf().target = player;
+        check(rear.sentryThreat() == player, "a neighbouring sentry need not get hit to raise the alarm");
+        check(rear.wolf.getTarget() == null, "checking the alarm does not assign a target");
+        lane.stage.wolf().at.setX(2.1);
+        check(rear.sentryThreat() == null, "the alarm cannot propagate along a line of sentries");
+        lane.stage.wolf().at.setX(2.5);
+        Location post = front.sitHome;
+        front.sitHome = post.clone().add(0, 0, 9);
+        check(rear.sentryThreat() == null, "distant posts act independently");
+        front.sitHome = null;
+        check(rear.sentryThreat() == null, "a passing escort is not a sentry");
+        front.sitHome = post;
+        CombatScenarioTest game = lane.stage.game;
+        var visitor = game.new Actor(Wolf.class, "visitor", -.1, .5, 40);
+        visitor.owner = game.new Actor(Player.class, "other", 1.5, 4.5, 20).uuid;
+        Companion differentOwner = game.recruit(game.app, visitor);
+        differentOwner.sitHome = visitor.at.clone();
+        differentOwner.makeHostile(player.getUniqueId());
+        check(differentOwner.sentryThreat() == null, "another owner cannot trigger this alarm");
+        rear.grudge.foes.remove(player.getUniqueId());
+        check(rear.sentryThreat() == null && !rear.grudge.foes.contains(player.getUniqueId()),
+                "a neutral wolf never inherits another wolf's grudge");
+        rear.makeHostile(player.getUniqueId());
+        lane.wall(8, 0);
+        check(rear.sentryThreat() == null, "the extended alarm requires sight of the enemy");
+    }
+
     private static void testNarrowChase() throws Exception {
         for (Way way : Way.values()) for (int size : new int[]{1, 3}) {
             double[] start = size == 1 ? new double[]{2.5} : new double[]{2.5, 1.2, -0.1};
@@ -648,13 +683,26 @@ public final class WolfBehaviorTest {
                 guard.step(14.5, 0.5, WEST);
                 if (first < 0 && guard.bites > 0) first = t;
             }
-            check(first >= 0 && first < 110, "an armed enemy does not keep the pack away for long: " + where + ", first bite " + first);
+            boolean singleFile = way == Way.BRIDGE || way == Way.CAUSEWAY;
+            if (singleFile) {
+                double d = guard.nearest().at.distance(guard.walker.at);
+                check(first < 0 && d >= 3.3 && d < 6, "watch the sword from outside reach: " + where + ", gap " + d);
+            } else {
+                check(first >= 0 && first < 110, "close on open ground or in a corridor: " + where + ", first bite " + first);
+            }
             check(!guard.recalled(), "a wolf that waits its turn is not called back: " + where);
 
             Lane duel = new Lane(way, start).enemy(14.5, 0.5);
             duel.fights = true;
             for (int t = 0; t < 400; t++) duel.step(14.5, 0.5, WEST);
-            check(duel.bites >= 4 && duel.hits > 0, "a sword only delays the pack: " + where + ", " + duel.bites + " bites, " + duel.hits + " hits");
+            if (singleFile) {
+                check(duel.hits == 0 && duel.close == 0, "do not feed a sword on an exposed crossing: " + where);
+                duel.fights = false;
+                for (int t = 0; t < 110; t++) duel.step(Math.min(18, 14.5 + .18*t), .5, EAST);
+                check(duel.bites >= 1, "take the opening when the guard turns away: " + where);
+            } else {
+                check(duel.bites >= 4 && duel.hits > 0, "a sword only delays the pack: " + where + ", " + duel.bites + " bites, " + duel.hits + " hits");
+            }
             check(!duel.recalled(), "a wolf that was hit fights on: " + where);
         }
     }
@@ -746,19 +794,35 @@ public final class WolfBehaviorTest {
         }
     }
 
-    /** Several wolves on a way one block wide go in together, because one swing stops only one of them. */
+    /** Keep space on an exposed strip, then close together when the guard turns. */
     private static void testRush() throws Exception {
         for (Way way : new Way[]{Way.HALL, Way.BRIDGE, Way.CAUSEWAY}) {
             Lane lane = new Lane(way, 2.5, 1.2, -0.1).enemy(14.5, 0.5);
             lane.fights = true;
             int together = 0;
+            boolean exposed = way != Way.HALL;
+            if (exposed) {
+                for (int t = 0; t < 120; t++) lane.step(14.5, 0.5, WEST);
+                check(lane.hits == 0 && lane.close == 0, "the waiting pack stays safe: " + way);
+                lane.fights = false;
+            }
             for (int t = 0; t < 400; t++) {
-                lane.step(14.5, 0.5, WEST);
+                lane.step(14.5, 0.5, exposed ? EAST : WEST);
                 long near = lane.stage.wolves.stream().filter(wolf -> wolf.at.distance(lane.walker.at) < 3.2).count();
                 if (near >= 2) together++;
             }
             check(together > 200, "wolves do not wait for each other on a narrow way: " + way + ", together for " + together + " ticks");
-            check(lane.bites > lane.hits, "and bite more often than the sword hits: " + way + ", " + lane.bites + " bites, " + lane.hits + " hits");
+            check(lane.bites > lane.hits && lane.bites >= 12, "use the opening together: " + way + ", " + lane.bites + " bites, " + lane.hits + " hits");
+            if (exposed) {
+                lane.fights = true;
+                for (int t = 0; t < 60; t++) lane.step(14.5, .5, WEST);
+                int hits = lane.hits, close = lane.close;
+                for (int t = 0; t < 120; t++) lane.step(14.5, .5, WEST);
+                double gap = lane.nearest().at.distance(lane.walker.at);
+                check(lane.hits == hits && lane.close == close && gap >= 3.3 && gap < 6,
+                        "clear the sword again when the guard faces the pack: " + way + ", gap " + gap);
+                check(!lane.recalled(), "the pack returns to guard on foot: " + way);
+            }
         }
     }
 
@@ -970,6 +1034,7 @@ public final class WolfBehaviorTest {
         testArrowReaction();
         testWeave();
         testWaterChase();
+        testSentryAlarm();
         testNarrowChase();
         testWaterRefuge();
         testNarrowFollow();

@@ -49,7 +49,7 @@ final class Precision {
             if(ScaffoldExit.escapeFollow(c,from,end,speed))return Long.MAX_VALUE;
         }
         var state=Pack.state(c);
-        if(tunnel==null && state.precision.mesh.move(c,from,end,speed))return Long.MAX_VALUE;
+        if(tunnel==null && (fighting || c.goal.followingOwner()) && state.precision.mesh.move(c,from,end,speed,fighting))return Long.MAX_VALUE;
         Location heading=c.far.heading(from,end,c.app.time);
         if(tunnel==null && c.far.leads(c.wolf.getPathfinder(),from,heading,end,c.app.time))return planned;
         end=heading;

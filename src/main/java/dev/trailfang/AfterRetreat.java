@@ -162,6 +162,11 @@ final class AfterRetreat {
         return true;
     }
 
+    boolean guarding(Pack.State s,Player p,Location feet,long now){
+        return back && owned(s,p) && now>=sent && now-sent<=1 && goal.getWorld()==feet.getWorld()
+                && goal.getY()<=feet.getY()+.01;
+    }
+
     private boolean owned(Pack.State s,Player p){
         return goal!=null && s.goal==goal && s.controlling && s.avoiding && p.getUniqueId().equals(foe);
     }

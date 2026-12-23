@@ -68,6 +68,19 @@ public final class PackRouteTest {
         }
     }
 
+    /** The waiting timer is not an opening. A genuine turn is. */
+    private static void longBridge() throws Exception {
+        Lane lane = duel(Way.BRIDGE, 9.5);
+        for (int t=0; t<220; t++) lane.step(14.5,.5,WEST);
+        System.out.printf("Deep bridge: received=%d, bites=%d, distance=%.2f%n", lane.hits,lane.bites,
+                lane.nearest().at.distance(lane.walker.at));
+        check(lane.hits==0 && lane.bites==0, "do not force a timed rush through a watched file");
+        check(!lane.recalled(), "a checked hold on a long bridge is deliberate");
+        lane.fights=false;
+        for (int t=0; t<110; t++) lane.step(Math.min(18,14.5+.18*t),.5,EAST);
+        check(lane.bites>0 && !lane.recalled(), "follow a real opening on the same long bridge");
+    }
+
     /** The pack waited at the entrance and the opponent walks off. Staying close behind is not enough. */
     private static void runDown() throws Exception {
         for (Way way : new Way[]{Way.BRIDGE, Way.HALL}) for (double pace : new double[]{0.21, 0.25}) {
@@ -460,6 +473,7 @@ public final class PackRouteTest {
         briefTurn();
         arrows();
         entrance();
+        longBridge();
         runDown();
         focus();
         bait();

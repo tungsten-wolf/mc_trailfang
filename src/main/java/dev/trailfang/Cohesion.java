@@ -125,6 +125,27 @@ final class Cohesion {
         return original;
     }
 
+    // A lookout should not have to take a hit to warn the next post.
+    // The receiver has already identified its own enemy. No transfer of hostility,
+    // target history or range through a chain of guards.
+    static boolean sentryAlert(Companion c, Player foe, Location here) {
+        Location home = c.sitHome;
+        if (home == null || home.getWorld() != here.getWorld() || here.distanceSquared(home) > 64
+                || !c.grudge.foes.contains(foe.getUniqueId()) || !c.wolf.hasLineOfSight(foe)) return false;
+        double radius = Companion.SENTRY_DETECT_RADIUS;
+        Location at = foe.getLocation();
+        for (Companion mate : c.app.pets.values()) {
+            if (mate == c || mate.sitHome == null || !c.ownerId.equals(mate.ownerId)
+                    || mate.sitHome.getWorld() != home.getWorld() || mate.sitHome.distanceSquared(home) > 64
+                    || mate.wolf.getTarget() != foe || !mate.grudge.foes.contains(foe.getUniqueId())
+                    || !PursuitPolicy.chasing(mate, foe) || !mate.canFight()) continue;
+            Location seen = mate.wolf.getLocation();
+            if (seen.distanceSquared(here) <= 64 && seen.distanceSquared(at) <= radius * radius
+                    && mate.wolf.hasLineOfSight(foe)) return true;
+        }
+        return false;
+    }
+
     // Neighbouring posts form a guard group, independent of travelling escorts.
     // Use the intersection of their legal ranges, never a larger radius.
     static boolean posts(Companion c,Player p,Location home) {

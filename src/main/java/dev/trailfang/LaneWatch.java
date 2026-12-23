@@ -15,10 +15,14 @@ import org.bukkit.util.Vector;
 final class LaneWatch {
     private static final double TOGETHER = 6.5;
     private static final int MEMORY = 80;
-    private Location mouth;
+    // A short descent can hide the crest. Hidden movement never renews this warning.
+    private static final int COVER = 12;
+    private Location mouth, lastSeen;
+    private long closingUntil = -1000;
     private double slowDepth;
     private UUID lookout;
     private boolean alongX,stairs;
+    private int stepCount;
     private int side;
     private long observed = -1000;
     private long checked = -1000, lastHit = -1000, replied = -1000;
@@ -32,7 +36,7 @@ final class LaneWatch {
         ready = 0;
         Companion nearest = null;
         double best = Double.POSITIVE_INFINITY;
-        boolean nearCrest = stairs && mouth!=null && now>=observed && now-observed<=12 && mouth.getWorld()==at.getWorld()
+        boolean nearCrest = stairs && mouth!=null && now>=observed && now-observed<=COVER && mouth.getWorld()==at.getWorld()
             && Math.abs(mouth.getY()-at.getY())<.1 && mouth.distanceSquared(at)<4
             && (alongX?front.getX():front.getZ())*side>.35;
         boolean x = nearCrest ? alongX : Math.abs(front.getX()) >= Math.abs(front.getZ());
@@ -46,7 +50,7 @@ final class LaneWatch {
             Pack.Role.Member member = role.positions.get(i);
             Location here = member.at();
             double d2 = here.distanceSquared(at);
-            if (d2 > 100 || Math.abs(here.getY() - at.getY()) > 2.1
+            if (d2 > 100 || Math.abs(here.getY() - at.getY()) > 3.1
                 || mate.wolf.isSitting() || mate.wolf.isLeashed() || mate.wolf.isInsideVehicle()
                 || mate.restricted || mate.transferring || !mate.wolf.hasLineOfSight(enemy)) continue;
             visible=true;
@@ -63,7 +67,14 @@ final class LaneWatch {
         // Stepping behind a lip can momentarily hide the player from the
         // whole pack. Keep only the last seen entrance, not a moving target.
         if (!visible && !group.isEmpty() && stairs && mouth!=null && mouth.getWorld()==at.getWorld() &&
-                now>=observed && now-observed<=12 && StairExit.below(mouth,alongX,side))return;
+                now>=observed && now-observed<=COVER && StairExit.below(mouth,alongX,side))return;
+        if (visible && watching && lastSeen!=null && lastSeen.getWorld()==at.getWorld()
+                && now>=observed && now-observed<=4 && lastSeen.distanceSquared(at)<4) {
+            double motion=offset(at,lastSeen,x,dir);
+            if (motion>.025) closingUntil=now+6;
+            else if(motion<-.025) closingUntil=-1000;
+        } else closingUntil=-1000;
+        lastSeen=visible ? at.clone() : null;
         observed=now;
         Location opening = null;
         slowDepth = 0;
@@ -96,6 +107,7 @@ final class LaneWatch {
             hits = 0;
         }
         mouth = opening;
+        stepCount = stairs ? StairExit.depth(mouth,x,dir) : 0;
         alongX = x;
         side = dir;
         lookout = opening == null ? null : nearest.wolf.getUniqueId();
@@ -110,7 +122,7 @@ final class LaneWatch {
     }
 
     boolean covers(Location here, long now) {
-        return mouth != null && now >= checked && now - checked <= 4 && now>=observed && now-observed<=12
+        return mouth != null && now >= checked && now - checked <= 4 && now>=observed && now-observed<=COVER
             && here.getWorld() == mouth.getWorld()
             && (onSteps(here) || Math.abs(here.getY() - mouth.getY()) <= 0.6
                 && (offset(here, mouth, alongX, side) >= -0.5 || onStrip(here)));
@@ -119,25 +131,74 @@ final class LaneWatch {
     boolean onSteps(Location here) {
         if (!stairs || mouth==null || here.getWorld()!=mouth.getWorld()) return false;
         double drop=mouth.getY()-here.getY();
-        return drop>.6 && drop<2.1 && Math.abs(offset(here,mouth,alongX,side)-drop)<.86
-            && Math.abs(offset(here,mouth,!alongX,1))<2.6;
+        return drop>.6 && drop<stepCount+.1 && Math.abs(offset(here,mouth,alongX,side)-drop)<.9
+            && Math.abs(offset(here,mouth,!alongX,1))<2.81;
     }
 
     boolean atSteps(Location here,long now) {
-        return stairs && covers(here,now) && Math.abs(offset(here,mouth,!alongX,1))<2.6;
+        return stairs && covers(here,now) && Math.abs(offset(here,mouth,!alongX,1))<2.81;
+    }
+
+    // As the attacker walks over the crest, the sword reaches one tread lower
+    // before our next jump could finish. Only a recently seen advance counts.
+    boolean closing(Companion c,Player p,Location here,Location at,double reach,long now) {
+        if (!stairs || mouth==null || now>closingUntil || Math.abs(at.getY()-mouth.getY())>.1
+                || Math.abs(offset(at,mouth,!alongX,1))>.7 || Math.abs(offset(at,mouth,alongX,side))>.95) return false;
+        // The sentry has a clear route back. It may hold the second tread
+        // until the advancing opponent is actually crossing the bank.
+        if (lead(c) && offset(at,mouth,alongX,side)<=.01) return false;
+        var next=mouth.clone().add(alongX?side*.65:0,p.getEyeHeight()-1,alongX?0:side*.65);
+        return BiteWindow.gap(c,next,here)<reach+.55;
+    }
+
+    // A sight line from the back of a tread can clear the lip above.
+    // This small shift also shortens the first step out if the opponent advances.
+    Location vantage(Companion c,Pack.State s,Player p,Location here,long now) {
+        if (!lead(c) || here.getY()!=here.getBlockY() || !onSteps(here)) return null;
+        double drop=mouth.getY()-here.getY();
+        if (drop!=2) return null;
+        double shift=drop+.26-offset(here,mouth,alongX,side);
+        if (shift>.86) return null;
+        // After an advance has stopped, face the opening from the same tread.
+        // Never cross the sword to get there. Bound the entire stride and braking
+        // space by their closest possible point to the attacker's eye.
+        double across=-offset(here,mouth,!alongX,1);
+        if (now>closingUntil && Math.abs(across)>.34 && c.wolf.hasLineOfSight(p)) {
+            double back=side*Math.max(0,shift);
+            var line=here.clone().add(alongX?back:across,0,alongX?across:back);
+            var brake=line.clone().add(alongX?0:Math.copySign(.17,across),0,alongX?Math.copySign(.17,across):0);
+            var eye=p.getEyeLocation();
+            var near=here.clone();
+            near.setX(Math.clamp(eye.getX(),Math.min(here.getX(),brake.getX()),Math.max(here.getX(),brake.getX())));
+            near.setZ(Math.clamp(eye.getZ(),Math.min(here.getZ(),brake.getZ()),Math.max(here.getZ(),brake.getZ())));
+            if (BiteWindow.gap(c,eye,near)>BiteWindow.reach(p)+.22
+                    && AfterRetreat.pad(c,s,p,here,line,now) && AfterRetreat.pad(c,s,p,line,brake,now)
+                    && Evasion.crowd(c,line,now)<.5 && Footing.clear(here,line)
+                    && Traversal.walk(c,here,line,true)!=null && Traversal.walk(c,line,brake,true)!=null) return line;
+        }
+        if (shift<.18) return null;
+        Location at=here.clone().add(alongX?side*shift:0,0,alongX?0:side*shift);
+        Location brake=at.clone().add(alongX?side*.16:0,0,alongX?0:side*.16);
+        if (!AfterRetreat.pad(c,s,p,here,at,now) || !AfterRetreat.pad(c,s,p,at,brake,now)
+                || Evasion.crowd(c,at,now)>.75 || Traversal.walk(c,here,brake,true)==null) return null;
+        return at;
     }
 
     // Vacate a landing before the next wolf comes down, even if the
     // stair hides the opponent. Only pack positions determine the turn.
     Location makeRoom(Companion c,Pack.State s,Player p,Location here,Pack.Role role,long now) {
         if (!onSteps(here) || here.getY()!=here.getBlockY())return null;
+        if (mouth.getY()-here.getY()==1 && !lead(c)) {
+            Location lower=StairExit.choose(c,s,p,here,mouth,false,true);
+            if (lower!=null)return lower;
+        }
         for (var mate : role.positions) {
             double drop=mate.at().getY()-here.getY();
             if (drop<.9 || drop>2.1 || mate.at().getWorld()!=here.getWorld() ||
                     Math.abs(offset(here,mate.at(),alongX,side)-drop)>1.1) continue;
             double delta=offset(here,mate.at(),!alongX,1);
             if (Math.abs(delta)>1.2)continue;
-            if (mouth.getY()-here.getY()==1) {
+            if (mouth.getY()-here.getY()<=3) {
                 Location lower=StairExit.choose(c,s,p,here,mouth,false,true);
                 if (lower!=null)return lower;
             }
@@ -233,6 +294,8 @@ final class LaneWatch {
     void bite(long now) {
         shooter = struckAt = null;
         replied = now;
+        lastSeen = null;
+        closingUntil = -1000;
         hits = 0;
         mouth = null;
         lookout = null;

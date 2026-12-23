@@ -183,6 +183,11 @@ final class CloseRange {
 
     boolean follow(Companion c,Pack.State s,Player p,Location a,Location b,Pack.Role role,
                    Pathfinder nav,long t,double bite,boolean held){
+        return follow(c,s,p,a,b,role,nav,t,bite,held,false);
+    }
+
+    boolean follow(Companion c,Pack.State s,Player p,Location a,Location b,Pack.Role role,
+                   Pathfinder nav,long t,double bite,boolean held,boolean dodge){
         entering=false;
         double height=Math.abs(b.getY()-a.getY());
         if(height>1.03 || p.isInWater() || ShoreApproach.water(b) || s.survey.trap(a,b) ||
@@ -211,7 +216,7 @@ final class CloseRange {
         // After a bite, gain on the moving shoulder before completing
         // the turn. A wide arc while the victim recoils only opens the gap.
         double receding=-((a.getX()-b.getX())*dx+(a.getZ()-b.getZ())*dz)/Math.max(.01,distance);
-        boolean catchUp=held && (distance>bite-.23 || receding>.085);
+        boolean catchUp=held && !dodge && (distance>bite-.23 || receding>.085);
         if(catchUp)radius=Math.min(radius,.83);
         int n=role.positions.size(),rank=Hunt.index(role,c.wolf.getUniqueId());
         double goal=n<2?2.96:n==2?2.38:rank<=0 || rank==n-1?1.98:2.82;
@@ -234,13 +239,17 @@ final class CloseRange {
                     wish.subtract(lead*dx,0,lead*dz);
                     if(!safe(c,s,p,a,b,wish,bite-.025))continue;
                 }
-                double score=.82*Math.cos(k)+(side==hand?0:.34)+.55*Hunt.crowd(c,role,wish,false);
+                // Between bites do not shuffle in front of the weapon, or walk
+                // into the same sweep as a packmate. Reuse the checked shoulder.
+                if(dodge && (Footwork.watched(c,p,wish,bite) ||
+                        a.distanceSquared(wish)<.20 || Hunt.crowd(c,role,wish,false)>.22))continue;
+                double score=.82*Math.cos(k)+(side==hand?0:.34)+.55*Hunt.crowd(c,role,wish,dodge);
                 if(score<best){chosen=wish;best=score;}
                 if(n<2)break;
             }
             if(n<2 && chosen!=null)break;
         }
-        if(chosen==null && !held)return false;
+        if(chosen==null && (!held || dodge))return false;
         // If a wall rules out both sides, keep an existing biteable spot.
         // Never walk into a sealed slot just to complete a circle.
         if(chosen==null && a.distanceSquared(b)>bite*bite)return false;
@@ -259,6 +268,9 @@ final class CloseRange {
                 aim.getWorld()!=a.getWorld() || a.distanceSquared(aim)<.16 || !c.wolf.hasLineOfSight(p))return;
         Location b=p.getLocation();
         double bite=Tactics.meleeReach(c.wolf.getWidth(),p.getWidth());
+        if((c.nextAttack>now || Duel.waitHit(c,p,1,false)) && BiteWindow.weapon(c,s,p,a,b,now)
+                && Footwork.watched(c,p,a,BiteWindow.reach(p))
+                && (a.distanceSquared(b)>bite*bite || Footwork.watched(c,p,aim,bite)))return;
         if(previous!=null && previous.distanceSquared(b)<.36 &&
                 (entering || a.distanceSquared(b)<(bite+.86)*(bite+.86)) &&
                 safe(c,s,p,a,b,aim,bite))Precision.steer(c.wolf,aim,1.2);

@@ -12,15 +12,15 @@ import org.bukkit.util.Vector;
  * Several rules keep a wolf out of such places, because a player who waits
  * there with a weapon has the better position. That is only true while the
  * player stands and faces the wolf, so every one of those rules asks here
- * first. An enemy that shows its back is chased anywhere, and nobody can hold
- * a wolf off for longer than a moment. The answer belongs to the enemy, not to
+ * first. Turning away opens a pursuit. On an exposed strip a covered approach
+ * can still veto a timed push. The answer belongs to the enemy, not to
  * the kind of ground, so changing between a bridge and the water next to it
  * does not start the wait again.
  */
 final class Resolve {
     /** The chase goes on for this long after the enemy last showed its back. */
     static final int CHASE = 60;
-    /** The longest stand-off before the wolf goes in. A little different for each wolf. */
+    /** Time until a push is eligible. A little different for each wolf. */
     static final int PATIENCE = 20;
     /** How long it then keeps trying, unless the enemy hits it. */
     static final int PUSH = 100;
@@ -163,6 +163,11 @@ final class Resolve {
         if (NarrowLane.cornered(c, enemy, from, at)) {
             this.pushUntil = Math.max(this.pushUntil, now + CORNERED);
         }
+    }
+
+    /** The rear of a file is participating. Preserve the separate pursuit and water timers. */
+    void inFormation(long now) {
+        this.nearAt = now;
     }
 
     void watching(long now) {

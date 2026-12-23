@@ -110,12 +110,20 @@ final class BridgeApproach {
             var centre=along(a,x,side,axis);
             return path(c,s,p,a,centre,t)?centre:null;
         }
-        if(c.resolve.presses(t))return null;
         // Evaluate the line at the edge of sword range as well as under
         // the wolf. Peeking out from 4.2 blocks is not a safe opening.
         var entry=along(a,x,side,target+dir*Math.min(d,radius+.48));
-        boolean wait=!ready || (window.aimed(c,s,p,a,b,role,t,bite) ||
-                window.aimed(c,s,p,entry,b,role,t,bite)) && c.resolve.holds(c,t);
+        // Patience can run out while the blade still covers the entire file.
+        // Only a real opening, a bite we can finish, or no retreat justifies that push.
+        boolean aimed = window.aimed(c,s,p,entry,b,role,t,bite);
+        // A recent hit from this very opponent means the owner is still
+        // taking damage at range. Retain the normal rescue push in that case.
+        long sinceOwnerHit = t - s.enemy(p.getUniqueId()).ownerHit;
+        boolean rescue = c.sitHome == null && sinceOwnerHit >= 0 && sinceOwnerHit <= 24;
+        boolean guarded = aimed && !rescue && !Evasion.consuming(p) && !role.habits.miss(t)
+                && Footwork.watched(c,p,entry,radius);
+        if(c.resolve.presses(t) && (ready && !guarded || NarrowLane.cornered(c,p,a,b)))return null;
+        boolean wait=!ready || guarded || (window.aimed(c,s,p,a,b,role,t,bite) || aimed) && c.resolve.holds(c,t);
         double gap=wait?radius+1.54:Math.min(1.16,bite-.24);
         int aheadCount=0;
         var self=c.wolf.getUniqueId();
@@ -141,7 +149,12 @@ final class BridgeApproach {
         double shift=Math.clamp(gap-d,-2.42,2.42);
         for(int i=0;i<4;i++){
             Location aim=along(a,x,side,axis+dir*shift);
-            if(path(c,s,p,a,aim,t))return aim;
+            if(path(c,s,p,a,aim,t)){
+                // The rear wolf can be beyond the usual seven-block contact
+                // radius even though it is exactly where the file needs it.
+                if ((guarded || aheadCount>0) && gap==d && d>radius+.5) c.resolve.inFormation(t);
+                return aim;
+            }
             if(shift<=0)break;
             shift=i==2?0:shift*.55;
         }
