@@ -150,6 +150,7 @@ public final class TrailFang extends JavaPlugin implements Listener {
     }
 
     int reloadPluginConfig() {
+        boolean mineralArmor = WolfGear.mineralArmorEnabled;
         this.reloadConfig();
         this.cfg = new Settings(this.getConfig());
         this.applySubsystemSettings(this.cfg);
@@ -166,6 +167,10 @@ public final class TrailFang extends JavaPlugin implements Listener {
         if (this.armor != null) {
             this.armor.close();
             this.armor.register();
+            if (mineralArmor != WolfGear.mineralArmorEnabled) {
+                Bukkit.updateRecipes();
+                Bukkit.getOnlinePlayers().forEach(player -> PackRelations.unlock(this, player));
+            }
         }
         int synced = 0;
         for (Companion c : List.copyOf(this.pets.values())) {
@@ -200,6 +205,8 @@ public final class TrailFang extends JavaPlugin implements Listener {
                     removedModifiers += removeMod(w, Attribute.MOVEMENT_SPEED, emergencySpeed);
                     removedModifiers += removeMod(w, Attribute.KNOCKBACK_RESISTANCE, WolfForge.RESIST);
                     removedModifiers += removeMod(w, Attribute.ARMOR_TOUGHNESS, resistTough);
+                    removedModifiers += removeMod(w, Attribute.ARMOR, WolfGear.OFF);
+                    removedModifiers += removeMod(w, Attribute.ARMOR_TOUGHNESS, WolfGear.OFF);
                     removedModifiers += removeMod(w, Attribute.STEP_HEIGHT, sprintStep);
                     removedModifiers += removeMod(w, Attribute.STEP_HEIGHT, lowStep);
                     removedModifiers += removeMod(w, Attribute.STEP_HEIGHT, escapeStep);

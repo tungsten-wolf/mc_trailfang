@@ -61,24 +61,24 @@ public final class VoiceBootstrap implements PluginBootstrap {
             }
         });
 
-        if (opts.customEnchantments()) {
-            context.getLifecycleManager().registerEventHandler(RegistryEvents.compose(RegistryKey.ENCHANTMENT), event -> {
-                var keys = List.of("bite", "sprint", "resistance");
-                LocaleText.BootstrapOptions active = bootstrapOptions;
-                for (int i = 0; i < CHOICES.size(); i++) {
-                    int index = i;
-                    String label = active.enchantName(keys.get(index));
-                    // Vanilla tests both directions. Only refer to keys which
-                    // have already been bound in this registry composition.
-                    event.registry().register(CHOICES.get(index), b ->
-                            b.description(Component.text(label)).maxLevel(3).weight(4)
-                                    .supportedItems(RegistrySet.keySet(RegistryKey.ITEM, List.of()))
-                                    .minimumCost(EnchantmentCost.of(5, 8)).maximumCost(EnchantmentCost.of(22, 8))
-                                    .anvilCost(2).activeSlots(List.of(EquipmentSlotGroup.BODY))
-                                    .exclusiveWith(RegistrySet.keySet(RegistryKey.ENCHANTMENT, CHOICES.subList(0, index))));
-                }
-            });
-        }
+        // Always registered: the game strips an unknown enchantment from every item when it loads the world,
+        // so equipment.custom-enchantments-enabled only turns the effects and the ways to get them off.
+        context.getLifecycleManager().registerEventHandler(RegistryEvents.compose(RegistryKey.ENCHANTMENT), event -> {
+            var keys = List.of("bite", "sprint", "resistance");
+            LocaleText.BootstrapOptions active = bootstrapOptions;
+            for (int i = 0; i < CHOICES.size(); i++) {
+                int index = i;
+                String label = active.enchantName(keys.get(index));
+                // Vanilla tests both directions. Only refer to keys which
+                // have already been bound in this registry composition.
+                event.registry().register(CHOICES.get(index), b ->
+                        b.description(Component.text(label)).maxLevel(3).weight(4)
+                                .supportedItems(RegistrySet.keySet(RegistryKey.ITEM, List.of()))
+                                .minimumCost(EnchantmentCost.of(5, 8)).maximumCost(EnchantmentCost.of(22, 8))
+                                .anvilCost(2).activeSlots(List.of(EquipmentSlotGroup.BODY))
+                                .exclusiveWith(RegistrySet.keySet(RegistryKey.ENCHANTMENT, CHOICES.subList(0, index))));
+            }
+        });
 
         if (opts.quietSoundVariants()) {
             context.getLifecycleManager().registerEventHandler(RegistryEvents.compose(RegistryKey.WOLF_SOUND_VARIANT), event -> {
