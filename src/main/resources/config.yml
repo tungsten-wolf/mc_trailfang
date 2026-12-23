@@ -1,4 +1,4 @@
-# TrailFang 3.46.0 — 런타임 항목은 /tf reload 로 반영할 수 있습니다.
+# TrailFang 3.47.0 — 런타임 항목은 /tf reload 로 반영할 수 있습니다.
 # 문법이 틀리면 /tf reload 는 지금 설정을 유지하고 위치를 알려 줍니다. 쓸 수 없는 값은 목록으로 보여 줍니다.
 # (부트스트랩 전용 항목인 전용 인챈트 이름·음소거 사운드 변종·언어 레지스트리명과 visuals 는 서버 재시작 필요)
 # 거리 단위는 블록입니다. 20틱은 보통 1초이며 체력 2가 하트 1칸입니다.
@@ -147,6 +147,10 @@ interaction:
   # - always: 왼손에 우클릭 아이템이 있으면 항상 차단
   # - never: 주손만 검사
   include-offhand-usable: combat
+  # 웅크리고 솔로 자기 늑대를 우클릭하면 털이 다음 종류로 바뀝니다. (솔은 닳지 않음)
+  brush-changes-coat: true
+  # 웅크리고 소리 블록으로 자기 늑대를 우클릭하면 울음소리가 다음 종류로 바뀌고 새 소리로 한 번 짖습니다. (소리 블록은 줄지 않음)
+  note-block-changes-voice: true
 
 compatibility:
   # Paper/NMS 내부 연동 기능별 On/Off (Paper 업데이트 시 문제 기능만 개별 비활성화 가능)

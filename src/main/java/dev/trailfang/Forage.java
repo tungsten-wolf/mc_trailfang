@@ -145,7 +145,7 @@ final class Forage implements Listener {
                             if (outcome == 2) {
                                 Cue.hearts(wolf, 5);
                                 if (!wolf.isSilent()) {
-                                    wolf.getWorld().playSound(at, Sound.ENTITY_WOLF_AMBIENT, 0.7F, Math.min(2.0F, wolf.getSoundPitch() + 0.15F));
+                                    wolf.getWorld().playSound(at, Voices.bark(wolf), 0.7F, Math.min(2.0F, wolf.getSoundPitch() + 0.15F));
                                 }
                             } else {
                                 Cue.hearts(wolf, 1);

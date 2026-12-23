@@ -280,7 +280,7 @@ public final class TrailFang extends JavaPlugin implements Listener {
         Location at = wolf.getLocation().add(0.0, wolf.getHeight() * 0.7, 0.0);
         wolf.getWorld().spawnParticle(org.bukkit.Particle.HEART, at, 6, 0.35, 0.3, 0.35, 0.0);
         if (!wolf.isSilent()) {
-            wolf.getWorld().playSound(at, Sound.ENTITY_WOLF_AMBIENT, SoundCategory.NEUTRAL, 0.75F, Math.min(2.0F, wolf.getSoundPitch() + 0.12F));
+            wolf.getWorld().playSound(at, Voices.bark(wolf), SoundCategory.NEUTRAL, 0.75F, Math.min(2.0F, wolf.getSoundPitch() + 0.12F));
         }
         return true;
     }
@@ -350,6 +350,7 @@ public final class TrailFang extends JavaPlugin implements Listener {
             this.roster,
             this.existing,
             this.armor,
+            new Looks(this),
             new SingleFile(this)
         )) {
             AiTimer.listen(this, listener);
@@ -878,7 +879,7 @@ public final class TrailFang extends JavaPlugin implements Listener {
                     w.getWorld()
                         .playSound(
                             w.getLocation(),
-                            w.isAdult() ? Sound.ENTITY_WOLF_AMBIENT : Sound.ENTITY_BABY_WOLF_AMBIENT,
+                            Voices.bark(w),
                             SoundCategory.NEUTRAL,
                             0.8F,
                             w.getSoundPitch()
