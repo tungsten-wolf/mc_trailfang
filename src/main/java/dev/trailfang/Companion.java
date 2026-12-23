@@ -12,7 +12,6 @@ import java.util.concurrent.ThreadLocalRandom;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
-import org.bukkit.Sound;
 import org.bukkit.SoundCategory;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
@@ -118,6 +117,7 @@ final class Companion {
     boolean retreating;
     boolean returningToOwner;
     boolean stealthSilent;
+    private long hushedUntil;
     boolean checkArmor = true;
     Fire fireResponse;
 
@@ -155,6 +155,15 @@ final class Companion {
         return p != null && p.isSneaking();
     }
 
+    /** Silent for a moment, so that another wolf can be heard. Pain is still voiced, as it is while sneaking. */
+    void hush(long until) {
+        this.hushedUntil = until;
+        if (!this.stealthSilent && !this.wolf.isSilent()) {
+            this.wolf.setSilent(true);
+            this.stealthSilent = true;
+        }
+    }
+
     void restoreStealthSilence() {
         if (this.stealthSilent) {
             if (this.wolf.isValid()) {
@@ -184,14 +193,14 @@ final class Companion {
     void cueGrowl(long now) {
         if (now >= this.nextGrowl && !this.wolf.isSilent() && this.wolf.isValid() && !this.wolf.isDead() && !this.ownerSneaking()) {
             this.nextGrowl = now + 70L;
-            this.wolf.getWorld().playSound(this.wolf.getLocation(), Sound.ENTITY_WOLF_GROWL, SoundCategory.NEUTRAL, 0.75F, this.wolf.getSoundPitch());
+            this.wolf.getWorld().playSound(this.wolf.getLocation(), Voices.growl(this.wolf), SoundCategory.NEUTRAL, 0.75F, this.wolf.getSoundPitch());
         }
     }
 
     void cueWhine(long now) {
         if (now >= this.nextWhine && !this.wolf.isSilent() && this.wolf.isValid() && !this.wolf.isDead() && !this.ownerSneaking()) {
             this.nextWhine = now + 100L;
-            this.wolf.getWorld().playSound(this.wolf.getLocation(), Sound.ENTITY_WOLF_WHINE, SoundCategory.NEUTRAL, 0.7F, this.wolf.getSoundPitch());
+            this.wolf.getWorld().playSound(this.wolf.getLocation(), Voices.whine(this.wolf), SoundCategory.NEUTRAL, 0.7F, this.wolf.getSoundPitch());
         }
     }
 
@@ -676,11 +685,11 @@ final class Companion {
                 this.care.tick(now);
                 this.voices36.tick(this, now);
                 this.syncAngryTexture(now);
-                boolean sneak = this.ownerSneaking();
-                if (sneak && !this.stealthSilent && !this.wolf.isSilent()) {
+                boolean silent = now < this.hushedUntil || this.ownerSneaking();
+                if (silent && !this.stealthSilent && !this.wolf.isSilent()) {
                     this.wolf.setSilent(true);
                     this.stealthSilent = true;
-                } else if (!sneak && this.stealthSilent) {
+                } else if (!silent && this.stealthSilent) {
                     this.wolf.setSilent(false);
                     this.stealthSilent = false;
                 }

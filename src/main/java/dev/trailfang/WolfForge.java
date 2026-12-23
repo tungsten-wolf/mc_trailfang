@@ -30,8 +30,9 @@ final class WolfForge implements Listener {
 
     static boolean valid(Armor armor,ItemStack item) {
         return item!=null && (item.getType()==Material.WOLF_ARMOR ||
-                item.getType()==Material.LEATHER_HORSE_ARMOR && armor!=null && armor.isMineral(item));
+                item.getType()==Material.LEATHER_HORSE_ARMOR && armor!=null && armor.isMineral(item) && !armor.disabled(item));
     }
+    private static boolean tableOpen() {return WolfGear.armorEnchantingEnabled && WolfGear.customEnchantmentsEnabled;}
     static boolean special(Enchantment e) {return e!=null && EXCLUSIVE.contains(e.getKey());}
     static Enchantment lookupOrNull(NamespacedKey key) {
         return RegistryAccess.registryAccess().getRegistry(RegistryKey.ENCHANTMENT).get(key);
@@ -63,7 +64,7 @@ final class WolfForge implements Listener {
     public void prepare(PrepareItemEnchantEvent e) {
         ItemStack item=e.getItem();
         if(!valid(app.armor,item))return;
-        if(!WolfGear.customEnchantmentsEnabled || item.getAmount()!=1 || !item.getEnchantments().isEmpty()) {e.setCancelled(true);return;}
+        if(!tableOpen() || item.getAmount()!=1 || !item.getEnchantments().isEmpty()) {e.setCancelled(true);return;}
         var offers=choices(e.getView().getEnchantmentSeed(),e.getEnchantmentBonus());
         if(offers==null) {e.setCancelled(true);return;}
         System.arraycopy(offers,0,e.getOffers(),0,3);
@@ -80,7 +81,7 @@ final class WolfForge implements Listener {
         }
         Enchantment hint=e.getEnchantmentHint();
         int level=e.getLevelHint();
-        if(!WolfGear.customEnchantmentsEnabled || e.getItem().getAmount()!=1 || !e.getItem().getEnchantments().isEmpty() ||
+        if(!tableOpen() || e.getItem().getAmount()!=1 || !e.getItem().getEnchantments().isEmpty() ||
                 !special(hint) || level<1 || level>3) {e.setCancelled(true);return;}
         added.clear();
         added.put(hint,level);
@@ -98,7 +99,7 @@ final class WolfForge implements Listener {
         return original || VoiceBootstrap.SLOTS.contains(id) || "vanishing_curse".equals(id);
     }
     static boolean fromArmor(Enchantment incoming,ItemStack right,ItemStack result) {
-        if(!special(incoming) || right.getType()==Material.ENCHANTED_BOOK)return false;
+        if(!WolfGear.customEnchantmentsEnabled || !special(incoming) || right.getType()==Material.ENCHANTED_BOOK)return false;
         for(Enchantment e:result.getEnchantments().keySet())
             if(special(e) && !e.getKey().equals(incoming.getKey()))return false;
         return true;

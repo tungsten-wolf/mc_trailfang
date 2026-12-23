@@ -1,6 +1,6 @@
-# TrailFang 3.45.1 변경 내역과 확인
+# TrailFang 3.47.1 변경 내역과 확인
 
-[설치용 JAR](../releases/TrailFang-3.45.1.jar) · [SHA-256](../releases/TrailFang-3.45.1.jar.sha256) · [이전 버전의 변경 내역](RELEASE-3.45.0.md)
+[설치용 JAR](../releases/TrailFang-3.47.1.jar) · [SHA-256](../releases/TrailFang-3.47.1.jar.sha256) · [이전 버전의 변경 내역](RELEASE-3.47.0.md)
 
 앉아 있던 늑대가 다쳐서 일어서면 자리를 잊고 주인을 따라가던 문제를 고쳤습니다.
 

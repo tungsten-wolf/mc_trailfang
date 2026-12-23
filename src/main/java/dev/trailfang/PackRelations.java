@@ -33,7 +33,6 @@ import org.bukkit.util.Vector;
 
 final class PackRelations implements Listener {
     final TrailFang app;
-    final List<NamespacedKey> recipes = new ArrayList<>();
     static final Map<Companion, PackRelations.Hit> fights = new WeakHashMap<>();
     static Companion striking;
     static LivingEntity victim;
@@ -43,29 +42,30 @@ final class PackRelations implements Listener {
         AiTimer.listen(app, new RangedThreat());
         AiTimer.listen(app, this);
         AiTimer.later(app, () -> {
-            for (Armor.Tier tier : Armor.TIERS) {
-                NamespacedKey recipe = new NamespacedKey(app, "armor_" + tier.ore().name().toLowerCase(Locale.ROOT));
-                if (Bukkit.getRecipe(recipe) != null) {
-                    this.recipes.add(recipe);
-                }
-            }
-
             for (Player player : Bukkit.getOnlinePlayers()) {
-                this.unlock(player);
+                unlock(app, player);
             }
         });
         AiTimer.every(app, 1L, 2L, this::counter);
     }
 
-    void unlock(Player player) {
+    static void unlock(TrailFang app, Player player) {
         if (player.isOnline()) {
-            player.discoverRecipes(this.recipes);
+            List<NamespacedKey> recipes = new ArrayList<>();
+            for (Armor.Tier tier : Armor.TIERS) {
+                NamespacedKey recipe = new NamespacedKey(app, "armor_" + tier.ore().name().toLowerCase(Locale.ROOT));
+                if (Bukkit.getRecipe(recipe) != null) {
+                    recipes.add(recipe);
+                }
+            }
+
+            player.discoverRecipes(recipes);
         }
     }
 
     @EventHandler
     public void join(PlayerJoinEvent event) {
-        AiTimer.later(this.app, () -> this.unlock(event.getPlayer()));
+        AiTimer.later(this.app, () -> unlock(this.app, event.getPlayer()));
     }
 
     static void wary(Companion pet, UUID foeId) {

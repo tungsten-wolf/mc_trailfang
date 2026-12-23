@@ -230,6 +230,7 @@ public final class RefactoredSuiteTest {
         check(s.reputationIgnoredWorlds.isEmpty(), "ignoredWorlds default empty");
 
         check(s.mineralArmorEnabled, "mineralArmorEnabled default true");
+        check(s.armorEnchantingEnabled, "armorEnchantingEnabled default true");
         check(s.customEnchantmentsEnabled, "customEnchantmentsEnabled default true");
         checkClose(s.biteDamageBase, 1.0, 1e-9, "biteDamageBase default 1.0");
         checkClose(s.biteDamagePerLevel, 0.5, 1e-9, "biteDamagePerLevel default 0.5");
@@ -626,10 +627,15 @@ public final class RefactoredSuiteTest {
         check(WolfGear.biteSlowTicks(3) == 0, "biteSlowTicks=0 when custom enchantments disabled");
         checkClose(WolfGear.sprintBonus(3), 0.0, 1e-9, "sprintBonus=0 when custom enchantments disabled");
 
+        check(WolfGear.mineralArmorEnabled && WolfGear.armorEnchantingEnabled, "Each equipment switch is independent");
+        WolfGear.applySettings(new Settings(loadYaml("equipment:\n  mineral-armor-enabled: false\n")));
+        check(!WolfGear.mineralArmorEnabled && WolfGear.armorEnchantingEnabled && WolfGear.customEnchantmentsEnabled, "Only mineral armor off");
+        checkClose(WolfGear.biteBonus(3), 2.0, 1e-9, "Vanilla wolf armor keeps bite while mineral armor is off");
+        WolfGear.applySettings(new Settings(loadYaml("equipment:\n  armor-enchanting-enabled: false\n")));
+        check(WolfGear.mineralArmorEnabled && !WolfGear.armorEnchantingEnabled && WolfGear.customEnchantmentsEnabled, "Only enchanting off");
+
         // Bootstrap config reader
         FileConfiguration bootCfg = loadYaml("""
-            equipment:
-              custom-enchantments-enabled: false
             compatibility:
               quiet-sound-variants: false
             locale:
@@ -638,13 +644,12 @@ public final class RefactoredSuiteTest {
                 sprint: Dash
             """);
         LocaleText.BootstrapOptions opts = LocaleText.readBootstrapOptions(bootCfg);
-        check(!opts.customEnchantments(), "Bootstrap reads custom-enchantments-enabled=false");
         check(!opts.quietSoundVariants(), "Bootstrap reads quiet-sound-variants=false");
         check("en".equals(opts.language()), "Bootstrap reads language=en");
         check("Dash".equals(opts.enchantName("sprint")), "Bootstrap reads custom sprint override");
         check("Bite".equals(opts.enchantName("bite")), "Bootstrap falls back to English default");
         LocaleText.BootstrapOptions missingOpts = LocaleText.readBootstrapOptions((java.io.File) null);
-        check(missingOpts.customEnchantments() && missingOpts.quietSoundVariants() && "ko".equals(missingOpts.language()),
+        check(missingOpts.quietSoundVariants() && "ko".equals(missingOpts.language()),
                 "Bootstrap safely defaults when data dir is absent");
 
         // Restore defaults
@@ -986,6 +991,20 @@ public final class RefactoredSuiteTest {
             wolfTarget[0] = owner;
             check(guard.shouldBlockInteraction(owner, wolf, stack(Material.DIAMOND_SWORD), stack(Material.SHIELD), false),
                     "In-combat Sword+Shield blocks wolf interaction so shield raises");
+            // Grooming: a sneaking brush or note block reaches the wolf even while the offhand shield would be raised
+            for (Material tool : List.of(Material.BRUSH, Material.NOTE_BLOCK)) {
+                check(!guard.shouldBlockInteraction(owner, wolf, stack(tool), stack(Material.SHIELD), true),
+                        "Sneaking with " + tool + " reaches the wolf in combat");
+                check(guard.shouldBlockInteraction(owner, wolf, stack(tool), stack(Material.SHIELD), false),
+                        "Standing with " + tool + " still raises the shield in combat");
+                check(Looks.handles(app.cfg, stack(tool)), tool + " changes looks by default");
+            }
+            check(!Looks.handles(app.cfg, stack(Material.JUKEBOX)) && !Looks.handles(app.cfg, stack(Material.AIR)), "Other items do not change looks");
+            FileConfiguration plain = loadYaml("interaction:\n  brush-changes-coat: false\n");
+            check(!Looks.handles(new Settings(plain), stack(Material.BRUSH)) && Looks.handles(new Settings(plain), stack(Material.NOTE_BLOCK)),
+                    "Coat and voice are switched off separately");
+            check(Looks.after(List.of("a", "b", "c"), "b").equals("c") && Looks.after(List.of("a", "b", "c"), "c").equals("a")
+                    && Looks.after(List.of("a", "b", "c"), "gone").equals("a"), "Looks go around and survive an unknown one");
             wolfTarget[0] = null;
             foodLevel[0] = 14;
             check(guard.shouldBlockInteraction(owner, wolf, stack(Material.DIAMOND_SWORD), stack(Material.GOLDEN_APPLE), false),
