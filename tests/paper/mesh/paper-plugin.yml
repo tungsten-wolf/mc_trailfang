@@ -1,0 +1,11 @@
+name: MeshProbe
+main: probe.MeshProbe
+version: '1'
+api-version: '26.4'
+description: Throwaway measurements for the TrailFang test server.
+dependencies:
+  server:
+    TrailFang:
+      load: BEFORE
+      required: false
+      join-classpath: false

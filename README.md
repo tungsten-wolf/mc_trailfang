@@ -1,16 +1,22 @@
-# TrailFang 3.47.1
+# TrailFang 3.48.0
 
 Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와 평판을 다루는 플러그인입니다. 3.44.0의 공유 지형 지도를 바탕으로 늑대가 지나갈 수 있는 길과 싸우기 좋은 자리를 구분합니다. 이동에는 바닐라 길찾기와 보행을 사용합니다.
 
-[설치용 JAR](releases/TrailFang-3.47.1.jar) · [SHA-256](releases/TrailFang-3.47.1.jar.sha256) · [변경 내역과 확인 결과](docs/RELEASE-3.47.1.md) · [검사 방법](tests/paper/README.md)
+[설치용 JAR](releases/TrailFang-3.48.0.jar) · [SHA-256](releases/TrailFang-3.48.0.jar.sha256) · [변경 내역과 확인 결과](docs/RELEASE-3.48.0.md) · [검사 방법](tests/paper/README.md)
 
 ### 설치
 
 1. 서버를 저장하고 종료합니다. 월드와 `plugins/TrailFang/`을 백업합니다.
-2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.47.1.jar` 한 개를 넣습니다.
-3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.47.1`가 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
+2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.48.0.jar` 한 개를 넣습니다.
+3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.48.0`가 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
 
 3.43.0 이하에서 올릴 때는 아래의 광물 갑옷 전환 안내를 먼저 읽어 주세요. 예전 버전으로 되돌릴 때는 월드와 플러그인 데이터도 함께 복원해야 합니다. `/guard`는 대련 도구 GuardLab의 명령입니다. TrailFang 자체를 설치할 때 GuardLab은 필요하지 않습니다.
+
+## 3.48.0 변경 사항 (실험: 히트박스 메쉬 길찾기)
+
+블록 단위 대신 블록의 충돌 상자(히트박스)로 만든 하나의 면 위에서 길을 찾는 실험 기능입니다. **기본값은 꺼짐**이고, 끄면 3.47.1과 똑같이 움직입니다.
+
+켜려면 `plugins/TrailFang/config.yml` 의 `compatibility:` 아래에 `hitbox-mesh: true` 를 적고 `/tf reload` 를 입력합니다. 이미 쓰던 설정 파일에는 이 줄이 없으므로 직접 추가해야 합니다. 원리와 측정값, 한계: [docs/RELEASE-3.48.0.md](docs/RELEASE-3.48.0.md)
 
 ## 3.47.1 변경 사항
 

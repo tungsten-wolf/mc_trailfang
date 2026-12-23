@@ -104,6 +104,7 @@ public final class TrailFang extends JavaPlugin implements Listener {
     int paths;
     private long widePathAt = -5L;
     TerrainMaps terrain = new TerrainMaps();
+    final HitboxMeshes meshes = new HitboxMeshes();
     int surfacePlans;
 
     record CleanupResult(int wolves, int modifiers, int standingCleared) {}
@@ -539,6 +540,7 @@ public final class TrailFang extends JavaPlugin implements Listener {
         }
 
         this.faults.run("terrain maps", () -> this.terrain.tick(this.time));
+        this.faults.run("hitbox mesh", () -> this.meshes.tick(this.time));
         Set<UUID> changed = this.combat.takeRequests();
         for (Entry<UUID, List<Companion>> entry : this.packs().entrySet()) {
             this.faults.run("pack orders", () -> this.tickPack(entry.getKey(), entry.getValue(), changed.contains(entry.getKey())));
