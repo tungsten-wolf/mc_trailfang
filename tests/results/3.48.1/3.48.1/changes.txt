@@ -1,0 +1,40 @@
+PLAN cut         #0 mesh way 25.0 cold 5.371 ms warm 0.514 ms looked 511 (median of 12)
+CHANGE cut follow #0 tick 62 blocks 4 after 1 hurt false floor AIR
+cut         follow n1 #0 arrived 1/1 ticks 103 way 24.6 still 56 ports 1 falls 0 meshed 23 ms/tick 7.515 p50 6.331 p95 12.400 followMesh 23 combatMesh 0
+PLAN gravel      #0 mesh way 25.0 cold 3.719 ms warm 0.242 ms looked 511 (median of 12)
+CHANGE gravel follow #0 tick 60 blocks 4 after 2 hurt false floor AIR
+gravel      follow n1 #0 arrived 1/1 ticks 103 way 22.4 still 57 ports 1 falls 0 meshed 23 ms/tick 3.973 p50 3.696 p95 5.554 followMesh 23 combatMesh 0
+PLAN gravel      #1 mesh way 25.2 cold 2.887 ms warm 0.253 ms looked 520 (median of 12)
+CHANGE gravel follow #1 tick 74 blocks 4 after 2 hurt false floor AIR
+gravel      follow n1 #1 arrived 1/1 ticks 115 way 28.5 still 55 ports 1 falls 0 meshed 37 ms/tick 3.338 p50 3.180 p95 4.993 followMesh 37 combatMesh 0
+PLAN gravel      #2 mesh way 25.0 cold 1.934 ms warm 0.152 ms looked 511 (median of 12)
+CHANGE gravel follow #2 tick 60 blocks 4 after 2 hurt false floor AIR
+gravel      follow n1 #2 arrived 1/1 ticks 103 way 22.4 still 57 ports 1 falls 0 meshed 25 ms/tick 3.494 p50 3.177 p95 5.589 followMesh 25 combatMesh 0
+PLAN silent      #0 mesh way 25.0 cold 2.999 ms warm 0.197 ms looked 511 (median of 12)
+CHANGE silent follow #0 tick 62 blocks 4 after 10 hurt false floor AIR
+silent      follow n1 #0 arrived 1/1 ticks 103 way 24.5 still 56 ports 1 falls 0 meshed 34 ms/tick 3.149 p50 2.911 p95 5.152 followMesh 34 combatMesh 0
+PLAN silent      #1 mesh way 25.0 cold 3.687 ms warm 0.313 ms looked 511 (median of 12)
+CHANGE silent follow #1 tick 62 blocks 4 after 10 hurt false floor AIR
+silent      follow n1 #1 arrived 1/1 ticks 103 way 23.5 still 56 ports 1 falls 0 meshed 34 ms/tick 2.973 p50 2.836 p95 4.500 followMesh 34 combatMesh 0
+PLAN cactus      #0 mesh way 25.0 cold 3.480 ms warm 0.269 ms looked 511 (median of 12)
+CHANGE cactus follow #0 tick 60 blocks 4 after 9 hurt false floor GLASS
+cactus      follow n1 #0 arrived 1/1 ticks 104 way 24.5 still 57 ports 1 falls 0 meshed 30 ms/tick 3.948 p50 3.303 p95 7.198 followMesh 30 combatMesh 0
+PLAN cactus      #1 mesh way 25.0 cold 4.146 ms warm 0.292 ms looked 511 (median of 12)
+CHANGE cactus follow #1 tick 62 blocks 4 after 10 hurt false floor GLASS
+cactus      follow n1 #1 arrived 1/1 ticks 103 way 24.5 still 56 ports 1 falls 0 meshed 30 ms/tick 3.569 p50 3.318 p95 5.644 followMesh 30 combatMesh 0
+CHANGE cut chase #0 tick 129 blocks 4 after 1 hurt false floor AIR
+cut         chase  n1 #0 arrived 0/1 ticks -1 way -1.0 still 57 ports 0 falls 0 meshed 81 ms/tick 2.611 p50 2.215 p95 5.612 followMesh 38 combatMesh 43
+CHANGE gravel chase #0 tick 75 blocks 4 after 2 hurt false floor AIR
+gravel      chase  n1 #0 arrived 0/1 ticks -1 way -1.0 still 95 ports 1 falls 0 meshed 47 ms/tick 3.191 p50 2.434 p95 8.603 followMesh 18 combatMesh 29
+CHANGE gravel chase #1 tick 78 blocks 4 after 7 hurt false floor AIR
+gravel      chase  n1 #1 arrived 0/1 ticks -1 way -1.0 still 87 ports 1 falls 0 meshed 53 ms/tick 2.758 p50 2.220 p95 5.892 followMesh 24 combatMesh 29
+CHANGE gravel chase #2 tick 78 blocks 4 after 2 hurt false floor AIR
+gravel      chase  n1 #2 arrived 0/1 ticks -1 way -1.0 still 94 ports 1 falls 0 meshed 50 ms/tick 2.277 p50 1.968 p95 5.282 followMesh 19 combatMesh 31
+CHANGE silent chase #0 tick 75 blocks 4 after 9 hurt false floor AIR
+silent      chase  n1 #0 arrived 0/1 ticks -1 way -1.0 still 95 ports 1 falls 0 meshed 54 ms/tick 2.156 p50 1.782 p95 4.546 followMesh 18 combatMesh 36
+CHANGE silent chase #1 tick 75 blocks 4 after 15 hurt false floor AIR
+silent      chase  n1 #1 arrived 0/1 ticks -1 way -1.0 still 89 ports 1 falls 0 meshed 60 ms/tick 2.070 p50 1.703 p95 4.277 followMesh 24 combatMesh 36
+CHANGE cactus chase #0 tick 75 blocks 4 after 15 hurt false floor GLASS
+cactus      chase  n1 #0 arrived 0/1 ticks -1 way -1.0 still 89 ports 1 falls 0 meshed 60 ms/tick 2.205 p50 1.693 p95 3.983 followMesh 24 combatMesh 36
+CHANGE cactus chase #1 tick 78 blocks 4 after 7 hurt false floor GLASS
+cactus      chase  n1 #1 arrived 0/1 ticks -1 way -1.0 still 93 ports 1 falls 0 meshed 55 ms/tick 2.224 p50 1.801 p95 4.689 followMesh 19 combatMesh 36

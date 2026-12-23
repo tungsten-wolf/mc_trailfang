@@ -1,0 +1,11 @@
+scene,depth,turn,diamond,flat,ticks,wolfHitsReceived,playerHitsReceived,firstHit,firstBite,firstAfterMove,exposedTicks,enteredTicks,targetTicks,closest,maxLateral
+0,5.50,-2,false,false,315,3,0,142,-1,-1,16,0,313,2.415,2.020
+1,5.50,-2,false,false,315,6,0,142,-1,-1,53,0,315,2.089,4.030
+2,5.50,-2,false,false,315,5,0,139,-1,-1,25,0,315,1.784,4.187
+3,5.50,-2,false,false,315,2,0,142,-1,-1,9,0,315,2.632,3.023
+4,5.50,-2,false,false,315,7,0,139,-1,-1,28,0,315,2.060,3.131
+5,5.50,-2,false,false,315,9,0,168,-1,-1,72,0,315,1.533,3.428
+6,5.50,-2,false,false,315,3,0,142,-1,-1,4,0,315,2.806,3.089
+7,5.50,-2,false,false,315,7,0,166,-1,-1,54,0,315,1.763,4.275
+8,5.50,-2,false,false,315,6,1,139,218,118,22,0,315,1.961,3.080
+9,5.50,-2,false,false,315,7,0,165,-1,-1,23,0,315,2.181,4.000

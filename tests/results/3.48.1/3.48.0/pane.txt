@@ -1,0 +1,1 @@
+PANE before false after false fresh true sameMap true

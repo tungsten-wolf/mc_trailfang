@@ -2,7 +2,7 @@
 
 Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와 평판을 다루는 플러그인입니다. 3.44.0의 공유 지형 지도를 바탕으로 늑대가 지나갈 수 있는 길과 싸우기 좋은 자리를 구분합니다. 이동에는 바닐라 길찾기와 보행을 사용합니다.
 
-[설치용 JAR](releases/TrailFang-3.48.1.jar) · [SHA-256](releases/TrailFang-3.48.1.jar.sha256) · [변경 내역과 확인 결과](docs/RELEASE-3.48.1.md) · [검사 방법](tests/paper/README.md)
+[설치용 JAR](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.48.1/TrailFang-3.48.1.jar) · [전체 ZIP](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.48.1/TrailFang-3.48.1-full.zip) · [SHA-256](releases/TrailFang-3.48.1.jar.sha256) · [변경 내역과 확인 결과](docs/RELEASE-3.48.1.md) · [검사 방법](tests/paper/README.md)
 
 ## 공격하거나 피하거나
 

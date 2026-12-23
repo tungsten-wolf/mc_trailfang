@@ -19,4 +19,4 @@ cp "$here/paper-plugin.yml" "$work/classes/"
 jar cf "$work/server/plugins/MeshProbe.jar" -C "$work/classes" .
 cp "$jar" "$work/server/plugins/"; cp "$plan" "$work/server/plan.txt"
 cd "$work/server" && java $PROBE_FLAGS -Xmx2G -jar paper.jar --nogui < /dev/null > "$log" 2>&1
-grep -E 'PROBE (PLAN|[a-z]+ +(follow|chase|walk))' "$log" | sed 's/.*PROBE //'
+grep -E 'PROBE (PLAN|CHANGE|PANE|[a-z]+ +(follow|chase|walk))' "$log" | sed 's/.*PROBE //'

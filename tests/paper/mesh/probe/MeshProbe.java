@@ -8,6 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -36,6 +37,7 @@ public final class MeshProbe extends JavaPlugin implements Listener {
     Fake owner, enemy;
     Trial trial;
     int settle;
+    Field combatMode;
 
     @Override
     public void onEnable() {
@@ -46,11 +48,22 @@ public final class MeshProbe extends JavaPlugin implements Listener {
     void prepare() {
         try {
             world = Bukkit.getWorlds().getFirst();
+            try {
+                var type = Class.forName("dev.trailfang.MeshRoute", true, plugin().getClass().getClassLoader());
+                combatMode = type.getDeclaredField("combat");
+                combatMode.setAccessible(true);
+            } catch (ClassNotFoundException | NoSuchFieldException older) {
+                // Builds before the split log the total only.
+            }
             world.setDifficulty(Difficulty.NORMAL);
             world.setTime(18000);
             for (int x = -4; x <= 4; x++) for (int z = -3; z <= 3; z++) world.addPluginChunkTicket(x, z, this);
             owner = new Fake("ProbeOwner", world, 0.5, F, -40.5);
             enemy = new Fake("ProbeEnemy", world, 40.5, F, 40.5);
+            if (Boolean.getBoolean("pane")) {
+                Bukkit.getScheduler().runTaskLater(this, this::checkPane, 15);
+                return;
+            }
             for (String line : Files.readAllLines(Path.of("plan.txt"))) {
                 String[] p = line.trim().split("\\s+");
                 if (p.length < 4 || p[0].startsWith("#")) continue;
@@ -62,7 +75,8 @@ public final class MeshProbe extends JavaPlugin implements Listener {
             }
             say("ready " + queue.size() + " trials");
             Bukkit.getScheduler().runTaskTimer(this, this::tick, 40, 1);
-            Bukkit.getServerTickManager().requestGameToSprint(2_000_000);
+            if (Boolean.getBoolean("realtime")) Bukkit.getServerTickManager().setTickRate(20);
+            else Bukkit.getServerTickManager().requestGameToSprint(2_000_000);
         } catch (Throwable t) {
             t.printStackTrace();
             Bukkit.shutdown();
@@ -71,6 +85,52 @@ public final class MeshProbe extends JavaPlugin implements Listener {
 
     void say(String s) {
         System.out.println("PROBE " + s);
+    }
+
+    /** Break only the stone. The neighbouring pane must lose its arm without a manual refresh. */
+    void checkPane() {
+        try {
+            fill(-7, 7, F - 3, F + 3, -4, 4, Material.AIR);
+            fill(-7, 7, F - 1, F - 1, -4, 4, Material.STONE);
+            var pane = world.getBlockAt(0, F, 0);
+            var stone = world.getBlockAt(0, F, -1);
+            stone.setType(Material.STONE, true);
+            var data = (org.bukkit.block.data.MultipleFacing) Material.GLASS_PANE.createBlockData();
+            var north = org.bukkit.block.BlockFace.NORTH;
+            data.setFace(north, true);
+            pane.setBlockData(data, true);
+            var app = plugin();
+            var meshes = get(app, "meshes");
+            call(meshes, "forget", world);
+            Object map = call(meshes, "of", world, (long) get(app, "time"));
+            var point = Class.forName("dev.trailfang.HitboxMesh$Point", true, app.getClass().getClassLoader());
+            var create = point.getDeclaredConstructor(double.class, double.class, double.class);
+            create.setAccessible(true);
+            Object a = create.newInstance(-2.5, (double) F, 0.05);
+            Object b = create.newInstance(2.5, (double) F, 0.05);
+            boolean before = (boolean) call(map, "walk", a, b);
+            if (before || !owner.bukkit.breakBlock(stone)) throw new AssertionError("Invalid pane setup");
+            Bukkit.getScheduler().runTaskLater(this, () -> {
+                try {
+                    boolean connected = ((org.bukkit.block.data.MultipleFacing) pane.getBlockData()).hasFace(north);
+                    Object after = call(meshes, "of", world, (long) get(app, "time"));
+                    boolean opened = (boolean) call(after, "walk", a, b);
+                    call(meshes, "forget", world);
+                    Object fresh = call(meshes, "of", world, (long) get(app, "time"));
+                    boolean expected = (boolean) call(fresh, "walk", a, b);
+                    if (connected || !stone.getType().isAir() || !expected) throw new AssertionError("Pane did not open");
+                    say("PANE before " + before + " after " + opened + " fresh " + expected + " sameMap " + (map == after));
+                    say("done");
+                } catch (Throwable t) {
+                    t.printStackTrace();
+                } finally {
+                    Bukkit.shutdown();
+                }
+            }, 3);
+        } catch (Throwable t) {
+            t.printStackTrace();
+            Bukkit.shutdown();
+        }
     }
 
     static org.bukkit.plugin.Plugin plugin() {
@@ -157,6 +217,14 @@ public final class MeshProbe extends JavaPlugin implements Listener {
         fill(-24, 24, F - 1, F - 1, -24, 24, Material.STONE);
         Random random = new Random(run * 7919L + ground.hashCode());
         switch (ground) {
+            case "cut", "gravel", "silent", "cactus" -> {
+                fill(-7, 7, F - 6, F - 1, -24, 24, Material.AIR);
+                fill(-7, 7, F - 1, F - 1, 0, 0, Material.GLASS);
+                if (ground.equals("gravel")) {
+                    fill(0, 3, F - 2, F - 2, 0, 0, Material.OAK_PLANKS);
+                    fill(0, 3, F - 1, F - 1, 0, 0, Material.GRAVEL);
+                }
+            }
             case "open" -> {
             }
             // Thin posts everywhere, 0.75 of a block apart at the closest.
@@ -212,15 +280,26 @@ public final class MeshProbe extends JavaPlugin implements Listener {
         final double[] walked;
         final int[] arrived;
         final Location[] last;
-        int t = -1, ports, falls, still, meshed;
+        int t = -1, ports, falls, still, meshed, combatTicks;
         double time, gap;
         int gaps;
         int ticks;
+        final boolean changing;
+        int changedAt = -1, changed, steeredAfter;
+        boolean hurt;
+        final double[] tickTimes = new double[430];
+
+        double tickPercentile(double fraction) {
+            if (ticks == 0) return 0;
+            return tickTimes[(int) Math.ceil(ticks * fraction) - 1];
+        }
 
         Trial(String ground, String mode, int n, int run) {
             this.ground = ground;
             this.mode = mode;
             this.run = run;
+            this.changing = List.of("cut", "gravel", "silent", "cactus").contains(ground);
+            if (changing && n != 1) throw new IllegalArgumentException("One wolf per change trial");
             build(ground, run);
             this.walked = new double[n];
             this.arrived = new int[n];
@@ -245,6 +324,19 @@ public final class MeshProbe extends JavaPlugin implements Listener {
             return new Location(world, END, F, 0.5);
         }
 
+        void change() {
+            changedAt = t;
+            for (int x = 0; x < 4; x++) {
+                var floor = world.getBlockAt(x, F - 1, 0);
+                switch (ground) {
+                    case "cut" -> { if (owner.bukkit.breakBlock(floor)) changed++; }
+                    case "gravel" -> { if (owner.bukkit.breakBlock(floor.getRelative(0, -1, 0))) changed++; }
+                    case "silent" -> { floor.setType(Material.AIR, false); changed++; }
+                    case "cactus" -> { floor.getRelative(0, 1, 0).setType(Material.CACTUS, false); changed++; }
+                }
+            }
+        }
+
         boolean step() throws Exception {
             t++;
             boolean follow = !mode.equals("chase");
@@ -267,6 +359,8 @@ public final class MeshProbe extends JavaPlugin implements Listener {
             for (int i = 0; i < wolves.size(); i++) {
                 Wolf w = wolves.get(i);
                 Location at = w.getLocation();
+                if (changing && changedAt < 0 && at.getX() >= -4.5 && at.getX() < -1.5) change();
+                if (changing && w.getHealth() < 399.99) hurt = true;
                 if (last[i] != null && arrived[i] < 0) {
                     double step = Math.hypot(at.getX() - last[i].getX(), at.getZ() - last[i].getZ());
                     walked[i] += step;
@@ -287,7 +381,12 @@ public final class MeshProbe extends JavaPlugin implements Listener {
                 Wolf w = wolves.get(i);
                 Location at = w.getLocation();
                 try {
-                    if ((boolean) call(mesh(w), "steering", (long) get(plugin(), "time"))) meshed++;
+                    Object route = mesh(w);
+                    if ((boolean) call(route, "steering", (long) get(plugin(), "time"))) {
+                        meshed++;
+                        if (combatMode != null && combatMode.getBoolean(route)) combatTicks++;
+                        if (changedAt >= 0) steeredAfter++;
+                    }
                 } catch (NoSuchFieldException old) {
                     // A version without the mesh.
                 }
@@ -305,7 +404,7 @@ public final class MeshProbe extends JavaPlugin implements Listener {
                     }
                 }
             }
-            return t < 430 && (!all || mode.equals("walk"));
+            return t < (changing ? 185 : 430) && (!all || mode.equals("walk"));
         }
 
         void close() {
@@ -321,7 +420,13 @@ public final class MeshProbe extends JavaPlugin implements Listener {
                 way += walked[i];
                 sum += arrived[i];
             }
-            say(String.format("%-11s %-6s n%d #%d arrived %d/%d ticks %.0f way %.1f still %d ports %d falls %d meshed %d ms/tick %.3f", ground, mode, wolves.size(), run, got, wolves.size(), got == 0 ? -1 : (double) sum / got, got == 0 ? -1 : way / got, still, ports, falls, meshed, ticks == 0 ? 0 : time / ticks));
+            if (changing) {
+                say("CHANGE " + ground + " " + mode + " #" + run + " tick " + changedAt + " blocks " + changed
+                    + " after " + steeredAfter + " hurt " + hurt + " floor " + world.getBlockAt(0, F - 1, 0).getType());
+            }
+            Arrays.sort(tickTimes, 0, ticks);
+            say(String.format("%-11s %-6s n%d #%d arrived %d/%d ticks %.0f way %.1f still %d ports %d falls %d meshed %d ms/tick %.3f p50 %.3f p95 %.3f followMesh %d combatMesh %d", ground, mode, wolves.size(), run, got, wolves.size(), got == 0 ? -1 : (double) sum / got, got == 0 ? -1 : way / got, still, ports, falls, meshed, ticks == 0 ? 0 : time / ticks, tickPercentile(.50), tickPercentile(.95),
+                    combatMode == null ? -1 : meshed - combatTicks, combatMode == null ? -1 : combatTicks));
             for (Wolf w : wolves) w.remove();
         }
 
@@ -337,7 +442,7 @@ public final class MeshProbe extends JavaPlugin implements Listener {
                 Constructor<?> p = point.getDeclaredConstructor(double.class, double.class, double.class);
                 p.setAccessible(true);
                 Object a = p.newInstance(from.getX(), from.getY(), from.getZ()), b = p.newInstance(to.getX(), to.getY(), to.getZ());
-                double cold = 1e9, warm = 1e9;
+                double[][] samples = new double[2][12];
                 double[] length = new double[1];
                 int looked = 0;
                 for (int n = 0; n < 12; n++) {
@@ -350,7 +455,7 @@ public final class MeshProbe extends JavaPlugin implements Listener {
                         call(s, "run", Integer.MAX_VALUE);
                         List<?> marks = (List<?>) call(s, "route");
                         double took = (System.nanoTime() - start) / 1e6;
-                        if (k == 0) cold = Math.min(cold, took); else warm = Math.min(warm, took);
+                        samples[k][n] = took;
                         looked = (int) get(s, "looked");
                         length[0] = 0;
                         double x = from.getX(), z = from.getZ();
@@ -363,7 +468,10 @@ public final class MeshProbe extends JavaPlugin implements Listener {
                         }
                     }
                 }
-                say(String.format("PLAN %-11s #%d mesh way %.1f cold %.3f ms warm %.3f ms looked %d", ground, run, length[0], cold, warm, looked));
+                for (double[] trial : samples) Arrays.sort(trial);
+                double cold = (samples[0][5] + samples[0][6]) / 2;
+                double warm = (samples[1][5] + samples[1][6]) / 2;
+                say(String.format("PLAN %-11s #%d mesh way %.1f cold %.3f ms warm %.3f ms looked %d (median of 12)", ground, run, length[0], cold, warm, looked));
             } catch (ClassNotFoundException old) {
                 // A version without the mesh.
             } catch (Exception e) {
@@ -376,7 +484,7 @@ public final class MeshProbe extends JavaPlugin implements Listener {
     public void end(ServerTickEndEvent e) {
         if (trial != null && trial.t > 30) {
             trial.time += e.getTickDuration();
-            trial.ticks++;
+            trial.tickTimes[trial.ticks++] = e.getTickDuration();
         }
     }
 

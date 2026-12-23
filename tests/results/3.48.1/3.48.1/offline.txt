@@ -1,0 +1,49 @@
+Compiling 159 pure-Java source files (zero ASM patchers)...
+SHA-256: 5e30be9a21e2925c8522c455ef5f2c2448c8353ee0f9a8c7eb01ba6baa59c921
+Compiling 9 test file(s)...
+Running RefactoredSuiteTest (-Xverify:all)...
+[PASS] testDefaultConfigParity
+[PASS] testPlatformBridgeIsolation
+[PASS] testCollisionPlaneAndBenchmark | lookups: 30000 -> 75 (99.75% hit) | time: 36.21 ms -> 8.81 ms (4.1x speedup)
+[PASS] testConfigProblems
+[PASS] testReputationAndStandingConfig
+[PASS] testBalanceAndLocalization
+[PASS] testAdminCommandsAndCleanup
+[PASS] testTwoTierInteractionGuard
+[PASS] testPackSupplyAndPlayerCommands
+[PASS] testGrudgesFade
+[PASS] testGuestsAreOnlyWarned
+[PASS] testTravelAndRosterRows
+[PASS] testLowHealthWhineAndArrowDodgeModes
+[PASS] testOwnerHealthTailInCombat
+[PASS] testVoiceModesQuietHurtAndEnhancedFollow
+ALL REFACTORED SUITE CHECKS PASSED (371 assertions).
+Running CombatScenarioTest (-Xverify:all)...
+[PASS] 120 simulated fights match the recorded decisions
+Running WolfBehaviorTest (-Xverify:all)...
+WolfBehaviorTest PASSED (302 checks)
+Running YieldTest (-Xverify:all)...
+YieldTest PASSED (90 checks)
+Running RuntimeGuardTest (-Xverify:all)...
+RuntimeGuardTest PASSED (533 assertions)
+Running PackRouteTest (-Xverify:all)...
+Bridge +1.50  attacks=0  received=0  exposed=0
+Bridge +2.00  attacks=0  received=0  exposed=0
+Bridge +2.25  attacks=0  received=0  exposed=0
+Bridge +2.50  attacks=0  received=0  exposed=0
+Bridge +2.75  attacks=0  received=0  exposed=0
+Five defended entrances  attacks=0  received=0
+Retreat +1.5  start=165  firstAttack=32
+Retreat +1.5  start=220  firstAttack=38
+Retreat +1.5  start=300  firstAttack=32
+Retreat +2.5  start=165  firstAttack=31
+Retreat +2.5  start=220  firstAttack=31
+Retreat +2.5  start=300  firstAttack=37
+Deep bridge: received=0, bites=0, distance=4.43
+Run down BRIDGE 0.21  attacks=16  direct=45
+Run down BRIDGE 0.25  attacks=13  direct=67
+Run down HALL 0.21  attacks=18  direct=71
+Run down HALL 0.25  attacks=12  direct=102
+PackRouteTest PASSED (151 checks)
+Running HitboxMeshTest (-Xverify:all)...
+HitboxMeshTest: 7294943 checks passed

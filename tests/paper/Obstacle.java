@@ -31,6 +31,10 @@ record Obstacle(int kind, boolean wide, double distance, double across, Mode mod
         return cases;
     }
 
+    static List<Obstacle> lecterns() {
+        return cases().stream().filter(o -> o.mode==Mode.CHASE && !o.wide && o.kind>=3 && o.kind<=6).toList();
+    }
+
     static List<Obstacle> posts() {
         List<Obstacle> cases = new ArrayList<>();
         for (Mode mode : new Mode[]{Mode.WATCH,Mode.TURN_AWAY,Mode.TURN_BACK})

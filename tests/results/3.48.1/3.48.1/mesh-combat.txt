@@ -1,0 +1,123 @@
+open        chase  n1 #0 arrived 1/1 ticks 150 way 40.5 still 13 ports 0 falls 0 meshed 55 ms/tick 2.409 p50 2.055 p95 4.330 followMesh 0 combatMesh 55
+open        chase  n1 #1 arrived 1/1 ticks 99 way 30.2 still 0 ports 0 falls 0 meshed 39 ms/tick 1.909 p50 1.625 p95 2.618 followMesh 0 combatMesh 39
+open        chase  n1 #2 arrived 1/1 ticks 99 way 30.2 still 0 ports 0 falls 0 meshed 39 ms/tick 1.389 p50 1.256 p95 2.059 followMesh 0 combatMesh 39
+clutter     chase  n1 #0 arrived 1/1 ticks 125 way 26.6 still 12 ports 0 falls 0 meshed 41 ms/tick 1.647 p50 1.494 p95 2.888 followMesh 0 combatMesh 41
+clutter     chase  n1 #1 arrived 1/1 ticks 109 way 30.2 still 0 ports 0 falls 0 meshed 43 ms/tick 1.681 p50 1.489 p95 3.570 followMesh 0 combatMesh 43
+clutter     chase  n1 #2 arrived 1/1 ticks 114 way 30.8 still 0 ports 0 falls 0 meshed 47 ms/tick 1.506 p50 1.360 p95 2.604 followMesh 0 combatMesh 47
+clutter     chase  n1 #3 arrived 1/1 ticks 114 way 30.3 still 0 ports 0 falls 0 meshed 54 ms/tick 1.606 p50 1.147 p95 2.223 followMesh 0 combatMesh 54
+clutter     chase  n1 #4 arrived 1/1 ticks 105 way 28.9 still 0 ports 0 falls 0 meshed 41 ms/tick 1.320 p50 1.139 p95 2.318 followMesh 0 combatMesh 41
+clutter     chase  n1 #5 arrived 1/1 ticks 138 way 33.2 still 1 ports 0 falls 0 meshed 51 ms/tick 1.453 p50 1.013 p95 2.916 followMesh 0 combatMesh 51
+clutter     chase  n1 #6 arrived 0/1 ticks -1 way -1.0 still 286 ports 0 falls 0 meshed 47 ms/tick 1.401 p50 1.059 p95 2.669 followMesh 0 combatMesh 47
+clutter     chase  n1 #7 arrived 1/1 ticks 110 way 31.2 still 1 ports 0 falls 0 meshed 58 ms/tick 0.953 p50 0.908 p95 1.616 followMesh 0 combatMesh 58
+rods        chase  n1 #0 arrived 1/1 ticks 81 way 24.2 still 0 ports 0 falls 0 meshed 29 ms/tick 1.028 p50 0.844 p95 1.418 followMesh 0 combatMesh 29
+rods        chase  n1 #1 arrived 1/1 ticks 97 way 27.9 still 0 ports 0 falls 0 meshed 31 ms/tick 1.038 p50 0.925 p95 1.780 followMesh 0 combatMesh 31
+rods        chase  n1 #2 arrived 1/1 ticks 52 way 15.4 still 0 ports 0 falls 0 meshed 13 ms/tick 1.018 p50 1.011 p95 1.656 followMesh 0 combatMesh 13
+rods        chase  n1 #3 arrived 1/1 ticks 51 way 15.0 still 0 ports 0 falls 0 meshed 12 ms/tick 1.043 p50 0.870 p95 1.720 followMesh 0 combatMesh 12
+terrace     chase  n1 #0 arrived 1/1 ticks 86 way 16.6 still 2 ports 0 falls 0 meshed 13 ms/tick 0.822 p50 0.807 p95 1.374 followMesh 0 combatMesh 13
+terrace     chase  n1 #1 arrived 1/1 ticks 86 way 16.6 still 2 ports 0 falls 0 meshed 13 ms/tick 0.929 p50 0.853 p95 1.472 followMesh 0 combatMesh 13
+terrace     chase  n1 #2 arrived 1/1 ticks 175 way 35.9 still 3 ports 0 falls 0 meshed 38 ms/tick 0.872 p50 0.737 p95 1.328 followMesh 0 combatMesh 38
+terrace     chase  n1 #3 arrived 1/1 ticks 88 way 16.9 still 0 ports 0 falls 0 meshed 13 ms/tick 0.934 p50 0.785 p95 1.765 followMesh 0 combatMesh 13
+wall        chase  n1 #0 arrived 1/1 ticks 230 way 68.0 still 0 ports 0 falls 0 meshed 106 ms/tick 0.829 p50 0.694 p95 1.183 followMesh 0 combatMesh 106
+wall        chase  n1 #1 arrived 1/1 ticks 231 way 68.4 still 0 ports 0 falls 0 meshed 107 ms/tick 0.818 p50 0.777 p95 1.139 followMesh 0 combatMesh 107
+wall        chase  n1 #2 arrived 1/1 ticks 231 way 68.3 still 0 ports 0 falls 0 meshed 107 ms/tick 0.811 p50 0.787 p95 1.126 followMesh 0 combatMesh 107
+bridge      chase  n4 #0 arrived 1/4 ticks 102 way 30.7 still 365 ports 4 falls 0 meshed 178 ms/tick 1.813 p50 1.532 p95 3.654 followMesh 0 combatMesh 178
+bridge      chase  n4 #1 arrived 1/4 ticks 104 way 31.1 still 229 ports 4 falls 0 meshed 176 ms/tick 1.638 p50 1.436 p95 2.793 followMesh 0 combatMesh 176
+bridge      chase  n4 #2 arrived 1/4 ticks 102 way 30.6 still 309 ports 4 falls 0 meshed 170 ms/tick 1.291 p50 1.105 p95 2.030 followMesh 0 combatMesh 170
+hills       chase  n3 #0 arrived 1/3 ticks 107 way 31.0 still 145 ports 3 falls 0 meshed 123 ms/tick 1.221 p50 0.962 p95 1.875 followMesh 0 combatMesh 123
+hills       chase  n3 #1 arrived 1/3 ticks 147 way 34.7 still 112 ports 3 falls 0 meshed 139 ms/tick 1.084 p50 0.953 p95 1.674 followMesh 0 combatMesh 139
+hills       chase  n3 #2 arrived 1/3 ticks 123 way 31.0 still 222 ports 3 falls 0 meshed 131 ms/tick 0.999 p50 0.865 p95 1.590 followMesh 0 combatMesh 131
+hills       chase  n3 #3 arrived 1/3 ticks 109 way 31.5 still 220 ports 3 falls 0 meshed 108 ms/tick 0.978 p50 0.835 p95 1.526 followMesh 0 combatMesh 108
+hills       chase  n3 #4 arrived 1/3 ticks 115 way 30.0 still 214 ports 3 falls 0 meshed 163 ms/tick 1.129 p50 1.058 p95 1.739 followMesh 0 combatMesh 163
+PLAN clutter     #0 mesh way 25.1 cold 1.792 ms warm 0.110 ms looked 161 (median of 12)
+clutter     follow n1 #0 arrived 1/1 ticks 122 way 25.3 still 2 ports 0 falls 0 meshed 0 ms/tick 1.077 p50 1.026 p95 1.642 followMesh 0 combatMesh 0
+PLAN clutter     #1 mesh way 25.8 cold 5.902 ms warm 0.281 ms looked 308 (median of 12)
+clutter     follow n1 #1 arrived 1/1 ticks 114 way 24.0 still 1 ports 0 falls 0 meshed 0 ms/tick 1.120 p50 1.013 p95 1.806 followMesh 0 combatMesh 0
+PLAN clutter     #2 mesh way 25.4 cold 2.892 ms warm 0.185 ms looked 230 (median of 12)
+clutter     follow n1 #2 arrived 1/1 ticks 136 way 23.3 still 69 ports 1 falls 0 meshed 0 ms/tick 1.168 p50 1.096 p95 1.722 followMesh 0 combatMesh 0
+PLAN clutter     #3 mesh way 25.2 cold 2.766 ms warm 0.148 ms looked 212 (median of 12)
+clutter     follow n1 #3 arrived 1/1 ticks 115 way 24.8 still 0 ports 0 falls 0 meshed 0 ms/tick 1.217 p50 1.144 p95 2.059 followMesh 0 combatMesh 0
+PLAN clutter     #4 mesh way 25.1 cold 1.908 ms warm 0.128 ms looked 251 (median of 12)
+clutter     follow n1 #4 arrived 1/1 ticks 132 way 25.1 still 10 ports 0 falls 0 meshed 0 ms/tick 1.222 p50 1.125 p95 1.765 followMesh 0 combatMesh 0
+PLAN clutter     #5 mesh way 25.3 cold 2.559 ms warm 0.253 ms looked 300 (median of 12)
+clutter     follow n1 #5 arrived 1/1 ticks 171 way 25.1 still 79 ports 1 falls 0 meshed 0 ms/tick 1.210 p50 1.044 p95 1.943 followMesh 0 combatMesh 0
+PLAN clutter     #6 mesh way 26.4 cold 4.635 ms warm 0.236 ms looked 401 (median of 12)
+clutter     follow n1 #6 arrived 1/1 ticks 111 way 23.1 still 60 ports 1 falls 0 meshed 0 ms/tick 1.112 p50 1.087 p95 1.506 followMesh 0 combatMesh 0
+PLAN clutter     #7 mesh way 25.9 cold 4.721 ms warm 0.298 ms looked 418 (median of 12)
+clutter     follow n1 #7 arrived 1/1 ticks 126 way 24.5 still 5 ports 0 falls 0 meshed 0 ms/tick 1.088 p50 0.982 p95 1.482 followMesh 0 combatMesh 0
+PLAN clutter     #8 mesh way 25.1 cold 2.904 ms warm 0.199 ms looked 300 (median of 12)
+clutter     follow n1 #8 arrived 1/1 ticks 113 way 23.8 still 1 ports 0 falls 0 meshed 0 ms/tick 1.096 p50 1.079 p95 1.566 followMesh 0 combatMesh 0
+PLAN clutter     #9 mesh way 26.0 cold 3.607 ms warm 0.268 ms looked 399 (median of 12)
+clutter     follow n1 #9 arrived 1/1 ticks 179 way 24.5 still 88 ports 1 falls 0 meshed 0 ms/tick 1.246 p50 1.064 p95 1.816 followMesh 0 combatMesh 0
+PLAN clutter     #10 mesh way 25.9 cold 3.281 ms warm 0.220 ms looked 345 (median of 12)
+clutter     follow n1 #10 arrived 1/1 ticks 156 way 25.3 still 31 ports 0 falls 0 meshed 0 ms/tick 1.252 p50 1.192 p95 1.790 followMesh 0 combatMesh 0
+PLAN clutter     #11 mesh way 26.3 cold 2.968 ms warm 0.198 ms looked 329 (median of 12)
+clutter     follow n1 #11 arrived 1/1 ticks 100 way 24.9 still 53 ports 1 falls 0 meshed 0 ms/tick 1.050 p50 1.069 p95 1.785 followMesh 0 combatMesh 0
+PLAN clutter     #12 mesh way 25.3 cold 3.452 ms warm 0.199 ms looked 232 (median of 12)
+clutter     follow n1 #12 arrived 1/1 ticks 97 way 24.1 still 0 ports 0 falls 0 meshed 0 ms/tick 1.201 p50 0.998 p95 2.827 followMesh 0 combatMesh 0
+PLAN clutter     #13 mesh way 25.8 cold 5.646 ms warm 0.323 ms looked 376 (median of 12)
+clutter     follow n1 #13 arrived 1/1 ticks 142 way 27.6 still 42 ports 1 falls 0 meshed 0 ms/tick 1.248 p50 1.188 p95 1.993 followMesh 0 combatMesh 0
+clutter     follow n6 #0 arrived 6/6 ticks 141 way 26.9 still 16 ports 0 falls 0 meshed 0 ms/tick 2.062 p50 1.881 p95 3.673 followMesh 0 combatMesh 0
+clutter     follow n6 #1 arrived 6/6 ticks 121 way 24.3 still 62 ports 0 falls 0 meshed 0 ms/tick 1.585 p50 1.507 p95 2.426 followMesh 0 combatMesh 0
+clutter     follow n6 #2 arrived 6/6 ticks 127 way 28.1 still 111 ports 2 falls 0 meshed 0 ms/tick 1.617 p50 1.519 p95 2.585 followMesh 0 combatMesh 0
+clutter     follow n6 #3 arrived 6/6 ticks 137 way 27.2 still 86 ports 1 falls 0 meshed 0 ms/tick 1.794 p50 1.652 p95 2.574 followMesh 0 combatMesh 0
+clutter     follow n6 #4 arrived 6/6 ticks 116 way 23.8 still 136 ports 2 falls 0 meshed 0 ms/tick 1.924 p50 1.798 p95 2.816 followMesh 0 combatMesh 0
+PLAN rods        #0 mesh way 25.0 cold 0.731 ms warm 0.048 ms looked 55 (median of 12)
+rods        follow n1 #0 arrived 1/1 ticks 79 way 21.8 still 1 ports 0 falls 0 meshed 0 ms/tick 1.571 p50 1.285 p95 2.708 followMesh 0 combatMesh 0
+PLAN rods        #1 mesh way 25.0 cold 0.768 ms warm 0.047 ms looked 67 (median of 12)
+rods        follow n1 #1 arrived 1/1 ticks 78 way 21.8 still 1 ports 0 falls 0 meshed 0 ms/tick 1.219 p50 1.212 p95 1.949 followMesh 0 combatMesh 0
+PLAN rods        #2 mesh way 25.0 cold 0.412 ms warm 0.029 ms looked 66 (median of 12)
+rods        follow n1 #2 arrived 1/1 ticks 158 way 44.0 still 0 ports 0 falls 0 meshed 0 ms/tick 0.943 p50 0.925 p95 1.420 followMesh 0 combatMesh 0
+PLAN rods        #3 mesh way 25.0 cold 0.474 ms warm 0.032 ms looked 58 (median of 12)
+rods        follow n1 #3 arrived 1/1 ticks 131 way 36.1 still 1 ports 0 falls 0 meshed 0 ms/tick 1.089 p50 1.053 p95 1.694 followMesh 0 combatMesh 0
+PLAN rods        #4 mesh way 25.0 cold 0.854 ms warm 0.063 ms looked 70 (median of 12)
+rods        follow n1 #4 arrived 1/1 ticks 79 way 21.8 still 1 ports 0 falls 0 meshed 0 ms/tick 0.901 p50 0.832 p95 1.489 followMesh 0 combatMesh 0
+PLAN rods        #5 mesh way 25.0 cold 0.721 ms warm 0.042 ms looked 58 (median of 12)
+rods        follow n1 #5 arrived 1/1 ticks 78 way 21.8 still 1 ports 0 falls 0 meshed 0 ms/tick 1.108 p50 1.046 p95 1.738 followMesh 0 combatMesh 0
+PLAN fences      #0 mesh way 25.1 cold 0.844 ms warm 0.062 ms looked 57 (median of 12)
+fences      follow n1 #0 arrived 1/1 ticks 95 way 23.8 still 0 ports 0 falls 0 meshed 0 ms/tick 1.004 p50 0.930 p95 1.616 followMesh 0 combatMesh 0
+PLAN fences      #1 mesh way 25.1 cold 0.794 ms warm 0.058 ms looked 57 (median of 12)
+fences      follow n1 #1 arrived 1/1 ticks 73 way 20.6 still 0 ports 0 falls 0 meshed 0 ms/tick 0.823 p50 0.743 p95 1.229 followMesh 0 combatMesh 0
+PLAN narrow      #0 mesh way 25.1 cold 0.319 ms warm 0.021 ms looked 55 (median of 12)
+narrow      follow n1 #0 arrived 1/1 ticks 99 way 22.7 still 1 ports 0 falls 0 meshed 0 ms/tick 0.976 p50 0.866 p95 1.487 followMesh 0 combatMesh 0
+PLAN narrow      #1 mesh way 25.1 cold 0.342 ms warm 0.024 ms looked 55 (median of 12)
+narrow      follow n1 #1 arrived 1/1 ticks 98 way 22.7 still 0 ports 0 falls 0 meshed 0 ms/tick 0.925 p50 0.926 p95 1.265 followMesh 0 combatMesh 0
+PLAN terrace     #0 mesh way 25.0 cold 0.913 ms warm 0.045 ms looked 81 (median of 12)
+terrace     follow n1 #0 arrived 1/1 ticks 116 way 21.8 still 1 ports 0 falls 0 meshed 0 ms/tick 1.176 p50 1.042 p95 1.950 followMesh 0 combatMesh 0
+PLAN terrace     #1 mesh way 25.0 cold 0.914 ms warm 0.043 ms looked 81 (median of 12)
+terrace     follow n1 #1 arrived 1/1 ticks 115 way 21.8 still 0 ports 0 falls 0 meshed 0 ms/tick 0.996 p50 0.998 p95 1.542 followMesh 0 combatMesh 0
+PLAN hills       #0 mesh way 26.1 cold 1.363 ms warm 0.116 ms looked 132 (median of 12)
+hills       follow n1 #0 arrived 1/1 ticks 139 way 24.1 still 65 ports 1 falls 0 meshed 0 ms/tick 0.893 p50 0.806 p95 1.286 followMesh 0 combatMesh 0
+PLAN hills       #1 mesh way 27.7 cold 2.059 ms warm 0.185 ms looked 350 (median of 12)
+hills       follow n1 #1 arrived 1/1 ticks 114 way 24.1 still 74 ports 1 falls 0 meshed 0 ms/tick 0.812 p50 0.739 p95 1.239 followMesh 0 combatMesh 0
+PLAN hills       #2 mesh way 26.1 cold 0.912 ms warm 0.070 ms looked 194 (median of 12)
+hills       follow n1 #2 arrived 1/1 ticks 106 way 27.3 still 59 ports 1 falls 0 meshed 0 ms/tick 0.886 p50 0.783 p95 1.203 followMesh 0 combatMesh 0
+PLAN hills       #3 mesh way 25.8 cold 1.607 ms warm 0.110 ms looked 204 (median of 12)
+hills       follow n1 #3 arrived 1/1 ticks 114 way 22.1 still 9 ports 0 falls 0 meshed 0 ms/tick 0.936 p50 0.810 p95 1.316 followMesh 0 combatMesh 0
+PLAN hills       #4 mesh way 25.5 cold 1.669 ms warm 0.149 ms looked 184 (median of 12)
+hills       follow n1 #4 arrived 1/1 ticks 104 way 23.0 still 64 ports 1 falls 0 meshed 0 ms/tick 1.048 p50 1.058 p95 1.610 followMesh 0 combatMesh 0
+PLAN hills       #5 mesh way 25.6 cold 1.698 ms warm 0.127 ms looked 249 (median of 12)
+hills       follow n1 #5 arrived 1/1 ticks 104 way 21.7 still 11 ports 0 falls 0 meshed 0 ms/tick 1.024 p50 0.932 p95 1.777 followMesh 0 combatMesh 0
+PLAN hills       #6 mesh way 27.2 cold 0.973 ms warm 0.078 ms looked 202 (median of 12)
+hills       follow n1 #6 arrived 1/1 ticks 115 way 24.1 still 75 ports 1 falls 0 meshed 0 ms/tick 0.845 p50 0.741 p95 1.303 followMesh 0 combatMesh 0
+PLAN hills       #7 mesh way 26.0 cold 1.758 ms warm 0.129 ms looked 253 (median of 12)
+hills       follow n1 #7 arrived 1/1 ticks 117 way 21.6 still 19 ports 0 falls 0 meshed 0 ms/tick 0.981 p50 0.975 p95 1.315 followMesh 0 combatMesh 0
+PLAN open        #0 mesh way 25.0 cold 0.337 ms warm 0.018 ms looked 26 (median of 12)
+open        follow n1 #0 arrived 1/1 ticks 77 way 21.6 still 1 ports 0 falls 0 meshed 0 ms/tick 0.927 p50 0.933 p95 1.284 followMesh 0 combatMesh 0
+PLAN open        #1 mesh way 25.0 cold 0.218 ms warm 0.015 ms looked 26 (median of 12)
+open        follow n1 #1 arrived 1/1 ticks 76 way 21.6 still 0 ports 0 falls 0 meshed 0 ms/tick 0.965 p50 0.997 p95 1.335 followMesh 0 combatMesh 0
+chestbridge follow n4 #0 arrived 4/4 ticks 96 way 24.4 still 230 ports 4 falls 0 meshed 0 ms/tick 1.695 p50 1.596 p95 3.089 followMesh 0 combatMesh 0
+chestbridge follow n4 #1 arrived 4/4 ticks 96 way 24.4 still 232 ports 4 falls 0 meshed 0 ms/tick 1.798 p50 1.745 p95 2.901 followMesh 0 combatMesh 0
+chestbridge follow n4 #2 arrived 4/4 ticks 100 way 27.0 still 205 ports 4 falls 0 meshed 0 ms/tick 1.591 p50 1.431 p95 2.756 followMesh 0 combatMesh 0
+bridge      follow n4 #0 arrived 4/4 ticks 90 way 25.1 still 2 ports 0 falls 0 meshed 0 ms/tick 0.984 p50 1.022 p95 1.336 followMesh 0 combatMesh 0
+bridge      follow n4 #1 arrived 4/4 ticks 92 way 25.4 still 2 ports 0 falls 0 meshed 0 ms/tick 1.055 p50 1.039 p95 1.552 followMesh 0 combatMesh 0
+bridge      follow n4 #2 arrived 4/4 ticks 90 way 25.0 still 2 ports 0 falls 0 meshed 0 ms/tick 1.054 p50 1.060 p95 1.460 followMesh 0 combatMesh 0
+bridge      follow n4 #3 arrived 4/4 ticks 91 way 25.0 still 1 ports 0 falls 0 meshed 0 ms/tick 1.062 p50 1.067 p95 1.466 followMesh 0 combatMesh 0
+wall        follow n4 #0 arrived 4/4 ticks 137 way 38.5 still 2 ports 0 falls 0 meshed 0 ms/tick 1.031 p50 1.030 p95 1.485 followMesh 0 combatMesh 0
+wall        follow n4 #1 arrived 4/4 ticks 135 way 38.1 still 1 ports 0 falls 0 meshed 0 ms/tick 1.109 p50 1.081 p95 1.642 followMesh 0 combatMesh 0
+lava        follow n4 #0 arrived 4/4 ticks 127 way 36.0 still 2 ports 0 falls 0 meshed 0 ms/tick 1.518 p50 1.307 p95 2.942 followMesh 0 combatMesh 0
+lava        follow n4 #1 arrived 4/4 ticks 128 way 36.1 still 1 ports 0 falls 0 meshed 0 ms/tick 1.361 p50 1.289 p95 2.454 followMesh 0 combatMesh 0
+lava        follow n4 #2 arrived 4/4 ticks 128 way 36.0 still 2 ports 0 falls 0 meshed 0 ms/tick 1.484 p50 1.375 p95 2.191 followMesh 0 combatMesh 0
+hills       walk   n4 #0 arrived 4/4 ticks 0 way 6.6 still 598 ports 0 falls 0 meshed 0 ms/tick 1.394 p50 1.226 p95 2.006 followMesh 0 combatMesh 0
+hills       walk   n4 #1 arrived 4/4 ticks 0 way 6.9 still 706 ports 0 falls 0 meshed 0 ms/tick 1.258 p50 1.188 p95 1.932 followMesh 0 combatMesh 0
+terrace     walk   n4 #0 arrived 4/4 ticks 0 way 6.6 still 364 ports 0 falls 0 meshed 0 ms/tick 1.241 p50 1.146 p95 2.331 followMesh 0 combatMesh 0
+terrace     walk   n4 #1 arrived 4/4 ticks 0 way 6.7 still 485 ports 1 falls 0 meshed 0 ms/tick 1.672 p50 1.556 p95 3.029 followMesh 0 combatMesh 0

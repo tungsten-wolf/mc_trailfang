@@ -9,7 +9,24 @@ TrailFang 자체의 빌드와 오프라인 검사는 저장소 루트에서 `pyt
 - 모의 플레이어 대련은 별도 실험용 플러그인 `plugins/GuardLab.jar` 1.9.8에 의존합니다. 이 저장소는 그 플러그인과 개인 서버 데이터를 배포하지 않습니다. `--shapes`와 오프라인 검사는 GuardLab 없이도 실행할 수 있습니다.
 - 실행기는 비어 있는 임시 월드에 필요한 실행 파일만 복사합니다. 게임과 관리 포트를 외부에 열지 않으며, 로컬 주소와 임의 포트, 화이트리스트로 실행합니다. 기존 월드와 플레이어 데이터는 사용하지 않습니다. 결과 경로는 실행마다 새 폴더로 지정하세요. 검사 플러그인을 실제 서버에 넣으면 안 됩니다. 검사를 끝낼 때 서버를 종료합니다.
 
-## 실행
+## 3.48.1 대련 비교
+
+[3.48.1의 장면별 결과](../results/3.48.1)와 [해석](../../docs/RELEASE-3.48.1.md)을 함께 보세요. 아래 명령은 저장한 두 버전의 기록을 비교하고 그다음에 새 대련을 만드는 예입니다. 처음 한 줄에는 Paper가 필요 없습니다.
+
+```text
+python tests/paper/compare_guard.py
+python tests/paper/lanes.py PAPER_DIR releases/TrailFang-3.48.1.jar out/entry --mesh off --entry --repeat 10 --rate 20
+python tests/paper/lanes.py PAPER_DIR releases/TrailFang-3.48.1.jar out/file --mesh off --long-bridge --repeat 5 --rate 20
+python tests/paper/lanes.py PAPER_DIR releases/TrailFang-3.48.1.jar out/lecterns --mesh off --lecterns --repeat 5 --rate 20
+python tests/paper/lanes.py PAPER_DIR releases/TrailFang-3.48.1.jar out/stairs --mesh off --stairs --repeat 4 --rate 20
+```
+
+- `--mesh off`와 `--mesh on`은 해당 JAR에 포함된 설정을 임시 월드에 복사하고 공통 스위치만 바꿉니다. 생략하면 플러그인의 기본 설정을 사용합니다. [경로 탐색과 지형 변경 검사](mesh/README.md)는 GuardLab 없이 별도로 실행할 수 있습니다.
+- `--entry`는 `--rim`에서 상대가 유리 턱까지 걸어 나와 버티는 조건만 반복합니다. `--stairs`의 평지 진입, 제자리 회전, 도주와 구분합니다.
+- `--long-bridge`는 긴 다리 입구에서 9.5블록 안쪽에 선 상대가 계속 검을 겨누는 경우와 120틱에 등을 돌리는 경우를 한 쌍으로 실행합니다. 늑대 세 마리가 동시에 상대를 목표로 삼은 첫 틱과 총 틱을 `firstPackTarget`과 `packTicks`로 기록합니다. 피해 없이 대기한 경우에도 경비가 활성 상태였는지 확인합니다.
+- `--lecterns`는 한 칸 길의 독서대를 네 방향으로 놓고 추격을 반복합니다. 높이 78 아래로 떨어진 늑대 수를 세며, `falls`가 없는 모드의 추락은 미측정입니다.
+
+## 이전 3.44.3 검사 재현
 
 아래의 `PAPER_DIR`을 Paper 폴더 경로로 바꿉니다. 원본과 비교할 때는 JAR 버전과 결과 폴더 이름을 함께 바꿉니다.
 
@@ -28,11 +45,11 @@ python tests/paper/lanes.py PAPER_DIR releases/TrailFang-3.44.3.jar out/shapes -
 python tests/paper/report.py --compare
 ```
 
-`report.py --compare`는 [이전 기록](../results/3.44.2)과 [이번 기록](../results/3.44.3)을 읽어 3.44.2와 3.44.3을 비교합니다. 기존 네 모드는 이전 기록에 저장된 3.44.2 결과를 재사용합니다. 새 여섯 모드는 두 버전 모두 다시 실행했습니다. `--level`과 `--cross`는 특정 조건을 집중해서 보는 추가 실험이라 각각 10회, 나머지 대련 모드는 각 조건을 3회씩 반복했습니다. 장면 수와 시작 조건, 첫 피해 시점, 상황이 바뀐 뒤의 물기 시점과 블록 이동 조합을 확인합니다. 저장된 결과만 읽으므로 이 명령에는 서버가 필요 없습니다.
+`report.py --compare`는 [이전 기록](../results/3.44.2)과 [3.44.3 기록](../results/3.44.3)을 읽어 3.44.2와 3.44.3을 비교합니다. 기존 네 모드는 이전 기록에 저장된 3.44.2 결과를 재사용합니다. 새 여섯 모드는 두 버전 모두 다시 실행했습니다. `--level`과 `--cross`는 특정 조건을 집중해서 보는 추가 실험이라 각각 10회, 나머지 대련 모드는 각 조건을 3회씩 반복했습니다. 장면 수와 시작 조건, 첫 피해 시점, 상황이 바뀐 뒤의 물기 시점과 블록 이동 조합을 확인합니다. 저장된 결과만 읽으므로 이 명령에는 서버가 필요 없습니다.
 
 누락된 장면과 모순된 시간 기록, 중복된 블록 검사를 걸러내는지 확인하려면 `python tests/paper/test_report.py`를 실행하세요.
 
-`report.py`를 인수 없이 실행하면 이번 기록에 들어 있는 CSV를 파일별로 요약합니다. 새로 실행한 결과는 `python tests/paper/report.py out/bridge/results.csv`처럼 경로를 넣습니다. 표의 `—`는 그 항목을 측정하지 않았다는 뜻입니다.
+`report.py`를 인수 없이 실행하면 3.44.3 기록에 들어 있는 CSV를 파일별로 요약합니다. 새로 실행한 결과는 `python tests/paper/report.py out/bridge/results.csv`처럼 경로를 넣습니다. 표의 `—`는 그 항목을 측정하지 않았다는 뜻입니다.
 
 ## 무엇을 측정했나
 

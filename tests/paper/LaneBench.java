@@ -41,8 +41,8 @@ public final class LaneBench extends JavaPlugin implements Listener {
     private PrintWriter scores;
     private int scene, tick, next, lastSwing, hits, bites, firstHit, firstBite, firstChase, contact, crossed, targeting;
     private double nearest, lateral;
-    private boolean active, rim, bolts, rails, obstacles, stairs, posts, turns, levelOnly;
-    private int jumps, cancelled;
+    private boolean active, rim, bolts, rails, obstacles, stairs, posts, turns, levelOnly, longBridge;
+    private int jumps, cancelled, firstPackTarget, packTicks;
     private final Set<UUID> fell = new HashSet<>();
 
     @Override public void onEnable() {
@@ -74,19 +74,31 @@ public final class LaneBench extends JavaPlugin implements Listener {
         List<String> settings = Files.readAllLines(Path.of("isolated-lane.test"));
         Bukkit.getServerTickManager().setTickRate(Float.parseFloat(settings.get(0)));
         int repeat = Integer.parseInt(settings.get(1));
+        boolean lecterns = settings.size()>2 && settings.get(2).equals("12");
+        longBridge = settings.size()>2 && settings.get(2).equals("11");
         boolean crossOnly = settings.size()>2 && settings.get(2).equals("9");
         rails = crossOnly || settings.size()>2 && settings.get(2).equals("3");
         bolts = settings.size()>2 && settings.get(2).equals("2");
         posts = settings.size()>2 && settings.get(2).equals("6");
         turns = settings.size()>2 && settings.get(2).equals("7");
         levelOnly = settings.size()>2 && settings.get(2).equals("8");
-        obstacles = posts || turns || settings.size()>2 && settings.get(2).equals("4");
+        obstacles = lecterns || posts || turns || settings.size()>2 && settings.get(2).equals("4");
         stairs = levelOnly || settings.size()>2 && settings.get(2).equals("5");
-        rim = stairs || bolts || settings.size()>2 && settings.get(2).equals("1");
+        boolean entryOnly = settings.size()>2 && settings.get(2).equals("10");
+        rim = entryOnly || stairs || bolts || settings.size()>2 && settings.get(2).equals("1");
         for (int r=0;r<repeat;r++) {
             if (obstacles) {
-                for (var obstacle : posts ? Obstacle.posts() : turns ? Obstacle.turns() : Obstacle.cases())
+                for (var obstacle : lecterns ? Obstacle.lecterns() : posts ? Obstacle.posts() : turns ? Obstacle.turns() : Obstacle.cases())
                     scenes.add(new Scene(obstacle.distance(),-1,false,obstacle.wide(),obstacle));
+                continue;
+            }
+            if (longBridge) {
+                scenes.add(new Scene(9.5,-1,false,false));
+                scenes.add(new Scene(9.5,120,false,false));
+                continue;
+            }
+            if (entryOnly) {
+                scenes.add(new Scene(5.5,-2,false,false));
                 continue;
             }
             if (stairs) {
@@ -126,7 +138,8 @@ public final class LaneBench extends JavaPlugin implements Listener {
         }
         scores = new PrintWriter("results.csv");
         scores.println("scene,depth,turn,diamond,flat,ticks,wolfHitsReceived,playerHitsReceived,firstHit,firstBite,firstAfterMove,exposedTicks,enteredTicks,targetTicks,closest,maxLateral"
-            +(rails || obstacles || stairs?",jumps,cancelled,falls":"")+(obstacles?",shape,offset,condition":""));
+            +(rails || obstacles || stairs || longBridge?",jumps,cancelled,falls":"")+(obstacles?",shape,offset,condition":"")
+            +(longBridge?",firstPackTarget,packTicks":""));
         begin();
     }
 
@@ -159,6 +172,8 @@ public final class LaneBench extends JavaPlugin implements Listener {
         double[] start = {2.5,1.2,-.1};
         jumps=cancelled=0;
         fell.clear();
+        firstPackTarget=-1;
+        packTicks=0;
         if (obstacles) {
             Wolf wolf=pack.getFirst();
             if (!wolf.teleport(contactPoint) || wolf.collidesAt(contactPoint)) throw new AssertionError("blocked spawn");
@@ -215,7 +230,7 @@ public final class LaneBench extends JavaPlugin implements Listener {
 
     @EventHandler(priority=EventPriority.MONITOR)
     public void jump(com.destroystokyo.paper.event.entity.EntityJumpEvent event) {
-        if (active && (rails || obstacles || stairs) && pack.contains(event.getEntity())) {
+        if (active && (rails || obstacles || stairs || longBridge) && pack.contains(event.getEntity())) {
             if(event.isCancelled()) cancelled++; else jumps++;
         }
     }
@@ -301,8 +316,12 @@ public final class LaneBench extends JavaPlugin implements Listener {
             Wolf w = aim(s);
             bot.doTick();
             if (player.isDead()) throw new AssertionError("player died");
-            if (rails || obstacles || stairs) for (Wolf v : pack) if (v.getY()<78) fell.add(v.getUniqueId());
+            if (rails || obstacles || stairs || longBridge) for (Wolf v : pack) if (v.getY()<78) fell.add(v.getUniqueId());
             if (pack.stream().anyMatch(v -> v.getTarget()==player)) targeting++;
+            if (longBridge && pack.stream().allMatch(v -> v.isValid() && v.getTarget()==player)) {
+                if (firstPackTarget<0) firstPackTarget=tick;
+                packTicks++;
+            }
             if (pack.stream().anyMatch(v -> v.isValid() && (obstacles?s.obstacle.crossed(turns?-v.getZ():v.getX()):v.getX()>=(rim?22:5)))) crossed++;
             for (Wolf v : pack) if (v.isValid()) lateral=Math.max(lateral,Math.abs((turns?v.getX():v.getZ())-(rim?-1.5:.5)));
             if (w!=null) {
@@ -330,13 +349,14 @@ public final class LaneBench extends JavaPlugin implements Listener {
     }
 
     private void endScene(Scene s) {
-        if (targeting<tick/2 && fell.isEmpty()) throw new AssertionError("inactive guards in scene "+scene);
+        if (targeting<tick/2 && fell.isEmpty()) throw new AssertionError("inactive guards in scene "+scene+", targeting "+targeting+"/"+tick+", closest "+nearest);
         if (bolts && lastSwing<0) throw new AssertionError("no shots in scene "+scene);
         active=false;
         scores.printf(Locale.ROOT,"%d,%.2f,%d,%s,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.3f,%.3f%s%n",
             scene,s.depth,s.turn,s.diamond,s.flat,tick,hits,bites,firstHit,firstBite,firstChase,contact,crossed,targeting,nearest,lateral,
-            (rails || obstacles || stairs ? ","+jumps+","+cancelled+","+fell.size() : "")+
-            (obstacles ? ","+s.obstacle.label()+","+s.obstacle.across()+","+s.obstacle.mode() : ""));
+            (rails || obstacles || stairs || longBridge ? ","+jumps+","+cancelled+","+fell.size() : "")+
+            (obstacles ? ","+s.obstacle.label()+","+s.obstacle.across()+","+s.obstacle.mode() : "")+
+            (longBridge ? ","+firstPackTarget+","+packTicks : ""));
         scores.flush();
         if (bolts) for (var arrow : world.getEntitiesByClass(org.bukkit.entity.Arrow.class)) arrow.remove();
         guard.getCommand("guard").execute(player,"guard",new String[]{"stop"});
