@@ -1,0 +1,7 @@
+open chase 1 3
+clutter chase 1 8
+rods chase 1 4
+terrace chase 1 4
+wall chase 1 3
+bridge chase 4 3
+hills chase 3 5

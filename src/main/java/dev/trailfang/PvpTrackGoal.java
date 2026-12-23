@@ -275,6 +275,12 @@ final class PvpTrackGoal extends WolfGoal {
                     return;
                 }
 
+                // Only the way there. From here on, the tactics below choose the ground.
+                if (d2 > MeshRoute.APPROACH * MeshRoute.APPROACH && Pack.state(this.pet).precision.mesh.move(this.pet, from, end, this.app.cfg.chaseSpeed)) {
+                    this.nextPath = now + 1L;
+                    return;
+                }
+
                 if (now < this.nextPath) {
                     return;
                 }

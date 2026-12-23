@@ -1,0 +1,7 @@
+clutter follow 1 14
+clutter follow 6 5
+rods follow 1 6
+fences follow 1 2
+narrow follow 1 2
+terrace follow 1 2
+hills follow 1 8

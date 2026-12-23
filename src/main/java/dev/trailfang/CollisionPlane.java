@@ -259,6 +259,18 @@ final class CollisionPlane implements Listener {
         return sample(world, x, y, z).boxes;
     }
 
+    /** One block is about to change, or has just done so. */
+    private void changed(Block block) {
+        invalidate(block.getWorld());
+        if (app != null) app.meshes.changed(block);
+    }
+
+    /** Many blocks at once. */
+    private void rebuilt(World world) {
+        invalidate(world);
+        if (app != null) app.meshes.forget(world);
+    }
+
     static void invalidate(World world) {
         if (world == null) return;
         HashMap<Long, Cell> plane = worlds.get(world);
@@ -286,42 +298,42 @@ final class CollisionPlane implements Listener {
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onPlace(BlockPlaceEvent e) { invalidate(e.getBlock().getWorld()); }
+    public void onPlace(BlockPlaceEvent e) { changed(e.getBlock()); }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onBreak(BlockBreakEvent e) { invalidate(e.getBlock().getWorld()); }
+    public void onBreak(BlockBreakEvent e) { changed(e.getBlock()); }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onFade(BlockFadeEvent e) { invalidate(e.getBlock().getWorld()); }
+    public void onFade(BlockFadeEvent e) { changed(e.getBlock()); }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onForm(BlockFormEvent e) { invalidate(e.getBlock().getWorld()); }
+    public void onForm(BlockFormEvent e) { changed(e.getBlock()); }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onFlow(BlockFromToEvent e) { invalidate(e.getBlock().getWorld()); }
+    public void onFlow(BlockFromToEvent e) { changed(e.getBlock()); changed(e.getToBlock()); }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onGrow(BlockGrowEvent e) { invalidate(e.getBlock().getWorld()); }
+    public void onGrow(BlockGrowEvent e) { changed(e.getBlock()); }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onBurn(BlockBurnEvent e) { invalidate(e.getBlock().getWorld()); }
+    public void onBurn(BlockBurnEvent e) { changed(e.getBlock()); }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onPistonExtend(BlockPistonExtendEvent e) { invalidate(e.getBlock().getWorld()); }
+    public void onPistonExtend(BlockPistonExtendEvent e) { rebuilt(e.getBlock().getWorld()); }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onPistonRetract(BlockPistonRetractEvent e) { invalidate(e.getBlock().getWorld()); }
+    public void onPistonRetract(BlockPistonRetractEvent e) { rebuilt(e.getBlock().getWorld()); }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onBlockExplode(BlockExplodeEvent e) { invalidate(e.getBlock().getWorld()); }
+    public void onBlockExplode(BlockExplodeEvent e) { rebuilt(e.getBlock().getWorld()); }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onEntityExplode(EntityExplodeEvent e) { invalidate(e.getLocation().getWorld()); }
+    public void onEntityExplode(EntityExplodeEvent e) { rebuilt(e.getLocation().getWorld()); }
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onRedstone(BlockRedstoneEvent e) {
         if (e.getOldCurrent() == 0 || e.getNewCurrent() == 0) {
-            invalidate(e.getBlock().getWorld());
+            changed(e.getBlock());
         }
     }
 
@@ -329,7 +341,7 @@ final class CollisionPlane implements Listener {
     public void onInteract(PlayerInteractEvent e) {
         if (e.getAction() == Action.RIGHT_CLICK_BLOCK && e.getClickedBlock() != null
                 && e.getClickedBlock().getBlockData() instanceof Openable) {
-            invalidate(e.getClickedBlock().getWorld());
+            changed(e.getClickedBlock());
         }
     }
 }

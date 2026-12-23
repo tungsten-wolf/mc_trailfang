@@ -106,6 +106,8 @@ final class Settings {
     final boolean extendedNavRange;
     final int extendedNavBlocks;
     final boolean packTerrainMap;
+    /** Experimental: finds ways on a surface made from collision boxes. */
+    final boolean hitboxMesh;
     final boolean coatStemTrim;
     final boolean ownerCollisionPacket;
     final boolean packVoiceThrottle;
@@ -238,6 +240,7 @@ final class Settings {
         this.extendedNavRange = flag(c, "compatibility.extended-nav-range", true);
         this.extendedNavBlocks = (int) read(c, "compatibility.extended-nav-blocks", 40.0, 16.0, 64.0);
         this.packTerrainMap = flag(c, "compatibility.pack-terrain-map", true);
+        this.hitboxMesh = flag(c, "compatibility.hitbox-mesh", false);
         this.coatStemTrim = flag(c, "compatibility.coat-stem-trim", true);
         this.ownerCollisionPacket = flag(c, "compatibility.owner-collision-packet", true);
         this.packVoiceThrottle = flag(c, "compatibility.pack-voice-throttle", true);

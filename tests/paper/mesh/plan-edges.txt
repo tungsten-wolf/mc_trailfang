@@ -1,0 +1,7 @@
+open follow 1 2
+chestbridge follow 4 3
+bridge follow 4 4
+wall follow 4 2
+lava follow 4 3
+hills walk 4 2
+terrace walk 4 2

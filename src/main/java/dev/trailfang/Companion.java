@@ -1006,6 +1006,7 @@ final class Companion {
     /** Whether the wolf fights without a path. All of these end by themselves when nothing comes of it. */
     private boolean steered() {
         return this.reflex.leads(this.app.time)
+            || Pack.state(this).precision.mesh.steering(this.app.time)
             || Pack.state(this).swimmer.swimming(this.app.time)
             || Pack.state(this).standsBack(this.app.time)
             || this.resolve.engaged(this, this.app.time);

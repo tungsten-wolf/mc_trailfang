@@ -13,6 +13,7 @@ final class Precision {
     private Location footing,stepOff;
     private long onTip=-99,footSince,picked;
     final FineRoute fine=new FineRoute();
+    final MeshRoute mesh=new MeshRoute();
     private final Bypass bypass=new Bypass();
     private long started,last=-9999,retry;
 
@@ -48,6 +49,7 @@ final class Precision {
             if(ScaffoldExit.escapeFollow(c,from,end,speed))return Long.MAX_VALUE;
         }
         var state=Pack.state(c);
+        if(tunnel==null && state.precision.mesh.move(c,from,end,speed))return Long.MAX_VALUE;
         Location heading=c.far.heading(from,end,c.app.time);
         if(tunnel==null && c.far.leads(c.wolf.getPathfinder(),from,heading,end,c.app.time))return planned;
         end=heading;

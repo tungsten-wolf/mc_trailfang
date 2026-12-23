@@ -168,6 +168,7 @@ final class Pack implements Listener {
    s.support.carry(c,s,opponent,t);
    s.footwork.carry(c,s,opponent,t);
   }
+  s.precision.mesh.carry(c,t);
   s.precision.fine.carry(c,s,t);
   if(w.isUnderWater() && !c.restricted && !c.onUrgentMission() &&
       (w.getTarget()==null || s.surf.air.continuing(t) && s.controlling && s.goal==null &&
