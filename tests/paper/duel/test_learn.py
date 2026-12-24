@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 import fit
+import gain
 import paired
 import release
 import support
@@ -47,6 +48,16 @@ class Learning(unittest.TestCase):
         self.assertEqual(sum(row[2:]),0)
         with self.assertRaises(ValueError):
             fit.aggregate([self.path],"squad",opening=True)
+
+    def test_clear_gain_only(self):
+        rows = [(3, 0, x, 1, -1) for x in (0, 1) * 30] + [(3, 4, 1 + x, 1, -1) for x in (0, 1) * 30]
+        rows += [(5, 0, x, 1, -1) for x in (0, 1) * 30] + [(5, 2, x + .05, 1, -1) for x in (0, 1) * 30]
+        rows += [(6, 0, 0, 1, -1)] * 60 + [(6, 7, 9, 1, -1)] * 10
+        # A real gain is taken. One within the noise or with too few samples keeps the current step.
+        self.assertEqual(gain.improve(rows, "0" * 64, 1, 40), "0004" + "0" * 60)
+        # The value of what follows is that of the current table.
+        rows = [(1, 0, 0, 1, 2)] * 50 + [(1, 6, 0, 1, 3)] * 50 + [(2, 0, 0, 1, -1), (3, 0, 2, 1, -1)] * 50
+        self.assertEqual(gain.improve(rows, "0" * 64, 1, 40)[:4], "0600")
 
     def test_rival_actions(self):
         choice = fit.fit(self.data("1,2,0,13,90000,1,-1\n", "rival"), 1, 0)

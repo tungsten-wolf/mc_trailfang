@@ -18,13 +18,6 @@ final class RushFormation {
     private int choice, sign, oldBand = -1, oldCount;
     private long until;
     private double tilt;
-    private final boolean guard;
-    /** A guard's table asked for ordinary combat instead of footwork. */
-    boolean plain;
-
-    RushFormation(boolean guard) {
-        this.guard=guard;
-    }
 
     static int context(int size, int band, boolean watched, boolean close, boolean behind) {
         int zone = band==4 ? 12+size-2 : (size-2)*4+band;
@@ -38,7 +31,6 @@ final class RushFormation {
     void reset() {
         oldBand=-1;
         choice=sign=0;
-        plain=guard;
         until=0;
     }
 
@@ -97,9 +89,7 @@ final class RushFormation {
                 close=nearest<.62*.62;
                 behind=own>nearest;
             }
-            int state=context(size,band,watched,close,behind);
-            choice=guard?GuardFootwork.pack(id,state):choose(id,state);
-            plain=guard && choice==0;
+            choice=choose(id,context(size,band,watched,close,behind));
             int clear=Math.abs(occupied)<.06?hand:occupied>0?-1:1;
             int outside=Math.abs(cross)<.25?clear:cross>0?1:-1;
             sign=switch(choice) {

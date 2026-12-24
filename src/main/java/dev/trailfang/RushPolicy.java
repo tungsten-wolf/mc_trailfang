@@ -14,17 +14,12 @@ final class RushPolicy {
     private int choice, sign, zone;
     private double tilt;
     private long until, lastHit = -100;
-    private final boolean guard;
-    /** A guard's table asked for ordinary combat instead of footwork. */
+    /** A post guard's table asked for ordinary combat instead of footwork. */
     boolean plain;
-
-    RushPolicy(boolean guard) {
-        this.guard = guard;
-    }
 
     void reset() {
         choice = sign = 0;
-        plain = guard;
+        plain = false;
         until = 0;
         lastHit = -100;
     }
@@ -55,15 +50,14 @@ final class RushPolicy {
             double strafe = s.duel.lateralRate(a,b,tick);
             boolean hurt = history.direct > history.ownBite && tick - history.direct <= 32;
             int state = context(band, cross, opening, strafe, hurt);
-            choice = guard && post == null ? GuardFootwork.solo(wolf.getUniqueId(), state) : choose(state, history.ownBite < s.started);
-            plain = guard && choice == 0;
+            choice = choose(state, history.ownBite < s.started);
             until = tick + (near ? 3 : 5);
             var v = wolf.getVelocity();
             double lateral = (v.getX() * (a.getZ()-b.getZ()) - v.getZ() * (a.getX()-b.getX())) / distance;
             int moving = Math.abs(lateral) < .04 ? hand : lateral > 0 ? 1 : -1;
             int outside = Math.abs(cross) < .12 ? moving : cross > 0 ? 1 : -1;
             int drift = Math.abs(strafe) < .065 ? outside : strafe > 0 ? 1 : -1;
-            if (guard && post != null) {
+            if (post != null) {
                 // Which way round the player brings this wolf between the player and the post.
                 double px = post.getX() - b.getX(), pz = post.getZ() - b.getZ(), far = Math.max(.01, Math.hypot(px, pz));
                 double x = (a.getX() - b.getX()) / distance, z = (a.getZ() - b.getZ()) / distance;

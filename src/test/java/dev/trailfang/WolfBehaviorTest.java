@@ -1154,10 +1154,6 @@ public final class WolfBehaviorTest {
                 check(move>=0 && move<RushPolicy.ACTIONS,"bounded post movement");
             }
         check(states.size()==RushPolicy.STATES,"unreachable post state");
-        for(int state=0;state<RushPolicy.STATES;state++)
-            check(GuardFootwork.solo(null,state)>=0 && GuardFootwork.solo(null,state)<RushPolicy.ACTIONS,"bounded guard movement");
-        for(int state=0;state<RushFormation.STATES;state++)
-            check(GuardFootwork.pack(null,state)>=0 && GuardFootwork.pack(null,state)<RushFormation.ACTIONS,"bounded guard pack movement");
         states.clear();
         for(int count=2;count<=4;count++)for(int band=0;band<=4;band++)
             for(int mask=0;mask<8;mask++) {

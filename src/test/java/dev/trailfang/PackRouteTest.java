@@ -687,6 +687,23 @@ public final class PackRouteTest {
         check(!route.safe(leader,s,p,a.at,lane.walker.at), "a new obstruction cancels a decision");
     }
 
+    private static void postFootwork() throws Exception {
+        Lane lane = new Lane(Way.OPEN, 6.5).enemy(11.5, .5);
+        var c = lane.stage.pet();
+        var wolf = lane.stage.wolf();
+        c.sitHome = wolf.at.clone();
+        check(!RushTrial.active(c), "a post guard keeps to ordinary combat by default");
+        var config = CombatScenarioTest.emptyConfig();
+        config.set("combat.post-footwork", true);
+        c.app.cfg = new Settings(config);
+        check(RushTrial.active(c), "an opted-in post guard may use the learned steps");
+        check(!Rally.trained(c), "a post guard never runs the sparring recovery");
+        c.sitHome = null;
+        check(!RushTrial.active(c), "a wolf with its owner keeps to ordinary combat");
+        wolf.tags = java.util.Set.of(RushTrial.TAG);
+        check(RushTrial.active(c), "sparring tags still work on their own");
+    }
+
     private static void streamSeam() throws Exception {
         Lane lane = new Lane(Way.OPEN, 6.5).enemy(11.5, .5);
         var stage = lane.stage;
@@ -792,6 +809,7 @@ public final class PackRouteTest {
 
     public static void main(String[] args) throws Exception {
         learningBoundary();
+        postFootwork();
         streamSeam();
         shallows();
         lookoutSteps();

@@ -85,11 +85,9 @@ def run(args):
         elif getattr(args, "defense", False):
             probe = HERE / "DefenseChecks.java"
             sources.append(probe)
-        elif getattr(args, "protect", False):
-            sources.append(HERE / "GuardChecks.java")
-            probe = HERE / ("PostChecks.java" if args.post else "GuardChecks.java")
-            if args.post:
-                sources.append(probe)
+        elif getattr(args, "post", False):
+            probe = HERE / "PostChecks.java"
+            sources.append(probe)
         elif getattr(args, "pace", False):
             probe = HERE / "PaceChecks.java"
             sources.append(probe)
@@ -138,6 +136,8 @@ def run(args):
             for f in (bench / "classes").rglob("*.class"):
                 z.write(f, f.relative_to(bench / "classes"))
         extra = [flag for flag, used in [("-Drealtime=true", args.realtime), ("-Dtrace=true", args.trace), ("-Dguard=true", args.guard)] if used]
+        if getattr(args, "stubborn", False):
+            extra.append("-Dstubborn=true")
         if getattr(args, "base", None):
             extra.append("-Dbase=" + args.base)
         if getattr(args, "wolves", 1) > 1:
@@ -165,11 +165,8 @@ def run(args):
             header = "scene run ports".split()
         elif getattr(args, "defense", False):
             header = "scene run ownerHitAt firstBite hitsBeforeBite ownerHits wolfHits bites seated ports".split()
-        elif getattr(args, "protect", False):
-            header = ("scene seed wolves owner pace ownerHitAt firstBite hitsBeforeBite ownerHits direct sweeps "
-                      "bites distracted ports").split()
-            if args.post:
-                header = "scene seed wolves pace meanDistance farthest insideTicks direct sweeps bites ports".split()
+        elif getattr(args, "post", False):
+            header = "scene seed wolves pace meanDistance farthest insideTicks direct sweeps bites ports".split()
         elif getattr(args, "pace", False):
             header = "scene run bites ports".split()
         elif kit:

@@ -19,14 +19,14 @@ final class RushTrial {
     private RushFormation formation;
     private RushCounter counter;
 
-    /** Ordinary guards may borrow the footwork once they are in contact, never on the way there.
-     * A straight run reaches an attacker before the owner is hit. Weaving arrives too late. */
+    /** A wolf guarding a place may borrow the footwork once it is in contact, never on the way there.
+     * Wolves with their owner keep to ordinary combat. Weaving did not protect an owner in training. */
     private static boolean guard(Companion c) {
-        return c.app.cfg.contactFootwork && !c.wolf.getScoreboardTags().contains(TAG);
+        return c.app.cfg.postFootwork && c.sitHome!=null && !c.wolf.getScoreboardTags().contains(TAG);
     }
 
     static boolean active(Companion c) {
-        return c.app.cfg.contactFootwork || c.wolf.getScoreboardTags().contains(TAG);
+        return guard(c) || c.wolf.getScoreboardTags().contains(TAG);
     }
 
     void reset() {
@@ -148,9 +148,7 @@ final class RushTrial {
         // recent contact while the player and wolf push one another.
         boolean near=d<1.80 || t-touch<=10 && d<2.86;
         double leaving=s.duel.openingRate(a,b,t);
-        // A guard of a place reads where that place is, not how its pack is spread.
-        var post=guard?c.sitHome:null;
-        Pack.Role role=trained && post==null && (guard || w.getScoreboardTags().contains(RushFormation.TAG))?
+        Pack.Role role=trained && w.getScoreboardTags().contains(RushFormation.TAG)?
                 Pack.role(p,c.ownerId):null;
         // The last survivor uses the full solo policy. A stale census
         // cannot assign a lane or suppress a personal response to a hit.
@@ -184,16 +182,16 @@ final class RushTrial {
         } else if(side==0 || d>=4.17 && (t>=turn || along>=width))cut(s,a,x,z,d,t);
         boolean learned=d<4.17 && ahead>0 && trained;
         if(learned) {
-            if(policy==null)policy=new RushPolicy(guard);
-            side=policy.plan(w,s,s.enemy(p.getUniqueId()),a,b,t,d,near,cross,leaving,side,post);
+            if(policy==null)policy=new RushPolicy();
+            side=policy.plan(w,s,s.enemy(p.getUniqueId()),a,b,t,d,near,cross,leaving,side,guard?c.sitHome:null);
         } else if(policy!=null)policy.reset();
         boolean team=grouped && d<5.64 && (ahead>0 || near);
         if(team) {
-            if(formation==null)formation=new RushFormation(guard);
+            if(formation==null)formation=new RushFormation();
             side=formation.plan(s,role,w,a,b,d,ahead,cross,near,t,side);
         } else if(formation!=null)formation.reset();
-        // Ordinary combat keeps every step that the guard tables do not claim.
-        if(guard && (team?formation.plain:!learned || policy.plain)) {
+        // Ordinary combat keeps every step that the guard table does not claim.
+        if(guard && (!learned || policy.plain)) {
             plain=t+PLAIN;
             return false;
         }
