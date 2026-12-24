@@ -977,6 +977,33 @@ public final class WolfBehaviorTest {
         check(NarrowLane.middle(pet, new Location(world, 2.3, 64, 1.2)) == null, "nor one on open ground");
     }
 
+    /** A wall four blocks high, one block thick, with ground on its east side only. */
+    private static void testWayDown() throws Exception {
+        Stage stage = new Stage(-1.5);
+        World world = stage.game.world;
+        for (int z = -4; z <= 4; z++) {
+            for (int y = 64; y <= 67; y++) stage.game.blocks.put(CombatScenarioTest.cell(8, y, z), Material.STONE);
+            for (int x = 5; x <= 7; x++) for (int y = 40; y <= 63; y++) stage.game.blocks.put(CombatScenarioTest.cell(x, y, z), Material.AIR);
+        }
+        var top = new WayDown.Spot(8, 68, 0, null, 0, 0, 0);
+        List<WayDown.Spot> ways = WayDown.around(world, top, WayDown.DROP);
+        check(ways.stream().anyMatch(s -> s.x() == 9 && s.y() == 64 && s.z() == 0 && s.fall() == 1), "a wolf sees the ground four blocks below: " + ways);
+        check(ways.stream().noneMatch(s -> s.x() == 7), "and never the void on the other side");
+        check(!WayDown.roomy(world, 8, 68, 0) && WayDown.roomy(world, 11, 64, 0), "a wall top is no place to rest, open ground is");
+        check(WayDown.around(world, top, 2).stream().noneMatch(s -> s.y() == 64), "nor a drop beyond the limit");
+
+        check(!WayDown.notch(new Location(world, 8.5, 68, 0.5)), "a plain wall top is not a notch");
+        stage.game.blocks.put(CombatScenarioTest.cell(8, 68, 1), Material.STONE);
+        check(WayDown.notch(new Location(world, 8.5, 68, 0.5)), "one with a block across the way is");
+        check(!WayDown.notch(new Location(world, 14.5, 64, 0.5)), "open ground is not");
+        check(WayDown.around(world, top, WayDown.DROP).stream().anyMatch(s -> s.z() == 1 && s.y() == 69), "a single block can be jumped");
+        stage.game.blocks.put(CombatScenarioTest.cell(8, 69, 1), Material.STONE);
+        check(WayDown.around(world, top, WayDown.DROP).stream().noneMatch(s -> s.x() == 8 && s.z() == 1), "two blocks cannot");
+        stage.game.blocks.put(CombatScenarioTest.cell(9, 63, 0), Material.LAVA);
+        check(WayDown.around(world, top, WayDown.DROP).stream().noneMatch(s -> s.x() == 9 && s.z() == 0), "nobody drops into lava");
+        check(WayDown.damage(3) == 0 && WayDown.damage(5) == 2, "the fall costs what vanilla takes");
+    }
+
     /** The simulated world has no wider search, so this only covers when one is asked for. */
     private static void testInsist() throws Exception {
         Lane lane = new Lane(Way.CAUSEWAY, 2.5);
@@ -1222,6 +1249,7 @@ public final class WolfBehaviorTest {
         testPursuitAfterHit();
         testBeaten();
         testEdgeOfBridge();
+        testWayDown();
         testInsist();
         testCharge();
         testTerrainMap();

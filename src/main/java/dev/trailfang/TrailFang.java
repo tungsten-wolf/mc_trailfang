@@ -473,7 +473,8 @@ public final class TrailFang extends JavaPlugin implements Listener {
                             && w.getFallDistance() < 0.8
                             && (from.getBlockX() != to.getBlockX() || from.getBlockZ() != to.getBlockZ())
                             && SwimChase.edge(Footing.deep(world, to.getX(), from.getY(), to.getZ()), c, from, to)
-                            && !Footing.deep(world, from.getX(), from.getY(), from.getZ());
+                            && !Footing.deep(world, from.getX(), from.getY(), from.getZ())
+                            && !WayDown.planned(c, to);
                         boolean sculk = c.ownerSneaking() && Landing.touchesSculk(to) && !Landing.touchesSculk(from);
                         boolean intoShaft = false;
                         Player owner = c.owner();

@@ -44,6 +44,10 @@ CONFINED = ("bin,bin13,binMirror,binTurn,binShort,binClosed,binWide,binPlaced,bi
 CHASE = "poolWall,poolFloor,poolSide,poolHunt,poolRush,poolTrack,poolSlow,poolCorner,yardHunt,yardOpen,yardTrack,yardWall"
 COVER = ("rod,rodMirror,rodGap,rodRoof,rodPost,rodBeam,rodWalk,rodBare,rodLow,rodCalm,"
          "pace,paceTurn,paceHop,paceRush,paceHold,paceStop")
+STRAND = ("notch,notch4,notchVoid,web,webTop,bins,binsSide,binCorner,dug,queue,roost,roost2,roostHigh,roostLava,"
+          "holes,holes3,holesIn,holesIn3,swimWall,swimFollow,shoreKite,shoreKite3,shoreHold,shoreLand,shoreDance,shoreDance3")
+STRAND_HEADER = ("scene,direct,sweep,bites,exposed,falls,ports,firstAfterTurn,chain,idle,left,fallDamage,"
+                 "wetHits,wetTicks,engaged").split(",")
 RECOVERY_HEADER = ("scene,direct,sweep,bites,exposed,falls,ports,firstAfterTurn,chain,idle,cleared,arrived,"
                    "burn,wither,crush,hops,perched,boxed,cornerHits").split(",")
 CORNER_HEADER = ("scene,direct,sweep,bites,exposed,falls,ports,firstAfterTurn,attempts,placed,before,pinned,"
@@ -112,6 +116,9 @@ def run(args):
             sources.append(probe)
         elif args.tracking:
             probe = HERE / "TrackingChecks.java"
+            sources.append(probe)
+        elif getattr(args, "strand", False):
+            probe = HERE / "StrandChecks.java"
             sources.append(probe)
         elif args.recovery:
             probe = HERE / "RecoveryChecks.java"
@@ -182,6 +189,8 @@ def run(args):
             header = RUSH_HEADER
         elif args.tracking:
             header = TRACKING_HEADER
+        elif getattr(args, "strand", False):
+            header = STRAND_HEADER
         elif args.recovery:
             header = RECOVERY_HEADER
         elif args.corners:
@@ -264,6 +273,7 @@ if __name__ == "__main__":
                        help="Paired movement and two-tick tracking scenes")
     extra.add_argument("--tracking", action="store_true")
     extra.add_argument("--recovery", action="store_true")
+    extra.add_argument("--strand", action="store_true", help="Wall tops, notches, webs and a swordsman at the waterside")
     extra.add_argument("--corners", action="store_true")
     extra.add_argument("--piles", action="store_true")
     parser.add_argument("--trace", action="store_true")
@@ -298,8 +308,8 @@ if __name__ == "__main__":
         if options.plan or options.scenes != SCENES:
             parser.error("--defense uses its own scenes")
         options.scenes = DEFENSE
-    elif options.shake or options.rim:
-        scenes = SHAKE if options.shake else RIM
+    elif options.shake or options.rim or options.strand:
+        scenes = SHAKE if options.shake else STRAND if options.strand else RIM
         if options.plan:
             parser.error("Only one suite can be selected")
         if options.scenes == SCENES:

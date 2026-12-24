@@ -1015,7 +1015,7 @@ final class PvpTrackGoal extends WolfGoal {
                         return false;
                     }
 
-                    if (!Traversal.step(point, this.pet) || !this.pet.motion.safeCombatPath(last, point)) {
+                    if (!Traversal.step(point, this.pet) || Counterplay.pitted(this.pet, point) || !this.pet.motion.safeCombatPath(last, point)) {
                         return false;
                     }
 
