@@ -161,6 +161,7 @@ public final class TrailFang extends JavaPlugin implements Listener {
         CollisionPlane.clearAll();
         Reputation.onSettingsReload(this);
         if (!this.cfg.foresight) Pack.clearPredictions(this.time);
+        if (!this.cfg.concert) Pack.clearConcerts();
         this.contact.markDirty();
         if (this.interactionGuard != null) {
             this.interactionGuard.restoreAll();

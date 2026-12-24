@@ -194,6 +194,7 @@ final class Habits {
                             c.wolf.getBoundingBox().clone().expand(.66).rayTrace(
                                     eye.toVector(),eye.getDirection(),reach)==null)continue;
                     h.swing=app.time;
+                    role.concert.swing(app.time);
                     break;
                 }
             }

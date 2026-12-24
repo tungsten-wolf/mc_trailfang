@@ -35,6 +35,8 @@ final class Settings {
     final double chaseSpeed;
     /** Whether wolves expect an opponent to repeat what it did before in the same fight. */
     final boolean foresight;
+    /** Whether a pack surrounds an opponent and attacks together. */
+    final boolean concert;
     final double fleeSpeed;
     final boolean jump;
     final boolean current;
@@ -184,6 +186,7 @@ final class Settings {
         this.retreat = read(c, "combat.retreat-ratio", 0.3, 0.05, 0.75);
         this.ownerProtection = flag(c, "combat.protect-from-owner", true);
         this.foresight = flag(c, "combat.foresight", true);
+        this.concert = flag(c, "combat.concert", true);
         this.postFootwork = flag(c, "combat.post-footwork", false);
         ArrowDodgeMode dodge = parseArrowDodgeMode(choice(c, "combat.arrow-dodge-mode", "aware", "instant", "dash", "vanilla", "natural", "walk", "off", "none", "false"));
         this.arrowDodgeMode = before42 && dodge == ArrowDodgeMode.INSTANT ? ArrowDodgeMode.AWARE : dodge;
