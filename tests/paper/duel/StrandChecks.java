@@ -19,6 +19,14 @@ public final class StrandChecks extends DuelChecks {
     private double foeX, foeY, foeZ;
 
     private boolean shore() { return scene.startsWith("shore") || scene.startsWith("swim"); }
+    private boolean over() { return scene.startsWith("over") || scene.startsWith("lift") || scene.startsWith("ridge"); }
+    private static Material barrier(String scene) {
+        for(var m:Map.of("Vat",Material.COMPOSTER,"Hopper",Material.HOPPER,"Rod",Material.END_ROD,"Anvil",Material.ANVIL,
+                "Pot",Material.DECORATED_POT,"Bell",Material.BELL,"Pane",Material.GLASS_PANE,"Dirt",Material.DIRT,
+                "Drip",Material.POINTED_DRIPSTONE).entrySet())
+            if(scene.contains(m.getKey()))return m.getValue();
+        throw new IllegalArgumentException(scene);
+    }
     private boolean roost() { return scene.startsWith("roost"); }
 
     // Coordinates relative to the foot cell of the trapped wolf, as logged.
@@ -51,6 +59,16 @@ public final class StrandChecks extends DuelChecks {
             else add(.4,FLOOR,-7.4);
             if(scene.endsWith("3")) {add(6.5,FLOOR,.5);add(-6.5,FLOOR,.5);}
             foeX=scene.startsWith("holesIn")?.9:.5;foeY=FLOOR;foeZ=.5;
+        } else if(over() && !scene.startsWith("ridge")) {
+            // One row across the whole field, so there is no way round. The swordsman waits beyond it.
+            fill(WALL,14,FLOOR,FLOOR,-1,-1,barrier(scene));
+            fill(WALL,WALL,FLOOR,FLOOR+4,-14,14,Material.GLASS);
+            fill(14,14,FLOOR,FLOOR+4,-14,14,Material.GLASS);
+            if(scene.startsWith("lift"))fill(WALL+1,13,FLOOR,FLOOR,0,14,Material.STONE);
+            foeX=2.5;foeY=scene.startsWith("lift")?FLOOR+1:FLOOR;
+            foeZ=scene.endsWith("Near")?1.6:3.5;
+            add(2.5,FLOOR,scene.endsWith("Far")?-7.5:-3.5);
+            if(scene.endsWith("Pack")) {add(4.5,FLOOR,-3.5);add(.5,FLOOR,-3.5);}
         } else if(shore()) {
             fill(WALL,14,FLOOR-1,FLOOR-1,0,14,Material.WATER);
             fill(WALL,14,FLOOR-2,FLOOR-2,3,14,Material.WATER);
@@ -66,6 +84,12 @@ public final class StrandChecks extends DuelChecks {
                 foeX=.5;foeZ=scene.startsWith("shoreLand")?-2.2:1.6;
             }
             foeY=scene.startsWith("swim")?FLOOR-1.1:FLOOR-1;
+        } else if(scene.startsWith("ridge")) {
+            // On top of the arena wall, one block wide.
+            fill(WALL,WALL,FLOOR,FLOOR+3,-14,14,Material.GLASS);
+            fill(WALL,WALL,f,f,-1,-1,barrier(scene));
+            add(WALL+.6,f,-3.5);
+            foeX=WALL+.5;foeY=f;foeZ=4.3;
         } else if(roost()) {
             fill(WALL,WALL,FLOOR,FLOOR+3,-14,14,Material.GLASS);
             if(scene.equals("roostHigh")) fill(WALL,WALL,FLOOR,FLOOR+8,-14,14,Material.GLASS);
@@ -154,6 +178,11 @@ public final class StrandChecks extends DuelChecks {
     }
     @Override void engage() throws Exception {
         super.engage();
+        // Blocks set directly raise no event, and the mesh keeps a tile for ten seconds.
+        var meshes=field(fang,"meshes");
+        var forget=meshes.getClass().getDeclaredMethod("forget",World.class);
+        forget.setAccessible(true);
+        forget.invoke(meshes,world);
         for(Wolf w:pack) {
             Object c=pet(w);
             var post=c.getClass().getDeclaredMethod("setSitHome",Location.class);
@@ -165,7 +194,7 @@ public final class StrandChecks extends DuelChecks {
     public void hurt(EntityDamageEvent e) {
         if(scene==null || t>=OPEN || e.getFinalDamage()<=0)return;
         if(pack.contains(e.getEntity())) {
-            if(e.getCause()==EntityDamageEvent.DamageCause.FALL)fallDamage+=(int)Math.ceil(e.getFinalDamage());
+            if(e.getCause()==EntityDamageEvent.DamageCause.FALL || e.getCause()==EntityDamageEvent.DamageCause.CONTACT)fallDamage+=(int)Math.ceil(e.getFinalDamage());
             if(e instanceof EntityDamageByEntityEvent h && h.getDamager()==enemy.bukkit) {
                 worst=Math.max(worst,++chain);
                 if(((Wolf)e.getEntity()).isInWater())wetHits++;
@@ -202,11 +231,11 @@ public final class StrandChecks extends DuelChecks {
         if(shore() && t<OPEN)kite();
         else if(roost() && t<OPEN) {foeX=-2+2*Math.sin(t*.03);foeZ=5*Math.sin(t*.045);}
         double x=foeX,y=foeY,z=foeZ;
-        if(t>=OPEN) {x=2.5;y=FLOOR;z=-6.5;}
+        if(t>=OPEN && !over()) {x=2.5;y=FLOOR;z=-6.5;}
         enemy.place(x,y,z,true);
         Wolf near=pack.getFirst();
         for(Wolf w:pack)if(w.getLocation().distanceSquared(enemy.bukkit.getLocation())<near.getLocation().distanceSquared(enemy.bukkit.getLocation()))near=w;
-        enemy.look(t>=OPEN?new Location(world,12,FLOOR+1.6,-6.5):near.getLocation().add(0,.42,0));
+        enemy.look(t>=OPEN && over()?new Location(world,foeX,foeY+1.6,13):t>=OPEN?new Location(world,12,FLOOR+1.6,-6.5):near.getLocation().add(0,.42,0));
         if(t==2){engage();strikeAt=10;}
         if(t>=10 && t<OPEN) {
             int was=strikeAt;
@@ -222,7 +251,9 @@ public final class StrandChecks extends DuelChecks {
                 idle=Math.max(idle,++still[i]);
                 double dx=a.getX()-starts.get(i).getX(),dz=a.getZ()-starts.get(i).getZ();
                 if(left[i]<0 && (roost() || !shore()) && w.isOnGround() && a.getY()<starts.get(i).getY()-.5 && a.getY()>FLOOR-.5)left[i]=t;
-                if(left[i]<0 && !roost() && w.isOnGround() && dx*dx+dz*dz>2.25)left[i]=t;
+                if(left[i]<0 && over()) {
+                    if(w.isOnGround() && a.getZ()>.3)left[i]=t;
+                } else if(left[i]<0 && !roost() && w.isOnGround() && dx*dx+dz*dz>2.25)left[i]=t;
                 if(w.isInWater() || scene.equals("queue") && i>0 && w.isOnGround() && a.getY()>FLOOR+2 && a.getY()<FLOOR+3.5 || scene.startsWith("holes") && w.isOnGround() && a.getY()<FLOOR-.5)wetTicks++;
                 if(a.distanceSquared(enemy.bukkit.getLocation())<16)engaged++;
             }

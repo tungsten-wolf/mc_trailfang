@@ -1009,6 +1009,7 @@ final class Companion {
     private boolean steered() {
         return this.reflex.leads(this.app.time)
             || Pack.state(this).precision.mesh.steering(this.app.time)
+            || Pack.state(this).vault.steering(this.app.time)
             || Pack.state(this).swimmer.swimming(this.app.time)
             || Pack.state(this).standsBack(this.app.time)
             || this.resolve.engaged(this, this.app.time);

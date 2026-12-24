@@ -101,6 +101,7 @@ final class Pack implements Listener {
   final Surf surf=new Surf();
   final WallExit wallExit=new WallExit();
   final WayDown wayDown=new WayDown();
+  final Vault vault=new Vault();
   final RushTrial rushTrial=new RushTrial();
   Rally rally;
   final MoveProgress progress=new MoveProgress();
@@ -122,7 +123,7 @@ final class Pack implements Listener {
    duel.reset();perch.reset();surf.reset();brink.reset();waypoint.reset();support.reset();footwork.reset();footstep.crossing.clear();evasion.reset();stride.reset();intent=Campaign.Move.NEUTRAL;
    crossing.reset();
    bankArcher.reset();drying.reset();
-   wallExit.reset();wayDown.reset();rushTrial.reset();rally=null;
+   wallExit.reset();wayDown.reset();vault.reset();rushTrial.reset();rally=null;
    foe=id;started=t;next=failed=approachUntil=arcUntil=retryJoin=0;
    controlling=flank=avoiding=false;goal=null;
    random.setSeed(31L*seed+t);side=random.nextBoolean()?1:-1;
@@ -195,6 +196,7 @@ final class Pack implements Listener {
    if(s.rally!=null)s.rally.carry(c,s,opponent,t);
   }
   s.precision.mesh.carry(c,t);
+  s.vault.carry(c,t);
   s.precision.fine.carry(c,s,t);
   if(w.isUnderWater() && !c.restricted && !c.onUrgentMission() &&
       (w.getTarget()==null || s.surf.air.continuing(t) && s.controlling && s.goal==null &&
@@ -445,6 +447,7 @@ final class Pack implements Listener {
    if(s.rally==null)s.rally=new Rally();
    if(s.rally.move(c,s,p,here,center,pf,t,bite,dot))return true;
   }
+  if(hazard==null && !wet && !bow && s.vault.move(c,s,p,here,center,pf,t,d,bite,dot,visible,WayDown.beaten(s,h,t)))return true;
   if(!urgent && hazard==null && !wet && d<9 && NarrowLane.guardBar(c,s,p,here,center,pf,t))return true;
   if(!urgent && hazard==null && visible && !wet && d<=9 && w.getScoreboardTags().contains(RushTrial.TAG) &&
       s.rushTrial.move(c,s,p,here,center,pf,t,bite))return true;

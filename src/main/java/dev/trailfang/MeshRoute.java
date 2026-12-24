@@ -27,6 +27,8 @@ final class MeshRoute {
     private static final int STUCK = 16;
     private static final int PAUSE = 30;
 
+    /** Set for the short crossings of Vault. Those need no setting and no distance. */
+    private final boolean vault;
     private HitboxMesh.Search search;
     private Object revision;
     private UUID target;
@@ -44,6 +46,14 @@ final class MeshRoute {
     private Location anchor;
     private long movedAt;
 
+    MeshRoute() {
+        this(false);
+    }
+
+    MeshRoute(boolean vault) {
+        this.vault = vault;
+    }
+
     /** Whether the wolf has been steered along the mesh just now. */
     boolean steering(long now) {
         return now >= this.drivenAt && now - this.drivenAt <= 2;
@@ -52,12 +62,12 @@ final class MeshRoute {
     /** Called by the goal that wants the wolf to go there. False leaves the way to others. */
     boolean move(Companion c, Location from, Location end, double speed, boolean fighting) {
         long now = c.app.time;
-        if (!enabled(c, fighting)) {
+        if (!this.enabled(c, fighting)) {
             this.stop();
             return false;
         }
         LivingEntity foe = c.wolf.getTarget();
-        if (!allowed(c, from, end, foe, fighting)) {
+        if (!this.allowed(c, from, end, foe, fighting)) {
             this.stop();
             return false;
         }
@@ -71,6 +81,7 @@ final class MeshRoute {
         if (now < this.pausedUntil) return false;
 
         HitboxMesh mesh = c.app.meshes.of(from.getWorld(), now);
+        this.adopt(c, mesh);
         if (this.revision != mesh.revision() || now - this.askedAt > 5 || this.displaced(from)) {
             this.stop();
             this.revision = mesh.revision();
@@ -125,6 +136,7 @@ final class MeshRoute {
 
     /** A goal runs on every other tick, but the movement control needs its input on each. */
     void carry(Companion c, long now) {
+        if (this.vault) this.adopt(c, c.app.meshes.of(c.wolf.getWorld(), now));
         if (this.revision != null && (now - this.askedAt > 5 || !c.app.meshes.current(c.wolf.getWorld(), this.revision))) {
             this.stop();
             return;
@@ -134,7 +146,7 @@ final class MeshRoute {
         }
         Location from = c.wolf.getLocation();
         LivingEntity foe = c.wolf.getTarget();
-        if (!enabled(c, this.combat) || !allowed(c, from, this.goal, foe, this.combat)
+        if (!this.enabled(c, this.combat) || !this.allowed(c, from, this.goal, foe, this.combat)
                 || (this.combat ? !this.target.equals(foe.getUniqueId()) : !this.target.equals(c.ownerId))
                 || this.combat && this.goal.distanceSquared(foe.getLocation()) > 2.25 && c.wolf.isOnGround()
                 || this.displaced(from) || c.wolf.getPathfinder().hasPath()) {
@@ -147,15 +159,33 @@ final class MeshRoute {
     /** Vanilla hops whenever a block holds any collision box. On the mesh, only a leap needs one. */
     boolean walking(Companion c) {
         return this.steering(c.app.time) && !this.marks.isEmpty() && !this.leaping()
-            && enabled(c, this.combat) && c.app.meshes.current(c.wolf.getWorld(), this.revision)
+            && this.enabled(c, this.combat) && c.app.meshes.current(c.wolf.getWorld(), this.revision)
             && this.combat == (c.wolf.getTarget() != null);
+    }
+
+    /** Grass that grows somewhere renews the whole mesh. A vault in the air has to land all the same. */
+    private void adopt(Companion c, HitboxMesh mesh) {
+        if (this.vault && this.revision != null && !this.marks.isEmpty() && !c.wolf.isOnGround()) this.revision = mesh.revision();
+    }
+
+    /** Takes over a route that has been looked for and judged already. */
+    void begin(Companion c, Location from, Location end, List<HitboxMesh.Mark> marks) {
+        this.stop();
+        this.marks = marks;
+        this.goal = end.clone();
+        this.lastPosition = from.clone();
+        this.revision = c.app.meshes.of(from.getWorld(), c.app.time).revision();
+        this.plannedAt = this.askedAt = c.app.time;
+        this.pausedUntil = 0;
+        this.combat = true;
+        this.target = c.wolf.getTarget().getUniqueId();
     }
 
     private boolean leaping() {
         return this.next < this.marks.size() && this.marks.get(this.next).leap();
     }
 
-    private void stop() {
+    void stop() {
         this.marks = List.of();
         this.search = null;
         this.drivenAt = this.issuedAt = -99;
@@ -175,16 +205,17 @@ final class MeshRoute {
         return false;
     }
 
-    private static boolean enabled(Companion c, boolean fighting) {
+    private boolean enabled(Companion c, boolean fighting) {
+        if (this.vault) return true;
         return c.app.cfg != null && c.app.cfg.initialized
             && (fighting ? c.app.cfg.hitboxMeshCombat : c.app.cfg.hitboxMeshFollow);
     }
 
-    private static boolean allowed(Companion c, Location from, Location end, LivingEntity foe, boolean fighting) {
+    private boolean allowed(Companion c, Location from, Location end, LivingEntity foe, boolean fighting) {
         Wolf w = c.wolf;
         if (fighting) {
             if (foe == null || !foe.isValid() || foe.isDead() || foe.getWorld() != from.getWorld()) return false;
-            if (foe instanceof Player player) {
+            if (foe instanceof Player player && !this.vault) {
                 Pack.State s = Pack.state(c);
                 if (from.distanceSquared(player.getLocation()) <= APPROACH * APPROACH
                         || c.reflex.leads(c.app.time) || s.standsBack(c.app.time)
@@ -262,6 +293,7 @@ final class MeshRoute {
         Location here = w.getLocation();
         HitboxMesh.Point at = point(here);
         HitboxMesh mesh = c.app.meshes.of(here.getWorld(), now);
+        this.adopt(c, mesh);
         if (mesh.revision() != this.revision) {
             this.stop();
             return false;
@@ -306,7 +338,7 @@ final class MeshRoute {
         return true;
     }
 
-    private static HitboxMesh.Point point(Location at) {
+    static HitboxMesh.Point point(Location at) {
         return new HitboxMesh.Point(at.getX(), at.getY(), at.getZ());
     }
 }

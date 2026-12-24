@@ -45,6 +45,8 @@ CHASE = "poolWall,poolFloor,poolSide,poolHunt,poolRush,poolTrack,poolSlow,poolCo
 COVER = ("rod,rodMirror,rodGap,rodRoof,rodPost,rodBeam,rodWalk,rodBare,rodLow,rodCalm,"
          "pace,paceTurn,paceHop,paceRush,paceHold,paceStop")
 STRAND = ("notch,notch4,notchVoid,web,webTop,bins,binsSide,binCorner,dug,queue,roost,roost2,roostHigh,roostLava,"
+          "overVat,overVatFar,overVatNear,overVatPack,overHopper,overRod,overAnvil,overPot,overBell,overPane,overDirt,overDrip,"
+          "liftVat,liftVatPack,liftAnvil,liftDirt,liftDrip,ridgeVat,ridgeDirt,"
           "holes,holes3,holesIn,holesIn3,swimWall,swimFollow,shoreKite,shoreKite3,shoreHold,shoreLand,shoreDance,shoreDance3")
 STRAND_HEADER = ("scene,direct,sweep,bites,exposed,falls,ports,firstAfterTurn,chain,idle,left,fallDamage,"
                  "wetHits,wetTicks,engaged").split(",")
@@ -131,6 +133,11 @@ def run(args):
             cfg.parent.mkdir(exist_ok=True)
             with cfg.open("a", encoding="ascii") as f:
                 f.write(("" if f.tell() else "settings-version: 45\nmovement:\n") + f"  combat-speed-bonus: {args.bonus}\n")
+        if getattr(args, "mesh", False):
+            cfg = plugins / "TrailFang" / "config.yml"
+            cfg.parent.mkdir(exist_ok=True)
+            with cfg.open("a", encoding="ascii") as f:
+                f.write(("" if f.tell() else "settings-version: 45\n") + "compatibility:\n  hitbox-mesh: true\n")
         subprocess.run(["javac", "-J-Dfile.encoding=UTF-8", "-encoding", "UTF-8", "--release", "25",
                         "-proc:none", "@compile.args", "-d", "classes",
                         pursuit / "probe/Fake.java", *sources], cwd=bench, check=True)
@@ -263,6 +270,7 @@ if __name__ == "__main__":
     extra.add_argument("--pace", action="store_true", help="Grass track with a native wild wolf control")
     extra.add_argument("--fins", action="store_true", help="Still water at every Depth Strider level")
     extra.add_argument("--defense", action="store_true", help="Reach an attacker before the owner is hurt, return to a post")
+    parser.add_argument("--mesh", action="store_true", help="Turn on compatibility.hitbox-mesh for this run")
     parser.add_argument("--bonus", type=float, help="movement.combat-speed-bonus for this run")
     parser.add_argument("--bare", action="store_true", help="Measure unarmored guards with --pace")
     parser.add_argument("--legacy", action="store_true", help="Use pre-3.50 default speeds with --pace")

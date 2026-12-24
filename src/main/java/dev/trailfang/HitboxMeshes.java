@@ -109,7 +109,8 @@ final class HitboxMeshes {
         Block block = world.getBlockAt(x, y, z);
         Material type = block.getType();
         if (type.isAir()) return HitboxMesh.Shape.EMPTY;
-        if (Landing.danger(type)) return new HitboxMesh.Shape(new double[0][], false, true, false);
+        boolean sharp = LowStep.point(block);
+        if (Landing.danger(type) && !sharp) return new HitboxMesh.Shape(new double[0][], false, true, false);
         // The surface is dry land. A wolf that has to swim leaves it to the other pathfinders.
         if (block.isLiquid() || type == Material.BUBBLE_COLUMN || block.getBlockData() instanceof Waterlogged wet && wet.isWaterlogged()
             || ShoreApproach.waterBlock(block)) {
@@ -125,6 +126,6 @@ final class HitboxMeshes {
         String name = type.name();
         boolean floor = !name.endsWith("_FENCE") && !name.endsWith("_WALL") && !name.endsWith("_FENCE_GATE");
         if (n == 1 && floor && Arrays.equals(all[0], HitboxMesh.Shape.CUBE.boxes()[0])) return HitboxMesh.Shape.CUBE;
-        return new HitboxMesh.Shape(all, floor, false, false);
+        return new HitboxMesh.Shape(all, floor, false, false, sharp);
     }
 }
