@@ -97,6 +97,9 @@ def run(args):
         elif getattr(args, "post", False):
             probe = HERE / "PostChecks.java"
             sources.append(probe)
+        elif getattr(args, "concert", False):
+            probe = HERE / "ConcertChecks.java"
+            sources.append(probe)
         elif getattr(args, "pace", False):
             probe = HERE / "PaceChecks.java"
             sources.append(probe)
@@ -184,6 +187,9 @@ def run(args):
             header = "scene run ownerHitAt firstBite hitsBeforeBite ownerHits wolfHits bites seated ports".split()
         elif getattr(args, "post", False):
             header = "scene seed wolves pace meanDistance farthest insideTicks direct sweeps bites ports".split()
+        elif getattr(args, "concert", False):
+            header = ("scene seed kind wolves hits1 sweeps1 bites1 hits2 sweeps2 bites2 rear entries soloFront "
+                      "stuck nearest away ports").split()
         elif getattr(args, "pace", False):
             header = "scene run bites ports".split()
         elif kit:

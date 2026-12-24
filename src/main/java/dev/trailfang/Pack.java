@@ -185,6 +185,7 @@ final class Pack implements Listener {
    History recent=s.enemies.get(opponent.getUniqueId());
    if(recent!=null)recent.disengage.carryContact(c,s,opponent,t);
    s.rushTrial.carry(c,s,opponent,t);
+   if(c.app.cfg.concert)role(opponent,c.ownerId).concert.carry(c,s,opponent,t);
   }
   if(w.getTarget() instanceof Player opponent && s.avoiding){
    History recent=s.enemies.get(opponent.getUniqueId());
@@ -276,11 +277,15 @@ final class Pack implements Listener {
    role.ambush.end(now,0);
   }
  }
+ static void clearConcerts(){
+  for(var byOwner:roles.values())for(var role:byOwner.values())role.concert.end(0);
+ }
  static class Role {
   // Shield pressure uses individual bite timers.
   final Habits habits=new Habits();
   final Foresight foresight=new Foresight();
   final Ambush ambush=new Ambush();
+  final Concert concert=new Concert();
   final Perch.Watch watch=new Perch.Watch();
   final Relay relay=new Relay();
   final Pincer pincer=new Pincer();
@@ -339,6 +344,7 @@ final class Pack implements Listener {
      ambush.end(t,5);
     }
    }
+   if(c.app.cfg.concert)concert.plan(group,p,center,front,t);
    relay.select(group,p,center,front,habits,t);
    pincer.plan(group,c,p,center,front,habits,t);
    choose(group,p,center,front,t);
@@ -476,6 +482,8 @@ final class Pack implements Listener {
    s.controlling=s.avoiding=true;s.flank=false;s.next=0;s.goal=null;
    return true;
   }
+  if(!wet && !urgent && hazard==null && c.app.cfg.concert && !w.getScoreboardTags().contains(RushTrial.TAG)
+      && role.concert.move(c,s,p,here,center,pf,t))return true;
   if(!wet && !urgent && hazard==null && !w.isInWater() && c.app.cfg.foresight && role.ambush.active()
       && role.ambush.move(c,s,p,here,center,front,role.foresight,pf,t))return true;
   if(!wet && !bow && !urgent && hazard==null && d>7 && d<=22 && !s.evasion.pressured(t) &&
@@ -712,6 +720,8 @@ final class Pack implements Listener {
      role(p,c.ownerId).shoal.struck(c.app.time);
      if(h.ownBite<=h.direct && WayDown.notch(w.getLocation()))Counterplay.pit(c,p,w.getLocation(),c.app.time);
      role(p,c.ownerId).ambush.hurt(w.getUniqueId(),c.app.time);
+     role(p,c.ownerId).concert.hurt(w.getUniqueId(),c.app.time);
+     role(p,c.ownerId).concert.swing(c.app.time);
      if(c.app.time-h.direct<=18 && c.app.time>h.direct)Pincer.alert(c,p);
      h.direct=c.app.time;
      entry.getValue().survey.strike(p,w.getLocation(),c.app.time,h.ownBite);
@@ -726,6 +736,7 @@ final class Pack implements Listener {
     if(e.getCause()==EntityDamageEvent.DamageCause.ENTITY_ATTACK){
      h.disengage.bite(c.app.time);
      role(p,c.ownerId).lane.bite(c.app.time);
+     role(p,c.ownerId).concert.bite(w.getUniqueId(),c.app.time);
      role(p,c.ownerId).shore.bite(c.app.time);
      role(p,c.ownerId).shoal.bite(c.app.time);
      if(c.app.cfg.foresight)role(p,c.ownerId).ambush.bite(w.getUniqueId(),w.getLocation(),p.getLocation(),c.app.time);
