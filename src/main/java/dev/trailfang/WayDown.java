@@ -100,7 +100,7 @@ final class WayDown {
             if(corner)continue;
             // One ordinary jump: onto a full block, or across a hollow rim.
             var rim=block(w,x,s.y,z);
-            if(open(w,x,s.y,z) || rim.isLiquid() || Landing.danger(rim.getType()) || Mechanisms.loose(rim) ||
+            if(open(w,x,s.y,z) || rim.isLiquid() || Landing.danger(rim.getType()) && !LowStep.point(rim) || Mechanisms.loose(rim) ||
                     rim.getBoundingBox().getMaxY()>s.y+1.001 || !open(w,s.x,s.y+2,s.z) ||
                     !open(w,x,s.y+1,z) || !open(w,x,s.y+2,z))continue;
             if(floor(w,x,s.y,z)) {
@@ -136,12 +136,25 @@ final class WayDown {
         return n>=3;
     }
 
-    private static boolean suits(Companion c,Pack.State s,Player p,Location a,Location b,Spot spot,boolean beaten) {
+    /** No side to step to, and something to hop over in at least one of them. */
+    static boolean pocket(Location a) {
+        World w=a.getWorld();
+        int x=a.getBlockX(),y=(int)Math.floor(a.getY()+.01),z=a.getBlockZ();
+        boolean rim=false;
+        for(int i=0;i<4;i++) {
+            int e=x+SIDES[i][0],f=z+SIDES[i][1];
+            if(!w.isChunkLoaded(e>>4,f>>4) || open(w,e,y,f) && open(w,e,y+1,f))return false;
+            rim|=Vault.odd(block(w,e,y,f),y);
+        }
+        return rim;
+    }
+
+    private static boolean suits(Companion c,Pack.State s,Player p,Location a,Location b,Spot spot,boolean beaten,boolean pocket) {
         World w=a.getWorld();
         if(spot.from==null || !roomy(w,spot.x,spot.y,spot.z) ||
                 block(w,spot.x,spot.y,spot.z).getType()==Material.COBWEB)return false;
         // On one level WallExit and the ordinary footwork know better ways out.
-        if(spot.y>a.getY()-1 && !GuardDuty.webbed(a,c.wolf.getWidth()*.5) || !beaten && spot.y>b.getY()+1.1)return false;
+        if(spot.y>a.getY()-1 && !pocket && !GuardDuty.webbed(a,c.wolf.getWidth()*.5) || !beaten && spot.y>b.getY()+1.1)return false;
         // Four blocks below the post there is no way back to guard it.
         var post=c.sitHome!=null?c.sitHome:c.owner()==null?null:c.owner().getLocation();
         if(post!=null && post.getWorld()==w && a.getY()-spot.y>3 && post.getY()-spot.y>3)return false;
@@ -183,6 +196,7 @@ final class WayDown {
         var under=land(w,start.x,y,start.z,2);
         if(under==null && !c.wolf.isOnGround())return null;
         if(under!=null)start=new Spot(start.x,under,start.z,null,0,0,0);
+        boolean pocket=beaten && pocket(start.at(w));
         double health=c.wolf.getHealth();
         var seen=new HashSet<Long>();
         var open=new PriorityQueue<Spot>(Comparator.comparingDouble(Spot::cost));
@@ -192,13 +206,13 @@ final class WayDown {
         for(int n=0;n<90 && !open.isEmpty();n++) {
             var spot=open.remove();
             if(!seen.add(key(spot)))continue;
-            if(suits(c,s,p,a,b,spot,beaten)) {
+            if(suits(c,s,p,a,b,spot,beaten,pocket)) {
                 double cost=spot.cost-.25*Math.min(8,Math.hypot(spot.x+.5-b.getX(),spot.z+.5-b.getZ()))+
                         Evasion.crowd(c,spot.at(w),c.app.time)*.5;
                 if(cost<min) {min=cost;best=spot;}
                 continue;
             }
-            if(spot.depth>=(beaten?4:6))continue;
+            if(spot.depth>=(beaten && !pocket?4:6))continue;
             for(Spot next:around(w,spot,DROP)) {
                 if(health<=next.fall*2+2 || spot.from==null && failed.getOrDefault(key(next),0L)>c.app.time || seen.contains(key(next)) || through(c,p,spot,next,b))continue;
                 // Every blow pushes the wolf away from the blade. A step

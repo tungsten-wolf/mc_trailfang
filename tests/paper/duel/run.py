@@ -47,6 +47,8 @@ COVER = ("rod,rodMirror,rodGap,rodRoof,rodPost,rodBeam,rodWalk,rodBare,rodLow,ro
 STRAND = ("notch,notch4,notchVoid,web,webTop,bins,binsSide,binCorner,dug,queue,roost,roost2,roostHigh,roostLava,"
           "overVat,overVatFar,overVatNear,overVatPack,overHopper,overRod,overAnvil,overPot,overBell,overPane,overDirt,overDrip,"
           "liftVat,liftVatPack,liftAnvil,liftDirt,liftDrip,ridgeVat,ridgeDirt,"
+          "penVat,penHopper,penRod,penAnvil,penPot,penBell,penDrip,penBush,penDoor,penVat2,penBush2,"
+          "perchHopper,perchAnvil,perchBell,perchPot,perchRod,perchDrip,"
           "holes,holes3,holesIn,holesIn3,swimWall,swimFollow,shoreKite,shoreKite3,shoreHold,shoreLand,shoreDance,shoreDance3")
 STRAND_HEADER = ("scene,direct,sweep,bites,exposed,falls,ports,firstAfterTurn,chain,idle,left,fallDamage,"
                  "wetHits,wetTicks,engaged").split(",")

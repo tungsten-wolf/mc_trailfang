@@ -21,10 +21,10 @@ public final class StrandChecks extends DuelChecks {
     private boolean shore() { return scene.startsWith("shore") || scene.startsWith("swim"); }
     private boolean over() { return scene.startsWith("over") || scene.startsWith("lift") || scene.startsWith("ridge"); }
     private static Material barrier(String scene) {
-        for(var m:Map.of("Vat",Material.COMPOSTER,"Hopper",Material.HOPPER,"Rod",Material.END_ROD,"Anvil",Material.ANVIL,
-                "Pot",Material.DECORATED_POT,"Bell",Material.BELL,"Pane",Material.GLASS_PANE,"Dirt",Material.DIRT,
-                "Drip",Material.POINTED_DRIPSTONE).entrySet())
-            if(scene.contains(m.getKey()))return m.getValue();
+        String[] names={"Vat","Hopper","Rod","Anvil","Pot","Bell","Pane","Dirt","Drip","Bush","Door"};
+        Material[] blocks={Material.COMPOSTER,Material.HOPPER,Material.END_ROD,Material.ANVIL,Material.DECORATED_POT,Material.BELL,
+                Material.GLASS_PANE,Material.DIRT,Material.POINTED_DRIPSTONE,Material.SWEET_BERRY_BUSH,Material.OAK_DOOR};
+        for(int i=0;i<names.length;i++)if(scene.contains(names[i]))return blocks[i];
         throw new IllegalArgumentException(scene);
     }
     private boolean roost() { return scene.startsWith("roost"); }
@@ -69,6 +69,15 @@ public final class StrandChecks extends DuelChecks {
             foeZ=scene.endsWith("Near")?1.6:3.5;
             add(2.5,FLOOR,scene.endsWith("Far")?-7.5:-3.5);
             if(scene.endsWith("Pack")) {add(4.5,FLOOR,-3.5);add(.5,FLOOR,-3.5);}
+        } else if(scene.startsWith("pen")) {
+            // A corner of the arena, with one kind of block around the last free cell.
+            fill(WALL,WALL,FLOOR,FLOOR+3,-14,14,Material.GLASS);
+            fill(WALL,14,FLOOR,FLOOR+3,14,14,Material.GLASS);
+            fill(WALL+1,WALL+2,FLOOR,FLOOR,12,13,barrier(scene));
+            fill(WALL+1,WALL+1,FLOOR,FLOOR,13,13,Material.AIR);
+            add(WALL+1.5,FLOOR,13.4);
+            if(scene.endsWith("2"))add(WALL+7.5,FLOOR,10.5);
+            foeX=WALL+3.35;foeY=FLOOR;foeZ=11.7;
         } else if(shore()) {
             fill(WALL,14,FLOOR-1,FLOOR-1,0,14,Material.WATER);
             fill(WALL,14,FLOOR-2,FLOOR-2,3,14,Material.WATER);
@@ -150,11 +159,12 @@ public final class StrandChecks extends DuelChecks {
                     add(w+.1,f,.3);
                     foeX=w+1.14;foeY=f;foeZ=2.3;
                 }
-                case "binCorner" -> {
+                case "binCorner","perchHopper","perchAnvil","perchBell","perchPot","perchRod","perchDrip" -> {
+                    var rim=scene.equals("binCorner")?Material.COMPOSTER:barrier(scene);
                     fill(WALL,14,FLOOR,FLOOR+3,0,0,Material.GLASS);
                     fill(WALL,14,FLOOR-8,FLOOR+9,-14,-1,Material.AIR);
-                    part(f,1,1,0,0,0,1,Material.COMPOSTER);
-                    part(f,0,0,0,0,1,1,Material.COMPOSTER);
+                    part(f,1,1,0,0,0,1,rim);
+                    part(f,0,0,0,0,1,1,rim);
                     add(w+.4,f,.35);
                     foeX=w+.6;foeY=f+.8;foeZ=2.4;
                 }
