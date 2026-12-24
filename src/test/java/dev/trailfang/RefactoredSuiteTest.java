@@ -218,7 +218,7 @@ public final class RefactoredSuiteTest {
         Settings split = new Settings(loadYaml("compatibility:\n  hitbox-mesh-follow: true\n  hitbox-mesh-combat: false\n"));
         check(split.hitboxMeshFollow && !split.hitboxMeshCombat, "follow only without legacy key");
 
-        check(yaml.getInt("settings-version") == 44, "settings-version is 44");
+        check(yaml.getInt("settings-version") == 45, "settings-version is 45");
         check(s.pathBudget == 14, "default pathBudget=14");
         checkClose(s.followDistance, 8.0, 1e-9, "default followDistance");
         checkClose(s.followSpeed, 1.0, 1e-9, "default followSpeed");
@@ -226,6 +226,8 @@ public final class RefactoredSuiteTest {
         checkClose(s.chaseSpeed, 1.0, 1e-9, "default chaseSpeed");
         checkClose(s.fleeSpeed, 1.0, 1e-9, "default fleeSpeed");
         checkClose(s.swimSpeed, 1.0, 1e-9, "default swimSpeed");
+        checkClose(s.combatSpeed, 0.08, 1e-9, "default ground bonus");
+        check(new Settings(loadYaml("movement:\n  combat-speed-bonus: 0\n")).combatSpeed == 0, "vanilla speed can be restored");
         checkClose(s.followSwimSpeed, 1.2, 1e-9, "owner-only swimming");
         Settings oldPace = new Settings(loadYaml("settings-version: 40\nmovement:\n  swim-speed: 1.5\n  chase-speed: 1.34\n  flee-speed: 1.36\n  emergency-speed-bonus: 0.08\n"));
         check(oldPace.chaseSpeed == 1 && oldPace.fleeSpeed == 1 && oldPace.swimSpeed == 1, "legacy speeds isolated");

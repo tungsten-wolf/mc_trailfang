@@ -312,8 +312,8 @@ public final class RallyChecks extends DuelChecks {
             var b=r.path[t];
             var box=w.getBoundingBox();
             var v=((CraftWolf)w).getHandle();
-            if(v.getMoveControl().getSpeedModifier()>1.000001 || v.getSpeed()>.300001f ||
-                    w.getAttribute(Attribute.MOVEMENT_SPEED).getValue()>.300001) {
+            if(v.getMoveControl().getSpeedModifier()>1.000001 || v.getSpeed()>.324001f ||
+                    w.getAttribute(Attribute.MOVEMENT_SPEED).getValue()>.324001) {
                 if(overspeed<4)log("speedCheck "+scene+","+t+","+i+","+v.getMoveControl().getSpeedModifier()
                         +","+v.getSpeed()+","+w.getAttribute(Attribute.MOVEMENT_SPEED).getValue()+","
                         +w.isInWater()+","+w.isSitting()+","+(w.getTarget()==enemy.bukkit)+","

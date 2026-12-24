@@ -37,7 +37,10 @@ final class Motion {
     private final NamespacedKey stepKey;
     private final NamespacedKey speedKey;
     static final NamespacedKey STROKE = new NamespacedKey("trailfang", "swimming");
+    static final NamespacedKey STRIDE = new NamespacedKey("trailfang", "combat_speed");
     private double efficiency;
+    /** The ground bonus on the wolf now, 0 while it follows, swims, sits or idles. */
+    double stride;
     private Location landing;
     final Fall fall = new Fall();
     private long launched;
@@ -150,7 +153,30 @@ final class Motion {
     // This transient key coexists with equipment and is removed on detach.
     void water() {
         water(this.w.isInWater() && !this.w.isInsideVehicle() && !this.w.isInLava()
-                ? Pace.efficiency(this.w.isOnGround()) : 0);
+                ? Pace.efficiency(this.w.isOnGround(), this.worn()) : 0);
+    }
+
+    /** Water movement efficiency from equipment and other plugins, without our own stroke. */
+    private double worn() {
+        AttributeInstance attr = this.w.getAttribute(Attribute.WATER_MOVEMENT_EFFICIENCY);
+        if (attr == null) return 0;
+        double sum = attr.getBaseValue();
+        for (AttributeModifier m : attr.getModifiers()) {
+            if (m.getOperation() == Operation.ADD_NUMBER && !STROKE.equals(m.getKey())) sum += m.getAmount();
+        }
+        return sum;
+    }
+
+    // Every movement order stays at vanilla's 1.0. The bonus is one attribute
+    // modifier, so no order can multiply it and it never reaches the water.
+    void stride() {
+        stride(Pace.working(this.pet) ? this.app.cfg.combatSpeed : 0);
+    }
+
+    private void stride(double value) {
+        if (this.stride == value && (value == 0 || this.app.time % 20 != 0)) return;
+        WolfGear.change(this.w.getAttribute(Attribute.MOVEMENT_SPEED), STRIDE, value, Operation.MULTIPLY_SCALAR_1);
+        this.stride = value;
     }
 
     private void water(double value) {
@@ -163,6 +189,7 @@ final class Motion {
 
     void reset() {
         water(0);
+        stride(0);
         this.fall.reset();
         this.stepHeight(false);
         this.sprint(false);

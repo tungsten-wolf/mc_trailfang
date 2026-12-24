@@ -6,6 +6,9 @@ package dev.trailfang;
  * is handled by the entity attribute, never multiplied into this value. */
 final class Pace {
     static final double WALK = 1.0;
+    /** Default of movement.combat-speed-bonus. The distance covered grows with the square of the
+     * movement speed: 1.08 gives about 4.6 blocks a second, between a walking and a sprinting player. */
+    static final double BONUS = .08;
     // Paper 26.4, 0.30 movement on grass. Allow for acceleration on
     // the first tick separately. This is an ETA, never applied as velocity.
     static final double GRASS = .198;
@@ -13,8 +16,20 @@ final class Pace {
     // .24 grip gives (.02 + .28*.24)*.30 / (1-.8+.254*.24)
     // = .10026 blocks per tick. Vanilla halves the effect off the bed.
     static final double WATER_GRIP = .24;
-    static double efficiency(boolean grounded) {
-        return grounded ? WATER_GRIP : 2 * WATER_GRIP;
+    // Depth Strider already supplies part of the grip. Fill the same share of
+    // what is left at every level. Adding the full value would reach the
+    // attribute's limit at level II and make it exactly as fast as level III.
+    static double efficiency(boolean grounded, double worn) {
+        return (grounded ? WATER_GRIP : 2 * WATER_GRIP) * (1 - Math.clamp(worn, 0, 1));
+    }
+
+    /** Whether this wolf is on guard or in a fight on land, and may use the small ground bonus.
+     * Following the owner has its own speeds and swimming its own correction. */
+    static boolean working(Companion c) {
+        var w = c.wolf;
+        if (w.isInWater() || w.isInLava() || w.isInsideVehicle() || w.isSitting() || following(c)) return false;
+        return w.getTarget() != null || c.sitHome != null || c.escape != null || c.intercept != null
+                || c.kite != null || c.returningHome;
     }
 
     private Pace() {}
