@@ -1,0 +1,12 @@
+scene,direct,sweep,bites,exposed,falls,ports,firstAfterTurn,chain,entries,ready,late
+aim,0,0,0,0,0,0,11,0,0,0,0
+right,0,0,0,0,0,0,10,0,0,0,0
+left,0,0,0,0,0,0,11,0,0,0,0
+walk,0,0,0,0,0,0,9,0,0,0,0
+wide,0,0,0,0,0,0,9,0,0,0,0
+circle,0,0,0,0,0,0,11,0,0,0,0
+clockwise,3,0,0,27,0,0,84,3,1,3,0
+pause,2,0,0,24,0,0,10,2,2,0,0
+watch,0,0,0,0,0,0,11,0,0,0,0
+turn,0,0,4,84,0,0,2,0,0,0,31
+back,0,0,6,116,0,0,8,0,0,0,89

@@ -27,11 +27,11 @@ final class RushTrial {
     private static Location shoulder(Location a,Location b,double x,double z,double d,
                                      double fx,double fz,int hand) {
         var back=rear(b,a.getY());
-        if(!CloseRange.crosses(x,z,back.getX()-a.getX(),back.getZ()-a.getZ(),.49))return back;
+        if(!CloseRange.crosses(x,z,back.getX()-a.getX(),back.getZ()-a.getZ(),.395))return back;
         double angle=Math.atan2(x*fz-z*fx,x*fx+z*fz);
-        double sweep=Math.min(1.32,Math.acos(Math.clamp(.57/d,0,1))+.36);
+        double sweep=Math.min(1.33,Math.acos(Math.clamp(.47/d,0,1))+.41);
         angle+=hand*sweep;
-        double r=.83, u=r*Math.cos(angle),v=r*Math.sin(angle);
+        double r=d>1.30?.80:.65, u=r*Math.cos(angle),v=r*Math.sin(angle);
         return b.clone().add(fx*u+fz*v,a.getY()-b.getY(),fz*u-fx*v);
     }
 
@@ -50,6 +50,27 @@ final class RushTrial {
                 c.motion.safeCombatPath(point,brake);
     }
 
+    // Plan a lateral displacement, not a repeated timer. The first
+    // shoulder is random even if the opponent is turning along with us.
+    // Only our own horizontal progress pays down the requested distance.
+    private double ox,oz,tx,tz,width,slant,entry;
+    private void cut(Pack.State s,Location a,double x,double z,double d,long t) {
+        side=side==0?(s.random.nextBoolean()?1:-1):-side;
+        boolean fake=s.random.nextDouble()<.28;
+        width=fake?.63+s.random.nextDouble()*.62:1.48+s.random.nextDouble()*1.44;
+        slant=fake?1.05+s.random.nextDouble()*.62:1.44+s.random.nextDouble()*.96;
+        entry=.57+s.random.nextDouble()*.28;
+        tx=side*z/d;tz=-side*x/d;
+        ox=a.getX();oz=a.getZ();
+        turn=t+(fake?4+s.random.nextInt(3):7+s.random.nextInt(6));
+    }
+
+    private static Location approach(Location a,double x,double z,double d,double slope,int hand) {
+        double run=1.61/Math.hypot(1,slope);
+        double slip=run*slope*hand;
+        return a.clone().add((-run*x+slip*z)/d,0,(-run*z-slip*x)/d);
+    }
+
     private boolean steer(Companion c,Pack.State s,Player p,Location a,Location b,long t,double bite) {
         var w=c.wolf;
         if(w.isInWater() || p.isInWater() || Math.abs(a.getY()-b.getY())>1.32 ||
@@ -62,34 +83,33 @@ final class RushTrial {
         double yaw=Math.toRadians(b.getYaw()),fx=-Math.sin(yaw),fz=Math.cos(yaw);
         double cross=x*fz-z*fx,ahead=x*fx+z*fz;
         if(a.distanceSquared(b)<=bite*bite)touch=t;
-        boolean near=d<2.23 || t-touch<=10 && d<3.05;
-        if(side==0) {
-            side=Math.abs(cross)>.15?(cross>0?1:-1):s.random.nextBoolean()?1:-1;
-            turn=t+4+s.random.nextInt(3);
-        }
+        boolean near=d<2.22 || t-touch<=10 && d<2.86;
+        double leaving=s.duel.openingRate(a,b,t);
+        double along=(a.getX()-ox)*tx+(a.getZ()-oz)*tz;
         if(near) {
-            if(Math.abs(cross)>.21 && ahead<d*.82)side=cross>0?1:-1;
-        } else if(t>=turn && d>3.15) {
-            // A short cut across the line of sight followed by a planted
-            // shoulder. A tick-by-tick coin flip would cancel the motion.
-            side=Math.abs(cross)>.43 && ahead>0?(cross>0?1:-1):-side;
-            turn=t+4+s.random.nextInt(3);
-        }
-        for(int i=0;i<2;i++) {
-            int hand=i==0?side:-side;
+            // Once close, take the inside shoulder. Do not reverse to
+            // chase a noisy change in yaw while approaching from the front.
+            if(side==0 || Math.abs(cross)>.29 && ahead<d*.86)side=cross>0?1:-1;
+            turn=t;
+        } else if(side==0 || d>=4.17 && (t>=turn || along>=width))cut(s,a,x,z,d,t);
+        for(int i=0;i<3;i++) {
+            int hand=i==1?-side:side;
             Location step;
             if(near) {
+                if(i==2)break;
                 step=shoulder(a,b,x,z,d,fx,fz,hand);
             } else {
-                double forward=Math.min(1.35,d-1);
-                double slip=hand*(ahead<0?.12:d>5?.46:d>3.18?.91:.63);
-                step=a.clone().add((-forward*x+slip*z)/d,0,(-forward*z-slip*x)/d);
+                // Vary the size of each juke outside contact, then drive
+                // through the last step. No long circle outside bite range.
+                double slope=i==2?.18:ahead<0?.19:d<4.17?entry:slant;
+                if(leaving>.09)slope=Math.min(slope,Math.max(.69,1.48-3.8*leaving));
+                step=approach(a,x,z,d,slope,hand);
             }
             if(!free(c,s,p,a,step))continue;
             double error=Math.sqrt(OwnerIntent.horizontalSquared(a,step));
             double speed=Math.min(c.app.cfg.chaseSpeed,near?Math.clamp(error*2.45,.52,1.34):1.34);
             if(!Precision.steer(w,step,speed))return false;
-            if(i>0){side=hand;turn=t+5;}
+            if(i==1){side=hand;turn=t+4;tx=-tx;tz=-tz;ox=a.getX();oz=a.getZ();}
             goal=step;
             return true;
         }

@@ -117,12 +117,12 @@ def compare(release="3.44.3"):
     batches = {"paper": 36, "rim": 18, "rails": 15, "bolts": 12, "stairs": 15,
                "obstacles": 129, "posts": 27, "turns": 30, "level": 10, "cross": 20}
     versions = ("3.44.2", "3.44.3")
-    if release == "3.49.4":
-        versions = ("3.49.3", "3.49.4")
+    if release in ("3.49.4", "3.49.5"):
+        versions = ("3.49.3", "3.49.4") if release == "3.49.4" else ("3.49.4", "3.49.5")
         batches = {"obstacles": 43, "rails": 5, "posts": 9, "stairs": 5, "turns": 10}
 
     def results(name):
-        if release == "3.49.4":
+        if release in ("3.49.4", "3.49.5"):
             return [SAVED.parent / release / version / "lanes" /
                     (name + (".txt" if name == "shapes" else ".csv")) for version in versions]
         if name == "shapes":
@@ -166,8 +166,8 @@ def main(paths):
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--compare"]:
-        if len(sys.argv) > 3 or len(sys.argv) == 3 and sys.argv[2] not in ("3.44.3", "3.49.4"):
-            raise SystemExit("usage: report.py --compare [3.44.3|3.49.4]")
+        if len(sys.argv) > 3 or len(sys.argv) == 3 and sys.argv[2] not in ("3.44.3", "3.49.4", "3.49.5"):
+            raise SystemExit("usage: report.py --compare [3.44.3|3.49.4|3.49.5]")
         compare(*sys.argv[2:])
     else:
         main([Path(p) for p in sys.argv[1:]] or sorted(SAVED.glob("*.csv")))

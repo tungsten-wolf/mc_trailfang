@@ -88,6 +88,20 @@ class Analysis(unittest.TestCase):
         self.assertNotIn("aim", c.event(30, "direct"))
         self.assertEqual(len(pressure.sequence([(1, "direct"), (30, "direct")])), 1)
 
+    def test_rush(self):
+        stats = pressure.Rush()
+        player = dict(x="0", y="0", z="0", yaw="0", pitch="0")
+        wolf = dict(x="0", y="0", z="5", bodyWidth=".6", bodyHeight=".85")
+        stats.sample(2, player, wolf, 0)
+        stats.sample(12, player, dict(wolf, x="1.75"), 0)
+        stats.sample(20, player, dict(wolf, x="-.75"), 1)
+        stats.sample(24, player, dict(wolf, z="-.5"), 3)
+        stats.sample(26, player, dict(wolf, z=".5"), 2)
+        stats.sample(35, player, dict(wolf, x="7"), 0)
+        self.assertEqual(stats.summary(), dict(span=2.5, locked=1, aim=0, measured=6))
+        stats.sample(36, dict(player, yaw="90"), dict(wolf, x=".5", z="0"), 3)
+        self.assertEqual(stats.summary()["locked"], 2)
+
     def test_timeline(self):
         with TemporaryDirectory() as temp:
             path = Path(temp) / "round-1700000006000.csv"

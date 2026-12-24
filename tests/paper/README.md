@@ -11,6 +11,30 @@ TrailFang 자체의 빌드와 오프라인 검사는 저장소 루트에서 `pyt
 - `lanes.py`의 대련 장면에는 `plugins/GuardLab.jar`가 필요합니다. [대련 도구](../../tools/duel/README.md)로 처음 한 번 서버를 열고 저장한 `runtime` 폴더를 사용할 수 있습니다. 1.9.8로 측정했으며 1.9.9의 변경점은 신규 서버의 초기 배치입니다. `--shapes`와 `duel/run.py`, 오프라인 검사는 GuardLab 없이 실행할 수 있습니다.
 - 실행기는 비어 있는 임시 월드에 필요한 실행 파일만 복사합니다. 게임과 관리 포트를 외부에 열지 않으며, 로컬 주소와 임의 포트, 화이트리스트로 실행합니다. 기존 월드와 플레이어 데이터는 사용하지 않습니다. 결과 경로는 실행마다 새 폴더로 지정하세요. 검사 플러그인을 실제 서버에 넣으면 안 됩니다. 검사를 끝낼 때 서버를 종료합니다.
 
+## 3.49.5와 3.49.6 결과 다시 보기
+
+[일반 경비의 탈출과 추격](../results/3.49.5/README.md)은 3.49.4와 3.49.5를 비교합니다. [돌진 실험](../results/3.49.6/README.md)은 3.49.5와 3.49.6을 비교합니다. 버전별로 일반 경비 시험 3,276회와 추가 300회, 돌진 비교 260회를 각각 기록했습니다. 저장된 결과를 확인할 때는 Paper가 필요 없습니다.
+
+```text
+python -B tests/paper/duel/compare.py --release 3.49.5
+python -B tests/paper/duel/compare.py --release 3.49.5 --repeats
+python -B tests/paper/report.py --compare 3.49.5
+python -B tests/paper/duel/compare.py --release 3.49.6
+python -B tests/paper/duel/width.py --release 3.49.6
+```
+
+새로 실행할 때는 `PAPER_DIR`을 준비한 Paper 폴더로 바꾸세요. 아래는 새 장면을 확인하는 예입니다. 각 장면 목록은 [run.py](duel/run.py)의 `CONFINED`, `CHASE`, `COVER`, `RUSH`에 있습니다. 정식 비교에는 각 목록의 전체 장면을 `--repeat 12`로 실행하고 새 폴더에서 `--repeat 1 --realtime`으로 다시 실행합니다. 경비의 이동을 바꾸는 `trailfang.rush` 태그는 `rush`로 시작하는 장면에서만 늑대에게 붙습니다.
+
+```text
+python -B tests/paper/duel/run.py PAPER_DIR releases/TrailFang-3.49.5.jar out/edge --recovery --scenes bin,binMirror,currentEdge,currentWall --repeat 12
+python -B tests/paper/duel/run.py PAPER_DIR releases/TrailFang-3.49.5.jar out/water --recovery --scenes poolCorner,poolTrack,rod,rodMirror,paceHop --repeat 12
+python -B tests/paper/duel/run.py PAPER_DIR releases/TrailFang-3.49.6.jar out/rush --rush --repeat 12 --trace
+python -B tests/paper/duel/width.py --trace out/rush/server.log --out out/rush/width.csv
+python -B tests/paper/duel/run.py PAPER_DIR releases/TrailFang-3.49.6.jar out/rushlive --rush --repeat 1 --realtime
+```
+
+`width.py`는 정면에서 3틱 늦게 조준하는 모의 상대의 첫 접근만 읽습니다. 실제 대련은 [GuardLab의 분석 도구](../../tools/duel/README.md)로 확인하세요. 격리 실험의 늑대 체력과 상대의 조준 지연은 비교용 설정입니다.
+
 ## 3.49.4 결과 다시 보기
 
 저장소 최상위에서 실행합니다. 기본 2,678회, 추가 300회, 장애물·다리 72회와 충돌 224회는 각각 별도 묶음입니다. [측정 조건과 한계](../results/3.49.4/README.md)를 함께 읽어 주세요.

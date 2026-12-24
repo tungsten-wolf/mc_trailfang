@@ -1,0 +1,8 @@
+scene,direct,sweep,bites,exposed,falls,ports,firstAfterTurn,cycles,cut,missedCut,isolated,chain,shots,arrows,still,panic,crowd,blastHits,blastLoss,escaped,near,passed,triggered,caught,wither,home,coast,shared,pours,lava,burn,burning,fuseAt,beforeFuse
+facing,0,0,4,0,0,0,18,0,0,0,0,0,0,0,9,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1,4
+watching,0,0,1,0,0,0,18,0,0,0,0,0,0,0,16,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1,1
+late,0,0,5,0,0,0,5,0,0,0,0,0,0,0,39,0,14,0,0,24,0,0,0,0,0,0,0,0,0,0,0,0,82,0
+close,0,0,2,0,0,0,0,0,0,0,0,0,0,0,26,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1,2
+ignited,0,0,4,0,0,0,6,0,0,0,0,0,0,0,36,0,16,0,0,24,0,0,0,0,0,0,0,0,0,0,0,0,82,0
+solo,0,0,3,0,0,0,16,0,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1,3
+alone,0,0,2,0,0,0,20,0,0,0,0,0,0,0,5,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1,2

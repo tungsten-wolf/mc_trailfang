@@ -7,7 +7,7 @@ import re
 from collections import defaultdict
 from pathlib import Path
 from replay import LABELS, NAMES
-from contact import Contact, describe, exchange
+from contact import Contact, describe, exchange, sight
 
 
 def complete(path):
@@ -31,6 +31,40 @@ def position(player, wolf):
         return 3 if rear else 2
     distance = math.hypot(max(0, abs(x)-w/2), max(0, abs(z)-w/2), max(0, y-eye, eye-y-h))
     return int(distance <= (4.5 if (player.get("hand") or "").endswith("_SPEAR") else 3))
+
+
+class Rush:
+    """The first 45 ticks before contact, in a fixed horizontal frame."""
+    def __init__(self):
+        self.axis = None
+        self.low = self.high = 0.0
+        self.near = self.aim = self.measured = 0
+        self.approach = True
+
+    def sample(self, tick, player, wolf, state):
+        x, z = float(wolf["x"]), float(wolf["z"])
+        dx, dz = x - float(player["x"]), z - float(player["z"])
+        if self.approach and self.axis is None:
+            radius = math.hypot(dx, dz)
+            if radius > .01:
+                self.axis = (tick, x, z, dz/radius, -dx/radius)
+        if state >= 2:
+            self.approach = False
+            yaw = math.radians(float(player["yaw"]))
+            if state == 3 and math.hypot(dx-.5*math.sin(yaw), dz+.5*math.cos(yaw)) <= .46:
+                self.near += 1
+        if self.approach and self.axis:
+            start, ox, oz, tx, tz = self.axis
+            if tick-start < 45:
+                lateral = (x-ox)*tx + (z-oz)*tz
+                self.low, self.high = min(self.low, lateral), max(self.high, lateral)
+        if player.get("pitch"):
+            self.measured += 1
+            self.aim += int(sight(player, wolf)["aim"])
+
+    def summary(self):
+        return dict(span=round(self.high-self.low, 2) if self.axis else None,
+                    locked=self.near, aim=self.aim, measured=self.measured)
 
 
 def sequence(events):
@@ -75,6 +109,7 @@ def analyse(path, lo=0, hi=None, detail=False, port=18765):
     recent, timeline = defaultdict(Contact), defaultdict(list)
     positions = defaultdict(dict)
     events = defaultdict(list)
+    rush = defaultdict(Rush)
     thorns = defaultdict(int)
     outs = {}
     result = dict(round=path.stem.removeprefix("round-"), version="", mode="", result="",
@@ -101,6 +136,8 @@ def analyse(path, lo=0, hi=None, detail=False, port=18765):
                 state = position(player, r)
                 if state is not None:
                     positions[actor][tick] = state
+                    if (r.get("loadout") or "").startswith("rush_"):
+                        rush[actor].sample(tick, player, r, state)
         elif event == "ringout":
             outs[actor] = tick
         elif event == "damage" and float(r["damage"]) > 0:
@@ -130,6 +167,8 @@ def analyse(path, lo=0, hi=None, detail=False, port=18765):
                      longest=streak, recovery=recontacts(states, groups["direct"]))
         longest, last = exchange(hits)
         entry.update(unanswered=longest, trailing=last)
+        if name in rush:
+            entry["rush"] = rush[name].summary()
         if detail:
             entry["timeline"] = timeline[name]
         if streak and re.fullmatch(r"\d{13}", result["round"]):
@@ -157,6 +196,11 @@ def show(record, tail=8):
         if data["ringout"] is not None:
             line += f'  링아웃 {data["ringout"]}틱'
         lines.append(line)
+        if "rush" in data:
+            test = data["rush"]
+            span = str(test["span"])+"칸" if test["span"] is not None else "미측정"
+            lines.append(f'  돌진 · 초반 좌우 폭 {span}, 후방 목표 근처 {test["locked"]}틱, '
+                         f'조준선 교차 {test["aim"]}/{test["measured"]}틱')
         if "timeline" in data:
             lines.append(f'  물기로 끊지 못한 직격 · 최장 {len(data["unanswered"])}회, 마지막 {len(data["trailing"])}회')
             lines.extend(describe(data["timeline"][-tail:]))
@@ -166,6 +210,8 @@ def show(record, tail=8):
         if data.get("link"):
             lines.append("  "+data["link"])
     lines.append("접촉은 거리와 늑대 시야 기준이며 직격과 물기는 피해가 기록된 경우만 셉니다.")
+    if any("rush" in v for v in record["wolves"].values()):
+        lines.append("좌우 폭은 구간 시작 방향 기준 첫 접촉 전 최대 45틱, 후방은 접촉 중 등 뒤 0.5칸 목표에서 수평 오차 0.46칸 이내입니다. 조준선 교차는 블록 가림을 제외한 추정입니다.")
     if any("timeline" in v for v in record["wolves"].values()):
         lines.append("직전 1틱의 조준선은 블록 가림을 제외한 추정입니다. 이동은 6틱 전부터 직전까지 줄인 중심 거리입니다.")
     return "\n".join(lines)

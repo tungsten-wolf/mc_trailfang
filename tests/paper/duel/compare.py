@@ -4,7 +4,8 @@ import csv
 from statistics import mean
 
 from run import (AUDIT, BLUFF, CORNER_HEADER, CORNERS, COUNTS, HEADER, HERE, PILE_HEADER,
-                 PRESSURE, RECOVERY, RECOVERY_HEADER, SCENES, TRACKING, TRACKING_HEADER)
+                 PRESSURE, RECOVERY, RECOVERY_HEADER, SCENES, TRACKING, TRACKING_HEADER,
+                 CONFINED, CHASE, COVER, RUSH, RUSH_HEADER)
 
 
 ROOT = HERE.parents[1] / 'results'
@@ -33,20 +34,29 @@ RECOVERIES = {
     'recovery': (RECOVERY, 12),
     'recoverylive': ('pit,nook,slot,soul,pane,lip,hinge,push,driven,coast,scaffold,flow,brook,petals,thorn,weight,low,unsafe', 1),
 }
+ESCAPES = {key + suffix: (cases, repeat)
+           for key, cases in [('confined', CONFINED), ('chase', CHASE), ('cover', COVER)]
+           for suffix, repeat in [('', 12), ('live', 1)]}
+MOVEMENT = {**RECOVERIES, **ESCAPES}
+RUSHES = {'rush': (RUSH, 12), 'rushlive': (RUSH, 1)}
 FOOTWORK = {'tracking': (TRACKING, 12), 'trackinglive': (TRACKING, 1)}
 BOW_REPEATS = {f'repeats/bow{i}': ('archer', 30) for i in range(1, 5)}
 ICE_REPEATS = {f'repeats/ice{i}': ('icepath,flat,skirmish', 30) for i in range(1, 3)}
-SCENARIOS = {**BOW_REPEATS, **ICE_REPEATS, **SCHEDULE, **ADDITIONAL, **WALLS, **PILES, **ARCHERS, **RECOVERIES, **FOOTWORK}
+SCENARIOS = {**BOW_REPEATS, **ICE_REPEATS, **SCHEDULE, **ADDITIONAL, **WALLS, **PILES, **ARCHERS, **MOVEMENT, **FOOTWORK, **RUSHES}
 VERSIONS = {
     '3.49.1': ('3.49.0', '3.49.1'),
     '3.49.2': ('3.49.1', '3.49.2'),
     '3.49.3': ('3.49.2', '3.49.3'),
     '3.49.4': ('3.49.3', '3.49.4'),
+    '3.49.5': ('3.49.4', '3.49.5'),
+    '3.49.6': ('3.49.5', '3.49.6'),
 }
 
 
 def columns(name):
-    if name in RECOVERIES:
+    if name in RUSHES:
+        return RUSH_HEADER
+    if name in MOVEMENT:
         return RECOVERY_HEADER
     if name in FOOTWORK:
         return TRACKING_HEADER
@@ -57,7 +67,7 @@ def columns(name):
     return COUNTS if name in ADDITIONAL or name in ICE_REPEATS else HEADER
 
 
-def load(version, name, release='3.49.4'):
+def load(version, name, release='3.49.6'):
     path = ROOT / release / version / (name + '.csv')
     if name in SCENARIOS:
         scenes, count = SCENARIOS[name]
@@ -78,7 +88,7 @@ def load(version, name, release='3.49.4'):
             raise ValueError(f'{path} line {i} has missing or extra fields')
         for k in header[len(keys):]:
             row[k] = int(row[k])
-            if row[k] < (-1 if k in ('firstAfterTurn', 'freeze', 'toggle', 'fuseAt', 'arrived') else 0):
+            if row[k] < (-1 if k in ('firstAfterTurn', 'freeze', 'toggle', 'fuseAt', 'arrived', 'firstBite') else 0):
                 raise ValueError(f'{path} line {i} has invalid {k}')
         if (row.get('missedCut') or row.get('mode') == 'trap' and row['freeze'] < 0 or
                 name == 'visibility' and not row['blindTicks'] or name == 'switch' and row['toggle'] < 0):
@@ -86,12 +96,19 @@ def load(version, name, release='3.49.4'):
         if name in ADDITIONAL or name in WALLS or name in PILES:
             if row['ports'] or row['firstAfterTurn'] > 120:
                 raise ValueError(f'{path} line {i} has an invalid time or teleport')
-        if name in FOOTWORK or name in RECOVERIES:
-            pool = row['scene'] in {'push', 'driven', 'coast', 'tide', 'shallows'}
+        if name in RUSHES:
+            if (row['ports'] or row['falls'] or row['chain'] > row['direct'] or
+                    not row['locked'] <= row['rear'] <= row['close'] <= 188 or
+                    not row['direct'] <= row['swings'] <= row['aim'] <= 188 or
+                    row['firstBite'] >= 190 or row['firstAfterTurn'] > 120 or
+                    (row['firstBite'] != -1) != bool(row['bites'])):
+                raise ValueError(f'{path} line {i} has invalid rush measurements')
+        if name in FOOTWORK or name in MOVEMENT:
+            pool = row['scene'].startswith(('pool','rod')) or row['scene'] in {'push', 'driven', 'coast', 'tide', 'shallows'}
             if (row['ports'] or row['chain'] > row['direct'] or row['falls'] > 1 or
                     row['firstAfterTurn'] > (430 if pool else 120)):
                 raise ValueError(f'{path} line {i} has invalid combat measurements')
-        if name in RECOVERIES:
+        if name in MOVEMENT:
             if (row['cleared'] != int(row['arrived'] >= 0) or row['arrived'] >= 190 or
                     row['cornerHits'] > row['direct'] or row['boxed'] > 188 or
                     row['idle'] > 188 or row['perched'] > 188 or row['hops'] > 188 or
@@ -123,20 +140,24 @@ def load(version, name, release='3.49.4'):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--release', choices=VERSIONS, default='3.49.4')
+    parser.add_argument('--release', choices=VERSIONS, default='3.49.6')
     parser.add_argument('--repeats', action='store_true', help='read the independent extra batches')
     args = parser.parse_args()
     release = args.release
     names = [*SCHEDULE, 'strict', 'visibility', 'switch']
     if release != '3.49.1':
         names.extend(ADDITIONAL)
-    if release in ('3.49.3', '3.49.4'):
+    if release in ('3.49.3', '3.49.4', '3.49.5'):
         names.extend([*WALLS, *PILES, *ARCHERS])
-    if release == '3.49.4':
+    if release in ('3.49.4', '3.49.5'):
         names.extend([*RECOVERIES, *FOOTWORK])
+    if release == '3.49.5':
+        names.extend(ESCAPES)
+    if release == '3.49.6':
+        names = list(RUSHES)
     if args.repeats:
-        if release != '3.49.4':
-            parser.error('the additional repeat batches are available with --release 3.49.4')
+        if release not in ('3.49.4', '3.49.5'):
+            parser.error('the additional repeat batches are available with --release 3.49.4 or 3.49.5')
         names = [*BOW_REPEATS, *ICE_REPEATS]
     for version in VERSIONS[release]:
         data = {name: load(version, name, release) for name in names}
@@ -149,7 +170,17 @@ def main():
             for key, group in groups.items():
                 def total(*fields):
                     return sum(r[k] for r in group for k in fields)
-                if name in RECOVERIES or name in FOOTWORK:
+                if name in RUSHES:
+                    hits = total('direct', 'sweep')
+                    more = {}
+                    for k in ('close', 'rear', 'locked', 'aim', 'swings', 'chain'):
+                        more[k] = sum(r[k] for r in group)
+                    first = [r['firstBite'] for r in group if r['firstBite'] >= 0]
+                    more['bit'] = len(first)
+                    if first:
+                        more['meanTicks'] = round(mean(first), 1)
+                    more['resumed'] = sum(r['firstAfterTurn'] >= 0 for r in group)
+                elif name in MOVEMENT or name in FOOTWORK:
                     hits = total('direct', 'sweep')
                     first = [r['firstAfterTurn'] for r in group if r['firstAfterTurn'] >= 0]
                     more = {k: total(k) for k in columns(name)[5:]
@@ -157,7 +188,7 @@ def main():
                     more.update(resumed=len(first), worstChain=max(r['chain'] for r in group))
                     if first:
                         more['meanTicks'] = round(mean(first), 1)
-                    if name in RECOVERIES:
+                    if name in MOVEMENT:
                         reached = [r['arrived'] for r in group if r['arrived'] >= 0]
                         if reached:
                             more['meanExit'] = round(mean(reached), 1)
