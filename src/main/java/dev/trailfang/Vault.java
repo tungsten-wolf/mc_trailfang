@@ -14,7 +14,8 @@ import org.bukkit.entity.Player;
  * hold on such a rim. Use it for this one obstacle, then hand back control. */
 final class Vault {
     private static final int LIMIT=70, STILL=12, MOST_VISITS=1500;
-    private static final double NEAR=2.2;
+    /** How far to walk up to the block, and how far once the enemy looks away. */
+    private static final double NEAR=2.2, OPEN=4.2;
     private final MeshRoute route=new MeshRoute(true);
     private HitboxMesh.Search search;
     private Location start,beyond;
@@ -25,6 +26,8 @@ final class Vault {
     boolean active(long t) { return beyond!=null && t>=sent && t-sent<=4; }
     boolean steering(long t) { return route.steering(t); }
     boolean walking(Companion c) { return route.walking(c); }
+    /** This jump has a checked landing, on a wall top as well. */
+    boolean leaping(Companion c) { return active(c.app.time) && route.steering(c.app.time) && !route.walking(c); }
     void carry(Companion c,long t) { if(active(t))route.carry(c,t); }
 
     /** One jump high, and nothing the ordinary step takes for a floor. */
@@ -37,14 +40,14 @@ final class Vault {
         return rise>.6 && rise<=1.1;
     }
 
-    private static boolean beside(Location a,Location b) {
+    private static boolean beside(Location a,Location b,double near) {
         for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++) {
             var q=a.clone().add(i,.01,j);
             if((i!=0 || j!=0) && Traversal.loaded(q) && odd(q.getBlock(),a.getY()))return true;
         }
         // Or a step further on, where the wolf waits outside of the blade.
         double x=b.getX()-a.getX(),z=b.getZ()-a.getZ(),far=Math.hypot(x,z);
-        for(double k=1;k<NEAR && k<far;k+=.4) {
+        for(double k=1;k<near && k<far;k+=.4) {
             var q=a.clone().add(x/far*k,.01,z/far*k);
             if(Traversal.loaded(q) && odd(q.getBlock(),a.getY()))return true;
         }
@@ -57,14 +60,14 @@ final class Vault {
     }
 
     /** The first real floor on the route behind a hop that begins right here. */
-    private static Location behind(World w,Location a,List<HitboxMesh.Mark> marks) {
+    private static Location behind(World w,Location a,List<HitboxMesh.Mark> marks,double near) {
         boolean up=false;
         var from=MeshRoute.point(a);
         for(var mark:marks) {
             var to=mark.at();
             if(!up) {
                 if(mark.leap()) {
-                    if(to.y()<=a.getY()+.6 || to.flat(MeshRoute.point(a))>NEAR)return null;
+                    if(to.y()<=a.getY()+.6 || to.flat(MeshRoute.point(a))>near)return null;
                     up=true;
                 }
             } else if(mark.leap()) {
@@ -111,8 +114,9 @@ final class Vault {
             claim(s,nav,t);
             return true;
         }
+        double near=dot<.35?OPEN:NEAR;
         if(t<probe || beaten || d<=bite || d>14 || !c.wolf.isOnGround() || nav.hasPath() || !s.progress.stuck(t,STILL) ||
-                Math.abs(b.getY()-a.getY())>4 || !ready(c,s,p,a) || !beside(a,b) ||
+                Math.abs(b.getY()-a.getY())>4 || !ready(c,s,p,a) || !beside(a,b,near) ||
                 // The block itself hides the enemy from a wolf with its nose against it.
                 !visible && !Survey.line(c,p,a.clone().add(0,1,0))) {
             search=null;
@@ -129,7 +133,7 @@ final class Vault {
             c.app.meshes.charge(began);
         }
         var marks=search.route();
-        var landing=behind(a.getWorld(),a,marks);
+        var landing=behind(a.getWorld(),a,marks,near);
         search=null;
         if(landing==null || !Stride.inside(c,p,landing) || !Perch.guardRoom(c,landing) || !Bypass.within(c,landing) ||
                 c.hazardAt(landing) || Landing.touchesSculk(landing)) {

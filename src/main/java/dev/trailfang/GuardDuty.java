@@ -391,7 +391,7 @@ final class GuardDuty implements Listener {
         var c=app.pets.get(w.getUniqueId());
         if(c==null || c.wolf!=w)return;
         var state=Pack.data.get(c);
-        if(state!=null && (state.precision.fine.walking(c) || state.precision.mesh.walking(c) || state.vault.walking(c) || NarrowLane.unsafeJump(c)))e.setCancelled(true);
+        if(state!=null && (state.precision.fine.walking(c) || state.precision.mesh.walking(c) || state.vault.walking(c) || !state.vault.leaping(c) && NarrowLane.unsafeJump(c)))e.setCancelled(true);
     }
 
     @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
