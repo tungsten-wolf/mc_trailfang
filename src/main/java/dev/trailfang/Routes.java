@@ -85,7 +85,7 @@ final class Routes {
         for(int i=start;i<points.size();i++) {
             Location p=points.get(i);
             if (i==start && p.getWorld()==prev.getWorld() && p.distanceSquared(prev)<.04) continue;
-            if(!Traversal.edge(prev,p,c) || !Traversal.step(p,c) ||
+            if(!Traversal.edge(prev,p,c) || !Traversal.step(p,c) || Counterplay.pitted(c,p) ||
                     !c.motion.safeCombatPath(prev,p) || prev.getY()-p.getY()>3.05 && !p.getBlock().isLiquid() ||
                     dry && (Traversal.pad(c,p)==null || !Bank.land(prev,p))) return false;
             prev=p;

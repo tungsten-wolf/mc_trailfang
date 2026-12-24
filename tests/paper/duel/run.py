@@ -44,6 +44,15 @@ CONFINED = ("bin,bin13,binMirror,binTurn,binShort,binClosed,binWide,binPlaced,bi
 CHASE = "poolWall,poolFloor,poolSide,poolHunt,poolRush,poolTrack,poolSlow,poolCorner,yardHunt,yardOpen,yardTrack,yardWall"
 COVER = ("rod,rodMirror,rodGap,rodRoof,rodPost,rodBeam,rodWalk,rodBare,rodLow,rodCalm,"
          "pace,paceTurn,paceHop,paceRush,paceHold,paceStop")
+STRAND = ("notch,notch4,notchVoid,web,webTop,bins,binsSide,binCorner,dug,queue,roost,roost2,roostHigh,roostLava,"
+          "overVat,overVatFar,overVatNear,overVatPack,overHopper,overRod,overAnvil,overPot,overBell,overPane,overDirt,overDrip,"
+          "liftVat,liftVatPack,liftAnvil,liftDirt,liftDrip,ridgeVat,ridgeDirt,"
+          "penVat,penHopper,penRod,penAnvil,penPot,penBell,penDrip,penBush,penDoor,penVat2,penBush2,"
+          "perchHopper,perchAnvil,perchBell,perchPot,perchRod,perchDrip,"
+          "tide1,tide2,tide3,tide4,tideNear1,tideNear3,tideTurn1,tideTurn3,tideIn1,tideIn2,tideIn3,tideGo3,tideHunt1,tideHunt2,tideHunt3,tideHunt4,tideKite1,tideKite2,tideKite3,tideKite4,"
+          "holes,holes3,holesIn,holesIn3,swimWall,swimFollow,shoreKite,shoreKite3,shoreHold,shoreLand,shoreDance,shoreDance3")
+STRAND_HEADER = ("scene,direct,sweep,bites,exposed,falls,ports,firstAfterTurn,chain,idle,left,fallDamage,"
+                 "wetHits,wetTicks,engaged").split(",")
 RECOVERY_HEADER = ("scene,direct,sweep,bites,exposed,falls,ports,firstAfterTurn,chain,idle,cleared,arrived,"
                    "burn,wither,crush,hops,perched,boxed,cornerHits").split(",")
 CORNER_HEADER = ("scene,direct,sweep,bites,exposed,falls,ports,firstAfterTurn,attempts,placed,before,pinned,"
@@ -116,6 +125,9 @@ def run(args):
         elif args.tracking:
             probe = HERE / "TrackingChecks.java"
             sources.append(probe)
+        elif getattr(args, "strand", False):
+            probe = HERE / "StrandChecks.java"
+            sources.append(probe)
         elif args.recovery:
             probe = HERE / "RecoveryChecks.java"
             sources.append(probe)
@@ -127,6 +139,11 @@ def run(args):
             cfg.parent.mkdir(exist_ok=True)
             with cfg.open("a", encoding="ascii") as f:
                 f.write(("" if f.tell() else "settings-version: 45\nmovement:\n") + f"  combat-speed-bonus: {args.bonus}\n")
+        if getattr(args, "mesh", False):
+            cfg = plugins / "TrailFang" / "config.yml"
+            cfg.parent.mkdir(exist_ok=True)
+            with cfg.open("a", encoding="ascii") as f:
+                f.write(("" if f.tell() else "settings-version: 45\n") + "compatibility:\n  hitbox-mesh: true\n")
         subprocess.run(["javac", "-J-Dfile.encoding=UTF-8", "-encoding", "UTF-8", "--release", "25",
                         "-proc:none", "@compile.args", "-d", "classes",
                         pursuit / "probe/Fake.java", *sources], cwd=bench, check=True)
@@ -191,6 +208,8 @@ def run(args):
             header = RUSH_HEADER
         elif args.tracking:
             header = TRACKING_HEADER
+        elif getattr(args, "strand", False):
+            header = STRAND_HEADER
         elif args.recovery:
             header = RECOVERY_HEADER
         elif args.corners:
@@ -263,6 +282,7 @@ if __name__ == "__main__":
     extra.add_argument("--pace", action="store_true", help="Grass track with a native wild wolf control")
     extra.add_argument("--fins", action="store_true", help="Still water at every Depth Strider level")
     extra.add_argument("--defense", action="store_true", help="Reach an attacker before the owner is hurt, return to a post")
+    parser.add_argument("--mesh", action="store_true", help="Turn on compatibility.hitbox-mesh for this run")
     parser.add_argument("--bonus", type=float, help="movement.combat-speed-bonus for this run")
     parser.add_argument("--bare", action="store_true", help="Measure unarmored guards with --pace")
     parser.add_argument("--legacy", action="store_true", help="Use pre-3.50 default speeds with --pace")
@@ -273,6 +293,7 @@ if __name__ == "__main__":
                        help="Paired movement and two-tick tracking scenes")
     extra.add_argument("--tracking", action="store_true")
     extra.add_argument("--recovery", action="store_true")
+    extra.add_argument("--strand", action="store_true", help="Wall tops, notches, webs and a swordsman at the waterside")
     extra.add_argument("--corners", action="store_true")
     extra.add_argument("--piles", action="store_true")
     parser.add_argument("--trace", action="store_true")
@@ -307,8 +328,8 @@ if __name__ == "__main__":
         if options.plan or options.scenes != SCENES:
             parser.error("--defense uses its own scenes")
         options.scenes = DEFENSE
-    elif options.shake or options.rim:
-        scenes = SHAKE if options.shake else RIM
+    elif options.shake or options.rim or options.strand:
+        scenes = SHAKE if options.shake else STRAND if options.strand else RIM
         if options.plan:
             parser.error("Only one suite can be selected")
         if options.scenes == SCENES:

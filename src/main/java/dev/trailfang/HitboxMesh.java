@@ -38,7 +38,11 @@ final class HitboxMesh {
     private static final int LOWEST = -3;
 
     /** What is in one block position. Boxes are {x0, y0, z0, x1, y1, z1} within the block. */
-    record Shape(double[][] boxes, boolean floor, boolean harmful, boolean closed) {
+    record Shape(double[][] boxes, boolean floor, boolean harmful, boolean closed, boolean sharp) {
+        Shape(double[][] boxes, boolean floor, boolean harmful, boolean closed) {
+            this(boxes, floor, harmful, closed, false);
+        }
+
         static final Shape EMPTY = new Shape(new double[0][], false, false, false);
         static final Shape CUBE = new Shape(new double[][]{{0, 0, 0, 1, 1, 1}}, true, false, false);
         /** Nothing is known about it, such as in a chunk that is not loaded. */
@@ -175,7 +179,7 @@ final class HitboxMesh {
                     if (known == null) continue;
                     Shape live = this.blocks.at(i, j, k);
                     if (live == known) continue;
-                    if (live.floor != known.floor || live.closed != known.closed || live.harmful != known.harmful
+                    if (live.floor != known.floor || live.closed != known.closed || live.harmful != known.harmful || live.sharp != known.sharp
                             || !Arrays.deepEquals(live.boxes, known.boxes)) {
                         this.forget(i, j, k);
                         return false;
@@ -311,6 +315,7 @@ final class HitboxMesh {
 
     /** The price of walking in this block: beside a deep drop, or beside something that hurts. */
     private double rate(int i, int j, int k) {
+        if (this.shape(i, j, k).sharp) return 1 + HEAT;
         boolean ledge = false;
         for (int x = i - 1; x <= i + 1; x++) {
             for (int z = k - 1; z <= k + 1; z++) {
@@ -394,9 +399,21 @@ final class HitboxMesh {
         List<Box> boxes = this.boxes(x, x, floor(Math.min(from.y, p.to.y)) - 1, floor(high), z, z);
         if (!free(boxes, x, z, low, high)) return false;
         if (p.rise >= -STEP - EPS) return true;
+        // Coming off one ordinary jump, a tip does not hurt. From higher up it does.
+        if (p.rise < -1 - EPS && this.pointed(p.to)) return false;
         double beyond = side * 0.6;
         Rect rest = this.find(p.alongZ ? p.line + beyond : middle, p.to.y, p.alongZ ? middle : p.line + beyond, 0);
         return rest != null && Math.abs(rest.y - p.to.y) <= HOP;
+    }
+
+    private boolean pointed(Rect r) {
+        int y = floor(r.y);
+        for (int i = floor(r.x0 - HALF); i <= floor(r.x1 + HALF - EPS); i++) {
+            for (int k = floor(r.z0 - HALF); k <= floor(r.z1 + HALF - EPS); k++) {
+                if (this.shape(i, y, k).sharp) return true;
+            }
+        }
+        return false;
     }
 
     // ---- searching ----

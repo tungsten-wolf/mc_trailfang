@@ -100,6 +100,8 @@ final class Pack implements Listener {
   final Stride stride=new Stride();
   final Surf surf=new Surf();
   final WallExit wallExit=new WallExit();
+  final WayDown wayDown=new WayDown();
+  final Vault vault=new Vault();
   final RushTrial rushTrial=new RushTrial();
   Rally rally;
   final MoveProgress progress=new MoveProgress();
@@ -121,7 +123,7 @@ final class Pack implements Listener {
    duel.reset();perch.reset();surf.reset();brink.reset();waypoint.reset();support.reset();footwork.reset();footstep.crossing.clear();evasion.reset();stride.reset();intent=Campaign.Move.NEUTRAL;
    crossing.reset();
    bankArcher.reset();drying.reset();
-   wallExit.reset();rushTrial.reset();rally=null;
+   wallExit.reset();wayDown.reset();vault.reset();rushTrial.reset();rally=null;
    foe=id;started=t;next=failed=approachUntil=arcUntil=retryJoin=0;
    controlling=flank=avoiding=false;goal=null;
    random.setSeed(31L*seed+t);side=random.nextBoolean()?1:-1;
@@ -190,9 +192,11 @@ final class Pack implements Listener {
    s.support.carry(c,s,opponent,t);
    s.footwork.carry(c,s,opponent,t);
    s.wallExit.carry(c,s,opponent,t);
+   s.wayDown.carry(c,s,opponent,t);
    if(s.rally!=null)s.rally.carry(c,s,opponent,t);
   }
   s.precision.mesh.carry(c,t);
+  s.vault.carry(c,t);
   s.precision.fine.carry(c,s,t);
   if(w.isUnderWater() && !c.restricted && !c.onUrgentMission() &&
       (w.getTarget()==null || s.surf.air.continuing(t) && s.controlling && s.goal==null &&
@@ -281,6 +285,8 @@ final class Pack implements Listener {
   final Relay relay=new Relay();
   final Pincer pincer=new Pincer();
   final LaneWatch lane=new LaneWatch();
+  final ShoreKite shore=new ShoreKite();
+  final Shoal shoal=new Shoal();
   final CrackingFloor.Split split=new CrackingFloor.Split();
   UUID chosen,helper,wader;
   long wadeUntil,wetFocusUntil;
@@ -437,17 +443,25 @@ final class Pack implements Listener {
   }
   if(!urgent && hazard==null && s.falling!=null && s.falling.move(c,s,p,here,pf,t))return true;
   if(!urgent && hazard==null && s.crack.move(c,s,p,here,t))return true;
+  if(!urgent && hazard==null && s.wayDown.proceed(c,s,p,here,pf,t))return true;
   if(!urgent && hazard==null && !bow && d<14 && Rally.trained(c)){
    if(s.rally==null)s.rally=new Rally();
    if(s.rally.move(c,s,p,here,center,pf,t,bite,dot))return true;
   }
+  if(hazard==null && !wet && !bow && s.vault.move(c,s,p,here,center,pf,t,d,bite,dot,visible,WayDown.beaten(s,h,t)))return true;
   if(!urgent && hazard==null && !wet && d<9 && NarrowLane.guardBar(c,s,p,here,center,pf,t))return true;
   if(!urgent && hazard==null && visible && !wet && d<=9 && RushTrial.active(c) &&
       s.rushTrial.move(c,s,p,here,center,pf,t,bite))return true;
   if(!urgent && hazard==null && d>bite && role.split.leave(c,s,p,here,t))return true;
   if(!urgent && hazard==null && d>bite && s.crossing.avoid(c,s,p,here,center,t))return true;
+  if(!urgent && !bow && hazard==null && visible && wet &&
+      role.shoal.close(c,s,h,p,here,center,front,pf,t,d,bite,dot))return true;
   if(!urgent && !bow && hazard==null && (visible || WallExit.recent(h,t)) &&
       s.wallExit.move(c,s,h,p,here,center,pf,t,visible && dot>.62 && d>bite+.22 && (!wet || w.isInWater())))return true;
+  if(!urgent && hazard==null && d<=24 && (visible || WallExit.recent(h,t) || w.hasLineOfSight(p)) &&
+      s.wayDown.move(c,s,h,p,here,center,pf,t,visible || w.hasLineOfSight(p),bow))return true;
+  if(!urgent && !bow && hazard==null && visible &&
+      role.shore.hold(c,s,h,p,here,center,radial,pf,t,d,bite))return true;
   if(!urgent && hazard==null && (d>bite || c.nextAttack>t) && c.app.hazards.carts.circle(c,s,p,here,center,t))return true;
   if(!urgent && !wet && visible && hazard==null && role.split.rejoined(c,s,p,here,center,d,bite,t))return true;
   if(!urgent && !wet && bow && visible && hazard==null && d>bite+.35 && d<=12 &&
@@ -694,6 +708,9 @@ final class Pack implements Listener {
     }
     if(e.getCause()==EntityDamageEvent.DamageCause.ENTITY_ATTACK && c.grudge.foes.contains(p.getUniqueId())) {
      role(p,c.ownerId).habits.hurt(w.getUniqueId(),c.app.time);
+     role(p,c.ownerId).shore.struck(p,w,c.app.time);
+     role(p,c.ownerId).shoal.struck(c.app.time);
+     if(h.ownBite<=h.direct && WayDown.notch(w.getLocation()))Counterplay.pit(c,p,w.getLocation(),c.app.time);
      role(p,c.ownerId).ambush.hurt(w.getUniqueId(),c.app.time);
      if(c.app.time-h.direct<=18 && c.app.time>h.direct)Pincer.alert(c,p);
      h.direct=c.app.time;
@@ -709,6 +726,8 @@ final class Pack implements Listener {
     if(e.getCause()==EntityDamageEvent.DamageCause.ENTITY_ATTACK){
      h.disengage.bite(c.app.time);
      role(p,c.ownerId).lane.bite(c.app.time);
+     role(p,c.ownerId).shore.bite(c.app.time);
+     role(p,c.ownerId).shoal.bite(c.app.time);
      if(c.app.cfg.foresight)role(p,c.ownerId).ambush.bite(w.getUniqueId(),w.getLocation(),p.getLocation(),c.app.time);
     }
     h.ownBite=c.app.time;h.chain=0;
