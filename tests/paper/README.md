@@ -1,6 +1,6 @@
 # 격리 Paper 검사
 
-3.49.4의 [기본 대련](duel/README.md), [폭발물·붕괴·연속 피격·경비 복귀 검사](duel/PRESSURE.md), [수레 옆 방패와 구석 탈출 검사](duel/CORNERS.md), [조준과 탈출 검사](duel/RECOVERY.md)는 GuardLab 없이 실행할 수 있습니다. 양쪽 버전의 모의 대련에서 실제 피해와 빈틈이 생긴 뒤의 추격을 함께 측정합니다.
+TrailFang의 [기본 대련](duel/README.md), [폭발물·붕괴·연속 피격·경비 복귀 검사](duel/PRESSURE.md), [수레 옆 방패와 구석 탈출 검사](duel/CORNERS.md), [조준과 탈출 검사](duel/RECOVERY.md)는 GuardLab 없이 실행할 수 있습니다. 양쪽 버전의 모의 대련에서 실제 피해와 빈틈이 생긴 뒤의 추격을 함께 측정합니다.
 
 TrailFang 자체의 빌드와 오프라인 검사는 저장소 루트에서 `python scripts/test.py`로 실행합니다. 처음에는 [빌드 안내](../../README.md#빌드)를 따라 의존성을 준비하세요. 이 폴더는 실제 Paper의 충돌과 경로, 피해 이벤트를 보는 별도 실험입니다.
 
@@ -8,8 +8,27 @@ TrailFang 자체의 빌드와 오프라인 검사는 저장소 루트에서 `pyt
 
 - Java 25의 `java`, `javac`와 Python 3.10 이상을 사용합니다. 비교한 서버는 Paper 26.4 빌드 64입니다.
 - 이미 이용 약관을 확인하고 한 번 구동한 로컬 Paper 폴더를 지정합니다. `server.jar`, `eula.txt`, `versions/`, `libraries/`, `cache/`가 있어야 합니다.
-- `lanes.py`의 대련 장면에는 `plugins/GuardLab.jar`가 필요합니다. [대련 도구](../../tools/duel/README.md)로 처음 한 번 서버를 열고 저장한 `runtime` 폴더를 사용할 수 있습니다. 1.9.8로 측정했으며 1.9.9의 변경점은 신규 서버의 초기 배치입니다. `--shapes`와 `duel/run.py`, 오프라인 검사는 GuardLab 없이 실행할 수 있습니다.
+- `lanes.py`의 대련 장면에는 `plugins/GuardLab.jar`가 필요합니다. [대련 도구](../../tools/duel/README.md)로 처음 한 번 서버를 열고 저장한 `runtime` 폴더를 사용할 수 있습니다. 3.49.5까지의 지형 시험에서 사용한 경로와 GuardLab 1.10.0의 개별 돌진 명령을 구분하세요. `--shapes`와 `duel/run.py`, 오프라인 검사는 GuardLab 없이 실행할 수 있습니다.
 - 실행기는 비어 있는 임시 월드에 필요한 실행 파일만 복사합니다. 게임과 관리 포트를 외부에 열지 않으며, 로컬 주소와 임의 포트, 화이트리스트로 실행합니다. 기존 월드와 플레이어 데이터는 사용하지 않습니다. 결과 경로는 실행마다 새 폴더로 지정하세요. 검사 플러그인을 실제 서버에 넣으면 안 됩니다. 검사를 끝낼 때 서버를 종료합니다.
+
+## 3.49.7 돌진 비교
+
+[같은 동작을 반복한 두 버전의 기록](../results/3.49.7/README.md)을 확인합니다. 3.49.6과 3.49.7의 조준 및 이동 26종을 일반 경비와 돌진으로 각각 12회, 기본 서버 속도에서 1회 더 실행했습니다. 버전마다 676판입니다.
+
+```text
+python -B tests/paper/duel/compare.py --release 3.49.7
+python -B tests/paper/duel/width.py --release 3.49.7
+```
+
+새 실험은 아래처럼 두 JAR 각각에 대해 별도 결과 폴더로 실행합니다. 일반 조건 10종에는 위치 기록을 켭니다. 추가 조건 16종은 `--rush-motion`으로 실행합니다.
+
+```text
+python -B tests/paper/duel/run.py PAPER_DIR releases/TrailFang-3.49.7.jar out/r7 --rush --repeat 12 --trace
+python -B tests/paper/duel/width.py --trace out/r7/server.log --out out/r7/width.csv
+python -B tests/paper/duel/run.py PAPER_DIR releases/TrailFang-3.49.7.jar out/r7-live --rush --repeat 1 --realtime
+python -B tests/paper/duel/run.py PAPER_DIR releases/TrailFang-3.49.7.jar out/m7 --rush-motion --repeat 12
+python -B tests/paper/duel/run.py PAPER_DIR releases/TrailFang-3.49.7.jar out/m7-live --rush-motion --repeat 1 --realtime
+```
 
 ## 3.49.5와 3.49.6 결과 다시 보기
 

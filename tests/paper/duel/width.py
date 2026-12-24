@@ -79,7 +79,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--trace", type=Path, help="Isolated run.py --rush --trace server.log")
     parser.add_argument("--out", type=Path, help="New width.csv for the trace")
-    parser.add_argument("--release", default="3.49.6", choices=["3.49.6"])
+    parser.add_argument("--release", default="3.49.7", choices=["3.49.6", "3.49.7"])
     args = parser.parse_args()
     if args.trace:
         runs = traces(args.trace.read_text(encoding="utf8"))
@@ -90,7 +90,8 @@ if __name__ == "__main__":
     else:
         if args.out:
             parser.error("--out requires --trace")
-        groups = [(v, load(ROOT / args.release / v / "width.csv")) for v in ("3.49.5", "3.49.6")]
+        pair = ("3.49.5", "3.49.6") if args.release == "3.49.6" else ("3.49.6", "3.49.7")
+        groups = [(v, load(ROOT / args.release / v / "width.csv")) for v in pair]
         if any(len(group) != 12 for _, group in groups):
             raise ValueError("Expected 12 trials per version")
     for label, group in groups:

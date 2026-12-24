@@ -102,6 +102,39 @@ class Analysis(unittest.TestCase):
         stats.sample(36, dict(player, yaw="90"), dict(wolf, x=".5", z="0"), 3)
         self.assertEqual(stats.summary()["locked"], 2)
 
+    def test_aim_offsets(self):
+        stats = pressure.Rush()
+        player = dict(x="0", y="0", z="0", yaw="0", pitch="30")
+        wolf = dict(x="0", y="0", z="2", bodyWidth=".6", bodyHeight=".85")
+        for tick in range(6):
+            stats.sample(tick, player, dict(wolf, x="0" if tick == 1 else "2"), 1)
+        data = stats.summary([0, 4, 6])
+        self.assertEqual(data["alignment"], dict(ticks=2, current=0, earlier3=1, earlier4=1))
+        self.assertEqual(data["onDirect"], dict(ticks=1, current=0, earlier3=1, earlier4=0))
+        stats.sample(7, player, wolf, 1)
+        stats.sample(8, player, wolf, 1)
+        self.assertEqual(stats.summary([8])["onDirect"]["ticks"], 0)
+        for tick in range(9, 12):
+            stats.sample(tick, player, wolf, 1)
+        self.assertEqual(stats.summary([11])["onDirect"],
+                         dict(ticks=1, current=1, earlier3=1, earlier4=1))
+
+    def test_terminal_damage(self):
+        with TemporaryDirectory() as temp:
+            path = Path(temp) / "round-1700000009000.csv"
+            header = ("tick,event,actor,cause,damage\n1,sample,P,,\n"
+                      "2,damage,P,ENTITY_ATTACK-RED,4\n")
+            for hit, label in [("FALL-other", "낙하"), ("ENTITY_ATTACK-GREEN", "물기")]:
+                path.write_text(header + f"9,damage,P,{hit},1\n9,end,P,패배,\n", encoding="utf8")
+                data = pressure.analyse(path)
+                self.assertEqual(data["finalDamage"]["tick"], 9)
+                self.assertIn(label, pressure.show(data))
+                self.assertNotIn("finalDamage", pressure.analyse(path, hi=5))
+            path.write_text(header + "9,end,P,패배,\n", encoding="utf8")
+            self.assertNotIn("finalDamage", pressure.analyse(path))
+            path.write_text(header + "2,end,P,승리,\n", encoding="utf8")
+            self.assertNotIn("finalDamage", pressure.analyse(path))
+
     def test_timeline(self):
         with TemporaryDirectory() as temp:
             path = Path(temp) / "round-1700000006000.csv"

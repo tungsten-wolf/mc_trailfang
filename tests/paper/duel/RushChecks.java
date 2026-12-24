@@ -24,7 +24,8 @@ public final class RushChecks extends DuelChecks {
         x=test.equals("back")?-8:test.equals("press")?6:0;
         z=0;
         enemy.bukkit.getInventory().setItemInMainHand(ItemStack.of(Material.DIAMOND_SWORD));
-        pack.add(world.spawn(new Location(world,x-6.25,FLOOR,z),Wolf.class,w->{
+        double gap=switch(test){case "short"->4.75;case "long"->8.0;default->6.25;};
+        pack.add(world.spawn(new Location(world,x-gap,FLOOR,z),Wolf.class,w->{
             if(scene.startsWith("rush"))w.addScoreboardTag("trailfang.rush");
             w.setAdult();w.setTamed(true);w.setOwner(Bukkit.getOfflinePlayer(guardOwner));w.setSitting(true);
             w.getAttribute(Attribute.MAX_HEALTH).setBaseValue(400);w.setHealth(400);
@@ -53,16 +54,44 @@ public final class RushChecks extends DuelChecks {
             z=6.4*(Math.cos(now*.027)-1);
         }
         if(test.equals("press"))x=Math.max(-15,6-now*.140);
+        if(test.equals("drift") || test.equals("slide")){
+            z=5.4*Math.sin(now*.044);
+            x=.043*now;
+        }
+        if(test.equals("run") || test.equals("chase")) x=.112*now;
+        if(test.equals("rotate") || test.equals("spin")){
+            x=6.4*Math.sin(now*.030);
+            z=6.4*(Math.cos(now*.030)-1);
+        }
+        if(test.equals("angle") || test.equals("flare")){
+            x=5.6*Math.sin(now*.025);
+            z=-8.2*Math.sin(now*.024);
+        }
+        if(test.equals("pursuit")) x=4.8*Math.cos(now*.030)-3;
+        if(test.equals("mirror") || test.equals("mirror3")){
+            x=6.4*Math.sin(now*.030);
+            z=6.4*(1-Math.cos(now*.030));
+        }
+        if(test.equals("cut") || test.equals("cut3")){
+            x=.053*now;
+            z=(Math.abs((now+15)%60-30)-15)*.184;
+        }
         enemy.place(x,FLOOR,z,true);
         var eye=enemy.bukkit.getEyeLocation();
         var b=enemy.bukkit.getLocation();
         var head=a.clone().add(0,.42,0);
-        int delay=switch(test){case "perfect" -> 0;case "fast" -> 1;case "slow" -> 5;default -> 3;};
+        int delay=switch(test){
+            case "perfect" -> 0;
+            case "fast" -> 1;
+            case "mid","drift","rotate","run","angle","pursuit","mirror","cut","short","long" -> 2;
+            case "slow" -> 5;
+            default -> 3;
+        };
         delayed.addLast(head);
         while(delayed.size()>delay+1)delayed.removeFirst();
         var delta=delayed.getFirst().toVector().subtract(eye.toVector());
         var look=eye.clone().setDirection(delta);
-        double limit=delay==0?180:delay==1?32:14;
+        double limit=delay==0?180:delay==1?32:delay==2?22:14;
         if(t==0){yaw=look.getYaw();pitch=look.getPitch();}
         if(t>=OPEN || test.equals("open")){yaw=-90;pitch=0;}
         else if(test.equals("turn")){yaw=90+((t/25)%2)*180;pitch=25;}

@@ -22,6 +22,9 @@ CORNERS = ("pot,compost,perch,crate,stone,glass,reverse,slab,shriek,poppy,hot,wa
 TRACKING = "aim,right,left,walk,wide,circle,clockwise,pause,watch,turn,back"
 RUSH = ",".join(mode + scene for scene in ("normal","slow","fast","perfect","back","side","circle","press","turn","open")
                 for mode in ("base","rush"))
+MOTION = ",".join(mode + scene for scene in ("mid","drift","rotate","run","angle","pursuit",
+                 "spin","slide","flare","chase","mirror","mirror3","cut","cut3","short","long")
+                 for mode in ("base","rush"))
 RUSH_HEADER = ("scene,direct,sweep,bites,exposed,falls,ports,firstAfterTurn,chain,firstBite,close,rear,locked,aim,swings").split(",")
 TRACKING_HEADER = ("scene,direct,sweep,bites,exposed,falls,ports,firstAfterTurn,chain,entries,ready,late").split(",")
 RECOVERY = ("pit,pocket,reversepit,nook,slot,soul,postage,pane,lip,hinge,rail,gate,tide,shallows,push,driven,coast,shadow,scaffold,slit,spur,flow,wash,brook,stream,sting,petals,thorn,terrace,weight,"
@@ -138,6 +141,8 @@ if __name__ == "__main__":
     extra = parser.add_mutually_exclusive_group()
     extra.add_argument("--pressure", action="store_true")
     extra.add_argument("--rush", action="store_true")
+    extra.add_argument("--rush-motion", action="store_true",
+                       help="Paired movement and two-tick tracking scenes")
     extra.add_argument("--tracking", action="store_true")
     extra.add_argument("--recovery", action="store_true")
     extra.add_argument("--corners", action="store_true")
@@ -147,10 +152,12 @@ if __name__ == "__main__":
     parser.add_argument("--plan", choices=["strict", "visibility", "switch"])
     parser.add_argument("--realtime", action="store_true")
     options = parser.parse_args()
+    if options.rush_motion:
+        options.rush = True
     if options.plan and (options.guard or options.trace or options.scenes != SCENES or options.repeat != 3):
         parser.error("--plan uses a fixed set of trials, only --realtime can be added")
     if options.pressure or options.corners or options.piles or options.recovery or options.tracking or options.rush:
-        scenes = RUSH if options.rush else TRACKING if options.tracking else RECOVERY if options.recovery else CORNERS if options.corners else BLUFF if options.piles else PRESSURE
+        scenes = (MOTION if options.rush_motion else RUSH) if options.rush else TRACKING if options.tracking else RECOVERY if options.recovery else CORNERS if options.corners else BLUFF if options.piles else PRESSURE
         if options.plan:
             parser.error("--pressure, --corners, --piles, --rush, --tracking, --recovery and --plan are separate suites")
         if options.scenes == SCENES:

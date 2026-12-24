@@ -5,7 +5,7 @@ from statistics import mean
 
 from run import (AUDIT, BLUFF, CORNER_HEADER, CORNERS, COUNTS, HEADER, HERE, PILE_HEADER,
                  PRESSURE, RECOVERY, RECOVERY_HEADER, SCENES, TRACKING, TRACKING_HEADER,
-                 CONFINED, CHASE, COVER, RUSH, RUSH_HEADER)
+                 CONFINED, CHASE, COVER, MOTION, RUSH, RUSH_HEADER)
 
 
 ROOT = HERE.parents[1] / 'results'
@@ -38,7 +38,8 @@ ESCAPES = {key + suffix: (cases, repeat)
            for key, cases in [('confined', CONFINED), ('chase', CHASE), ('cover', COVER)]
            for suffix, repeat in [('', 12), ('live', 1)]}
 MOVEMENT = {**RECOVERIES, **ESCAPES}
-RUSHES = {'rush': (RUSH, 12), 'rushlive': (RUSH, 1)}
+RUSHES = {'rush': (RUSH, 12), 'rushlive': (RUSH, 1),
+          'motion': (MOTION, 12), 'motionlive': (MOTION, 1)}
 FOOTWORK = {'tracking': (TRACKING, 12), 'trackinglive': (TRACKING, 1)}
 BOW_REPEATS = {f'repeats/bow{i}': ('archer', 30) for i in range(1, 5)}
 ICE_REPEATS = {f'repeats/ice{i}': ('icepath,flat,skirmish', 30) for i in range(1, 3)}
@@ -50,6 +51,7 @@ VERSIONS = {
     '3.49.4': ('3.49.3', '3.49.4'),
     '3.49.5': ('3.49.4', '3.49.5'),
     '3.49.6': ('3.49.5', '3.49.6'),
+    '3.49.7': ('3.49.6', '3.49.7'),
 }
 
 
@@ -67,7 +69,7 @@ def columns(name):
     return COUNTS if name in ADDITIONAL or name in ICE_REPEATS else HEADER
 
 
-def load(version, name, release='3.49.6'):
+def load(version, name, release='3.49.7'):
     path = ROOT / release / version / (name + '.csv')
     if name in SCENARIOS:
         scenes, count = SCENARIOS[name]
@@ -140,7 +142,7 @@ def load(version, name, release='3.49.6'):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--release', choices=VERSIONS, default='3.49.6')
+    parser.add_argument('--release', choices=VERSIONS, default='3.49.7')
     parser.add_argument('--repeats', action='store_true', help='read the independent extra batches')
     args = parser.parse_args()
     release = args.release
@@ -154,6 +156,8 @@ def main():
     if release == '3.49.5':
         names.extend(ESCAPES)
     if release == '3.49.6':
+        names = ['rush', 'rushlive']
+    if release == '3.49.7':
         names = list(RUSHES)
     if args.repeats:
         if release not in ('3.49.4', '3.49.5'):

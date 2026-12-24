@@ -4,7 +4,7 @@ import csv
 import json
 import math
 import re
-from collections import defaultdict
+from collections import defaultdict, deque
 from pathlib import Path
 from replay import LABELS, NAMES
 from contact import Contact, describe, exchange, sight
@@ -40,6 +40,8 @@ class Rush:
         self.low = self.high = 0.0
         self.near = self.aim = self.measured = 0
         self.approach = True
+        self.history = deque(maxlen=5)
+        self.paired = {}
 
     def sample(self, tick, player, wolf, state):
         x, z = float(wolf["x"]), float(wolf["z"])
@@ -58,13 +60,29 @@ class Rush:
             if tick-start < 45:
                 lateral = (x-ox)*tx + (z-oz)*tz
                 self.low, self.high = min(self.low, lateral), max(self.high, lateral)
+        # These positions are counterfactual traces, never client hit claims.
+        # All three rays use the same current player and the same sample set.
+        if self.history and tick != self.history[-1][0]+1:
+            self.history.clear()
+        self.history.append((tick, wolf))
         if player.get("pitch"):
             self.measured += 1
-            self.aim += int(sight(player, wolf)["aim"])
+            now = int(sight(player, wolf)["aim"])
+            self.aim += now
+            if len(self.history) == 5:
+                self.paired[tick] = (now, int(sight(player, self.history[1][1])["aim"]),
+                                     int(sight(player, self.history[0][1])["aim"]))
 
-    def summary(self):
-        return dict(span=round(self.high-self.low, 2) if self.axis else None,
+    def summary(self, direct=()):
+        data = dict(span=round(self.high-self.low, 2) if self.axis else None,
                     locked=self.near, aim=self.aim, measured=self.measured)
+        if self.paired:
+            def compare(samples):
+                return dict(ticks=len(samples), current=sum(v[0] for v in samples),
+                            earlier3=sum(v[1] for v in samples), earlier4=sum(v[2] for v in samples))
+            data["alignment"] = compare(self.paired.values())
+            data["onDirect"] = compare([self.paired[t] for t in direct if t in self.paired])
+        return data
 
 
 def sequence(events):
@@ -114,11 +132,14 @@ def analyse(path, lo=0, hi=None, detail=False, port=18765):
     outs = {}
     result = dict(round=path.stem.removeprefix("round-"), version="", mode="", result="",
                   start=None, end=None, wolves={})
-    player = None
+    player = final_damage = None
     for r in complete(path):
         tick, actor, event = int(r["tick"]), r["actor"], r["event"]
         if event == "end":
             result["result"] = r["cause"]
+            if (r["cause"] == "패배" and final_damage and final_damage["tick"] == tick and
+                    lo <= tick and (hi is None or tick <= hi)):
+                result["finalDamage"] = final_damage
             continue
         if tick < lo or hi is not None and tick > hi:
             continue
@@ -142,6 +163,9 @@ def analyse(path, lo=0, hi=None, detail=False, port=18765):
             outs[actor] = tick
         elif event == "damage" and float(r["damage"]) > 0:
             cause, _, source = r["cause"].rpartition("-")
+            if actor == "P":
+                final_damage = dict(tick=tick, kind=cause or r["cause"], source=source if cause else "",
+                                    amount=float(r["damage"]))
             if source == "P" and actor in NAMES[1:] and cause in ("ENTITY_ATTACK","ENTITY_SWEEP_ATTACK"):
                 events[actor].append((tick, "direct" if cause == "ENTITY_ATTACK" else "sweep"))
                 if detail and cause == "ENTITY_ATTACK":
@@ -168,7 +192,7 @@ def analyse(path, lo=0, hi=None, detail=False, port=18765):
         longest, last = exchange(hits)
         entry.update(unanswered=longest, trailing=last)
         if name in rush:
-            entry["rush"] = rush[name].summary()
+            entry["rush"] = rush[name].summary(groups["direct"])
         if detail:
             entry["timeline"] = timeline[name]
         if streak and re.fullmatch(r"\d{13}", result["round"]):
@@ -183,6 +207,12 @@ def show(record, tail=8):
         return "선택한 구간에 완성된 표본이 없습니다."
     lines = [f'{record["version"]}  {record["mode"]}  {record["start"]}~{record["end"]}틱  '
              f'{record["result"] or "진행 중"}']
+    last = record.get("finalDamage")
+    if last:
+        reason = "낙하" if last["kind"] == "FALL" else last["kind"]
+        if last["kind"] == "ENTITY_ATTACK" and last["source"] in NAMES[1:]:
+            reason = LABELS[NAMES.index(last["source"])]+" 물기"
+        lines.append(f'플레이어 마지막 피해 · {last["tick"]}틱 {reason} {last["amount"]:.2f}')
     for name, data in record["wolves"].items():
         label = LABELS[NAMES.index(name)]
         gap = [s["gap"] for s in data["recovery"] if s["gap"] is not None]
@@ -201,6 +231,13 @@ def show(record, tail=8):
             span = str(test["span"])+"칸" if test["span"] is not None else "미측정"
             lines.append(f'  돌진 · 초반 좌우 폭 {span}, 후방 목표 근처 {test["locked"]}틱, '
                          f'조준선 교차 {test["aim"]}/{test["measured"]}틱')
+            if "alignment" in test:
+                for key, label in (("alignment", "연속 관측"), ("onDirect", "직격 시점")):
+                    check = test[key]
+                    if check["ticks"]:
+                        lines.append(f'    {label} {check["ticks"]}건 · 조준선과 교차한 위치 '
+                                     f'현재 {check["current"]}, 3틱 전 {check["earlier3"]}, '
+                                     f'4틱 전 {check["earlier4"]}')
         if "timeline" in data:
             lines.append(f'  물기로 끊지 못한 직격 · 최장 {len(data["unanswered"])}회, 마지막 {len(data["trailing"])}회')
             lines.extend(describe(data["timeline"][-tail:]))
@@ -212,6 +249,8 @@ def show(record, tail=8):
     lines.append("접촉은 거리와 늑대 시야 기준이며 직격과 물기는 피해가 기록된 경우만 셉니다.")
     if any("rush" in v for v in record["wolves"].values()):
         lines.append("좌우 폭은 구간 시작 방향 기준 첫 접촉 전 최대 45틱, 후방은 접촉 중 등 뒤 0.5칸 목표에서 수평 오차 0.46칸 이내입니다. 조준선 교차는 블록 가림을 제외한 추정입니다.")
+    if any("alignment" in v.get("rush", {}) for v in record["wolves"].values()):
+        lines.append("시선은 현재에 고정하고 늑대 위치만 바꿔 비교합니다. 이 값으로 화면 지연이나 명중 여부를 판정할 수 없습니다.")
     if any("timeline" in v for v in record["wolves"].values()):
         lines.append("직전 1틱의 조준선은 블록 가림을 제외한 추정입니다. 이동은 6틱 전부터 직전까지 줄인 중심 거리입니다.")
     return "\n".join(lines)

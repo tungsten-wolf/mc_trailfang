@@ -31,7 +31,7 @@ final class RushTrial {
         double angle=Math.atan2(x*fz-z*fx,x*fx+z*fz);
         double sweep=Math.min(1.33,Math.acos(Math.clamp(.47/d,0,1))+.41);
         angle+=hand*sweep;
-        double r=d>1.30?.80:.65, u=r*Math.cos(angle),v=r*Math.sin(angle);
+        double r=d>1.30?.96:.65, u=r*Math.cos(angle),v=r*Math.sin(angle);
         return b.clone().add(fx*u+fz*v,a.getY()-b.getY(),fz*u-fx*v);
     }
 
@@ -59,7 +59,9 @@ final class RushTrial {
         boolean fake=s.random.nextDouble()<.28;
         width=fake?.63+s.random.nextDouble()*.62:1.48+s.random.nextDouble()*1.44;
         slant=fake?1.05+s.random.nextDouble()*.62:1.44+s.random.nextDouble()*.96;
-        entry=.57+s.random.nextDouble()*.28;
+        // Remain diagonal through sword reach. Straightening at four
+        // blocks gave a tracking player a long, nearly stationary bearing.
+        entry=1.15+s.random.nextDouble()*.42;
         tx=side*z/d;tz=-side*x/d;
         ox=a.getX();oz=a.getZ();
         turn=t+(fake?4+s.random.nextInt(3):7+s.random.nextInt(6));
@@ -83,7 +85,9 @@ final class RushTrial {
         double yaw=Math.toRadians(b.getYaw()),fx=-Math.sin(yaw),fz=Math.cos(yaw);
         double cross=x*fz-z*fx,ahead=x*fx+z*fz;
         if(a.distanceSquared(b)<=bite*bite)touch=t;
-        boolean near=d<2.22 || t-touch<=10 && d<2.86;
+        // Switch to the shoulder just outside the bite. Preserve a
+        // recent contact while the player and wolf push one another.
+        boolean near=d<1.80 || t-touch<=10 && d<2.86;
         double leaving=s.duel.openingRate(a,b,t);
         double along=(a.getX()-ox)*tx+(a.getZ()-oz)*tz;
         if(near) {
@@ -102,7 +106,7 @@ final class RushTrial {
                 // Vary the size of each juke outside contact, then drive
                 // through the last step. No long circle outside bite range.
                 double slope=i==2?.18:ahead<0?.19:d<4.17?entry:slant;
-                if(leaving>.09)slope=Math.min(slope,Math.max(.69,1.48-3.8*leaving));
+                if(leaving>.09)slope=Math.min(slope,Math.max(.75,1.76-3.9*leaving));
                 step=approach(a,x,z,d,slope,hand);
             }
             if(!free(c,s,p,a,step))continue;

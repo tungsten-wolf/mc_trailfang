@@ -22,12 +22,12 @@ PAPER = "paper-26.4-64.jar"
 PAPER_SIZE = 55684716
 PAPER_SHA = "0836f9303b8a4e5b251c6029965f81447105d6123247a9e53ed9c212a47a6bea"
 URL = f"https://fill-data.papermc.io/v1/objects/{PAPER_SHA}/{PAPER}"
-AGENT = "TrailFang-Duel/3.49.6 (https://github.com/tungsten-wolf/mc_trailfang)"
+AGENT = "TrailFang-Duel/3.49.7 (https://github.com/tungsten-wolf/mc_trailfang)"
 EULA = "https://www.minecraft.net/en-us/eula"
 MARK = ".trailfang-duel.json"
-TF = "TrailFang-3.49.6.jar"
+TF = "TrailFang-3.49.7.jar"
 JARS = {
-    TF: "efb724ee30001aaea6cfc483439948e04a0f843f396cfa3a092bfc2248581784",
+    TF: "c1331a1a676787376e55893b8f761105db1c19e8055019699f81a2febb7089b6",
     "GuardLab-1.10.0.jar": "ac6078087c9eb730824c4783a9393adf6ceca9b62f1bc05dc0430fd211b67c47",
 }
 FIXED = {
