@@ -58,7 +58,7 @@ public final class SwimmingChecks extends DuelChecks {
             w.setSitting(false);
             if(scene.startsWith("fin")){
                 var armor=ItemStack.of(Material.WOLF_ARMOR);
-                armor.addUnsafeEnchantment(Enchantment.DEPTH_STRIDER,3);
+                armor.addUnsafeEnchantment(Enchantment.DEPTH_STRIDER,scene.equals("fin1")?1:scene.equals("fin2")?2:3);
                 w.getEquipment().setItem(EquipmentSlot.BODY,armor);
             }
         });

@@ -115,6 +115,8 @@ final class Vitals {
         double loss = now-hurt<=32 ? Math.min(.26,burst/max*.52) : 0;
         exposure=Math.clamp(1-fraction+.13+(food?-.08:.12)+loss+sickness+
                 Math.max(0,1-speed)*.19+.07*weakness-.36*guard-recovery,0,1);
+        // Arrival estimates count the ground bonus. It does not make a wolf healthier.
+        speed*=1+c.motion.stride;
     }
 
     boolean fireproof(int eta) {return heatTicks>eta+8;}

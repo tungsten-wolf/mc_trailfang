@@ -212,6 +212,11 @@ public final class WolfBehaviorTest {
                     .mapToDouble(org.bukkit.attribute.AttributeModifier::getAmount).sum();
             double grip=deep?water*.5:water;
             double perSecond=20*(.02+.28*grip)*.3/(.2+.254*grip);
+            // The unrelated .03 already fills part of the grip.
+            double alone=water/(1-.03);
+            check(Math.abs(alone-Pace.efficiency(!deep,0))<1e-9, "other grip is topped up, not added to");
+            grip=deep?alone*.5:alone;
+            perSecond=20*(.02+.28*grip)*.3/(.2+.254*grip);
             check(Math.abs(perSecond-2)<.01, "both wading and floating target two blocks per second");
             check(land.getModifiers().isEmpty() && resistance.getModifiers().isEmpty(),
                     "no movement speed or knockback attribute boost");
@@ -229,6 +234,43 @@ public final class WolfBehaviorTest {
             check(efficiency.getModifiers().size()==1 && efficiency.getModifiers().contains(external),
                     "detach clears a stroke even underwater");
         }
+    }
+
+    /** Each level of Depth Strider must stay faster than the one below it. */
+    private static void fins() {
+        double before = 0;
+        for (int level = 0; level <= 3; level++) {
+            double worn = level / 3.0, total = worn + Pace.efficiency(false, worn);
+            check(total <= 1 + 1e-9 && total > before + .1, "Depth Strider " + level + " is faster than the level below");
+            before = total;
+        }
+    }
+
+    /** The ground bonus belongs to guards and fights only, and leaves with them. */
+    private static void combatStride() throws Exception {
+        Stage stage = new Stage(CombatScenarioTest.emptyConfig(), true, 10.5);
+        CombatScenarioTest.Actor actor = stage.wolf();
+        var speed = actor.attribute("movement_speed");
+        var motion = stage.pet().motion;
+        actor.target = null;
+        stage.pet().sitHome = null;
+        motion.stride();
+        check(speed.getModifiers().isEmpty(), "an idle wolf keeps vanilla speed");
+        stage.pet().sitHome = actor.at.clone();
+        motion.stride();
+        check(speed.getModifiers().size() == 1 && Math.abs(speed.getModifiers().iterator().next().getAmount() - Pace.BONUS) < 1e-9,
+                "a guard on its feet gets the bonus");
+        motion.stride();
+        check(speed.getModifiers().size() == 1, "the bonus does not stack");
+        stage.block(Material.WATER, 5, 7, 64);
+        actor.at.setX(6.5);
+        motion.stride();
+        check(speed.getModifiers().isEmpty(), "no ground bonus in the water");
+        actor.at.setX(10.5);
+        motion.stride();
+        check(speed.getModifiers().size() == 1, "back on shore");
+        motion.reset();
+        check(speed.getModifiers().isEmpty(), "detach removes the bonus");
     }
 
     private static boolean leaps(Stage stage, CombatScenarioTest.Actor target) {
@@ -1162,6 +1204,8 @@ public final class WolfBehaviorTest {
         testPressedFollow();
         testSwimming();
         waterControl();
+        fins();
+        combatStride();
         testLeap();
         testNoLeapInPvp();
         testOdds();

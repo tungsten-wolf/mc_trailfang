@@ -288,8 +288,8 @@ public final class PolicyChecks extends DuelChecks {
                 // distance travelled (collisions and hits can add motion).
                 var v=((CraftWolf)w).getHandle();
                 speedTicks++;
-                if(v.getMoveControl().getSpeedModifier()>1.000001 || v.getSpeed()>.300001f ||
-                        w.getAttribute(Attribute.MOVEMENT_SPEED).getValue()>.300001){
+                if(v.getMoveControl().getSpeedModifier()>1.000001 || v.getSpeed()>.345001f ||
+                        w.getAttribute(Attribute.MOVEMENT_SPEED).getValue()>.345001){
                     if(speedFlags++==0)log("speedCheck "+scene+","+t+","+i+","+
                             v.getMoveControl().getSpeedModifier()+","+v.getSpeed()+","+
                             w.getAttribute(Attribute.MOVEMENT_SPEED).getValue()+","+

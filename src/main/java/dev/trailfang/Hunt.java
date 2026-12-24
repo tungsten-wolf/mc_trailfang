@@ -240,6 +240,31 @@ final class Hunt {
         return !backing && distance>.63 && forward<=-.77 && forward<-.38*distance;
     }
 
+    // Behind an enemy that walks away, usually after the owner. A curve to its
+    // hip is aimed at where it stood, so every new order bends the way again and
+    // the wolf only keeps pace. Run straight up its track until the bite.
+    static boolean trail(Companion c,Pack.State s,Player p,Location here,Location center,
+                         Pack.Role role,Pathfinder nav,long t,double bite) {
+        double d=here.distance(center),yaw=Math.toRadians(center.getYaw());
+        if(d<=bite || along(here,center,new Vector(-Math.sin(yaw),0,Math.cos(yaw)))>=-.38*d || p.isBlocking() || p.isInWater() || !c.wolf.isOnGround() || c.motion.airborne() ||
+                Math.abs(here.getY()-center.getY())>=1.1 || s.duel.openingRate(here,center,t)<.075 ||
+                NarrowLane.unsafe(here) || NarrowLane.unsafe(center))return false;
+        Location aim=center;
+        int count=role.positions.size();
+        if(count>1) {
+            // Packmates keep their own lanes instead of queueing for one spot.
+            Vector way=center.toVector().subtract(here.toVector()).setY(0);
+            int i=index(role,c.wolf.getUniqueId());
+            double side=i<0?0:Math.clamp(i-(count-1)*.5,-1,1)*.9;
+            if(side!=0 && way.lengthSquared()>.01) {
+                Location pad=ground(c,p,here,position(center,way.normalize(),0,side),null);
+                if(pad!=null)aim=pad;
+            }
+        }
+        if(s.survey.trap(here,aim) || s.enemy(p.getUniqueId()).tactics.trapCost(aim,t)>0)return false;
+        return NarrowLane.straight(c,s,aim,nav,t);
+    }
+
     static boolean move(Companion c,Pack.State s,Pack.History h,Player p,Location here,Location center,
                         Vector front,Pack.Role role,Pathfinder nav,Location hazard,boolean urgent,double bite) {
         double d=here.distance(center),reach=PvpManeuvers.reach(p);
@@ -266,6 +291,7 @@ final class Hunt {
             fore=along(here,center,track);
         }
         boolean contact=d<=bite;
+        if(!back && hazard==null && trail(c,s,p,here,center,role,nav,t,bite))return true;
         boolean inside=inReach(c,p,here,.23);
         boolean helper=c.wolf.getUniqueId().equals(role.helper);
         boolean sword=h.tactics.wide(p,t);

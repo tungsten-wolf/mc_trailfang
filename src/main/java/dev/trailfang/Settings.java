@@ -44,6 +44,8 @@ final class Settings {
     final double swimSpeed;
     final double burnReduction;
     final double emergencySpeed;
+    /** Added to a guarding or fighting wolf's movement speed on land. */
+    final double combatSpeed;
     final boolean dive;
     final boolean enhancedFollowPathfinding;
 
@@ -164,6 +166,7 @@ final class Settings {
         this.fleeSpeed = Pace.WALK;
         this.followReturnSpeed = migrate(c, previous, ownerKey(c, "follow-return-speed", "flee-speed"), 1.65, 1.36, 1.0, 2.0);
         this.emergencySpeed = migrate(c, previous, ownerKey(c, "follow-emergency-bonus", "emergency-speed-bonus"), 0.15, 0.08, 0.0, 0.25);
+        this.combatSpeed = read(c, "movement.combat-speed-bonus", Pace.BONUS, 0.0, 0.2);
         this.stuckTicks = (int) read(c, "movement.stuck-ticks", 60.0, 30.0, 600.0);
         this.pathBudget = (int) read(c, "movement.paths-per-tick", 14.0, 1.0, 80.0);
         this.jump = flag(c, "movement.gap-jump", true);

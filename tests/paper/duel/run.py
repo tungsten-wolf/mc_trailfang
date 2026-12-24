@@ -19,6 +19,8 @@ PACE = "input1.0,input1.2,input1.34,vanilla,base1,rush1,learn1,base4,rush4,learn
 RIM = ",".join(mode + field for field in
                "edge edge4 pace pace4 near near4 shift shift4 hop hop4 hide hide4 post post4 empty empty4 flat wide mirror mirror4 axis axis4 end end4".split()
                for mode in ("base","rush","aiwk"))
+FINS = "steady,fin1,fin2,finOpen"
+DEFENSE = "ownerWalk1,ownerWalk3,ownerSprint1,ownerSprint3,chaseSprint1,chaseSprint3,post1,post3"
 SHAKE = ",".join(mode + field for field in "open face near bank turn pool soaked drop wall sit lip opposite away clash".split()
                  for mode in ("base","rush","aiwk"))
 SCENES = "bank,bank4,bankwall,bankturn,cut,cut4,abort,corner,blind,cart,carttrigger,crystal,crystallow,archer,archer4"
@@ -80,6 +82,9 @@ def run(args):
         if getattr(args, "swim", False):
             probe = HERE / "SwimmingChecks.java"
             sources.append(probe)
+        elif getattr(args, "defense", False):
+            probe = HERE / "DefenseChecks.java"
+            sources.append(probe)
         elif getattr(args, "pace", False):
             probe = HERE / "PaceChecks.java"
             sources.append(probe)
@@ -114,6 +119,11 @@ def run(args):
         elif args.pressure or args.corners or args.piles:
             probe = HERE / ("CornerChecks.java" if args.corners else "PressureChecks.java")
             sources.append(probe)
+        if getattr(args, "bonus", None) is not None:
+            cfg = plugins / "TrailFang" / "config.yml"
+            cfg.parent.mkdir(exist_ok=True)
+            with cfg.open("a", encoding="ascii") as f:
+                f.write(("" if f.tell() else "settings-version: 45\nmovement:\n") + f"  combat-speed-bonus: {args.bonus}\n")
         subprocess.run(["javac", "-J-Dfile.encoding=UTF-8", "-encoding", "UTF-8", "--release", "25",
                         "-proc:none", "@compile.args", "-d", "classes",
                         pursuit / "probe/Fake.java", *sources], cwd=bench, check=True)
@@ -146,6 +156,8 @@ def run(args):
         header, prefix, done = HEADER, "DUELCHECK result ", "DUELCHECK done"
         if getattr(args, "swim", False):
             header = "scene run ports".split()
+        elif getattr(args, "defense", False):
+            header = "scene run ownerHitAt firstBite hitsBeforeBite ownerHits wolfHits bites seated ports".split()
         elif getattr(args, "pace", False):
             header = "scene run bites ports".split()
         elif kit:
@@ -240,6 +252,9 @@ if __name__ == "__main__":
     extra.add_argument("--rush", action="store_true")
     extra.add_argument("--swim", action="store_true", help="Still water, cross-current, knockback and beach")
     extra.add_argument("--pace", action="store_true", help="Grass track with a native wild wolf control")
+    extra.add_argument("--fins", action="store_true", help="Still water at every Depth Strider level")
+    extra.add_argument("--defense", action="store_true", help="Reach an attacker before the owner is hurt, return to a post")
+    parser.add_argument("--bonus", type=float, help="movement.combat-speed-bonus for this run")
     parser.add_argument("--bare", action="store_true", help="Measure unarmored guards with --pace")
     parser.add_argument("--legacy", action="store_true", help="Use pre-3.50 default speeds with --pace")
     extra.add_argument("--rim", action="store_true")
@@ -266,7 +281,11 @@ if __name__ == "__main__":
         parser.error("--bare is for --pace only")
     if options.legacy and not options.pace:
         parser.error("--legacy is for --pace only")
-    if options.swim:
+    if options.fins:
+        if options.plan or options.scenes != SCENES:
+            parser.error("--fins uses its own scenes")
+        options.swim, options.scenes = True, FINS
+    elif options.swim:
         if options.plan or options.scenes != SCENES:
             parser.error("--swim uses its own scenes")
         options.scenes = SWIM
@@ -275,6 +294,10 @@ if __name__ == "__main__":
             parser.error("--pace uses its own scenes")
         options.scenes = PACE
         options.guard = True
+    elif options.defense:
+        if options.plan or options.scenes != SCENES:
+            parser.error("--defense uses its own scenes")
+        options.scenes = DEFENSE
     elif options.shake or options.rim:
         scenes = SHAKE if options.shake else RIM
         if options.plan:
