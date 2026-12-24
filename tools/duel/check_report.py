@@ -39,6 +39,22 @@ def legacy(folder):
     assert view["T"][1][0][:3]==[3,4,80] and view["E"]==[[0,1,0,False,2.0]]
     assert not view["H"] and not view["B"]
 
+    archive = folder/"archive"
+    archive.mkdir()
+    for ordinal in (1,488):
+        (archive/f"round-{ordinal:013}.csv").write_bytes(path.read_bytes())
+    (archive/"round-0000000000050.csv").write_text(OLD+"\n0,end,P\n",encoding="utf8")
+    library = viewer.Library(archive)
+    latest = library.load("live",0,"")
+    assert latest["rounds"]==[["0000000000488","제488회"],["0000000000001","제1회"]]
+    assert latest["archive"] and not latest["fresh"] and latest["view"]["time"]=="제488회"
+    missing = library.load("0000000000050",0,"")
+    assert missing["archive"] and "key" not in missing and missing["rounds"]==latest["rounds"]
+    first = library.load("0000000000001",99,"","0000000000488")
+    assert first["view"]["time"]=="제1회" and first["view"]["T"]==view["T"]
+    assert replay.recording_label("old")==""
+    assert not replay.archived("1700000000000") and ":" in replay.recording_label("1700000000000")
+
 
 def check_http_galleries(folder):
     from http.client import HTTPConnection

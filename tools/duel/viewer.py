@@ -1,5 +1,4 @@
 """Read-only, loopback-only live GuardLab viewer. No world or console access."""
-from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Lock
@@ -9,7 +8,7 @@ import gzip
 import json
 import re
 import time
-from replay import Round, TEMPLATE
+from replay import Round, TEMPLATE, archived, recording_label
 
 ROOT = Path(__file__).resolve().parent / "runtime/plugins/GuardLab"
 FUSE = Path(__file__).resolve().with_name("FUSE-3.35.8.html")
@@ -29,22 +28,38 @@ class Library:
         self.base = base.resolve()
         self.current = None
         self.lock = Lock()
+        self.playable = {}
+
+    def has_track(self, key, path):
+        # The public archive is immutable. A cancelled observation can have
+        # an end event and a terrain map but no player to replay.
+        if not archived(key):
+            return True
+        if key not in self.playable:
+            with path.open("rb") as fp:
+                self.playable[key] = any(b",sample,P," in line for line in fp)
+        return self.playable[key]
 
     def load(self, stamp, start, known, previous=""):
         with self.lock:
             paths = {m[1]:p for p in self.base.glob("round-*.csv") if (m:=FILE.fullmatch(p.name))
-                     and p.is_file() and not p.is_symlink() and p.resolve().parent==self.base}
-            listed = [[k,datetime.fromtimestamp(int(k)/1000).strftime("%m/%d %H:%M:%S")]
+                     and p.is_file() and not p.is_symlink() and p.resolve().parent==self.base
+                     and self.has_track(m[1], p)}
+            listed = [[k,recording_label(k)]
                       for k in sorted(paths,reverse=True)]
             result = {"rounds":listed}
             if not paths:
                 return result
+            if all(archived(k) for k in paths):
+                result["archive"] = True
+                if stamp!="live" and stamp not in paths:
+                    return result
             key = max(paths) if stamp=="live" else stamp
             path = paths[key]
             if key!=previous:
                 start,known = 0,""
             stat = path.stat()
-            result.update(key=key, fresh=time.time()-stat.st_mtime<3)
+            result.update(key=key, fresh=not archived(key) and time.time()-stat.st_mtime<3)
             terrain=path.with_suffix(".terrain")
             if terrain.is_symlink():
                 raise ValueError("Unexpected terrain link")

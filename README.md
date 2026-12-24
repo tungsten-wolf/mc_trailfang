@@ -4,6 +4,8 @@ Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와
 
 [설치용 JAR](releases/TrailFang-3.52.0.jar) · [SHA-256](releases/TrailFang-3.52.0.jar.sha256) · [대련 서버와 분석 도구](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-duel.zip) · [3.50.0 전체 ZIP](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-full.zip) · [변경 내역과 확인 결과](docs/RELEASE-3.52.0.md) · [검사 방법](tests/paper/README.md)
 
+[대련 기록 1~488회와 재생 방법](data/duels/README.md) · [회차별 색인](data/duels/index.csv) · [대련 데이터 ZIP](https://raw.githubusercontent.com/tungsten-wolf/mc_trailfang/main/data/duels/TrailFang-duels-0001-0488.zip)
+
 ## 공격하거나 피하거나
 
 **물 수 있다는 확신이 없으면 먼저 플레이어의 무기 사거리 안으로 들어가지 않는다.** TrailFang의 근접전 원칙입니다. 플레이어의 검만 닿는 거리에서 연속으로 밀려나지 않도록, 플레이어의 눈과 늑대 몸 사이의 거리도 살핍니다.

@@ -1035,11 +1035,11 @@ function show(view,isNew){
 }
 
 
-let gen=0,latestKey='';
+let gen=0,latestKey='',archiveOnly=false;
 function syncStatus(){
  if(initial){status(initial.trial?'격리 시험':'경기 재생');return}
  if(available&&follow&&!rec?.R){status('● 실시간',true);text('#play','일시정지')}
- else{status(rec?.R?'경기 종료':available?'되돌려 보기':'기록 대기');text('#play',running?'일시정지':'재생')}
+ else{status(rec?.R?'경기 종료':archiveOnly?'기록 재생':available?'되돌려 보기':'기록 대기');text('#play',running?'일시정지':'재생')}
 }
 async function refresh(){
  const id=gen;
@@ -1048,6 +1048,8 @@ async function refresh(){
   let response=await fetch('/view?'+query,{cache:'no-store'});
   if(!response.ok)throw Error(response.status);
   let answer=await response.json();if(gen!==id)return;
+  archiveOnly=!!answer.archive;
+  hide('#follow',archiveOnly);
   const menu=$('#rounds');
   if(menu.dataset.top!==answer.rounds[0]?.[0]||!menu.children.length){
    menu.replaceChildren(new Option('최신 경기', 'live'));
@@ -1055,6 +1057,9 @@ async function refresh(){
   }
   menu.value=round;
   if(!answer.rounds.length){status('기록 대기');text('#msg','/guard 4 로 대련을 시작하면 여기에 표시됩니다.');return}
+  if(archiveOnly&&!answer.key){
+   status('재생 불가');text('#msg','위치 기록이 없는 회차입니다. 목록에서 다른 회차를 선택하세요.');return
+  }
   available=answer.fresh;
   if(answer.view){
    let different=latestKey!==answer.key;latestKey=answer.key;size=answer.size;
@@ -1065,7 +1070,7 @@ async function refresh(){
   syncStatus()
  }catch(e){status('연결 재시도');if(!T)text('#msg','로컬 대련 기록을 기다리고 있습니다.');console.error(e)}
 }
-async function loop(){await refresh();setTimeout(loop,document.hidden?2000:round==='live'?650:2500)}
+async function loop(){await refresh();if(!archiveOnly)setTimeout(loop,document.hidden?2000:round==='live'?650:2500)}
 function loadRound(key){gen++;size='';latestKey='';round=key;pause();follow=key==='live';refresh()}
 $('#rounds').onchange=e=>loadRound(e.target.value);
 $('#follow').onclick=()=>{if(round!=='live'){loadRound('live');return}if(!T)return;pause();follow=available&&!rec.R;at=last;draw(last);syncStatus()};

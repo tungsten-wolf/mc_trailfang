@@ -38,6 +38,19 @@ def coords(s):
     return [round(x,2),round(z,2),round(y,2)]
 
 
+def archived(stamp):
+    # Published recordings have fixed-width ordinals in place of wall-clock IDs.
+    return len(stamp)==13 and stamp.startswith("0000000") and stamp.isdecimal()
+
+
+def recording_label(stamp):
+    if archived(stamp):
+        return f"제{int(stamp)}회"
+    if re.fullmatch(r"\d{13}",stamp):
+        return datetime.fromtimestamp(int(stamp)/1000).strftime("%m/%d %H:%M:%S")
+    return ""
+
+
 class Round:
     """Read only newline-terminated rows. The writer can be in mid-tick."""
     def __init__(self, path):
@@ -51,8 +64,7 @@ class Round:
         self.cubes = []
         self.result = self.version = self.mode = self.footwork = ""
         self.stamp = path.stem.removeprefix("round-")
-        self.time = (datetime.fromtimestamp(int(self.stamp)/1000).strftime("%m/%d %H:%M:%S")
-                     if re.fullmatch(r"\d{13}", self.stamp) else "")
+        self.time = recording_label(self.stamp)
         self.lab = "GuardLab"
 
     def _record(self, row):
