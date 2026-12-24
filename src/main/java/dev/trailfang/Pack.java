@@ -449,7 +449,7 @@ final class Pack implements Listener {
   }
   if(hazard==null && !wet && !bow && s.vault.move(c,s,p,here,center,pf,t,d,bite,dot,visible,WayDown.beaten(s,h,t)))return true;
   if(!urgent && hazard==null && !wet && d<9 && NarrowLane.guardBar(c,s,p,here,center,pf,t))return true;
-  if(!urgent && hazard==null && visible && !wet && d<=9 && w.getScoreboardTags().contains(RushTrial.TAG) &&
+  if(!urgent && hazard==null && visible && !wet && d<=9 && RushTrial.active(c) &&
       s.rushTrial.move(c,s,p,here,center,pf,t,bite))return true;
   if(!urgent && hazard==null && d>bite && role.split.leave(c,s,p,here,t))return true;
   if(!urgent && hazard==null && d>bite && s.crossing.avoid(c,s,p,here,center,t))return true;
