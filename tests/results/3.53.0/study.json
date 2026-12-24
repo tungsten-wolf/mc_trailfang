@@ -1,0 +1,96 @@
+{
+ "first": "8270040011800003000000004010000000000030441000000000030100300000",
+ "final": "8277043311800003000400004010000000440030542000060000020180100000",
+ "training": {
+  "round1": [
+   {
+    "begin": 10000,
+    "size": 500,
+    "wolves": 1
+   },
+   {
+    "begin": 11000,
+    "size": 500,
+    "wolves": 2
+   },
+   {
+    "begin": 12000,
+    "size": 400,
+    "wolves": 3
+   },
+   {
+    "begin": 13000,
+    "size": 500,
+    "wolves": 1
+   }
+  ],
+  "round2": [
+   {
+    "begin": 15000,
+    "size": 400,
+    "wolves": 1
+   },
+   {
+    "begin": 16000,
+    "size": 700,
+    "wolves": 2
+   },
+   {
+    "begin": 17000,
+    "size": 700,
+    "wolves": 3
+   },
+   {
+    "begin": 18000,
+    "size": 700,
+    "wolves": 2
+   }
+  ]
+ },
+ "selection": [
+  {
+   "begin": 50000,
+   "size": 300,
+   "wolves": 2
+  },
+  {
+   "begin": 51000,
+   "size": 300,
+   "wolves": 3
+  }
+ ],
+ "evaluation": [
+  {
+   "begin": 60000,
+   "size": 400,
+   "wolves": 1
+  },
+  {
+   "begin": 61000,
+   "size": 400,
+   "wolves": 2
+  },
+  {
+   "begin": 62000,
+   "size": 400,
+   "wolves": 3
+  },
+  {
+   "begin": 63000,
+   "size": 400,
+   "wolves": 4
+  }
+ ],
+ "stubborn": [
+  {
+   "begin": 64000,
+   "size": 300,
+   "wolves": 2
+  },
+  {
+   "begin": 65000,
+   "size": 300,
+   "wolves": 3
+  }
+ ]
+}

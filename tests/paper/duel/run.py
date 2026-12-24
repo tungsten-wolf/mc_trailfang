@@ -85,6 +85,9 @@ def run(args):
         elif getattr(args, "defense", False):
             probe = HERE / "DefenseChecks.java"
             sources.append(probe)
+        elif getattr(args, "post", False):
+            probe = HERE / "PostChecks.java"
+            sources.append(probe)
         elif getattr(args, "pace", False):
             probe = HERE / "PaceChecks.java"
             sources.append(probe)
@@ -133,6 +136,10 @@ def run(args):
             for f in (bench / "classes").rglob("*.class"):
                 z.write(f, f.relative_to(bench / "classes"))
         extra = [flag for flag, used in [("-Drealtime=true", args.realtime), ("-Dtrace=true", args.trace), ("-Dguard=true", args.guard)] if used]
+        if getattr(args, "stubborn", False):
+            extra.append("-Dstubborn=true")
+        if getattr(args, "base", None):
+            extra.append("-Dbase=" + args.base)
         if getattr(args, "wolves", 1) > 1:
             extra.append("-Dwolves=" + str(args.wolves))
             if args.solo:
@@ -158,6 +165,8 @@ def run(args):
             header = "scene run ports".split()
         elif getattr(args, "defense", False):
             header = "scene run ownerHitAt firstBite hitsBeforeBite ownerHits wolfHits bites seated ports".split()
+        elif getattr(args, "post", False):
+            header = "scene seed wolves pace meanDistance farthest insideTicks direct sweeps bites ports".split()
         elif getattr(args, "pace", False):
             header = "scene run bites ports".split()
         elif kit:

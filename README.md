@@ -1,8 +1,8 @@
-# TrailFang 3.52.0
+# TrailFang 3.53.0
 
 Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와 평판을 다루는 플러그인입니다. 3.44.0의 공유 지형 지도를 바탕으로 늑대가 지나갈 수 있는 길과 싸우기 좋은 자리를 구분합니다. 이동에는 바닐라 길찾기와 보행을 사용합니다.
 
-[설치용 JAR](releases/TrailFang-3.52.0.jar) · [SHA-256](releases/TrailFang-3.52.0.jar.sha256) · [대련 서버와 분석 도구](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-duel.zip) · [3.50.0 전체 ZIP](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-full.zip) · [변경 내역과 확인 결과](docs/RELEASE-3.52.0.md) · [검사 방법](tests/paper/README.md)
+[설치용 JAR](releases/TrailFang-3.53.0.jar) · [SHA-256](releases/TrailFang-3.53.0.jar.sha256) · [대련 서버와 분석 도구](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-duel.zip) · [3.50.0 전체 ZIP](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-full.zip) · [변경 내역과 확인 결과](docs/RELEASE-3.53.0.md) · [검사 방법](tests/paper/README.md)
 
 [대련 기록 1~488회와 재생 방법](data/duels/README.md) · [회차별 색인](data/duels/index.csv) · [대련 데이터 ZIP](https://raw.githubusercontent.com/tungsten-wolf/mc_trailfang/main/data/duels/TrailFang-duels-0001-0488.zip)
 
@@ -14,15 +14,22 @@ Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와
 - **피할 때** 외길이나 계단에서 검을 맞아야만 닿는다면 사거리 밖으로 빠집니다. 앞선 늑대의 퇴로를 비우고 몸을 숨기거나 옆길을 찾습니다. 상대가 등을 보이거나 넓은 땅으로 내려오면 다시 진입을 판단합니다.
 - 주인의 명령, 평판에 따른 대응, 구조와 위험 회피가 우선입니다. 실제 물기에는 기존 사거리와 대기 시간이 적용됩니다. 상대가 거리를 좁히거나 밀쳐서 늑대가 맞을 수도 있습니다.
 
-**대련 전용 실험**인 `/guard rush`와 `/guard learn`은 사거리 안에서의 회피를 시험하기 위해 이 진입 조건을 완화합니다. `/guard 1`, `/guard diamond`, 야생집과 일반 경비는 기존 원칙을 따릅니다.
+**대련 전용 실험**인 `/guard rush`와 `/guard learn`은 사거리 안에서의 회피를 시험하기 위해 이 진입 조건을 완화합니다. `/guard 1`, `/guard diamond`, 야생집과 일반 경비는 기존 원칙을 따릅니다. 시험 설정 `combat.post-footwork`를 켠 경비 늑대는 상대를 문 직후에만 학습한 움직임을 섞습니다.
 
 ## 설치
 
 1. 서버를 저장하고 종료합니다. 월드와 `plugins/TrailFang/`을 백업합니다.
-2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.52.0.jar` 한 개를 넣습니다.
-3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.52.0`가 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
+2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.53.0.jar` 한 개를 넣습니다.
+3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.53.0`가 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
 
 3.43.0 이하에서 올릴 때는 아래의 광물 갑옷 전환 안내를 먼저 읽어 주세요. 예전 버전으로 되돌릴 때는 월드와 플러그인 데이터도 함께 복원해야 합니다. `/guard`는 대련 도구 GuardLab의 명령입니다. TrailFang 자체를 설치할 때 GuardLab은 필요하지 않습니다.
+
+## 3.53.0 변경 사항
+
+- **구역을 지키는 늑대의 무빙(시험, 기본 꺼짐)**. 곧게 달려가 상대를 문 뒤, 상대를 경비 자리에서 멀리 몰아내도록 학습한 움직임을 섞습니다. `config.yml`의 `combat.post-footwork`를 `true`로 바꾸고 `/tf reload`를 실행하면 켜집니다. 두 마리 이상일 때 효과가 있습니다.
+- 주인을 따라다니는 늑대는 그대로입니다. 주인이 맞으면 감점하도록 학습해도 주인이 덜 맞지 않았습니다.
+
+[3.53.0 변경 내역과 남은 문제](docs/RELEASE-3.53.0.md) · [측정값](tests/results/3.53.0/README.md)
 
 ## 3.52.0 변경 사항
 

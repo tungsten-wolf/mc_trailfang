@@ -44,6 +44,8 @@ final class Settings {
     final double swimSpeed;
     final double burnReduction;
     final double emergencySpeed;
+    /** Learned footwork that drives a player away from a guarded place, once in contact. */
+    final boolean postFootwork;
     /** Added to a guarding or fighting wolf's movement speed on land. */
     final double combatSpeed;
     final boolean dive;
@@ -182,6 +184,7 @@ final class Settings {
         this.retreat = read(c, "combat.retreat-ratio", 0.3, 0.05, 0.75);
         this.ownerProtection = flag(c, "combat.protect-from-owner", true);
         this.foresight = flag(c, "combat.foresight", true);
+        this.postFootwork = flag(c, "combat.post-footwork", false);
         ArrowDodgeMode dodge = parseArrowDodgeMode(choice(c, "combat.arrow-dodge-mode", "aware", "instant", "dash", "vanilla", "natural", "walk", "off", "none", "false"));
         this.arrowDodgeMode = before42 && dodge == ArrowDodgeMode.INSTANT ? ArrowDodgeMode.AWARE : dodge;
         this.vanillaUnreachableRangedExtraDistance = read(c, "combat.vanilla-unreachable-ranged-extra-distance", 6.0, 0.0, 16.0);
