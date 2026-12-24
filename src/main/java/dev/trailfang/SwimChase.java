@@ -439,6 +439,9 @@ final class SwimChase {
         return true;
     }
 
+    /** Goes in because the enemy is busy with another wolf. */
+    void dare(long now) { daredAt=now; }
+
     private boolean swim(Companion c,Pack.State s,Player p,Location from,Location goal,Pathfinder nav,long now){
         if(nav.hasPath())nav.stopPathfinding();
         if(!steer(c,goal))return false;

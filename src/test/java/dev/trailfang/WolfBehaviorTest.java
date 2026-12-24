@@ -1001,7 +1001,31 @@ public final class WolfBehaviorTest {
         check(WayDown.around(world, top, WayDown.DROP).stream().noneMatch(s -> s.x() == 8 && s.z() == 1), "two blocks cannot");
         stage.game.blocks.put(CombatScenarioTest.cell(9, 63, 0), Material.LAVA);
         check(WayDown.around(world, top, WayDown.DROP).stream().noneMatch(s -> s.x() == 9 && s.z() == 0), "nobody drops into lava");
+        // A pocket has no open side, and something in one of them to hop over.
+        var cell = new Location(world, 12.5, 64, 4.5);
+        for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}}) stage.game.blocks.put(CombatScenarioTest.cell(12 + d[0], 64, 4 + d[1]), Material.STONE);
+        check(!WayDown.pocket(cell), "one open side is a way out");
         check(WayDown.damage(3) == 0 && WayDown.damage(5) == 2, "the fall costs what vanilla takes");
+    }
+
+    private static Shoal.Mate swimmer(double x, double z, boolean ready, boolean wet) {
+        return new Shoal.Mate(UUID.randomUUID(), x, z, Math.hypot(x, z), 0, ready, wet);
+    }
+
+    /** When a pack goes for an enemy who swims. */
+    private static void testShoal() {
+        Vector still = new Vector(), back = new Vector(-0.1, 0, 0);
+        var right = swimmer(3.5, 0, true, true);
+        var left = swimmer(-3.5, 0, true, true);
+        check(!Shoal.together(List.of(right), still), "one swimmer never goes in alone");
+        check(Shoal.together(List.of(right, left), still), "two from opposite sides do");
+        check(!Shoal.together(List.of(right, swimmer(3.6, 0.8, true, true)), still), "two in one view do not");
+        check(Shoal.together(List.of(right, swimmer(3.6, 0.8, true, true), swimmer(3.6, -0.8, true, true)), still), "three do anyway");
+        check(!Shoal.together(List.of(right, swimmer(-3.5, 0, true, false)), still), "a wolf on the bank can wait");
+        check(!Shoal.together(List.of(right, swimmer(-3.5, 0, false, true)), still), "one that cannot bite yet does not count");
+        check(!Shoal.together(List.of(right, left), back), "nor one he backs away from");
+        check(Shoal.outpaces(right, back) && !Shoal.outpaces(left, back), "he leaves one behind and meets the other");
+        check(Shoal.facing(0, 2, new Vector(0, 0, 1)) == 1 && Shoal.facing(2, 0, new Vector(0, 0, 1)) == 0, "straight ahead is one");
     }
 
     /** The simulated world has no wider search, so this only covers when one is asked for. */
@@ -1260,6 +1284,7 @@ public final class WolfBehaviorTest {
         testBeaten();
         testEdgeOfBridge();
         testWayDown();
+        testShoal();
         testInsist();
         testCharge();
         testTerrainMap();

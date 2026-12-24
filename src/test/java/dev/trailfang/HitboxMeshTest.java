@@ -17,6 +17,9 @@ public final class HitboxMeshTest {
     private static final Shape FENCE = new Shape(new double[][]{{0.375, 0, 0.375, 0.625, 1.5, 0.625}}, false, false, false);
     private static final Shape LAVA = new Shape(new double[0][], false, true, false);
     private static final Shape CHEST = box(0.0625, 0, 0.0625, 0.9375, 0.875, 0.9375);
+    private static final Shape COMPOSTER = new Shape(new double[][]{{0, 0, 0, 1, 0.125, 1}, {0, 0.125, 0, 0.125, 1, 1},
+            {0.875, 0.125, 0, 1, 1, 1}, {0.125, 0.125, 0, 0.875, 1, 0.125}, {0.125, 0.125, 0.875, 0.875, 1, 1}}, true, false, false);
+    private static final Shape TIP = new Shape(new double[][]{{0.3125, 0, 0.3125, 0.6875, 0.6875, 0.6875}}, true, false, false, true);
     private static int checks;
 
     private static Shape box(double... b) {
@@ -169,8 +172,30 @@ public final class HitboxMeshTest {
         check(!pad.unchanged(lip,landing), "changed ceiling above landing");
     }
 
+    /** Blocks with a rim or a point for a top, in a row that leaves no way round. */
+    private static void hollowBlocks() {
+        Point from = at(0.5, 0, 0.5), to = at(10.5, 0, 0.5);
+        for (Shape kind : new Shape[]{COMPOSTER, TIP}) {
+            Ground row = new Ground().fill(5, 5, 0, 0, -30, 30, kind);
+            List<Mark> over = route(row, from, to);
+            check(over.stream().anyMatch(Mark::leap), "over a row of " + (kind == TIP ? "dripstone" : "composters") + ": " + over);
+        }
+        // A detour is worth more than a point under the paws.
+        Ground open = new Ground().fill(5, 5, 0, 0, -2, 2, TIP);
+        check(route(open, from, to).stream().noneMatch(Mark::leap), "round five points if there is room");
+
+        // From a ledge of two blocks a point hurts, from one it does not.
+        for (int high = 1; high <= 2; high++) {
+            Ground ledge = new Ground().fill(-12, 4, 0, high - 1, -30, 30, Shape.CUBE).fill(5, 5, 0, 0, -30, 30, TIP)
+                    .fill(6, 6, 0, 1, -30, 30, Shape.CUBE);
+            boolean down = !route(ledge, at(2.5, high, 0.5), at(5.5, 0.6875, 0.5)).isEmpty();
+            check(down == (high == 1), "onto a point from " + high);
+        }
+    }
+
     public static void main(String[] args) {
         changedGround();
+        hollowBlocks();
         Point west = at(0.5, 0, 0.5), east = at(10.3, 0, 4.7);
 
         List<Mark> open = route(new Ground(), west, east);

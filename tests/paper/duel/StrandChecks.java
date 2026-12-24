@@ -19,6 +19,8 @@ public final class StrandChecks extends DuelChecks {
     private double foeX, foeY, foeZ;
 
     private boolean shore() { return scene.startsWith("shore") || scene.startsWith("swim"); }
+    /** Someone afloat in a pool who stays there and strikes whoever comes nearest. */
+    private boolean tide() { return scene.startsWith("tide"); }
     private boolean over() { return scene.startsWith("over") || scene.startsWith("lift") || scene.startsWith("ridge"); }
     private static Material barrier(String scene) {
         String[] names={"Vat","Hopper","Rod","Anvil","Pot","Bell","Pane","Dirt","Drip","Bush","Door"};
@@ -78,6 +80,20 @@ public final class StrandChecks extends DuelChecks {
             add(WALL+1.5,FLOOR,13.4);
             if(scene.endsWith("2"))add(WALL+7.5,FLOOR,10.5);
             foeX=WALL+3.35;foeY=FLOOR;foeZ=11.7;
+        } else if(tide()) {
+            fill(WALL,14,FLOOR-3,FLOOR-1,0,14,Material.WATER);
+            fill(WALL,14,FLOOR-4,FLOOR-4,0,14,Material.STONE);
+            fill(WALL,14,FLOOR-3,FLOOR+3,15,15,Material.GLASS);
+            fill(WALL-1,WALL-1,FLOOR-3,FLOOR+3,0,14,Material.GLASS);
+            fill(15,15,FLOOR-3,FLOOR+3,0,14,Material.GLASS);
+            foeX=2.5;foeY=FLOOR-1.2;foeZ=scene.startsWith("tideNear")?1.9:7.5;
+            int n=Character.isDigit(scene.charAt(scene.length()-1))?scene.charAt(scene.length()-1)-'0':1;
+            // Some fights are joined when the pack is in the water already.
+            double[][] in={{2.5,4},{-.8,8.6},{5.8,8.6},{2.5,11.2}}, out={{2.5,-3.5},{.6,-4},{4.4,-4},{6.2,-3.5}};
+            for(int i=0;i<n;i++) {
+                var q=(scene.startsWith("tideIn") || hunter()?in:out)[i];
+                add(q[0],scene.startsWith("tideIn") || hunter()?FLOOR-.5:FLOOR,q[1]);
+            }
         } else if(shore()) {
             fill(WALL,14,FLOOR-1,FLOOR-1,0,14,Material.WATER);
             fill(WALL,14,FLOOR-2,FLOOR-2,3,14,Material.WATER);
@@ -236,22 +252,44 @@ public final class StrandChecks extends DuelChecks {
         foeZ=Math.clamp(foeZ+dz*step,scene.startsWith("swim")?5:min,12.6);
         foeY=foeZ<0?FLOOR:foeZ<3?FLOOR-1:FLOOR-1.1;
     }
+    private boolean hunter() { return scene.startsWith("tideHunt") || scene.startsWith("tideKite"); }
+    private void hunt() {
+        Wolf near=null;double best=99;
+        for(Wolf w:pack) {
+            double d=Math.hypot(w.getX()-foeX,w.getZ()-foeZ);
+            if(d<best){best=d;near=w;}
+        }
+        // A kiting swimmer backs away as fast as he comes on.
+        double step=Math.clamp(best-(scene.startsWith("tideKite")?2.5:2.2),scene.startsWith("tideKite")?-.1:0,.1)/Math.max(best,.01);
+        foeX=Math.clamp(foeX+(near.getX()-foeX)*step,WALL+.5,14.5);
+        foeZ=Math.clamp(foeZ+(near.getZ()-foeZ)*step,.5,14.5);
+    }
     @Override void play() throws Exception {
         owner.place(13,FLOOR,-13,true);
         if(shore() && t<OPEN)kite();
         else if(roost() && t<OPEN) {foeX=-2+2*Math.sin(t*.03);foeZ=5*Math.sin(t*.045);}
         double x=foeX,y=foeY,z=foeZ;
-        if(t>=OPEN && !over()) {x=2.5;y=FLOOR;z=-6.5;}
+        if(tide()) {
+            y=FLOOR-1.2+.12*Math.sin(t*.2);
+            // Recorded swimmers keep after the nearest wolf, at two to three blocks.
+            if(hunter() && t<OPEN) {hunt();x=foeX;z=foeZ;}
+            if(scene.startsWith("tideGo") && t<OPEN)foeZ=x==2.5?Math.min(12.5,foeZ+.04):foeZ;
+        }
+        if(t>=OPEN && !over() && !tide()) {x=2.5;y=FLOOR;z=-6.5;}
         enemy.place(x,y,z,true);
         Wolf near=pack.getFirst();
         for(Wolf w:pack)if(w.getLocation().distanceSquared(enemy.bukkit.getLocation())<near.getLocation().distanceSquared(enemy.bukkit.getLocation()))near=w;
-        enemy.look(t>=OPEN && over()?new Location(world,foeX,foeY+1.6,13):t>=OPEN?new Location(world,12,FLOOR+1.6,-6.5):near.getLocation().add(0,.42,0));
+        boolean away=tide() && (t>=OPEN || scene.startsWith("tideTurn") && t%90>=60);
+        if(away) {
+            var q=near.getLocation();
+            enemy.look(new Location(world,2*x-q.getX(),FLOOR+.4,2*z-q.getZ()));
+        } else enemy.look(t>=OPEN && over()?new Location(world,foeX,foeY+1.6,13):t>=OPEN?new Location(world,12,FLOOR+1.6,-6.5):near.getLocation().add(0,.42,0));
         if(t==2){engage();strikeAt=10;}
-        if(t>=10 && t<OPEN) {
+        if(t>=10 && t<OPEN && !away) {
             int was=strikeAt;
             measure();
             // The recorded swimmer struck every 15 to 17 ticks.
-            if(was!=strikeAt && shore())strikeAt=t+16;
+            if(was!=strikeAt && (shore() || tide()))strikeAt=t+16;
         }
         for(int i=0;i<pack.size();i++) {
             var w=pack.get(i);var a=w.getLocation();
@@ -260,7 +298,7 @@ public final class StrandChecks extends DuelChecks {
                 if(a.distanceSquared(anchors.get(i))>.25){anchors.set(i,a);still[i]=0;}
                 idle=Math.max(idle,++still[i]);
                 double dx=a.getX()-starts.get(i).getX(),dz=a.getZ()-starts.get(i).getZ();
-                if(left[i]<0 && (roost() || !shore()) && w.isOnGround() && a.getY()<starts.get(i).getY()-.5 && a.getY()>FLOOR-.5)left[i]=t;
+                if(left[i]<0 && (roost() || !shore() && !tide()) && w.isOnGround() && a.getY()<starts.get(i).getY()-.5 && a.getY()>FLOOR-.5)left[i]=t;
                 if(left[i]<0 && over()) {
                     if(w.isOnGround() && a.getZ()>.3)left[i]=t;
                 } else if(left[i]<0 && !roost() && w.isOnGround() && dx*dx+dz*dz>2.25)left[i]=t;

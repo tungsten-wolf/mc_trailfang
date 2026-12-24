@@ -49,6 +49,7 @@ STRAND = ("notch,notch4,notchVoid,web,webTop,bins,binsSide,binCorner,dug,queue,r
           "liftVat,liftVatPack,liftAnvil,liftDirt,liftDrip,ridgeVat,ridgeDirt,"
           "penVat,penHopper,penRod,penAnvil,penPot,penBell,penDrip,penBush,penDoor,penVat2,penBush2,"
           "perchHopper,perchAnvil,perchBell,perchPot,perchRod,perchDrip,"
+          "tide1,tide2,tide3,tide4,tideNear1,tideNear3,tideTurn1,tideTurn3,tideIn1,tideIn2,tideIn3,tideGo3,tideHunt1,tideHunt2,tideHunt3,tideHunt4,tideKite1,tideKite2,tideKite3,tideKite4,"
           "holes,holes3,holesIn,holesIn3,swimWall,swimFollow,shoreKite,shoreKite3,shoreHold,shoreLand,shoreDance,shoreDance3")
 STRAND_HEADER = ("scene,direct,sweep,bites,exposed,falls,ports,firstAfterTurn,chain,idle,left,fallDamage,"
                  "wetHits,wetTicks,engaged").split(",")

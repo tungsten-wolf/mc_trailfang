@@ -286,6 +286,7 @@ final class Pack implements Listener {
   final Pincer pincer=new Pincer();
   final LaneWatch lane=new LaneWatch();
   final ShoreKite shore=new ShoreKite();
+  final Shoal shoal=new Shoal();
   final CrackingFloor.Split split=new CrackingFloor.Split();
   UUID chosen,helper,wader;
   long wadeUntil,wetFocusUntil;
@@ -453,6 +454,8 @@ final class Pack implements Listener {
       s.rushTrial.move(c,s,p,here,center,pf,t,bite))return true;
   if(!urgent && hazard==null && d>bite && role.split.leave(c,s,p,here,t))return true;
   if(!urgent && hazard==null && d>bite && s.crossing.avoid(c,s,p,here,center,t))return true;
+  if(!urgent && !bow && hazard==null && visible && wet &&
+      role.shoal.close(c,s,h,p,here,center,front,pf,t,d,bite,dot))return true;
   if(!urgent && !bow && hazard==null && (visible || WallExit.recent(h,t)) &&
       s.wallExit.move(c,s,h,p,here,center,pf,t,visible && dot>.62 && d>bite+.22 && (!wet || w.isInWater())))return true;
   if(!urgent && hazard==null && d<=24 && (visible || WallExit.recent(h,t) || w.hasLineOfSight(p)) &&
@@ -706,6 +709,7 @@ final class Pack implements Listener {
     if(e.getCause()==EntityDamageEvent.DamageCause.ENTITY_ATTACK && c.grudge.foes.contains(p.getUniqueId())) {
      role(p,c.ownerId).habits.hurt(w.getUniqueId(),c.app.time);
      role(p,c.ownerId).shore.struck(p,w,c.app.time);
+     role(p,c.ownerId).shoal.struck(c.app.time);
      if(h.ownBite<=h.direct && WayDown.notch(w.getLocation()))Counterplay.pit(c,p,w.getLocation(),c.app.time);
      role(p,c.ownerId).ambush.hurt(w.getUniqueId(),c.app.time);
      if(c.app.time-h.direct<=18 && c.app.time>h.direct)Pincer.alert(c,p);
@@ -723,6 +727,7 @@ final class Pack implements Listener {
      h.disengage.bite(c.app.time);
      role(p,c.ownerId).lane.bite(c.app.time);
      role(p,c.ownerId).shore.bite(c.app.time);
+     role(p,c.ownerId).shoal.bite(c.app.time);
      if(c.app.cfg.foresight)role(p,c.ownerId).ambush.bite(w.getUniqueId(),w.getLocation(),p.getLocation(),c.app.time);
     }
     h.ownBite=c.app.time;h.chain=0;
