@@ -356,10 +356,10 @@ def details(folder):
     w=pressure.analyse(updated)["wolves"]["RED"]
     assert w["bites"]==w["thorns"]==1
     latest=folder/"round-1700000005000.csv"
-    latest.write_text(updated.read_text(encoding="utf8").replace("1.9.8","1.9.9").replace("3.35.20","3.49.4"),
+    latest.write_text(updated.read_text(encoding="utf8").replace("1.9.8","1.10.0").replace("3.35.20","3.49.5"),
                       encoding="utf8")
     fresh=lib.load("live",0,"")["view"]
-    assert fresh["lab"]=="GuardLab 1.9.9" and fresh["version"]=="3.49.4"
+    assert fresh["lab"]=="GuardLab 1.10.0" and fresh["version"]=="3.49.5"
     assert fresh["E"]==data["E"] and fresh["H"]==data["H"]
 
 

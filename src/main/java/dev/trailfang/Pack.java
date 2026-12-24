@@ -100,6 +100,7 @@ final class Pack implements Listener {
   final Stride stride=new Stride();
   final Surf surf=new Surf();
   final WallExit wallExit=new WallExit();
+  final RushTrial rushTrial=new RushTrial();
   final MoveProgress progress=new MoveProgress();
   FallingAnvil falling;
   final SwimChase swimmer=new SwimChase();
@@ -118,7 +119,7 @@ final class Pack implements Listener {
    duel.reset();perch.reset();surf.reset();brink.reset();waypoint.reset();support.reset();footwork.reset();footstep.crossing.clear();evasion.reset();stride.reset();intent=Campaign.Move.NEUTRAL;
    crossing.reset();
    bankArcher.reset();
-   wallExit.reset();
+   wallExit.reset();rushTrial.reset();
    foe=id;started=t;next=failed=approachUntil=arcUntil=retryJoin=0;
    controlling=flank=avoiding=false;goal=null;
    random.setSeed(31L*seed+t);side=random.nextBoolean()?1:-1;
@@ -179,6 +180,7 @@ final class Pack implements Listener {
   if(w.getTarget() instanceof Player opponent && !s.avoiding){
    History recent=s.enemies.get(opponent.getUniqueId());
    if(recent!=null)recent.disengage.carryContact(c,s,opponent,t);
+   s.rushTrial.carry(c,s,opponent,t);
   }
   if(w.getTarget() instanceof Player opponent && s.avoiding){
    History recent=s.enemies.get(opponent.getUniqueId());
@@ -432,10 +434,12 @@ final class Pack implements Listener {
   }
   if(!urgent && hazard==null && s.falling!=null && s.falling.move(c,s,p,here,pf,t))return true;
   if(!urgent && hazard==null && s.crack.move(c,s,p,here,t))return true;
+  if(!urgent && hazard==null && visible && !wet && d<=9 && w.getScoreboardTags().contains(RushTrial.TAG) &&
+      s.rushTrial.move(c,s,p,here,center,pf,t,bite))return true;
   if(!urgent && hazard==null && d>bite && role.split.leave(c,s,p,here,t))return true;
   if(!urgent && hazard==null && d>bite && s.crossing.avoid(c,s,p,here,center,t))return true;
-  if(!urgent && visible && !bow && hazard==null && s.wallExit.move(c,s,h,p,here,center,pf,t,
-      dot>.62 && d>bite+.22 && (!wet || w.isInWater())))return true;
+  if(!urgent && !bow && hazard==null && (visible || WallExit.recent(h,t)) &&
+      s.wallExit.move(c,s,h,p,here,center,pf,t,visible && dot>.62 && d>bite+.22 && (!wet || w.isInWater())))return true;
   if(!urgent && hazard==null && (d>bite || c.nextAttack>t) && c.app.hazards.carts.circle(c,s,p,here,center,t))return true;
   if(!urgent && !wet && visible && hazard==null && role.split.rejoined(c,s,p,here,center,d,bite,t))return true;
   if(!urgent && !wet && bow && visible && hazard==null && d>bite+.35 && d<=12 &&

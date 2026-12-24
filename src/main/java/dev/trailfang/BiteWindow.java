@@ -242,8 +242,13 @@ final class BiteWindow {
         boolean recent=s.duel.recentRetreat(t);
         if(rate<.075 && (!recent || rate<-.05))return false;
         if(!Footwork.watched(c,p,a,reach) && !follows(c,p,a,reach) || p.isBlocking() || p.isInWater() ||
-                !weapon(c,s,p,a,b,t) || !Evasion.visible(c,p) ||
+                !armed(c,s,p,a,t) || !Evasion.visible(c,p) ||
                 s.evasion.pressured(t) || c.ownerSneaking() || c.reflex.leads(t))return false;
+        // Backpedalling through a jump does not open a blade crossing.
+        // A real platform, a drop or a climb still uses the terrain plan.
+        double rise=b.getY()-a.getY();
+        if(Math.abs(rise)>.95 && (rise<0 || rise>1.31 || Survey.supported(p,b) ||
+                !Survey.supported(p,b.clone().subtract(0,rise,0))))return false;
         var h=s.enemy(p.getUniqueId());
         if(Pack.protectOwner(c,h,c.owner(),b,s.intent,t))return false;
         boolean axe=p.getInventory().getItemInMainHand().getType().name().endsWith("_AXE");

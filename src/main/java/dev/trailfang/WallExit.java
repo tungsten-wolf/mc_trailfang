@@ -13,13 +13,15 @@ final class WallExit {
     private Location goal,swimmingTo;
     private Hurdle hurdle;
     private Descent descent;
+    private Drop drop;
+    private SurfaceGap gap;
     private long until, probe, sent=-1, blocked=-100;
 
     boolean boxed(long t) { return goal==null && t>=blocked && t-blocked<=14; }
 
     void reset() {
         goal=swimmingTo=null;
-        hurdle=null;descent=null;
+        hurdle=null;descent=null;drop=null;gap=null;
         until=probe=0;
         sent=-1;
         blocked=-100;
@@ -66,7 +68,7 @@ final class WallExit {
         return true;
     }
 
-    private static Location lane(Companion c, Pack.State s, Player p, Location a, Location foe,
+    static Location lane(Companion c, Pack.State s, Player p, Location a, Location foe,
                                  int dx, int dz, double r) {
         double x=foe.getX()-a.getX(), z=foe.getZ()-a.getZ();
         double across=Math.abs(x*dz-z*dx);
@@ -291,14 +293,87 @@ final class WallExit {
         return choice;
     }
 
+    // A ledge one step above a running current needs two different checks:
+    // travel off the actual top, then wade along a supported, shallow bed.
+    private record Drop(Location start,Location pad,Location end,int dx,int dz) {
+        boolean room(Companion c,Pack.State s,Player p) {
+            if(!Traversal.loaded(pad) || !Traversal.loaded(start) || !Traversal.loaded(end) ||
+                    !Bank.shallow(c,pad,null) || !Stride.inside(c,p,pad) || !Perch.guardRoom(c,pad) ||
+                    !Bypass.within(c,pad) || !Footing.clear(start,pad) || c.hazardAt(start) ||
+                    !c.motion.safeCombatPath(start,pad) ||
+                    !LowStep.clearance(c,start,pad,start.getY(),start.getY()+1.30+c.wolf.getHeight(),true) ||
+                    Traversal.surface(c,start,.02,.02)==null || Landing.touchesSculk(start))return false;
+            // Only the first supported water cell can receive the drop.
+            var lip=pad.clone().subtract(dx*.84,0,dz*.84);
+            if(lip.getBlockX()!=start.getBlockX() || lip.getBlockZ()!=start.getBlockZ()) {
+                if(!Bank.shallow(c,lip,null))return false;
+            }
+            return clear(c,s,p,pad,pad.clone().add(dx*.82,0,dz*.82));
+        }
+
+        boolean drive(Companion c,Pack.State s,Player p,Location a) {
+            double off=(a.getX()-start.getX())*dz-(a.getZ()-start.getZ())*dx;
+            if(Math.abs(off)>.22 || a.getY()<pad.getY()-.02 || a.getY()>start.getY()+1.33 ||
+                    !room(c,s,p))return false;
+            var step=pad.clone().add(dx*.82,0,dz*.82);
+            step.setY(a.getY());
+            if(!LowStep.clearance(c,a,step,a.getY(),a.getY()+c.wolf.getHeight()+
+                    Math.max(0,c.wolf.getVelocity().getY()),true))return false;
+            return Precision.steer(c.wolf,step,Math.min(c.app.cfg.fleeSpeed,1.36));
+        }
+    }
+
+    private static Drop bank(Companion c,Pack.State s,Player p,Location a,Location b,int sides) {
+        if(!c.wolf.isOnGround() || c.wolf.isInWater() || c.app.cfg.swimSpeed<=0 || c.rest.deepOwner ||
+                c.diving.needsRescue || c.wolf.getRemainingAir()<Math.max(100,c.wolf.getMaximumAir()*.5) ||
+                !trapped(sides,a.getX()-b.getX(),a.getZ()-b.getZ()) || !Hunt.inReach(c,p,a,0))return null;
+        int sx=a.getX()<b.getX()?1:-1,sz=a.getZ()<b.getZ()?1:-1;
+        for(int i=0;i<2;i++) {
+            int dx=i==0?sx:0,dz=i==0?0:sz;
+            if(Math.abs(dx*(b.getZ()-a.getZ())-dz*(b.getX()-a.getX()))<1.75)continue;
+            var pad=a.clone().add(dx*1.25,0,dz*1.25);
+            pad.setY(Math.ceil(a.getY())-1);
+            if(!Traversal.loaded(pad) || !Bank.shallow(c,pad,null))continue;
+            var end=lane(c,s,p,pad,b,dx,dz,BiteWindow.reach(p)+1.1);
+            if(end==null)continue;
+            var drop=new Drop(a,pad,end,dx,dz);
+            if(drop.room(c,s,p))return drop;
+        }
+        return null;
+    }
+
+    static boolean recent(Pack.History h,long t) {
+        return h.ownBite<h.direct && t>=h.direct && t-h.direct<=14;
+    }
+
+    // The player's blade can reach the top of the box over a lip that
+    // hides both eyes. This exception is for a defensive exit only.
+    private static boolean exposed(Companion c,Pack.State s,Player p,Location a,long t) {
+        if(!recent(s.enemy(p.getUniqueId()),t) || !Evasion.threat(c,p,a) ||
+                !Hunt.inReach(c,p,a,.10) || c.wolf.isInWater())return false;
+        var owner=c.owner();
+        if(owner!=null && (!owner.canSee(p) || owner.isAlliedTo(p)))return false;
+        var eye=p.getEyeLocation();
+        var top=a.clone();top.setY(c.wolf.getBoundingBox().getMaxY()-.01);
+        return eye.distanceSquared(top)<36 && Traversal.loaded(eye) && Traversal.loaded(top) &&
+                eye.getWorld().isChunkLoaded(eye.getBlockX()>>4,top.getBlockZ()>>4) &&
+                eye.getWorld().isChunkLoaded(top.getBlockX()>>4,eye.getBlockZ()>>4) &&
+                ThreatCheck.open(eye,top.toVector(),null);
+    }
+
     private static boolean ready(Companion c,Pack.State s,Player p,Location a,long t) {
         return !c.ownerSneaking() && !c.diving.active && !c.reflex.leads(t) &&
                 !Reputation.intervening(c) && Disengage.eligible(c,s,p,a,true) &&
-                !PursuitPolicy.ranged(p,c) && Evasion.visible(c,p);
+                !PursuitPolicy.ranged(p,c) && (Evasion.visible(c,p) || exposed(c,s,p,a,t));
     }
 
     private Location ground(Companion c, Location at) {
         var a=at.clone();
+        if(gap!=null)return a;
+        if(drop!=null) {
+            if(!c.wolf.isInWater() && !c.wolf.isUnderWater())return a;
+            drop=null;
+        }
         if(c.wolf.isInWater()) {
             if(c.wolf.isUnderWater())return null;
             if(Surf.flow(c,a)) {a.setY(a.getBlockY());return a;}
@@ -321,6 +396,8 @@ final class WallExit {
         if(CloseRange.crosses(a.getX()-b.getX(),a.getZ()-b.getZ(),
                 goal.getX()-a.getX(),goal.getZ()-a.getZ(),(c.wolf.getWidth()+p.getWidth())*.5+margin))
             return false;
+        if(gap!=null)return gap.drive(c,s,p,a);
+        if(drop!=null)return drop.drive(c,s,p,a);
         if(descent!=null) {
             if(!c.wolf.isOnGround() || Math.abs(a.getY()-descent.pad().getY())>.03)
                 return descent.drive(c,s,p,a);
@@ -398,7 +475,7 @@ final class WallExit {
 
     boolean move(Companion c,Pack.State s,Pack.History h,Player p,Location at,Location b,Pathfinder nav,long t,boolean aimed) {
         if(goal!=null && (t>=until || goal.getWorld()!=at.getWorld() || t>sent+4 ||
-                s.goal!=goal || hurdle==null && descent==null && !Hunt.inReach(c,p,at,.38) &&
+                s.goal!=goal || hurdle==null && drop==null && descent==null && !Hunt.inReach(c,p,at,.38) &&
                         !(c.wolf.isInWater() && p.isInWater() && aimed && t-h.direct<=32 &&
                                 at.distanceSquared(b)<30 && Stride.clear(c,p,at,goal))))abandon(c,s,nav);
         int mask=goal==null?Enclosure.closingSides(c,at,t):0;
@@ -414,6 +491,17 @@ final class WallExit {
             if(!stranded && !underAttack && (!aimed || !BiteWindow.armed(c,s,p,at,t)))return false;
         }
         if(!ready(c,s,p,at,t))return false;
+        if(gap!=null && OwnerIntent.horizontalSquared(at,gap.turn())<=.10 && !SurfaceGap.occupied(at)) {
+            goal=gap.end();gap=null;
+        }
+        if(gap==null && c.wolf.isInWater() && recent(h,t) && SurfaceGap.occupied(at)) {
+            if(goal!=null)abandon(c,s,nav);
+            probe=t+3;
+            gap=SurfaceGap.find(c,s,p,at,b);
+            if(gap==null)return false;
+            goal=gap.turn();
+            until=t+36;
+        }
         var a=ground(c,at);
         if(a==null)return false;
         if(goal==null) {
@@ -424,22 +512,24 @@ final class WallExit {
             else if(!c.wolf.isInWater()) {
                 int sides=Enclosure.walls(a,c.wolf.getWidth()*.5,c.wolf.getHeight());
                 if(stranded && !Hunt.inReach(c,p,a,0) && Integer.bitCount(sides)<3)return false;
-                hurdle=uphill(c,s,p,a,b,sides);
-                if(hurdle==null && Integer.bitCount(sides)>=3 && (s.progress.stuck(t,8) || aimed))
+                if(recent(h,t))drop=bank(c,s,p,a,b,sides);
+                if(drop!=null)goal=drop.end();
+                else hurdle=uphill(c,s,p,a,b,sides);
+                if(drop==null && hurdle==null && Integer.bitCount(sides)>=3 && (s.progress.stuck(t,8) || aimed))
                     hurdle=exit(c,s,p,a,b,sides);
             }
             if(goal==null && hurdle==null && mask==0 && !swimmer && !Hunt.inReach(c,p,a,0))return false;
             if(goal==null)goal=hurdle==null?find(c,s,p,a,b):hurdle.end();
             if(goal==null)return false;
             blocked=-100;
-            until=t+(c.wolf.isInWater()?92:28);
+            until=t+(c.wolf.isInWater()?92:drop!=null?68:28);
         }
         if(!steer(c,s,p,a)){
             long retry=probe;
             abandon(c,s,nav);probe=retry;
             return false;
         }
-        if(waterPath(c,s,p,a,nav,t))s.controlling=true;
+        if(gap==null && waterPath(c,s,p,a,nav,t))s.controlling=true;
         else {swimmingTo=null;Pack.hold(s,nav);}
         s.stride.reset();s.precision.fine.clearGuide();
         s.goal=goal;s.next=0;s.avoiding=true;s.flank=false;

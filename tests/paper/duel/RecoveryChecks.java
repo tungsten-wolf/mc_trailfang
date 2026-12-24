@@ -19,7 +19,12 @@ public final class RecoveryChecks extends DuelChecks {
     private int chain, worst, still, idle, cleared, arrived, burn, wither, crush, hops, perched, boxed, cornerHits;
     private Location anchor, start;
     private boolean grounded;
-    private boolean chase() { return scene.equals("coast") || scene.equals("push") || scene.equals("driven"); }
+    private double hunterX,hunterZ;
+    private final java.util.ArrayDeque<Location> trail=new java.util.ArrayDeque<>();
+    private boolean hunter() { return scene.startsWith("pool") || scene.startsWith("yard"); }
+    private boolean rods() { return scene.startsWith("rod"); }
+    private boolean pace() { return scene.startsWith("pace"); }
+    private boolean chase() { return rods() || scene.startsWith("pool") || scene.equals("coast") || scene.equals("push") || scene.equals("driven"); }
     private boolean pool() { return chase() || scene.equals("tide") || scene.equals("shallows"); }
     private boolean slope() { return scene.equals("thorn") || scene.equals("terrace"); }
     private boolean rose() { return slope() || scene.equals("sting") || scene.equals("petals"); }
@@ -31,7 +36,7 @@ public final class RecoveryChecks extends DuelChecks {
             default -> false;
         };
     }
-    private int sign() { return scene.equals("reversepit") ? -1 : 1; }
+    private int sign() { return scene.equals("reversepit") || scene.endsWith("Mirror") ? -1 : 1; }
     private int tile(int v) { return sign()<0 ? -1-v : v; }
     private void lay(int x1,int x2,int y1,int y2,int z1,int z2,Material mat) {
         fill(Math.min(tile(x1),tile(x2)),Math.max(tile(x1),tile(x2)),FLOOR+y1,FLOOR+y2,
@@ -40,6 +45,12 @@ public final class RecoveryChecks extends DuelChecks {
     private void walls(int top,Material mat) {
         lay(-3,-1,-3,top,-3,11,mat);
         lay(0,11,-3,top,-3,-1,mat);
+    }
+    private void rod(int x,int z,BlockFace face) {
+        var r=(org.bukkit.block.data.type.LightningRod)Material.LIGHTNING_ROD.createBlockData();
+        r.setWaterlogged(true);
+        r.setFacing(face);
+        world.getBlockAt(tile(x),FLOOR-1,tile(z)).setBlockData(r,false);
     }
     private void hinge(int x,int z) {
         var panel=(TrapDoor)Material.WAXED_COPPER_TRAPDOOR.createBlockData();
@@ -54,7 +65,35 @@ public final class RecoveryChecks extends DuelChecks {
         lay(-13,13,-4,6,-13,13,Material.AIR);
         lay(-13,13,-5,-1,-13,13,Material.GRASS_BLOCK);
         double x=.301,z=.301,y=0;
-        if(scene.equals("soul") || scene.equals("postage")) {
+        if(rods()) {
+            walls(3,Material.GLASS);
+            lay(0,12,-2,-1,0,12,Material.WATER);
+            // Start inside the free corner of the waterlogged cell, not
+            // inside its collision. Compare a sealed slot and open shoulders.
+            if(!scene.equals("rodBare")) {
+                rod(0,2,BlockFace.UP);
+                if(!scene.equals("rodPost"))rod(1,2,BlockFace.EAST);
+                if(!scene.equals("rodGap") && !scene.equals("rodPost"))rod(0,1,BlockFace.EAST);
+                if(!scene.equals("rodBeam") && !scene.equals("rodPost"))rod(1,3,BlockFace.UP);
+                if(scene.equals("rodRoof"))lay(0,3,1,1,0,3,Material.GLASS);
+            }
+            x=.926;z=2.074;y=-.65;
+        } else if(pace()) {
+            x=5.85;z=.52;
+        } else if(hunter()) {
+            trail.clear();
+            if(!scene.equals("yardOpen"))walls(3,Material.GLASS);
+            if(pool())lay(0,12,-2,-1,0,12,Material.WATER);
+            x=.34;z=6.75;y=pool()?-.55:0;
+            hunterX=2.75;hunterZ=6.32;
+            if(scene.equals("poolCorner")){z=.35;hunterX=2.33;hunterZ=2.17;}
+            if(scene.endsWith("Hunt") || scene.endsWith("Rush")) {
+                x=3.65;z=7.25;hunterX=5.58;hunterZ=9.31;
+            } else if(scene.endsWith("Track") || scene.equals("yardOpen")) {
+                x=5.75;z=6.25;hunterX=8.44;hunterZ=6.18;
+            }
+            if(scene.equals("poolSide")){x=6.75;z=.34;hunterX=6.32;hunterZ=2.75;}
+        } else if(scene.equals("soul") || scene.equals("postage")) {
             lay(-4,-4,0,3,-6,6,Material.GLASS);
             lay(-3,4,0,0,2,2,Material.SOUL_SAND);
             lay(-1,0,0,0,1,1,Material.SOUL_SAND);
@@ -129,6 +168,35 @@ public final class RecoveryChecks extends DuelChecks {
                 lay(0,0,0,0,-1,-1,Material.WITHER_ROSE);
                 for(int j=1;j<=3;j++)lay(j,6,0,j-1,-5,-1,Material.GRASS_BLOCK);
             }
+        } else if(scene.startsWith("bin")) {
+            lay(-4,-4,0,3,-2,10,Material.GLASS);
+            lay(-4,12,0,3,-1,-1,Material.GLASS);
+            lay(-1,-1,0,0,0,0,scene.equals("binGlass")?Material.GLASS:Material.COMPOSTER);
+            if(scene.equals("binVoid"))lay(-3,-2,-5,-1,0,0,Material.AIR);
+            if(scene.equals("binHeat"))lay(-3,-2,-1,-1,0,0,Material.MAGMA_BLOCK);
+            if(scene.equals("binHead"))lay(-2,0,2,2,0,0,Material.GLASS);
+            lay(-3,-2,0,0,1,1,Material.COMPOSTER);
+            lay(-2,-2,0,0,2,2,Material.COMPOSTER);
+            lay(0,0,0,0,1,3,Material.COMPOSTER);
+            lay(0,6,0,0,1,1,Material.COMPOSTER);
+            lay(8,8,0,0,1,1,Material.COMPOSTER);
+            if(!scene.equals("binWide") && !scene.equals("binPlaced"))lay(scene.equals("binShort")?2:3,4,0,0,0,0,Material.COMPOSTER);
+            if(scene.equals("binClosed"))lay(-1,4,2,2,0,0,Material.GLASS);
+            if(scene.equals("binTurn") || scene.equals("binPlaced"))x=1.65;
+        } else if(scene.startsWith("current")) {
+            lay(-3,8,0,3,-1,-1,Material.GLASS);
+            lay(-3,-3,0,3,0,12,Material.GLASS);
+            lay(-2,-2,0,1,0,0,Material.COMPOSTER);
+            lay(-1,-1,0,scene.equals("currentWall")?1:0,0,0,
+                scene.equals("currentLip") ? Material.GLASS : Material.SOUL_SAND);
+            for(int i=-2;i<=9;i++)for(int k=0;k<=9;k++){
+                int level=Math.abs(i-1)+Math.abs(k-2);
+                if(level>7 || k==0 && i<0)continue;
+                var water=(org.bukkit.block.data.Levelled)Material.WATER.createBlockData();
+                water.setLevel(level);
+                world.getBlockAt(tile(i),FLOOR,tile(k)).setBlockData(water,false);
+            }
+            x=.33;z=.32;
         } else if(!scene.equals("open")) {
             walls(3,Material.GLASS);
             if(scene.equals("lip")) { lay(0,0,0,0,0,0,Material.ANVIL);x=.42;y=1; }
@@ -227,6 +295,56 @@ public final class RecoveryChecks extends DuelChecks {
         }
         if(rose()) {x=3.95;z=1.53;}
         if(slope()) {x=4.3;y-=2;z=1.2;}
+        if(scene.startsWith("bin")) {
+            if(t==12 && scene.equals("binPlaced"))lay(3,4,0,0,0,0,Material.COMPOSTER);
+            x=2.01;z=2.515;
+            if((scene.equals("binTurn") || scene.equals("binPlaced")) && t<36){
+                x=3.45;z=1.84;y=FLOOR+1;
+            }
+        }
+        if(scene.startsWith("current")) {
+            double u=scene.equals("currentLine")?Math.min(t/65.,1):0;
+            x=1.83+u;z=1.86-.74*u;
+        }
+        if(rods() && t<OPEN) {
+            x=3.08;z=1.82;y=FLOOR-(scene.equals("rodLow")?1.90:.38);
+            if(scene.equals("rodWalk"))z+=Math.min(1,t/90.);
+            if(scene.equals("rodCalm"))strike=OPEN;
+        }
+        if(pace() && t<OPEN) {
+            // Backpedal while keeping the sword trained on the incoming
+            // guard. Include stationary and stop/start controls.
+            double step=scene.equals("paceRush")?.161:.099;
+            double ticks=scene.equals("paceHold")?0:scene.equals("paceStop")?Math.min(55,t):t;
+            x=1.2-step*Math.min(82,ticks);
+            z=scene.equals("paceTurn")?Math.sin(t*.06)*2:.57;
+            if(scene.equals("paceHop")) {
+                int tick=t%27;
+                if(tick<=11)y+=1.25*Math.sin(Math.PI*tick/11);
+            }
+            strike=12;
+        }
+        if(hunter() && t<OPEN) {
+            // Follow the position seen three ticks ago. Keep a sword gap
+            // and turn with the guard instead of following a fixed script.
+            trail.addLast(w.getLocation());
+            if(trail.size()>3 && !scene.endsWith("Wall") && !scene.equals("poolCorner")) {
+                var seen=trail.removeFirst();
+                double dx=seen.getX()-hunterX,dz=seen.getZ()-hunterZ;
+                double far=Math.hypot(dx,dz);
+                double speed=pool()?scene.equals("poolRush")?.18:.123:.268;
+                double step=Math.clamp(far-2.53,-speed*.52,speed)/Math.max(far,.001);
+                double low=scene.equals("yardOpen")?-12.5:.32;
+                hunterX=Math.clamp(hunterX+dx*step,low,12.60);
+                hunterZ=Math.clamp(hunterZ+dz*step,low,12.60);
+            }
+            x=hunterX;z=hunterZ;
+            if(pool() && !scene.equals("poolFloor"))y=FLOOR-1.48+.42*Math.cos(t*.125);
+        }
+        if(t==OPEN && rods()) {
+            lay(0,3,-1,-1,0,3,Material.WATER);
+            lay(0,3,1,1,0,3,Material.AIR);
+        }
         if(t==OPEN && !pool()) {
             lay(-8,8,0,5,-8,8,Material.AIR);
             if(!pool() && !slope())lay(-8,8,-4,-1,-8,8,Material.GRASS_BLOCK);
@@ -237,7 +355,10 @@ public final class RecoveryChecks extends DuelChecks {
         }
         enemy.place(x*sign(),y,z*sign(),true);
         var foe=enemy.bukkit;
-        enemy.look(t>=OPEN?foe.getLocation().add(6*sign(),1.62,6*sign()):w.getLocation().add(0,.42,0));
+        var aim=w.getLocation().add(0,.42,0);
+        // A visible strip at the top can be struck even with obstructed eye-to-eye sight.
+        if(scene.startsWith("bin") && !scene.equals("binSafe"))aim.setY(Math.max(FLOOR+.84,aim.getY()));
+        enemy.look(t>=OPEN?foe.getLocation().add(6*sign(),1.62,6*sign()):aim);
         if(t==2){engage();strikeAt=strike;}
         if(t==2 && rose())lay(0,0,0,0,0,0,scene.equals("thorn")?Material.SWEET_BERRY_BUSH:Material.WITHER_ROSE);
         if(t==20 && scene.equals("weight")) {
@@ -254,7 +375,7 @@ public final class RecoveryChecks extends DuelChecks {
         if(t>=strike && t<OPEN) {
             int prev=strikeAt;
             measure();
-            if(prev!=strikeAt)strikeAt=t+(scene.equals("brook") || scene.equals("stream") || scene.equals("spur")?13:11);
+            if(prev!=strikeAt)strikeAt=t+(pace()?26:scene.equals("poolSlow")?21:scene.equals("brook") || scene.equals("stream") || scene.equals("spur") || scene.equals("bin13")?13:11);
         }
         var a=w.getLocation();
         if(a.getY()<FLOOR-2.5)fallen.add(w.getUniqueId());

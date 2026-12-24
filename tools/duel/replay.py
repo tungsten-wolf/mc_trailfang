@@ -83,7 +83,7 @@ class Round:
             self.mode = row["mode"]
         if not actor and row.get("trialStart") in ("RESET","WATCH"):
             self.trial_start=row["trialStart"]
-        if not actor and row.get("instrument") in ("1.9.3","1.9.4","1.9.5","1.9.6","1.9.7","1.9.8","1.9.9"):
+        if not actor and row.get("instrument") in ("1.9.3","1.9.4","1.9.5","1.9.6","1.9.7","1.9.8","1.9.9","1.10.0"):
             self.lab = "GuardLab "+row["instrument"]
         if not actor and row.get("version"):
             self.version = row["version"]

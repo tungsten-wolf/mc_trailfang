@@ -455,7 +455,10 @@ public final class GuardLab extends JavaPlugin implements Listener {
     }
     @Override public List<String> onTabComplete(CommandSender sender,Command cmd,String label,String[] args){
         List<String> choices;
-        if(args.length==1)choices=List.of("1","2","3","4","diamond","neutral","owner","wild","watch","arena","stop");
+        boolean rush=args.length>1 && args[0].equalsIgnoreCase("rush");
+        if(rush)args=java.util.Arrays.copyOfRange(args,1,args.length);
+        if(args.length==1 && rush)choices=List.of("1","2","3","4","diamond");
+        else if(args.length==1)choices=List.of("1","2","3","4","diamond","rush","neutral","owner","wild","watch","arena","stop");
         else if(args.length==2 && GuardLabDiamond.command(args[0]))choices=List.of("1","2","3","4","random","bite","sprint","resistance");
         else if(args.length==3 && GuardLabDiamond.command(args[0]) && args[1].matches("[1-4]"))
             choices=List.of("random","bite","sprint","resistance");
@@ -464,6 +467,15 @@ public final class GuardLab extends JavaPlugin implements Listener {
         return choices.stream().filter(v->v.startsWith(prefix)).toList();
     }
     public boolean onCommand(CommandSender sender,Command cmd,String label,String[] args){
+        boolean rush=args.length>0 && args[0].equalsIgnoreCase("rush");
+        if(rush){
+            args=args.length==1?new String[]{"1"}:java.util.Arrays.copyOfRange(args,1,args.length);
+            if(!(sender instanceof Player) || !(GuardLabDiamond.command(args[0]) ||
+                    args.length==1 && args[0].matches("[1-4]"))){
+                sender.sendMessage("/guard rush [1-4] 또는 /guard rush diamond [1-4] [random|bite|sprint|resistance]");
+                return true;
+            }
+        }
         String arg=args.length==0?"4":args[0];
         if(player!=null && sender!=player && !(sender instanceof ConsoleCommandSender))return false;
         if(arg.equals("stop")){finish("종료");return true;}
@@ -511,6 +523,13 @@ public final class GuardLab extends JavaPlugin implements Listener {
                         list.add(names.get(i)+" "+GuardLabDiamond.label(trait)+" III");
                     }
                     player.sendMessage("풀인챈트 다이아 갑옷 | "+list);
+                }
+                if(rush){
+                    for(Wolf w:pack.keySet()){
+                        if(!w.addScoreboardTag("trailfang.rush"))throw new IllegalStateException("Cannot set trial tag");
+                        kits.put(w,"rush_"+kits.getOrDefault(w,"normal"));
+                    }
+                    player.sendMessage("돌진 실험 | 좌우로 파고들고 등 뒤 0.5칸을 노립니다. 일반 대련은 /guard 1");
                 }
                 player.sendMessage("대련 시작 | 오른쪽은 물가, 왼쪽은 계단 | 늑대가 Y="+BASE_Y+" 아래로 떨어지면 링아웃 | /guard stop");
             }

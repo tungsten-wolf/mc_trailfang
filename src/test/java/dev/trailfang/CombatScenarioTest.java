@@ -403,6 +403,7 @@ public final class CombatScenarioTest {
         Object call(String method, Object[] args) {
             return switch (method) {
                 case "getUniqueId" -> this.uuid;
+                case "getScoreboardTags" -> java.util.Set.of();
                 case "getEntityId" -> this.id;
                 case "getName" -> this.name;
                 case "getWorld" -> CombatScenarioTest.this.world;

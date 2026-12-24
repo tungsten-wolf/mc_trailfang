@@ -132,6 +132,10 @@ final class LowStep {
     }
 
     static boolean clearance(Companion c,Location start,Location end,double top,double ceiling){
+        return clearance(c,start,end,top,ceiling,false);
+    }
+
+    static boolean clearance(Companion c,Location start,Location end,double top,double ceiling,boolean water){
         double x=start.getX(),z=start.getZ(),dx=end.getX()-x,dz=end.getZ()-z;
         double half=c.wolf.getWidth()*.5-1e-5;
         var world=start.getWorld();
@@ -142,7 +146,7 @@ final class LowStep {
                 for(int j=Location.locToBlock(top)-1;j<=Location.locToBlock(ceiling);j++){
                     var cell=CollisionPlane.sample(world,i,j,k);
                     if(cell.air)continue;
-                    if(cell.liquid && j>=Location.locToBlock(top) &&
+                    if(cell.liquid && (!water || cell.type!=Material.WATER) && j>=Location.locToBlock(top) &&
                             Traversal.crosses(x-i,z-k,dx,dz,-half,-half,1+half,1+half))return false;
                     for(var box:cell.boxes)
                         if(j+box.getMinY()<ceiling && j+box.getMaxY()>top+1e-5 &&

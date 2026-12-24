@@ -1024,7 +1024,20 @@ public final class WolfBehaviorTest {
         return config;
     }
 
+    private static void rushRear() {
+        for(int yaw=-360;yaw<=360;yaw+=15) {
+            Location player=new Location(null,2,75,4,yaw,90);
+            Location rear=RushTrial.rear(player,74);
+            double dx=rear.getX()-2,dz=rear.getZ()-4;
+            check(Math.abs(Math.hypot(dx,dz)-.5)<1e-8 && rear.getY()==74,"rear offset and floor");
+            check(Math.abs(dx*Math.sin(Math.toRadians(yaw))-dz*Math.cos(Math.toRadians(yaw))-.5)<1e-8,
+                    "turn even at vertical pitch");
+            check(player.getX()==2 && player.getY()==75 && player.getZ()==4,"preserve original position");
+        }
+    }
+
     public static void main(String[] args) throws Exception {
+        rushRear();
         testCalmFollow();
         testPressedFollow();
         testSwimming();

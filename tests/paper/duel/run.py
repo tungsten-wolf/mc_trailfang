@@ -20,9 +20,17 @@ BLUFF = "facing,watching,late,close,ignited,solo,alone"
 CORNERS = ("pot,compost,perch,crate,stone,glass,reverse,slab,shriek,poppy,hot,wall,mirror,"
            "quick,offset,water,trench,cliff,roof,embers,gap,remove,shut")
 TRACKING = "aim,right,left,walk,wide,circle,clockwise,pause,watch,turn,back"
+RUSH = ",".join(mode + scene for scene in ("normal","slow","fast","perfect","back","side","circle","press","turn","open")
+                for mode in ("base","rush"))
+RUSH_HEADER = ("scene,direct,sweep,bites,exposed,falls,ports,firstAfterTurn,chain,firstBite,close,rear,locked,aim,swings").split(",")
 TRACKING_HEADER = ("scene,direct,sweep,bites,exposed,falls,ports,firstAfterTurn,chain,entries,ready,late").split(",")
 RECOVERY = ("pit,pocket,reversepit,nook,slot,soul,postage,pane,lip,hinge,rail,gate,tide,shallows,push,driven,coast,shadow,scaffold,slit,spur,flow,wash,brook,stream,sting,petals,thorn,terrace,weight,"
             "sealed,low,scorch,void,unsafe,open")
+CONFINED = ("bin,bin13,binMirror,binTurn,binShort,binClosed,binWide,binPlaced,binVoid,binHeat,binGlass,"
+            "binHead,binSafe,currentEdge,currentLine,currentMirror,currentLip,currentWall")
+CHASE = "poolWall,poolFloor,poolSide,poolHunt,poolRush,poolTrack,poolSlow,poolCorner,yardHunt,yardOpen,yardTrack,yardWall"
+COVER = ("rod,rodMirror,rodGap,rodRoof,rodPost,rodBeam,rodWalk,rodBare,rodLow,rodCalm,"
+         "pace,paceTurn,paceHop,paceRush,paceHold,paceStop")
 RECOVERY_HEADER = ("scene,direct,sweep,bites,exposed,falls,ports,firstAfterTurn,chain,idle,cleared,arrived,"
                    "burn,wither,crush,hops,perched,boxed,cornerHits").split(",")
 CORNER_HEADER = ("scene,direct,sweep,bites,exposed,falls,ports,firstAfterTurn,attempts,placed,before,pinned,"
@@ -55,7 +63,10 @@ def run(args):
         pursuit = HERE.parent / "pursuit"
         probe = pursuit / "probe/Lanes.java" if args.plan else HERE / "DuelChecks.java"
         sources = [probe]
-        if args.tracking:
+        if args.rush:
+            probe = HERE / "RushChecks.java"
+            sources.append(probe)
+        elif args.tracking:
             probe = HERE / "TrackingChecks.java"
             sources.append(probe)
         elif args.recovery:
@@ -78,6 +89,8 @@ def run(args):
         header, prefix, done = HEADER, "DUELCHECK result ", "DUELCHECK done"
         if args.pressure:
             header = COUNTS
+        elif args.rush:
+            header = RUSH_HEADER
         elif args.tracking:
             header = TRACKING_HEADER
         elif args.recovery:
@@ -124,6 +137,7 @@ if __name__ == "__main__":
     parser.add_argument("--scenes", default=SCENES)
     extra = parser.add_mutually_exclusive_group()
     extra.add_argument("--pressure", action="store_true")
+    extra.add_argument("--rush", action="store_true")
     extra.add_argument("--tracking", action="store_true")
     extra.add_argument("--recovery", action="store_true")
     extra.add_argument("--corners", action="store_true")
@@ -135,12 +149,14 @@ if __name__ == "__main__":
     options = parser.parse_args()
     if options.plan and (options.guard or options.trace or options.scenes != SCENES or options.repeat != 3):
         parser.error("--plan uses a fixed set of trials, only --realtime can be added")
-    if options.pressure or options.corners or options.piles or options.recovery or options.tracking:
-        scenes = TRACKING if options.tracking else RECOVERY if options.recovery else CORNERS if options.corners else BLUFF if options.piles else PRESSURE
+    if options.pressure or options.corners or options.piles or options.recovery or options.tracking or options.rush:
+        scenes = RUSH if options.rush else TRACKING if options.tracking else RECOVERY if options.recovery else CORNERS if options.corners else BLUFF if options.piles else PRESSURE
         if options.plan:
-            parser.error("--pressure, --corners, --piles, --tracking, --recovery and --plan are separate suites")
+            parser.error("--pressure, --corners, --piles, --rush, --tracking, --recovery and --plan are separate suites")
         if options.scenes == SCENES:
             options.scenes = scenes
+        if options.recovery:
+            scenes += "," + CONFINED + "," + CHASE + "," + COVER
         if not set(options.scenes.split(",")).issubset(scenes.split(",")):
             parser.error("Unknown scene for this suite")
         options.guard = True
