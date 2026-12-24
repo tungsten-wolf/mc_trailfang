@@ -226,7 +226,7 @@ public final class RefactoredSuiteTest {
         checkClose(s.chaseSpeed, 1.0, 1e-9, "default chaseSpeed");
         checkClose(s.fleeSpeed, 1.0, 1e-9, "default fleeSpeed");
         checkClose(s.swimSpeed, 1.0, 1e-9, "default swimSpeed");
-        checkClose(s.combatSpeed, 0.08, 1e-9, "default ground bonus");
+        checkClose(s.combatSpeed, 0.15, 1e-9, "default ground bonus");
         check(new Settings(loadYaml("movement:\n  combat-speed-bonus: 0\n")).combatSpeed == 0, "vanilla speed can be restored");
         checkClose(s.followSwimSpeed, 1.2, 1e-9, "owner-only swimming");
         Settings oldPace = new Settings(loadYaml("settings-version: 40\nmovement:\n  swim-speed: 1.5\n  chase-speed: 1.34\n  flee-speed: 1.36\n  emergency-speed-bonus: 0.08\n"));

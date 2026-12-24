@@ -7,8 +7,8 @@ package dev.trailfang;
 final class Pace {
     static final double WALK = 1.0;
     /** Default of movement.combat-speed-bonus. The distance covered grows with the square of the
-     * movement speed: 1.08 gives about 4.6 blocks a second, between a walking and a sprinting player. */
-    static final double BONUS = .08;
+     * movement speed: 1.15 gives about 5.2 blocks a second, still slower than a sprinting player (5.6). */
+    static final double BONUS = .15;
     // Paper 26.4, 0.30 movement on grass. Allow for acceleration on
     // the first tick separately. This is an ETA, never applied as velocity.
     static final double GRASS = .198;

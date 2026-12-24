@@ -830,6 +830,7 @@ final class BiteWindow {
             }
             return retreat(c,s,p,a,b,nav,t);
         }
+        if((end!=null || footwork || straight) && Hunt.trail(c,s,p,a,b,role,nav,t,bite)){blocked=false;return true;}
         if(end!=null && enter(c,s,p,a,b,end,role,nav,t,bite))return true;
         if(footwork){
             // Leave space for the closer packmate while starting out.

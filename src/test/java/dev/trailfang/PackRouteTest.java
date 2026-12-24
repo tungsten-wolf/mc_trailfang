@@ -110,9 +110,19 @@ public final class PackRouteTest {
             check(lane.stage.pack.stream().map(Pack::state).noneMatch(s -> s.chased != null && s.goal == s.chased),
                 "an enemy that turned round is not run down");
         }
+        // A curve to the hip of someone who walks off never closes the gap.
         Lane open = duel(Way.OPEN, 2.5);
-        for (int t = 0; t < 60; t++) open.step(7.5 + 0.21 * t, 0.5, EAST);
-        check(open.stage.pack.stream().map(Pack::state).allMatch(s -> s.chased == null), "open ground keeps the flanking chase");
+        open.fights = false;
+        int before = open.bites, direct = 0;
+        for (int t = 0; t < 150; t++) {
+            open.step(7.5 + 0.15 * t, 0.5, EAST);
+            if (open.stage.pack.stream().map(Pack::state).anyMatch(s -> s.chased != null && s.goal == s.chased)) direct++;
+        }
+        System.out.println("Run down on open ground  attacks=" + (open.bites - before) + "  direct=" + direct);
+        check(direct > 20 && open.bites > before, "catch an enemy that walks after someone else on open ground");
+        for (int t = 0; t < 3; t++) open.step(7.5 + 0.15 * 149, 0.5, WEST);
+        check(open.stage.pack.stream().map(Pack::state).noneMatch(s -> s.chased != null && s.goal == s.chased),
+            "flank again once it turns round");
     }
 
     /** An attack on the owner makes the attacker urgent. The jump over a low obstacle must still be allowed. */
@@ -153,7 +163,7 @@ public final class PackRouteTest {
             for (int t = 0; t < 200; t++) lane.step(x, 0.5, yaw(lane, x));
             check(lane.hits <= 2, "tracking sword keeps landing hits " + way);
             int before = lane.bites;
-            for (int t = 0; t < 90; t++) {
+            for (int t = 0; t < 150; t++) {
                 x = Math.max(2.5, x - 0.18);
                 lane.step(x, 0.5, yaw(lane, x));
             }

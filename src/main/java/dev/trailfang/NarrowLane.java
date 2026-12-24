@@ -402,7 +402,12 @@ final class NarrowLane {
             if(!Traversal.loaded(cell))return false;
             if((lowObstacle(cell.getBlock()) || StepAcross.rod(cell.getBlock())) && blockedSides(cell,x))return false;
         }
-        // A real path, not steering. Goals run every other tick, and steering alone halves the speed.
+        return straight(c,s,b,nav,now);
+    }
+
+    /** One path to where the enemy is now, renewed as it moves.
+     * A real path, not steering. Goals run every other tick, and steering alone halves the speed. */
+    static boolean straight(Companion c, Pack.State s, Location b, Pathfinder nav, long now) {
         if(s.chased==null || s.goal!=s.chased || !nav.hasPath() || s.chased.getWorld()!=b.getWorld() || s.chased.distanceSquared(b)>.36
             || !Routes.continuePath(c,s,nav,now,null)) {
             if(!c.app.reservePath()) return false;
