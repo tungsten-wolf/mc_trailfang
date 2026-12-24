@@ -55,6 +55,7 @@ final class Motion {
     private UUID rollingCart;
     private UUID escapeFoe;
     private Location ledge;
+    private ContactExit contact;
 
     boolean evading(UUID foe) {
         return evading && foe.equals(escapeFoe);
@@ -153,6 +154,7 @@ final class Motion {
         this.rollingCart = null;
         this.escapeFoe = null;
         this.ledge = null;
+        this.contact = null;
         this.cooldown = this.app.time + 10L;
         this.launched = 0L;
         this.bombing = false;
@@ -202,7 +204,13 @@ final class Motion {
         this.escapeFoe = hazard.kind()!=Hazards.Kind.TNT && hazard.kind()!=Hazards.Kind.CREEPER ? null :
                 this.w.getTarget() instanceof Player p ? p.getUniqueId() :
                 BlastRisk.assessedOpponent(this.pet,this.app.time);
-        boolean keepExisting = this.evading
+        boolean heat=hazard.kind()==Hazards.Kind.HEAT;
+        boolean stuck=heat && this.evading && Pack.state(this.pet).progress.stuck(this.app.time,10);
+        if(this.contact!=null && (!heat || this.contact.goal()!=this.pet.escape)) {
+            if(this.contact.goal()==this.pet.escape)this.pet.escape=null;
+            this.contact=null;
+        }
+        boolean keepExisting = this.evading && !stuck
             && this.pet.escape != null
             && this.pet.escape.getWorld() == at.getWorld()
             && this.pet.escape.distanceSquared(at) >= 1.0
@@ -218,6 +226,12 @@ final class Motion {
 
             this.ledge = hazard.kind() == Hazards.Kind.HEAT ? Lava.ledge(this.pet, at, next) : null;
             if (this.ledge != null) next = this.ledge;
+            // Give an ordinary level exit from a single rose its usual
+            // first step. Only replace it after an actual stall.
+            boolean levelRose=heat && !stuck && next!=null && Math.abs(next.getY()-at.getY())<.03 &&
+                    at.getBlock().getType()==Material.WITHER_ROSE;
+            this.contact=heat && this.ledge==null && !levelRose ? ContactExit.find(this.pet,at) : null;
+            if(this.contact!=null)next=this.contact.goal();
             this.pet.escape = next;
             this.reevaluate = this.app.time + 6L;
             if (prev == null || next == null || prev.getWorld() != next.getWorld() || prev.distanceSquared(next) > 2.25) {
@@ -256,6 +270,16 @@ final class Motion {
     }
 
     boolean walkLedge(Location at) {
+        if(this.contact!=null) {
+            if(this.contact.walk(this.pet,at))return true;
+            // A changed wall, lost support or a different danger invalidates
+            // the goal too. Do not send navigation to the discarded pad.
+            if(this.pet.escape==this.contact.goal()) {
+                this.pet.escape=null;
+                this.reevaluate=this.app.time;
+            }
+            this.contact=null;
+        }
         if (this.ledge == null || this.ledge != this.pet.escape || this.ledge.getWorld() != at.getWorld()
             || this.ledge.distanceSquared(at) > 3 || !Lava.pad(this.pet, at, this.ledge)) return false;
         this.w.getPathfinder().stopPathfinding();
@@ -423,6 +447,7 @@ final class Motion {
                 this.rollingCart = null;
                 this.escapeFoe = null;
                 this.ledge = null;
+                this.contact = null;
                 this.nextEscape = 0L;
                 this.pet.escape = null;
                 this.fleeUntil = 0L;

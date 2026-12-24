@@ -128,9 +128,12 @@ final class LowStep {
     // Check the height of the whole body at the apex above the leading
     // and trailing paws. The animal may arrive at a lip already moving.
     static boolean overhead(Companion c,Location start,Location end,double top){
+        return clearance(c,start,end,top,start.getY()+1.30+c.wolf.getHeight());
+    }
+
+    static boolean clearance(Companion c,Location start,Location end,double top,double ceiling){
         double x=start.getX(),z=start.getZ(),dx=end.getX()-x,dz=end.getZ()-z;
         double half=c.wolf.getWidth()*.5-1e-5;
-        double ceiling=start.getY()+1.30+c.wolf.getHeight();
         var world=start.getWorld();
         if(ceiling>=world.getMaxHeight())return false;
         for(int i=Location.locToBlock(Math.min(x,x+dx)-half);i<=Location.locToBlock(Math.max(x,x+dx)+half);i++)

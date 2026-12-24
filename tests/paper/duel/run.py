@@ -19,6 +19,12 @@ PRESSURE = ("piston,piston4,wide,idle,detour,snare,plate,hall,sand,dune,neck,edg
 BLUFF = "facing,watching,late,close,ignited,solo,alone"
 CORNERS = ("pot,compost,perch,crate,stone,glass,reverse,slab,shriek,poppy,hot,wall,mirror,"
            "quick,offset,water,trench,cliff,roof,embers,gap,remove,shut")
+TRACKING = "aim,right,left,walk,wide,circle,clockwise,pause,watch,turn,back"
+TRACKING_HEADER = ("scene,direct,sweep,bites,exposed,falls,ports,firstAfterTurn,chain,entries,ready,late").split(",")
+RECOVERY = ("pit,pocket,reversepit,nook,slot,soul,postage,pane,lip,hinge,rail,gate,tide,shallows,push,driven,coast,shadow,scaffold,slit,spur,flow,wash,brook,stream,sting,petals,thorn,terrace,weight,"
+            "sealed,low,scorch,void,unsafe,open")
+RECOVERY_HEADER = ("scene,direct,sweep,bites,exposed,falls,ports,firstAfterTurn,chain,idle,cleared,arrived,"
+                   "burn,wither,crush,hops,perched,boxed,cornerHits").split(",")
 CORNER_HEADER = ("scene,direct,sweep,bites,exposed,falls,ports,firstAfterTurn,attempts,placed,before,pinned,"
                  "chain,hot,escaped,side,entered,water,outside").split(",")
 COUNTS = ("scene,direct,sweep,bites,exposed,falls,ports,firstAfterTurn,cycles,cut,missedCut,isolated,chain,"
@@ -49,7 +55,13 @@ def run(args):
         pursuit = HERE.parent / "pursuit"
         probe = pursuit / "probe/Lanes.java" if args.plan else HERE / "DuelChecks.java"
         sources = [probe]
-        if args.pressure or args.corners or args.piles:
+        if args.tracking:
+            probe = HERE / "TrackingChecks.java"
+            sources.append(probe)
+        elif args.recovery:
+            probe = HERE / "RecoveryChecks.java"
+            sources.append(probe)
+        elif args.pressure or args.corners or args.piles:
             probe = HERE / ("CornerChecks.java" if args.corners else "PressureChecks.java")
             sources.append(probe)
         subprocess.run(["javac", "-J-Dfile.encoding=UTF-8", "-encoding", "UTF-8", "--release", "25",
@@ -66,6 +78,10 @@ def run(args):
         header, prefix, done = HEADER, "DUELCHECK result ", "DUELCHECK done"
         if args.pressure:
             header = COUNTS
+        elif args.tracking:
+            header = TRACKING_HEADER
+        elif args.recovery:
+            header = RECOVERY_HEADER
         elif args.corners:
             header = CORNER_HEADER
         elif args.piles:
@@ -108,6 +124,8 @@ if __name__ == "__main__":
     parser.add_argument("--scenes", default=SCENES)
     extra = parser.add_mutually_exclusive_group()
     extra.add_argument("--pressure", action="store_true")
+    extra.add_argument("--tracking", action="store_true")
+    extra.add_argument("--recovery", action="store_true")
     extra.add_argument("--corners", action="store_true")
     extra.add_argument("--piles", action="store_true")
     parser.add_argument("--trace", action="store_true")
@@ -117,10 +135,10 @@ if __name__ == "__main__":
     options = parser.parse_args()
     if options.plan and (options.guard or options.trace or options.scenes != SCENES or options.repeat != 3):
         parser.error("--plan uses a fixed set of trials, only --realtime can be added")
-    if options.pressure or options.corners or options.piles:
-        scenes = CORNERS if options.corners else BLUFF if options.piles else PRESSURE
+    if options.pressure or options.corners or options.piles or options.recovery or options.tracking:
+        scenes = TRACKING if options.tracking else RECOVERY if options.recovery else CORNERS if options.corners else BLUFF if options.piles else PRESSURE
         if options.plan:
-            parser.error("--pressure, --corners, --piles and --plan are separate suites")
+            parser.error("--pressure, --corners, --piles, --tracking, --recovery and --plan are separate suites")
         if options.scenes == SCENES:
             options.scenes = scenes
         if not set(options.scenes.split(",")).issubset(scenes.split(",")):

@@ -550,7 +550,76 @@ public final class PackRouteTest {
         check(CartWatch.closing(from, step.multiply(1.15), 2.31), "reject a short stop at the rail");
     }
 
+    private static void progressAndOpenings() {
+        var movement = new MoveProgress();
+        var pos = new Location(null, .30, 80, .30);
+        for (int i=0;i<=10;i++) {
+            pos.setY(80 + Math.sin(i*.31));
+            movement.sample(pos,i,i==0 || i==10);
+        }
+        check(movement.stuck(10,10), "rising and landing at the same lip is not escape");
+        pos.setX(1.0);
+        movement.sample(pos,11,true);
+        check(!movement.stuck(11,10), "snapshot is independent of a reused mutable position");
+        check(!MoveProgress.moved(.40,.40) && MoveProgress.moved(.45,.45), "measure diagonal displacement");
+        movement.sample(pos,40,true);
+        check(!movement.stuck(40,10), "a new observation cannot inherit an old stall");
+        movement.sample(pos,39,true);
+        check(!movement.stuck(39,2) && !movement.stuck(45,2), "rewind and stale progress");
+        movement.reset();
+        check(!movement.stuck(39,0), "release the observation when idle");
+        for (int tick=0;tick<=12;tick++) {
+            pos.setY(tick==0 ? 80 : tick>=11 ? 81 : 80+Math.sin(tick*.17)*1.25);
+            movement.sample(pos,tick,tick==0 || tick>=11);
+        }
+        check(!movement.stuck(12,10), "a new top after a vertical jump gives the wolf time to cross");
+        for (int tick=13;tick<=21;tick++) movement.sample(pos,tick,true);
+        check(movement.stuck(21,10), "a genuine stall on the new support still counts");
+        pos.setY(80);
+        movement.sample(pos,22,true);
+        check(!movement.stuck(22,10), "a dry step down changes the support");
+        for(int tick=23;tick<=34;tick++) {
+            pos.setY(80+.1*(tick%2));
+            movement.sample(pos,tick,true);
+        }
+        check(movement.stuck(34,10), "minor footing noise cannot keep resetting progress");
+
+        var duel = new Duel();
+        var here = new Location(null, 0, 80, 0);
+        var enemy = new Location(null, 3, 80, 0);
+        duel.observe(enemy,10,true);
+        duel.observe(enemy.add(.24,0,0),12,true);
+        check(duel.openingRate(here,enemy,12)==0, "one step is not a retreat");
+        duel.observe(enemy.add(.24,0,0),14,true);
+        check(Math.abs(duel.openingRate(here,enemy,15)-.12)<1e-6, "radial retreat in blocks per tick");
+        check(duel.openingRate(enemy.clone().add(0,0,3),enemy,15)==0, "strafe is not retreat");
+        check(duel.openingRate(enemy.clone().add(3,0,0),enemy,15)<0, "opponent closing on another shoulder");
+        check(duel.openingRate(here,enemy,17)==0, "do not extrapolate through missing observations");
+        duel.rememberRetreat(14);
+        duel.observe(enemy,16,true);
+        check(duel.recentRetreat(16), "one short pause while still visible");
+        duel.observe(enemy,17,false);
+        duel.observe(enemy,18,true);
+        check(!duel.recentRetreat(18), "a wall invalidates the remembered step");
+        duel.rememberRetreat(18);
+        duel.observe(enemy.add(4,0,0),20,true);
+        check(!duel.recentRetreat(20) && duel.openingRate(here,enemy,20)==0, "reject displaced samples");
+        check(BiteWindow.tooSlow(2.85,1.65,.12,0,false,false), "sword recovers before contact");
+        check(!BiteWindow.tooSlow(2.85,1.65,.12,0,true,false), "a fresh axe hit leaves more time");
+        check(!BiteWindow.tooSlow(1.65,1.65,.19,90,false,false), "never suppress a reachable bite");
+        check(!BiteWindow.tooSlow(2.2,1.65,.10,90,false,true), "short opening after a miss");
+        check(BiteWindow.tooSlow(2.8,1.65,.23,90,false,true), "a miss does not permit an endless chase");
+        check(!BiteWindow.tooSlow(2.8,1.65,0,90,false,false), "stationary stance uses the usual rules");
+
+        var body = new BoundingBox(0,80,0,.6,80.85,.6);
+        var falling = new BoundingBox(.59,83,.2,1.57,83.98,1.18);
+        check(FallingAnvil.below(body,falling), "even a grazing anvil matters");
+        check(!FallingAnvil.below(body,falling.clone().shift(.02,0,0)), "adjacent fall is not overhead");
+        check(!FallingAnvil.below(body,falling.clone().shift(0,-4,0)), "block has passed the wolf");
+    }
+
     public static void main(String[] args) throws Exception {
+        progressAndOpenings();
         cornersAndCarts();
         movingHazards();
         returnsAndHazards();

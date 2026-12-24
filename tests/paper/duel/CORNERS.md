@@ -1,15 +1,15 @@
 # 수레 옆 방패와 구석 탈출
 
-[기본 검사 준비](README.md) · [두 버전의 측정 결과](../../results/3.49.3/README.md) · [기존 지형·폭발 장면](PRESSURE.md)
+[기본 검사 준비](README.md) · [두 버전의 측정 결과](../../results/3.49.4/README.md) · [기존 지형·폭발 장면](PRESSURE.md)
 
-Paper 26.4 빌드 64, Java 25에서 사용한 실행 명령입니다. 저장소 루트에서 `PAPER_DIR`을 실제 경로로 바꾸고, 3.49.2도 JAR 이름과 출력 폴더를 바꿔 실행합니다. 임시 서버에 새 월드를 만들며 GuardLab은 필요하지 않습니다.
+Paper 26.4 빌드 64, Java 25에서 사용한 실행 명령입니다. 저장소 루트에서 `PAPER_DIR`을 실제 경로로 바꾸고, 3.49.3도 JAR 이름과 출력 폴더를 바꿔 실행합니다. 임시 서버에 새 월드를 만들며 GuardLab은 필요하지 않습니다.
 
 ```text
-python -B tests/paper/duel/run.py PAPER_DIR releases/TrailFang-3.49.3.jar out/corners --corners --repeat 12
-python -B tests/paper/duel/run.py PAPER_DIR releases/TrailFang-3.49.3.jar out/cornerlive --corners --repeat 1 --realtime --scenes pot,crate,reverse,hot,wall,quick,water,trench,roof,remove,shut
-python -B tests/paper/duel/run.py PAPER_DIR releases/TrailFang-3.49.3.jar out/piles --piles --repeat 22
-python -B tests/paper/duel/run.py PAPER_DIR releases/TrailFang-3.49.3.jar out/shieldrepeat --piles --repeat 22
-python -B tests/paper/duel/run.py PAPER_DIR releases/TrailFang-3.49.3.jar out/pilelive --piles --repeat 1 --realtime
+python -B tests/paper/duel/run.py PAPER_DIR releases/TrailFang-3.49.4.jar out/corners --corners --repeat 12
+python -B tests/paper/duel/run.py PAPER_DIR releases/TrailFang-3.49.4.jar out/cornerlive --corners --repeat 1 --realtime --scenes pot,crate,reverse,hot,wall,quick,water,trench,roof,remove,shut
+python -B tests/paper/duel/run.py PAPER_DIR releases/TrailFang-3.49.4.jar out/piles --piles --repeat 22
+python -B tests/paper/duel/run.py PAPER_DIR releases/TrailFang-3.49.4.jar out/shieldrepeat --piles --repeat 22
+python -B tests/paper/duel/run.py PAPER_DIR releases/TrailFang-3.49.4.jar out/pilelive --piles --repeat 1 --realtime
 ```
 
 `--realtime`은 정상 속도, 기본값은 틱 가속입니다. `--trace`를 붙이면 이동과 목표 좌표가 임시 실험의 로그에 남습니다. 공개된 자료는 `python -B tests/paper/duel/compare.py`로 다시 집계할 수 있습니다. `shieldrepeat`는 새 월드에서 `piles`를 같은 순서로 한 번 더 측정합니다. 정상 속도 장면은 한 번씩만 실행하므로 일반화하기 어렵습니다.

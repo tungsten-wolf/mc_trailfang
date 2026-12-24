@@ -39,6 +39,11 @@ final class Enclosure implements Listener {
         }else record(event.getBlockPlaced());
     }
 
+    @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
+    public void falling(org.bukkit.event.entity.EntitySpawnEvent event){
+        if(event.getEntity() instanceof org.bukkit.entity.FallingBlock block)FallingAnvil.observe(app,block);
+    }
+
     private void record(Block b){
         var center=b.getLocation().add(.5,.5,.5);
         for(var entity:b.getWorld().getNearbyLivingEntities(center,5.3,2,5.3)){

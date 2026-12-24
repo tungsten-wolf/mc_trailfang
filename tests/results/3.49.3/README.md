@@ -7,7 +7,7 @@ Paper 26.4 빌드 64, Java 25에서 모의 플레이어와 서버가 움직이�
 저장소 최상위에서 다음 명령으로 각 파일의 열, 순서, 시행 수, 실제로 발생한 설치·채굴·점화와 일부 사건 간의 관계를 확인하고 장면별 합계를 다시 계산할 수 있습니다.
 
 ```text
-python -B tests/paper/duel/compare.py
+python -B tests/paper/duel/compare.py --release 3.49.3
 ```
 
 ## 방패 방향과 점화 전후

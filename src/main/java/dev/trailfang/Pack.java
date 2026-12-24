@@ -100,6 +100,8 @@ final class Pack implements Listener {
   final Stride stride=new Stride();
   final Surf surf=new Surf();
   final WallExit wallExit=new WallExit();
+  final MoveProgress progress=new MoveProgress();
+  FallingAnvil falling;
   final SwimChase swimmer=new SwimChase();
   final Brink brink=new Brink();
   final Waypoint waypoint=new Waypoint();
@@ -164,6 +166,9 @@ final class Pack implements Listener {
   Wolf w=c.wolf;long t=c.app.time;
   if(!w.isValid()||w.isDead())return;
   State s=state(c);
+  if(w.getTarget() instanceof Player || c.escape!=null)s.progress.sample(w.getLocation(),t,w.isOnGround() && !w.isInWater());
+  else s.progress.reset();
+  if(s.falling!=null && s.falling.expired(w,t))s.falling=null;
   s.gear.sync(c,false);
   s.footstep.tick(c,t);
   s.vitals.track(c);
@@ -420,6 +425,12 @@ final class Pack implements Listener {
   Campaign.Move move=owner==null||c.sitHome!=null?Campaign.Move.NEUTRAL:Campaign.move(owner,t);
   if(move!=s.intent){s.intent=move;s.next=0;}
   boolean urgent=protectOwner(c,h,owner,center,move,t);
+  // Record immersion before an exit can consume the entire decision.
+  if(w.isInWater()) {
+   if(t-s.wetLast>5)s.wetSince=t;
+   s.wetLast=t;
+  }
+  if(!urgent && hazard==null && s.falling!=null && s.falling.move(c,s,p,here,pf,t))return true;
   if(!urgent && hazard==null && s.crack.move(c,s,p,here,t))return true;
   if(!urgent && hazard==null && d>bite && role.split.leave(c,s,p,here,t))return true;
   if(!urgent && hazard==null && d>bite && s.crossing.avoid(c,s,p,here,center,t))return true;
@@ -442,8 +453,6 @@ final class Pack implements Listener {
   if(!wet && !urgent && hazard==null && !w.isInWater() && c.app.cfg.foresight && role.ambush.active()
       && role.ambush.move(c,s,p,here,center,front,role.foresight,pf,t))return true;
   if(w.isInWater()) {
-   if(t-s.wetLast>5)s.wetSince=t;
-   s.wetLast=t;
    if(s.evasion.swim(c,s,p,here,pf,t,hazard))return true;
    if(!urgent && hazard==null && h.disengage.move(c,s,p,here,pf,t,visible))return true;
   }else if(s.evasion.react(c,s,p,here,pf,t,hazard,visible&&!wet&&!urgent&&hazard==null?role.pincer:null,
@@ -467,6 +476,9 @@ final class Pack implements Listener {
   }
   if(wet && !urgent && visible && hazard==null && d<=10 &&
       Bank.defended(c,s,p,here,center,radial,dot,role,pf,t,bite))return true;
+  if(!urgent && hazard==null && wet && visible && d>reach+.5 && dot>.75 && w.isInWater() &&
+      s.gear.depth==0 && h.direct>=s.wetSince && h.ownBite<h.direct && s.surf.finishing(s,here,t) &&
+      BiteWindow.armed(c,s,p,here,t) && s.surf.leave(c,s,p,here,pf,null,bite))return true;
   if((s.gear.depth>0 || hazard==null && s.swimmer.dares(c,s,p,here,center,t,bite,wet)) && hazard==null && (visible || wet && d<=SwimChase.RANGE && w.hasLineOfSight(p)) &&
       s.swimmer.pursue(c,s,p,here,center,front,pf,t,bite,wet))return true;
   if(!urgent && hazard==null && d>reach+.35 && s.surf.ashore(c,s,p,here,t))return true;

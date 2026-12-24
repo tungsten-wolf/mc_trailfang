@@ -1,0 +1,209 @@
+"""Read a GuardLab recording without connecting a player or changing a round."""
+import argparse
+import csv
+import json
+import math
+import re
+from collections import defaultdict
+from pathlib import Path
+from replay import LABELS, NAMES
+from contact import Contact, describe, exchange
+
+
+def complete(path):
+    # An incomplete live row may end in the middle of a UTF-8 character.
+    with path.open("rb") as src:
+        yield from csv.DictReader(b.decode("utf-8-sig") for b in src if b.endswith(b"\n"))
+
+
+def position(player, wolf):
+    """Same four geometric states as exchangePosition() in the viewer."""
+    if not player.get("yaw") or not wolf.get("bodyWidth") or not wolf.get("bodyHeight"):
+        return None
+    x, y, z = [round(float(wolf[k]), 3)-round(float(player[k]), 3) for k in "xyz"]
+    angle = math.radians(round(float(player["yaw"]), 2))
+    w, h = [round(float(wolf[k]), 2) for k in ("bodyWidth", "bodyHeight")]
+    pw = round(float(player.get("bodyWidth") or .6), 2)
+    ph = round(float(player.get("bodyHeight") or 1.8), 2)
+    eye = .4 if ph < 1 else 1.27 if ph < 1.57 or player.get("sneak") == "true" else 1.62
+    rear = math.hypot(x, z) > .12 and z*math.cos(angle) - x*math.sin(angle) < 0
+    if wolf["los"] == "true" and math.hypot(x, y, z) <= min(2.5, max(1.35, 1.05+(w+pw)*.5))+.0001:
+        return 3 if rear else 2
+    distance = math.hypot(max(0, abs(x)-w/2), max(0, abs(z)-w/2), max(0, y-eye, eye-y-h))
+    return int(distance <= (4.5 if (player.get("hand") or "").endswith("_SPEAR") else 3))
+
+
+def sequence(events):
+    """Consecutive positive direct hits on this wolf. A bite ends the chain."""
+    best, current = [], []
+    for tick, what in events:
+        if what == "bite":
+            current = []
+        if what != "direct":
+            continue
+        if current and tick-current[-1] > 28:
+            current = []
+        current.append(tick)
+        if len(current) > len(best):
+            best = current
+    return best
+
+
+def recontacts(states, direct):
+    """Track departures soon after a direct hit. Never bridge missing samples."""
+    direct = set(direct)
+    episodes = []
+    last, state, struck, start = -2, None, None, None
+    for tick, now in states.items():
+        if tick != last+1:
+            state = struck = start = None
+        if tick in direct:
+            struck = tick
+        if now >= 2 and start is not None:
+            episodes[-1]["back"] = tick
+            episodes[-1]["gap"] = tick-start
+            start = None
+        if now < 2 and state in (2, 3) and struck is not None and tick-struck <= 4:
+            start = tick
+            episodes.append(dict(hit=struck, lost=tick, back=None, gap=None))
+            struck = None
+        state, last = now, tick
+    return episodes
+
+
+def analyse(path, lo=0, hi=None, detail=False, port=18765):
+    recent, timeline = defaultdict(Contact), defaultdict(list)
+    positions = defaultdict(dict)
+    events = defaultdict(list)
+    thorns = defaultdict(int)
+    outs = {}
+    result = dict(round=path.stem.removeprefix("round-"), version="", mode="", result="",
+                  start=None, end=None, wolves={})
+    player = None
+    for r in complete(path):
+        tick, actor, event = int(r["tick"]), r["actor"], r["event"]
+        if event == "end":
+            result["result"] = r["cause"]
+            continue
+        if tick < lo or hi is not None and tick > hi:
+            continue
+        if event == "sample":
+            if actor == "P":
+                player = r
+                result.update(version=r.get("version") or "", mode=r.get("mode") or "", end=tick)
+                if result["start"] is None:
+                    result["start"] = tick
+            elif player and player["tick"] == r["tick"] and actor in NAMES:
+                if result["mode"] in ("NEUTRAL", "OWNER") or (result["mode"]=="WILD" and r.get("target")!="true"):
+                    continue
+                if detail:
+                    recent[actor].add(tick, player, r)
+                state = position(player, r)
+                if state is not None:
+                    positions[actor][tick] = state
+        elif event == "ringout":
+            outs[actor] = tick
+        elif event == "damage" and float(r["damage"]) > 0:
+            cause, _, source = r["cause"].rpartition("-")
+            if source == "P" and actor in NAMES[1:] and cause in ("ENTITY_ATTACK","ENTITY_SWEEP_ATTACK"):
+                events[actor].append((tick, "direct" if cause == "ENTITY_ATTACK" else "sweep"))
+                if detail and cause == "ENTITY_ATTACK":
+                    timeline[actor].append(recent[actor].event(tick, "direct"))
+            elif actor == "P" and source in NAMES[1:] and cause == "ENTITY_ATTACK":
+                events[source].append((tick, "bite"))
+                if detail:
+                    timeline[source].append(recent[source].event(tick, "bite"))
+            elif actor == "P" and source in NAMES[1:] and cause == "THORNS":
+                thorns[source] += 1
+    for i, name in enumerate(NAMES[1:], 1):
+        if name not in positions and name not in events and name not in outs and name not in thorns:
+            continue
+        states, hits = positions[name], events[name]
+        groups = {key:[tick for tick, what in hits if key == what] for key in ("direct", "sweep", "bite")}
+        counts = [0]*4
+        for k in states.values():
+            counts[k] += 1
+        streak = sequence(hits)
+        entry = dict(measured=sum(counts), outside=counts[0], exposed=counts[1],
+                     contact=counts[2]+counts[3], rear=counts[3], direct=len(groups["direct"]),
+                     sweeps=len(groups["sweep"]), bites=len(groups["bite"]), thorns=thorns[name], ringout=outs.get(name),
+                     longest=streak, recovery=recontacts(states, groups["direct"]))
+        longest, last = exchange(hits)
+        entry.update(unanswered=longest, trailing=last)
+        if detail:
+            entry["timeline"] = timeline[name]
+        if streak and re.fullmatch(r"\d{13}", result["round"]):
+            entry["link"] = (f'http://127.0.0.1:{port}/?pov=1&round={result["round"]}'
+                             f'&tick={streak[-1]}&wolf={i}&zoom=4')
+        result["wolves"][name] = entry
+    return result
+
+
+def show(record, tail=8):
+    if record["end"] is None:
+        return "선택한 구간에 완성된 표본이 없습니다."
+    lines = [f'{record["version"]}  {record["mode"]}  {record["start"]}~{record["end"]}틱  '
+             f'{record["result"] or "진행 중"}']
+    for name, data in record["wolves"].items():
+        label = LABELS[NAMES.index(name)]
+        gap = [s["gap"] for s in data["recovery"] if s["gap"] is not None]
+        pending = len(data["recovery"])-len(gap)
+        line = (f'{label}  접촉 {data["contact"]}틱 중 후방 {data["rear"]}틱, '
+                f'내 사거리만 {data["exposed"]}틱, 물기 {data["bites"]}회, '
+                f'직격 {data["direct"]}회, 휩쓸기 {data["sweeps"]}회, '
+                f'최장 연속 직격 {len(data["longest"])}회')
+        if data.get("thorns"):
+            line += f'  가시 반사 {data["thorns"]}회'
+        if data["ringout"] is not None:
+            line += f'  링아웃 {data["ringout"]}틱'
+        lines.append(line)
+        if "timeline" in data:
+            lines.append(f'  물기로 끊지 못한 직격 · 최장 {len(data["unanswered"])}회, 마지막 {len(data["trailing"])}회')
+            lines.extend(describe(data["timeline"][-tail:]))
+        if data["recovery"]:
+            lines.append(f'  직격 직후 이탈 {len(data["recovery"])}회, 재접촉까지 최근 8건 {gap[-8:]}틱, '
+                         f'재접촉 미확인 {pending}회')
+        if data.get("link"):
+            lines.append("  "+data["link"])
+    lines.append("접촉은 거리와 늑대 시야 기준이며 직격과 물기는 피해가 기록된 경우만 셉니다.")
+    if any("timeline" in v for v in record["wolves"].values()):
+        lines.append("직전 1틱의 조준선은 블록 가림을 제외한 추정입니다. 이동은 6틱 전부터 직전까지 줄인 중심 거리입니다.")
+    return "\n".join(lines)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--folder", type=Path, default=Path(__file__).resolve().parent / "runtime/plugins/GuardLab")
+    parser.add_argument("--round", help="13-digit recording ID or 1-based round number (default latest)")
+    parser.add_argument("--from-tick", type=int, default=0)
+    parser.add_argument("--to-tick", type=int)
+    parser.add_argument("--json", action="store_true")
+    parser.add_argument("--detail", action="store_true", help="include aim, terrain and approach at damage events")
+    parser.add_argument("--tail", type=int, default=8, help="number of detail events per wolf in text output")
+    parser.add_argument("--viewer-port", type=int, default=18765)
+    args = parser.parse_args()
+    if args.tail < 1 or not 1 <= args.viewer_port <= 65535:
+        parser.error("invalid tail or viewer port")
+    files = sorted(x for x in args.folder.glob("round-*.csv") if re.fullmatch(r"round-\d{13}\.csv", x.name))
+    if not files:
+        parser.error("no GuardLab rounds in the selected folder")
+    if args.from_tick < 0 or args.to_tick is not None and args.to_tick < args.from_tick:
+        parser.error("invalid tick interval")
+    path = files[-1]
+    if args.round:
+        if not re.fullmatch(r"\d{1,13}", args.round):
+            parser.error("invalid round")
+        if len(args.round) == 13:
+            path = args.folder / f"round-{args.round}.csv"
+            if path not in files:
+                parser.error("recording ID not found")
+        elif 1 <= int(args.round) <= len(files):
+            path = files[int(args.round)-1]
+        else:
+            parser.error("round number out of range")
+    result = analyse(path, args.from_tick, args.to_tick, args.detail, args.viewer_port)
+    print(json.dumps(result, ensure_ascii=False) if args.json else show(result, args.tail))
+
+
+if __name__ == "__main__":
+    main()

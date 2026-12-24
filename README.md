@@ -1,8 +1,8 @@
-# TrailFang 3.49.3
+# TrailFang 3.49.4
 
 Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와 평판을 다루는 플러그인입니다. 3.44.0의 공유 지형 지도를 바탕으로 늑대가 지나갈 수 있는 길과 싸우기 좋은 자리를 구분합니다. 이동에는 바닐라 길찾기와 보행을 사용합니다.
 
-[설치용 JAR](releases/TrailFang-3.49.3.jar) · [SHA-256](releases/TrailFang-3.49.3.jar.sha256) · [전체 ZIP](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.49.3/TrailFang-3.49.3-full.zip) · [변경 내역과 확인 결과](docs/RELEASE-3.49.3.md) · [검사 방법](tests/paper/README.md)
+[설치용 JAR](releases/TrailFang-3.49.4.jar) · [SHA-256](releases/TrailFang-3.49.4.jar.sha256) · [대련 서버와 분석 도구](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.49.4/TrailFang-3.49.4-duel.zip) · [전체 ZIP](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.49.4/TrailFang-3.49.4-full.zip) · [변경 내역과 확인 결과](docs/RELEASE-3.49.4.md) · [검사 방법](tests/paper/README.md)
 
 ## 공격하거나 피하거나
 
@@ -15,10 +15,26 @@ Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와
 ## 설치
 
 1. 서버를 저장하고 종료합니다. 월드와 `plugins/TrailFang/`을 백업합니다.
-2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.49.3.jar` 한 개를 넣습니다.
-3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.49.3`가 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
+2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.49.4.jar` 한 개를 넣습니다.
+3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.49.4`가 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
 
 3.43.0 이하에서 올릴 때는 아래의 광물 갑옷 전환 안내를 먼저 읽어 주세요. 예전 버전으로 되돌릴 때는 월드와 플러그인 데이터도 함께 복원해야 합니다. `/guard`는 대련 도구 GuardLab의 명령입니다. TrailFang 자체를 설치할 때 GuardLab은 필요하지 않습니다.
+
+## 3.49.4 변경 사항
+
+- 뒷걸음치며 검을 겨누는 상대를 따라갈 때 실제로 거리가 벌어지는 속도와 다음 공격까지 남은 시간을 함께 봅니다. 상대가 등을 돌리거나 헛치면 다시 물 기회를 살핍니다.
+- 목표만 바뀌고 몸이 제자리에 남은 시간을 기록합니다. 새 발판에 착지한 직후에는 걷던 방향을 이어 가고, 막다른 턱에서는 착지와 제동 공간을 확인한 뒤 뜁니다.
+- 물가 구석에 밀리기 전에 옆길을 찾고, 시든 장미와 열매 덤불, 떨어지는 모루에 대응합니다. 바닐라 보행과 점프, 기존 사거리와 공격력을 유지합니다.
+
+[검사 결과와 남은 한계](docs/RELEASE-3.49.4.md) · [측정값](tests/results/3.49.4/README.md) · [조준과 탈출 실험 재현](tests/paper/duel/RECOVERY.md)
+
+## 직접 대련과 분석
+
+[대련 서버 ZIP](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.49.4/TrailFang-3.49.4-duel.zip)을 새 폴더에 풀고 Java 25와 Python 3.11 이상에서 `start.cmd` 또는 `python duel.py start`를 실행하세요. 처음에 Paper를 내려받고 [Minecraft EULA](https://www.minecraft.net/en-us/eula)에 동의하면 이 PC에만 서버를 엽니다. 기존 서버의 월드에 설치하지 마세요.
+
+- 게임에서 `127.0.0.1:25565`로 접속하고 `/guard 1`, `/guard diamond` 또는 `/guard wild`를 입력합니다. `/guard stop`은 대련을 끝냅니다.
+- [실시간 관측실](http://127.0.0.1:18765/?pov=1)에서 조준선, 늑대 히트박스와 주변 지형을 확인합니다. `analyze.cmd`는 누가 거리를 좁혔는지와 물기 없이 맞은 횟수를 보여 줍니다.
+- [설정, 분석과 기록 관리](tools/duel/README.md) · [GuardLab 소스](tools/duel/guardlab) · [대련 ZIP 검증값](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.49.4/TrailFang-3.49.4-duel.zip.sha256)
 
 ## 3.49.3 변경 사항
 

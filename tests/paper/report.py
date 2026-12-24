@@ -112,17 +112,29 @@ def shapes(path):
     return tests
 
 
-def compare():
+def compare(release="3.44.3"):
     previous = SAVED.parent / "3.44.2"
     batches = {"paper": 36, "rim": 18, "rails": 15, "bolts": 12, "stairs": 15,
                "obstacles": 129, "posts": 27, "turns": 30, "level": 10, "cross": 20}
+    versions = ("3.44.2", "3.44.3")
+    if release == "3.49.4":
+        versions = ("3.49.3", "3.49.4")
+        batches = {"obstacles": 43, "rails": 5, "posts": 9, "stairs": 5, "turns": 10}
+
+    def results(name):
+        if release == "3.49.4":
+            return [SAVED.parent / release / version / "lanes" /
+                    (name + (".txt" if name == "shapes" else ".csv")) for version in versions]
+        if name == "shapes":
+            return [previous / "shapes-3.44.0-and-3.44.2.txt", SAVED / "shapes-3.44.3.txt"]
+        prior = previous if name in ("paper", "rim", "rails", "bolts") else SAVED
+        return [prior / f"{name}-3.44.2.csv", SAVED / f"{name}-3.44.3.csv"]
+
     inputs = ("depth", "turn", "diamond", "flat", "shape", "offset", "condition")
-    print("3.44.2 → 3.44.3")
+    print(" → ".join(versions))
     print("구간 | 장면 | 늑대 피격 | 물기 | 한 번 이상 문 장면 | 추락 | 변화 후 첫 물기까지 걸린 틱")
     for name, count in batches.items():
-        prior = previous if name in ("paper", "rim", "rails", "bolts") else SAVED
-        old = scenes(prior / f"{name}-3.44.2.csv")
-        new = scenes(SAVED / f"{name}-3.44.3.csv")
+        old, new = map(scenes, results(name))
         # A fall may end a scene early. Only compare the starting conditions.
         if len(old) != count or len(new) != count or any(
                 a.get(k) != b.get(k) for a, b in zip(old, new) for k in inputs):
@@ -133,12 +145,11 @@ def compare():
                 raise ValueError(f"Different groups in {name}")
             changes = [str(x) if x == y else f"{x} → {y}" for x, y in zip(a, b)]
             print(" | ".join(changes))
-    old = shapes(previous / "shapes-3.44.0-and-3.44.2.txt")
-    new = shapes(SAVED / "shapes-3.44.3.txt")
+    old, new = map(shapes, results("shapes"))
     if old.keys() != new.keys():
         raise ValueError("Different shape matrices")
     print(f"버전별 대련 {sum(batches.values())}장면과 블록 이동 {len(new)}장면")
-    for version, data in (("3.44.2", old), ("3.44.3", new)):
+    for version, data in zip(versions, (old, new)):
         failed = sum(int(r["goal"]) < 0 for r in data.values())
         blocked = sum(r["roof"] == "true" or r["hole"] == "true" for r in data.values())
         ports = sum(int(r["ports"]) for r in data.values())
@@ -154,7 +165,9 @@ def main(paths):
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] == ["--compare"]:
-        compare()
+    if sys.argv[1:2] == ["--compare"]:
+        if len(sys.argv) > 3 or len(sys.argv) == 3 and sys.argv[2] not in ("3.44.3", "3.49.4"):
+            raise SystemExit("usage: report.py --compare [3.44.3|3.49.4]")
+        compare(*sys.argv[2:])
     else:
         main([Path(p) for p in sys.argv[1:]] or sorted(SAVED.glob("*.csv")))

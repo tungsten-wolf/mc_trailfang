@@ -309,16 +309,37 @@ final class Traversal {
     // on a tip. Allow one controlled step down to real ground. The tip
     // never becomes a legal target, a shortcut, or a teleport platform.
     static BoundingBox perch(Companion c,Location from){
+        return contact(c,from,false);
+    }
+
+    // The upper face under the paws may be narrower than a full block
+    // even if it can bear weight. Inspect this face only for leaving it.
+    static BoundingBox contact(Companion c,Location from,boolean partial){
         if(!loaded(from) || !c.wolf.isOnGround())return null;
         double half=c.wolf.getWidth()*.5-EPS;
         List<Shape> local=boxes(from,half);
         if(local==null)return null;
         for(Shape s:local){
             var b=s.box;
-            if(!s.floor && Math.abs(b.getMaxY()-from.getY())<.002 &&
+            if((!s.floor || partial && (b.getWidthX()<.999 || b.getWidthZ()<.999)) &&
+                    Math.abs(b.getMaxY()-from.getY())<.002 &&
                     b.getWidthX()<=1 && b.getWidthZ()<=1)return b;
         }
         return null;
+    }
+
+    // Collision shapes can split a single top into several disjoint
+    // boxes. Sweep the actual pieces of the starting block, never the
+    // bounding rectangle over the gaps or a different neighbouring post.
+    private static boolean sameTop(Location a,double half,BoundingBox perch) {
+        int x=Location.locToBlock(perch.getCenterX()),y=Location.locToBlock(perch.getMinY());
+        int z=Location.locToBlock(perch.getCenterZ());
+        if(!a.getWorld().isChunkLoaded(x>>4,z>>4))return false;
+        for(var box:CollisionPlane.sample(a.getWorld(),x,y,z).boxes)
+            if(Math.abs(y+box.getMaxY()-a.getY())<.002 &&
+                    a.getX()+half>x+box.getMinX() && a.getX()-half<x+box.getMaxX() &&
+                    a.getZ()+half>z+box.getMinZ() && a.getZ()-half<z+box.getMaxZ())return true;
+        return false;
     }
 
     static Location dismount(Companion c,Location from,Location to,BoundingBox perch){
@@ -341,6 +362,7 @@ final class Traversal {
             Location a=from.clone().add(dx*i/count,0,dz*i/count);
             boolean top=a.getX()+half>perch.getMinX() && a.getX()-half<perch.getMaxX() &&
                     a.getZ()+half>perch.getMinZ() && a.getZ()-half<perch.getMaxZ();
+            if(!top && !off)top=sameTop(a,half,perch);
             if(top){
                 if(off || i==count || !loaded(a) || !a.getWorld().getWorldBorder().isInside(a) ||
                         boxes(a,half)==null || c.wolf.collidesAt(a) || hazard(c,a))return null;

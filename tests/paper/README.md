@@ -1,6 +1,6 @@
 # 격리 Paper 검사
 
-3.49.3의 [기본 대련](duel/README.md), [폭발물·붕괴·연속 피격·경비 복귀 검사](duel/PRESSURE.md), [수레 옆 방패와 구석 탈출 검사](duel/CORNERS.md)는 GuardLab 없이 실행할 수 있습니다. 양쪽 버전의 모의 대련에서 실제 피해와 빈틈이 생긴 뒤의 추격을 함께 측정합니다.
+3.49.4의 [기본 대련](duel/README.md), [폭발물·붕괴·연속 피격·경비 복귀 검사](duel/PRESSURE.md), [수레 옆 방패와 구석 탈출 검사](duel/CORNERS.md), [조준과 탈출 검사](duel/RECOVERY.md)는 GuardLab 없이 실행할 수 있습니다. 양쪽 버전의 모의 대련에서 실제 피해와 빈틈이 생긴 뒤의 추격을 함께 측정합니다.
 
 TrailFang 자체의 빌드와 오프라인 검사는 저장소 루트에서 `python scripts/test.py`로 실행합니다. 처음에는 [빌드 안내](../../README.md#빌드)를 따라 의존성을 준비하세요. 이 폴더는 실제 Paper의 충돌과 경로, 피해 이벤트를 보는 별도 실험입니다.
 
@@ -8,8 +8,19 @@ TrailFang 자체의 빌드와 오프라인 검사는 저장소 루트에서 `pyt
 
 - Java 25의 `java`, `javac`와 Python 3.10 이상을 사용합니다. 비교한 서버는 Paper 26.4 빌드 64입니다.
 - 이미 이용 약관을 확인하고 한 번 구동한 로컬 Paper 폴더를 지정합니다. `server.jar`, `eula.txt`, `versions/`, `libraries/`, `cache/`가 있어야 합니다.
-- 모의 플레이어 대련은 별도 실험용 플러그인 `plugins/GuardLab.jar` 1.9.8에 의존합니다. 이 저장소는 그 플러그인과 개인 서버 데이터를 배포하지 않습니다. `--shapes`와 오프라인 검사는 GuardLab 없이도 실행할 수 있습니다.
+- `lanes.py`의 대련 장면에는 `plugins/GuardLab.jar`가 필요합니다. [대련 도구](../../tools/duel/README.md)로 처음 한 번 서버를 열고 저장한 `runtime` 폴더를 사용할 수 있습니다. 1.9.8로 측정했으며 1.9.9의 변경점은 신규 서버의 초기 배치입니다. `--shapes`와 `duel/run.py`, 오프라인 검사는 GuardLab 없이 실행할 수 있습니다.
 - 실행기는 비어 있는 임시 월드에 필요한 실행 파일만 복사합니다. 게임과 관리 포트를 외부에 열지 않으며, 로컬 주소와 임의 포트, 화이트리스트로 실행합니다. 기존 월드와 플레이어 데이터는 사용하지 않습니다. 결과 경로는 실행마다 새 폴더로 지정하세요. 검사 플러그인을 실제 서버에 넣으면 안 됩니다. 검사를 끝낼 때 서버를 종료합니다.
+
+## 3.49.4 결과 다시 보기
+
+저장소 최상위에서 실행합니다. 기본 2,678회, 추가 300회, 장애물·다리 72회와 충돌 224회는 각각 별도 묶음입니다. [측정 조건과 한계](../results/3.49.4/README.md)를 함께 읽어 주세요.
+
+```text
+python -B tests/paper/duel/compare.py --release 3.49.4
+python -B tests/paper/duel/compare.py --release 3.49.4 --repeats
+python -B tests/paper/report.py --compare 3.49.4
+python -B tools/duel/mesh_shapes.py tests/results/3.49.4/3.49.4/lanes/shapes.txt
+```
 
 ## 3.48.1 대련 비교
 

@@ -1,0 +1,15 @@
+# Only code, templates and the two distributable GuardLab resources belong here.
+runtime/
+.duel-*/
+plugins/*
+!plugins/GuardLab-1.9.9.jar
+*.csv
+*.terrain
+*.html
+!replay.template.html
+*.log
+*.txt
+*.json
+*.nbt
+*.gz
+!guardlab/wild-ground.dat.gz

@@ -225,6 +225,43 @@ final class BiteWindow {
         return since<0 || since+ticks>(axe?16:10);
     }
 
+    // Crossing time must include the ground the opponent gives up.
+    // A small yaw error is not an opening for the entire approach.
+    static boolean tooSlow(double distance,double bite,double receding,long since,boolean axe,boolean missed){
+        if(distance<=bite+.10 || receding<.075)return false;
+        double ticks=1+Math.ceil((distance-bite)/Math.max(.04,.245-receding));
+        if(missed && ticks<=9)return false;
+        return since<0 || since+ticks>(axe?16:10);
+    }
+
+    private static boolean trackedRetreat(Companion c,Pack.State s,Player p,Location a,Location b,
+                                          Pack.Role role,long t,double bite,double reach) {
+        double rate=s.duel.openingRate(a,b,t);
+        // A short pause or a small change of angle can hide the next
+        // step. Keep the last observation only while the sword stays up.
+        boolean recent=s.duel.recentRetreat(t);
+        if(rate<.075 && (!recent || rate<-.05))return false;
+        if(!Footwork.watched(c,p,a,reach) && !follows(c,p,a,reach) || p.isBlocking() || p.isInWater() ||
+                !weapon(c,s,p,a,b,t) || !Evasion.visible(c,p) ||
+                s.evasion.pressured(t) || c.ownerSneaking() || c.reflex.leads(t))return false;
+        var h=s.enemy(p.getUniqueId());
+        if(Pack.protectOwner(c,h,c.owner(),b,s.intent,t))return false;
+        boolean axe=p.getInventory().getItemInMainHand().getType().name().endsWith("_AXE");
+        if(rate>=.075)s.duel.rememberRetreat(t);
+        return tooSlow(a.distance(b),bite,Math.max(rate,.075),t-h.direct,axe,role.habits.miss(t));
+    }
+
+    // The centre may just leave the 60 degree cone while a shoulder
+    // remains visible. Test the cone against the near edge of the body.
+    private static boolean follows(Companion c,Player p,Location a,double reach){
+        var eye=p.getEyeLocation();
+        var line=a.toVector().subtract(eye.toVector()).setY(a.getY()+c.wolf.getHeight()*.5-eye.getY());
+        double forward=eye.getDirection().dot(line);
+        if(forward<=0 || line.lengthSquared()>(reach+1.45)*(reach+1.45))return false;
+        double offset=Math.sqrt(Math.max(0,line.lengthSquared()-forward*forward));
+        return offset*.866025403784-forward*.5<=c.wolf.getWidth()*.5;
+    }
+
     // The weapon threatens a narrow line, not the entire half of the
     // arena the player is facing. Use observed yaw only, for a short
     // anticipation of a turn toward this wolf.
@@ -705,6 +742,11 @@ final class BiteWindow {
         // Bank already preserves a bite from solid ground and validates a
         // wading exit. Never leave that spot merely because a hit landed.
         if(held && water){blocked=false;return false;}
+        if(!water && !held && visible && f>bite*bite &&
+                trackedRetreat(c,s,p,a,b,role,t,bite,radius)) {
+            watchedAt=slip=cut=advance=-100;
+            return retreat(c,s,p,a,b,nav,t);
+        }
         if(held){
             watchedAt=slip=cut=-100;
             boolean contact=a.distanceSquared(b)<=bite*bite;

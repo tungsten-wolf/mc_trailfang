@@ -8,13 +8,14 @@ import org.bukkit.entity.Player;
 
 /** A short estimate from visible footsteps, specific to one wolf and one foe. */
 final class Duel {
-    private long sample = -1;
+    private long sample = -1, movedAway = -100;
     private double x,z,dx,dz;
     private int consistent;
     boolean shield;
 
     void reset() {
         sample = -1;
+        movedAway = -100;
         dx = dz = 0;
         consistent = 0;
         shield = false;
@@ -32,6 +33,7 @@ final class Duel {
             // Discard a jump in position or sudden knockback. Two agreeing
             // samples are needed, and a turn cancels an existing estimate.
             if (speed < .075 || speed > .38) {
+                if(speed>.38)movedAway=-100;
                 consistent = 0;
                 dx = dz = 0;
             } else {
@@ -44,6 +46,21 @@ final class Duel {
         sample = tick;
         x = at.getX();
         z = at.getZ();
+    }
+
+    // Compare the speed of the visible opponent along the line of
+    // pursuit, not the avatar's facing or total speed when strafing.
+    double openingRate(Location from,Location target,long tick) {
+        if(consistent<2 || tick<sample || tick-sample>2)return 0;
+        double x=target.getX()-from.getX(),z=target.getZ()-from.getZ();
+        double gap=Math.hypot(x,z);
+        return gap<.01?0:(x*dx+z*dz)/gap;
+    }
+
+    void rememberRetreat(long tick) { movedAway=tick; }
+
+    boolean recentRetreat(long tick) {
+        return tick>=movedAway && tick-movedAway<=12 && tick>=sample && tick-sample<=2;
     }
 
     // Predict only lateral movement, never divert the wolf away from a closing foe.

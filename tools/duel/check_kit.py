@@ -1,0 +1,130 @@
+"""Local unit and integration checks. No Paper download, player, EULA or stored round needed."""
+import contextlib
+import csv
+import hashlib
+import io
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+import zipfile
+
+import duel
+from contact import along, closing, Contact, exchange
+import pressure
+
+
+class Install(unittest.TestCase):
+    def test_files(self):
+        for name, sha in duel.JARS.items():
+            path = duel.HERE / "plugins" / name
+            if not path.exists() and name == duel.TF:
+                path = duel.HERE.parent.parent / "releases" / name
+            duel.check(path, sha)
+            with zipfile.ZipFile(path) as jar:
+                self.assertIsNone(jar.testzip())
+                if name != duel.TF:
+                    for resource in ("plugin.yml", "wild-ground.dat.gz"):
+                        self.assertEqual(jar.read(resource), (duel.HERE / "guardlab" / resource).read_bytes())
+
+    def test_setup(self):
+        with TemporaryDirectory() as temp, contextlib.redirect_stdout(io.StringIO()):
+            root = Path(temp) / "대련 서버"
+            paper = Path(temp) / "local.jar"
+            paper.write_bytes(b"test fixture")
+            with self.assertRaises(ValueError):
+                duel.setup(root, paper)
+            self.assertFalse(root.exists())
+            with patch.object(duel, "PAPER_SHA", hashlib.sha256(paper.read_bytes()).hexdigest()):
+                duel.setup(root, paper)
+                self.assertEqual(duel.validate(root), {"port": 25565, "offline": False})
+                self.assertIn("eula=false", (root / "eula.txt").read_text())
+                with patch.object(sys, "stdin", io.StringIO()):
+                    with self.assertRaises(ValueError):
+                        duel.consent(root)
+                self.assertNotIn("eula=true", (root / "eula.txt").read_text())
+                self.assertTrue((root / "plugins/GuardLab/arena.new").exists())
+                self.assertTrue((root / "plugins/GuardLab/wild.enabled").exists())
+                self.assertFalse((root / "ops.json").exists())
+                self.assertFalse((root / "practice").exists())
+                with self.assertRaises(ValueError):
+                    duel.setup(root, paper)
+                props = root / "server.properties"
+                original = props.read_text()
+                for bad in ("server-ip=0.0.0.0", "enable-rcon=true", "online-mode=false",
+                            r"server\u002dip=0.0.0.0", "foo=bar\\", "other=x\rserver-ip=*"):
+                    with self.subTest(bad=bad):
+                        props.write_text(original + bad + "\n")
+                        with self.assertRaises(ValueError):
+                            duel.validate(root)
+                props.write_text(original.replace("server-ip=127.0.0.1", "server-ip="))
+                with self.assertRaises(ValueError):
+                    duel.validate(root)
+                props.write_text(original)
+                (root / "plugins/GuardLab.jar").write_bytes(b"broken")
+                with self.assertRaises(ValueError):
+                    duel.validate(root)
+                private = Path(temp) / "offline"
+                duel.setup(private, paper, 25567, True)
+                self.assertEqual(duel.validate(private), {"port": 25567, "offline": True})
+                self.assertIn("server-ip=127.0.0.1", (private / "server.properties").read_text())
+
+
+class Analysis(unittest.TestCase):
+    def test_geometry(self):
+        box = (-.3, 0, 2.7), (.3, .85, 3.3)
+        self.assertTrue(along((0, .5, 0), (0, 0, 1), *box, 3))
+        self.assertFalse(along((0, .5, 0), (0, 0, -1), *box, 3))
+        self.assertFalse(along((0, .5, 0), (0, 0, 1), *box, 2.5))
+        self.assertFalse(along((0, 1.6, 0), (0, 0, 1), *box, 3))
+        self.assertEqual(closing(((0, 0, 0), (4, 0, 0)), ((0, 0, 1), (3, 0, 1)))[0],
+                         round((1 + 10 ** .5 - 17 ** .5) / 2, 3))
+        self.assertEqual(closing(((0, 0, 0), (4, 0, 0)), ((1, 0, 0), (5, 0, 0))), (1, -1))
+        self.assertEqual(exchange([(10, "direct"), (80, "direct"), (81, "bite"),
+                                   (84, "direct")]), ([10, 80], [84]))
+        c = Contact()
+        self.assertNotIn("aim", c.event(30, "direct"))
+        self.assertEqual(len(pressure.sequence([(1, "direct"), (30, "direct")])), 1)
+
+    def test_timeline(self):
+        with TemporaryDirectory() as temp:
+            path = Path(temp) / "round-1700000006000.csv"
+            keys = ("tick event actor mode version x y z yaw pitch bodyWidth bodyHeight hand "
+                    "sneak los ground biteWait damage cause support").split()
+            with path.open("w", encoding="utf8", newline="") as stream:
+                writer = csv.DictWriter(stream, fieldnames=keys)
+                writer.writeheader()
+                for t in range(6):
+                    writer.writerow(dict(tick=t, event="sample", actor="P", mode="DUEL", version="test",
+                                         x=0, y=80, z=t/10, yaw=0, pitch=25, bodyWidth=.6,
+                                         bodyHeight=1.8, hand="IRON_SWORD"))
+                    writer.writerow(dict(tick=t, event="sample", actor="RED", x=0, y=80, z=3,
+                                         bodyWidth=.6, bodyHeight=.85, los="true", ground="true",
+                                         biteWait=0, support="GRASS_BLOCK"))
+                for tick, actor, cause in [(6, "RED", "ENTITY_ATTACK-P"), (7, "BLUE", "ENTITY_SWEEP_ATTACK-P"),
+                                           (8, "P", "THORNS-RED"), (42, "RED", "ENTITY_ATTACK-P"),
+                                           (44, "P", "ENTITY_ATTACK-RED"), (47, "BLUE", "ENTITY_ATTACK-P")]:
+                    writer.writerow(dict(tick=tick, event="damage", actor=actor, cause=cause, damage=1))
+            with path.open("ab") as dst:
+                dst.write(b"50,sample,P,\xec")
+            result = pressure.analyse(path, detail=True, port=18777)
+            red, blue = (result["wolves"][name] for name in ("RED", "BLUE"))
+            self.assertEqual((red["direct"], red["bites"], red["thorns"]), (2, 1, 1))
+            self.assertEqual(red["unanswered"], [6, 42])
+            self.assertFalse(red["trailing"])
+            self.assertEqual(blue["trailing"], [47])
+            self.assertEqual((blue["sweeps"], blue["direct"]), (1, 1))
+            self.assertIn("127.0.0.1:18777/?pov=1", red["link"])
+            first, gap, reply = red["timeline"]
+            self.assertEqual((first["aim"], first["player"], first["wolf"]), (True, .5, 0))
+            self.assertNotIn("aim", gap)
+            self.assertNotIn("wolf", reply)
+            self.assertIn("직전 표본 없음", pressure.show(result))
+
+
+if __name__ == "__main__":
+    for check in ("check_report.py", "check_combos.py", "mesh_probe.py"):
+        subprocess.run([sys.executable, "-B", duel.HERE / check], check=True)
+    unittest.main()

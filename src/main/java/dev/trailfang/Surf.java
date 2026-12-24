@@ -17,7 +17,8 @@ final class Surf {
     // consumes a wanted position once. Fill only the intervening tick of
     // a checked surface return, never an approach or a stale combat goal.
     final AirPocket air=new AirPocket();
-    private Location stroke,shelf;
+    private Location stroke,shelf,alternate;
+    private long surveyAt;
     private long sent=-100,shelfAt,shelfLast;
 
     void swim(Companion c,Pack.State s,long now){
@@ -40,6 +41,7 @@ final class Surf {
         if(from.getWorld()!=goal.getWorld() || Waterline.surface(from)!=goal.getBlockY() ||
                 from.distanceSquared(goal)>258 || OwnerIntent.horizontalSquared(from,goal)<.16 ||
                 c.hazardAt(from) || !Stride.inside(c,p,from))return;
+        if(goal==alternate && !Stride.clear(c,p,from,goal))return;
         if(goal==bend){
             if(!surfacePath(c,p,from,goal,null,false) || !channel(c,p,goal,exit,null,true))return;
         }else if(goal!=exit || !channel(c,p,from,goal,null,true))return;
@@ -97,7 +99,8 @@ final class Surf {
     }
 
     void reset() {
-        air.reset();mark=blocked=exit=bend=stroke=shelf=null;
+        air.reset();mark=blocked=exit=bend=stroke=shelf=alternate=null;
+        surveyAt=0;
         sent=last=-100;watch=until=retry=pathAt=shelfAt=shelfLast=0;
     }
 
@@ -264,7 +267,7 @@ final class Surf {
 
     // Check actual walls at swimming height. An unloaded column is
     // unknown, and cannot make an alternative direction look better.
-    private static double room(Companion c,Location at,double x,double z,double limit) {
+    static double room(Companion c,Location at,double x,double z,double limit) {
         for(double d=.5;d<=limit;d+=.5){
             Location point=at.clone().add(x*d,0,z*d);
             if(!Traversal.loaded(point))return -1;
@@ -376,6 +379,14 @@ final class Surf {
         return true;
     }
 
+    // Do not reverse the last few strokes of a checked exit to make
+    // a speculative swim back at the same armed opponent. This applies
+    // only to an active return, never to a new target or a reachable bite.
+    boolean finishing(Pack.State s,Location at,long t){
+        return exit!=null && s.goal==exit && s.controlling && !s.avoiding && t-last<=3 &&
+                exit.getWorld()==at.getWorld() && at.distanceSquared(exit)<16;
+    }
+
     // Finish a return while the front paws clear the water. A gap past
     // the lip or a newly changed support cancels this last short step.
     boolean ashore(Companion c,Pack.State s,Player p,Location at,long t){
@@ -387,7 +398,8 @@ final class Surf {
                 c.emergencyRescue || t<c.recallUntil || c.app.cfg.swimSpeed<=0 || !c.free())return false;
         double d=OwnerIntent.horizontalSquared(at,exit);
         if(d<.06 || d>1.32 || at.getY()<exit.getBlockY()-.15 || at.getY()>exit.getY()+.9 ||
-                !Traversal.loaded(at) || !Traversal.loaded(exit) || !single(exit) || c.hazardAt(at) ||
+                !Traversal.loaded(at) || !Traversal.loaded(exit) || c.hazardAt(at) ||
+                !single(exit) && (Waterline.surface(at)!=exit.getBlockY() || !Stride.clear(c,p,at,exit)) ||
                 exit.getY()!=exit.getBlockY() && !slab(exit) ||
                 !Perch.guardRoom(c,exit) || !Stride.dry(c,p,exit,null) || ShoreApproach.water(exit) ||
                 Traversal.surface(c,exit,.001,.001)==null ||
@@ -417,7 +429,7 @@ final class Surf {
 
     // A shallow current can drain into a dry opening at bed level.
     // Only a wolf already wading in running water may leave this way.
-    private static boolean flow(Companion c,Location at) {
+    static boolean flow(Companion c,Location at) {
         var w=c.wolf;
         return w.isInWater() && !w.isUnderWater() && !w.isInLava() && !w.isInsideVehicle() &&
                 !w.isSitting() && !w.isLeashed() && c.escape==null && c.kite==null &&
@@ -475,6 +487,41 @@ final class Surf {
         return true;
     }
 
+    // After a chase on the water the nearest edge may be separated
+    // from the opponent by the entire pool. While already swimming, an
+    // opening may allow a dry landing on the same shore. Stop outside
+    // reach and let the ordinary land tactics decide whether to close.
+    private void shore(Companion c,Pack.State s,Player p,Location at,long t) {
+        if(exit==null || t<surveyAt || exit==alternate || !p.isOnGround() || p.isInWater() ||
+                s.wetSince<0 || t-s.wetSince<20 || c.wolf.getRemainingAir()<c.wolf.getMaximumAir()*.8 ||
+                c.wolf.getFireTicks()>0 || c.ownerSneaking() || c.reflex.leads(t) || c.emergencyRescue ||
+                c.returningHome || c.returningToOwner || c.retreating || c.kite!=null || c.escape!=null ||
+                PursuitPolicy.ranged(p,c) || Reputation.intervening(c) || p.isBlocking())return;
+        surveyAt=t+10;
+        var foe=p.getLocation();
+        double d=at.distanceSquared(foe);
+        if(d<25 || d>196 || at.distanceSquared(exit)<9 || exit.distanceSquared(foe)<81 ||
+                !c.wolf.hasLineOfSight(p) || !Traversal.loaded(foe) || !Stride.inside(c,p,foe) ||
+                Math.abs(foe.getY()-exit.getY())>.03 || !Stride.dry(c,p,foe,null) ||
+                at.clone().subtract(0,1,0).getBlock().getType()!=Material.WATER || Bank.land(exit,foe) ||
+                Hunt.along(at,foe,foe.getDirection().setY(0))>=-.2*Math.sqrt(d))return;
+        var origin=foe.toBlockLocation().add(.5,0,.5);
+        double best=Math.min(16,at.distance(exit)+9);
+        for(int i=0;i<4;i++){
+            int dx=i==0?1:i==1?-1:0,dz=i==2?1:i==3?-1:0;
+            var q=origin.clone().add(4*dx,0,4*dz);
+            double length=at.distance(q);
+            if(length>=best || !Traversal.loaded(q) || !Perch.guardRoom(c,q) || penalty(q,t)>0 ||
+                    !Stride.clear(c,p,at,q) || Hunt.inReach(c,p,q,.35) ||
+                    Evasion.crowd(c,q,t)>.55 || Landing.touchesSculk(q) ||
+                    s.enemy(p.getUniqueId()).tactics.trapCost(q,t)>0 || !channel(c,p,at,q,null,true))continue;
+            var near=origin.clone().add(dx,0,dz);
+            if(Traversal.walk(c,q,near,true)==null || !c.motion.safeCombatPath(q,near))continue;
+            alternate=exit=q;best=length;
+            bend=stroke=null;
+        }
+    }
+
     boolean leave(Companion c,Pack.State s,Player p,Location at,Pathfinder nav,Location hazard,double bite) {
         long t=c.app.time;
         if(c.wolf.isUnderWater() && air.swim(c,at,hazard)){
@@ -499,20 +546,23 @@ final class Surf {
             // back through the opponent. Recheck once, not on every turn.
             exit=null;
         }
-        if(!channel(c,p,at,exit,hazard,true)) {
-            if(assigned!=null && exit!=null){
+        boolean diverted=alternate!=null && exit==alternate;
+        if(diverted && (hazard!=null || pressed || !Stride.clear(c,p,at,exit) || !Perch.guardRoom(c,exit)) ||
+                !channel(c,p,at,exit,hazard,true)) {
+            if(assigned!=null){
                 Location end=nav.hasPath()?PathNodes.end(c,nav.getCurrentPath()):null;
                 if(end!=null && end.getWorld()==assigned.getWorld() && end.distanceSquared(assigned)<=.04)
                     nav.stopPathfinding();
                 s.goal=null;s.controlling=false;s.next=0;
                 bend=stroke=null;
             }
-            exit=null;
+            exit=alternate=null;
             if(t<retry)return false;
             retry=t+4;
             exit=find(c,p,at,hazard,top);
         }
         if(exit==null){bend=null;return false;}
+        if(!pressed && hazard==null && h!=null && h.direct>=s.wetSince)shore(c,s,p,at,t);
         double speed=Math.min(1.2,c.app.cfg.chaseSpeed*c.app.cfg.swimSpeed);
         if(!pressed || t-h.direct>22 || t-h.ownBite<=6 || h.pushed!=h.direct ||
                 h.chain<2 && at.distanceSquared(exit)<=66 ||
@@ -534,7 +584,9 @@ final class Surf {
                 return true;
             }
         }
-        boolean tiny=single(exit);
+        // The alternative was approved along a single straight channel.
+        // A path bending across the weapon instead would undo that check.
+        boolean tiny=single(exit) || exit==alternate;
         boolean routed=!tiny && nav.hasPath() && valid(c,p,at,nav.getCurrentPath(),hazard);
         if(!tiny && !routed && t>=pathAt && c.app.reservePath()) {
             pathAt=t+5;

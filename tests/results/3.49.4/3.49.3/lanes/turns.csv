@@ -1,0 +1,11 @@
+scene,depth,turn,diamond,flat,ticks,wolfHitsReceived,playerHitsReceived,firstHit,firstBite,firstAfterMove,exposedTicks,enteredTicks,targetTicks,closest,maxLateral,jumps,cancelled,falls,shape,offset,condition
+0,0.31,-1,false,false,110,0,0,-1,-1,-1,0,0,108,3.170,0.000,0,0,0,tipA,0.5,TURN_BACK
+1,0.31,-1,false,false,110,0,0,-1,-1,-1,0,0,109,3.364,0.000,0,0,0,tipB,0.5,TURN_BACK
+2,0.31,-1,false,false,110,0,0,-1,-1,-1,0,0,110,3.130,0.000,0,0,0,tipC,0.5,TURN_BACK
+3,0.31,-1,false,false,110,0,0,-1,-1,-1,0,0,108,3.285,0.000,0,0,0,deskN,0.5,TURN_BACK
+4,0.31,-1,false,false,110,0,0,-1,-1,-1,0,0,110,3.096,0.274,1,1,0,rod,0.5,TURN_BACK
+5,0.31,-1,false,false,110,0,2,-1,76,32,0,41,109,0.897,0.031,1,0,0,tipA,0.5,TURN_AWAY
+6,0.31,-1,false,false,110,0,2,-1,89,45,0,26,109,0.956,0.041,2,0,0,tipB,0.5,TURN_AWAY
+7,0.31,-1,false,false,110,0,2,-1,74,30,0,41,109,0.905,0.102,1,0,0,tipC,0.5,TURN_AWAY
+8,0.31,-1,false,false,110,0,2,-1,87,43,0,29,108,0.924,0.101,2,0,0,deskN,0.5,TURN_AWAY
+9,0.31,-1,false,false,110,0,2,-1,74,30,0,42,110,0.829,0.274,2,1,0,rod,0.5,TURN_AWAY

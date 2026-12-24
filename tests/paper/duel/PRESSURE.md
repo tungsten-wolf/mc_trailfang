@@ -1,14 +1,14 @@
 # 위험을 피한 뒤 다시 물 수 있는가
 
-[기본 검사](README.md)와 같은 Paper 26.4 빌드 64, Java 25에서 실행합니다. 운영 서버는 실행기로 지정한 파일을 복사할 때만 읽습니다. 원본 월드, 개인 설정과 GuardLab을 가져오지 않습니다. [비교 결과](../../results/3.49.2/README.md)에서는 각 버전의 새 월드에 동일한 장면을 같은 순서로 만들었습니다.
+[기본 검사](README.md)와 같은 Paper 26.4 빌드 64, Java 25에서 실행합니다. 운영 서버는 실행기로 지정한 파일을 복사할 때만 읽습니다. 원본 월드, 개인 설정과 GuardLab을 가져오지 않습니다. [비교 결과](../../results/3.49.4/README.md)에서는 각 버전의 새 월드에 동일한 장면을 같은 순서로 만들었습니다.
 
 ```text
-python -B tests/paper/duel/run.py PAPER_DIR releases/TrailFang-3.49.2.jar out/pressure --pressure --repeat 12
-python -B tests/paper/duel/run.py PAPER_DIR releases/TrailFang-3.49.2.jar out/repeat --pressure --repeat 24 --scenes flat,rim,trail,skirmish,shooter,pour,splash,sluice,icepath,scatter,fan,twin,stack
-python -B tests/paper/duel/run.py PAPER_DIR releases/TrailFang-3.49.2.jar out/active --pressure --repeat 1 --realtime --scenes piston4,detour,snare,sand,edge,trail,shooter,skirmish,stack,twin,cache,drift,rose,blockade,pour,timed,shelf,brittle,icepath,cracking,iceguard
+python -B tests/paper/duel/run.py PAPER_DIR releases/TrailFang-3.49.4.jar out/pressure --pressure --repeat 12
+python -B tests/paper/duel/run.py PAPER_DIR releases/TrailFang-3.49.4.jar out/repeat --pressure --repeat 24 --scenes flat,rim,trail,skirmish,shooter,pour,splash,sluice,icepath,scatter,fan,twin,stack
+python -B tests/paper/duel/run.py PAPER_DIR releases/TrailFang-3.49.4.jar out/active --pressure --repeat 1 --realtime --scenes piston4,detour,snare,sand,edge,trail,shooter,skirmish,stack,twin,cache,drift,rose,blockade,pour,timed,shelf,brittle,icepath,cracking,iceguard
 ```
 
-3.49.1에서도 JAR 이름과 출력 폴더를 바꿔 실행합니다. 기본은 틱 가속이고 `--realtime`은 정상 속도입니다. `--trace`로 늑대의 위치와 이동 목표를 더 볼 수 있습니다. 공개 비교 파일을 검사할 때는 저장소 루트에서 `python -B tests/paper/duel/compare.py --release 3.49.2`를 실행합니다.
+3.49.3에서도 JAR 이름과 출력 폴더를 바꿔 실행합니다. 기본은 틱 가속이고 `--realtime`은 정상 속도입니다. `--trace`로 늑대의 위치와 이동 목표를 더 볼 수 있습니다. 공개 비교 파일을 검사할 때는 저장소 루트에서 `python -B tests/paper/duel/compare.py --release 3.49.4`를 실행합니다.
 
 ## 재현 조건
 

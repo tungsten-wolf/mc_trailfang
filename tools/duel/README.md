@@ -1,0 +1,85 @@
+# TrailFang 3.49.4 경비 대련 서버와 분석 도구
+
+혼자 연습할 수 있는 Paper 26.4 서버에 경비 대련장과 야생집을 만듭니다. 서버가 기록한 시선, 늑대의 몸 크기와 지형을 바탕으로 실시간 관측실과 다시 보기를 제공합니다. 화면 녹화나 클라이언트 모드는 필요 없습니다.
+
+[대련용 ZIP](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.49.4/TrailFang-3.49.4-duel.zip) · [파일 검증값](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.49.4/TrailFang-3.49.4-duel.zip.sha256) · [소스](https://github.com/tungsten-wolf/mc_trailfang/tree/v3.49.4/tools/duel)
+
+## 시작하기
+
+1. [Paper 실행 환경](https://docs.papermc.io/paper/getting-started/)에 맞게 Java 25와 Python 3.11 이상을 준비합니다. 터미널에서 `java -version`, `python --version`으로 확인합니다. Python은 표준 라이브러리만 사용합니다.
+2. ZIP을 새 폴더에 풀어 Windows의 `start.cmd`를 실행합니다. 다른 환경에서는 같은 폴더에서 `python duel.py start`를 실행합니다. 저장소 전체를 받은 경우 `tools/duel`에서 실행하면 됩니다.
+3. [Minecraft EULA](https://www.minecraft.net/en-us/eula)를 읽고 동의하는 경우에만 `YES`를 입력합니다. 별도 설치를 먼저 했다면 `runtime/eula.txt`를 직접 편집해도 됩니다. 처음에는 서버 파일, 라이브러리 다운로드와 월드 생성에 시간이 걸립니다.
+4. 서버 창에 `Done`이 표시되면 Minecraft Java Edition 26.4에서 `127.0.0.1:25565`로 접속합니다. 야생집은 `Wild ready`까지 기다립니다. 대련을 시작하려면 채팅에 `/guard 1`을 입력하세요.
+5. 같은 PC에서 [조준선 보기](http://127.0.0.1:18765/?pov=1) 또는 [지도 보기](http://127.0.0.1:18765/)를 엽니다. `/guard stop`은 기록을 끝냅니다. 서버를 닫을 때는 서버 창에 `stop`을 입력하거나 `stop.cmd`를 실행하고 저장이 끝날 때까지 기다립니다.
+
+**기존 월드에 넣지 마세요.** GuardLab은 전용 평지 월드 `practice`의 대련장을 재구성합니다. 처음 설치할 때 빈 공간에만 대련장을 만들고, 재시작할 때는 그대로 둡니다. 일반 서버에는 TrailFang JAR만 설치하세요.
+
+## 명령과 초기화 범위
+
+| 명령 | 동작 |
+|---|---|
+| `/guard 1` … `/guard 4` | 잔디, 물가, 계단, 유리벽이 있는 대련장에서 한 마리부터 네 마리까지 상대합니다. 인원 생략 시 네 마리입니다. |
+| `/guard diamond` | 다이아 갑옷 한 마리와 싸웁니다. 전용 인챈트 한 종류를 무작위로 고릅니다. 호흡 III과 물갈퀴 III이 있고 가시는 없습니다. |
+| `/guard diamond 2 sprint` | 두 마리 모두 질주를 선택합니다. 수와 `random`, `bite`, `sprint`, `resistance`를 조합할 수 있습니다. |
+| `/guard neutral`, `/guard owner` | 중립 늑대 또는 주인이 직접 명령할 수 있는 늑대를 관찰합니다. |
+| `/guard wild` | 기존 상태를 백업하고 집과 주변 동서남북 36칸 범위, 다른 주인의 경비 네 마리와 방문자 평판을 복원합니다. 집 안 보관함은 비우고 야외 보관함과 내용물은 유지합니다. |
+| `/guard watch` | 집과 평판, 경비의 현 상태에서 관찰을 시작합니다. |
+| `/guard arena`, `/guard stop` | 대련장으로 돌아가거나 현재 관찰을 마칩니다. |
+
+일반 대련은 시작할 때 경기장을 다시 만들고 생존 모드, 체력과 허기를 준비합니다. 소지품은 초기화하지 않습니다. 아이템 소모와 장비의 내구도 변화는 남습니다. 제한 시간은 없고 대련장 바닥 아래로 떨어진 경비는 링아웃 처리됩니다. 집에서의 경고와 적대 판정은 TrailFang이 맡습니다.
+
+서버 창에서는 `list`, `save-all flush`, `op 닉네임`, `deop 닉네임`도 사용할 수 있습니다. 기본 OP는 없습니다. `guard test`는 대련장을 다시 만들고 네 마리의 경비 등록을 확인하므로 빈 시험 서버에서만 실행하세요.
+
+## 설치와 접속 설정
+
+- 기본값은 계정 인증 켜짐, 한 명, 이 PC 전용입니다. 화이트리스트, RCON, 쿼리와 관리 서버는 꺼져 있습니다. 관측실도 `127.0.0.1`에서만 열리며 서버 명령을 받지 않습니다.
+- [PaperMC 공식 배포 서비스](https://docs.papermc.io/misc/downloads-service/)에서 [26.4 빌드 64](https://fill.papermc.io/v3/projects/paper/versions/26.4/builds/64)를 받아 검증합니다. 서버 본체와 Mojang 파일은 ZIP에 들어 있지 않습니다. 이미 받은 Paper 파일이 있어도 첫 구동에 추가 다운로드가 필요할 수 있습니다.
+- Paper SHA-256은 `0836f9303b8a4e5b251c6029965f81447105d6123247a9e53ed9c212a47a6bea`입니다. TrailFang과 GuardLab도 실행 전마다 설치본의 해시를 확인합니다.
+- `--home`은 새로 만들 전용 폴더입니다. 이후에도 같은 경로를 지정하세요. 이미 있는 폴더에는 설치하지 않습니다. `--port`, `--paper`, `--offline`은 처음 설치할 때만 지정합니다. 관측실 포트는 실행 때 바꿀 수 있습니다.
+
+```text
+python duel.py setup --home practice-two --port 25566 --paper paper-26.4-64.jar
+python duel.py check --home practice-two
+python duel.py start --home practice-two --viewer-port 18766
+python duel.py stop --home practice-two
+```
+
+계정 인증이 불가능할 때만 빈 경로에 `python duel.py setup --home private-test --offline`으로 설치하고 `python duel.py start --home private-test`로 실행합니다. **이 모드에서는 같은 PC의 다른 프로그램도 임의의 닉네임으로 접속할 수 있습니다.** 공유 PC나 포트 전달 환경에서는 사용하지 마세요.
+
+## 대련 분석
+
+`watch.cmd`는 최근 회차의 실시간 요약을, `analyze.cmd`는 직격, 물기, 연속 피격과 마지막 교전의 상세 정보를 보여 줍니다. 웹 관측실에서 늑대를 고르고 재생 위치를 옮기면 해당 틱의 조준선, 지형과 늑대 히트박스를 볼 수 있습니다. 분석 링크는 관측실이 실행 중일 때 열립니다.
+
+```text
+python watch.py --once
+python pressure.py --detail --tail 12
+python pressure.py --round 1 --from-tick 10 --to-tick 180 --detail --json
+python combos.py --round 1 --detail
+python knockback.py --round 1
+python jumps.py
+```
+
+- `--round 1`은 파일 이름순 첫 경기입니다. `pressure.py`는 13자리 기록 번호도 받습니다. `--folder`로 다른 기록 폴더를 읽습니다. `--viewer-port`로 상세 링크의 포트를 맞춥니다. `jumps.py`는 CSV 경로 하나를 받으며 생략하면 기본 경로의 최신 회차를 읽습니다.
+- 피해량이 양수인 직격과 휩쓸기, 물기와 가시를 따로 셉니다. **최장 연속 직격**은 같은 늑대의 반격이 없고 직전 직격과 28틱 이하인 구간입니다. **물기로 끊지 못한 직격**은 시간 간격과 관계없이 다음 물기까지 셉니다.
+- 조준선은 피해 직전 틱의 시선과 몸통 상자가 교차하는지 추정합니다. 눈높이와 사거리는 자세와 손에 든 무기 기준입니다. 블록 가림과 클라이언트 지연을 완전히 재현할 수 없습니다. 실제 공격 성공은 피해 기록으로 확인합니다.
+- 거리 변화는 피해 6틱 전과 직전의 중심 거리 차이입니다. 양쪽이 움직인 순서를 바꿔 두 번 계산해 평균합니다. 양수는 좁힘, 음수는 벌림입니다. 표본이 끊기면 추정하지 않습니다.
+- `python viewer.py --folder 기록폴더 --port 18766`은 Paper 없이 기존 기록을 재생합니다. `python replay.py 경기.csv 보기.html`은 독립 재생 파일을 생성합니다. 같은 이름의 `.terrain`을 CSV와 함께 보관하세요. HTML에도 이동과 지형 정보가 포함됩니다.
+
+## 지형 연구와 재현
+
+```text
+python ground_study.py runtime/plugins/GuardLab study.csv
+python ground_report.py study.csv --compact summary.csv.gz
+python ground_poses.py runtime/plugins/GuardLab study.csv poses.txt
+python mesh_probe.py
+python mesh_probe.py 경기.csv --tick 10 --wolf RED --goal -1 0.5 --out mesh.json
+python check_kit.py
+```
+
+`ground_study.py`는 일반 대련 시작점이 확인된 경기의 측면 이동 공간과 점프 전후를 추출합니다. `mesh_probe.py`는 마른 대련장 바닥에서 같은 높이의 충돌면을 합쳐 경로를 찾는 실험입니다. 기록된 위치 가까이에서 목적지 X, Z를 골라야 합니다. 실제 늑대의 목적지를 바꾸지 않습니다. `mesh_shapes.py`는 격리 검사 `--shapes`의 `paper.log` 또는 추출한 도형 자료를 읽습니다.
+
+`check_kit.py`는 내려받기나 약관 동의 없이 합성 기록, 접속 제한, 설치 파일, 피해 집계와 충돌면을 검사합니다. GuardLab 소스는 `guardlab/`에 있습니다. [전체 저장소](https://github.com/tungsten-wolf/mc_trailfang/tree/v3.49.4)에서 컴파일 의존성을 받은 후 `python tools/duel/compile_lab.py`로 재빌드합니다. 배포용 묶음은 저장소 루트에서 `python scripts/package_duel.py TrailFang-3.49.4-duel.zip`으로 생성합니다.
+
+## 데이터 보관
+
+월드, 콘솔 기록, 계정 정보와 자동 백업은 전용 서버 폴더에만 생성됩니다. 게임 기록은 기본적으로 `runtime/plugins/GuardLab/`에 있습니다. 백업과 대련 파일은 자동으로 업로드하거나 삭제하지 않습니다. 오래 사용하면 디스크 여유 공간을 확인하세요. 서버를 바꾸기 전에 종료하고 전용 폴더 전체를 따로 보관하세요. 공개 배포 묶음은 지정된 코드, 템플릿, 시험용 지형과 두 플러그인만 수집합니다.

@@ -3,7 +3,8 @@ import argparse
 import csv
 from statistics import mean
 
-from run import AUDIT, BLUFF, CORNER_HEADER, CORNERS, COUNTS, HEADER, HERE, PILE_HEADER, PRESSURE, SCENES
+from run import (AUDIT, BLUFF, CORNER_HEADER, CORNERS, COUNTS, HEADER, HERE, PILE_HEADER,
+                 PRESSURE, RECOVERY, RECOVERY_HEADER, SCENES, TRACKING, TRACKING_HEADER)
 
 
 ROOT = HERE.parents[1] / 'results'
@@ -28,23 +29,35 @@ WALLS = {
 }
 PILES = {'piles': (BLUFF, 22), 'shieldrepeat': (BLUFF, 22), 'pilelive': (BLUFF, 1)}
 ARCHERS = {'archers': ('archer,archer4,bankwall', 30), 'solo1': ('archer', 30), 'solo2': ('archer', 30)}
-SCENARIOS = {**SCHEDULE, **ADDITIONAL, **WALLS, **PILES, **ARCHERS}
+RECOVERIES = {
+    'recovery': (RECOVERY, 12),
+    'recoverylive': ('pit,nook,slot,soul,pane,lip,hinge,push,driven,coast,scaffold,flow,brook,petals,thorn,weight,low,unsafe', 1),
+}
+FOOTWORK = {'tracking': (TRACKING, 12), 'trackinglive': (TRACKING, 1)}
+BOW_REPEATS = {f'repeats/bow{i}': ('archer', 30) for i in range(1, 5)}
+ICE_REPEATS = {f'repeats/ice{i}': ('icepath,flat,skirmish', 30) for i in range(1, 3)}
+SCENARIOS = {**BOW_REPEATS, **ICE_REPEATS, **SCHEDULE, **ADDITIONAL, **WALLS, **PILES, **ARCHERS, **RECOVERIES, **FOOTWORK}
 VERSIONS = {
     '3.49.1': ('3.49.0', '3.49.1'),
     '3.49.2': ('3.49.1', '3.49.2'),
     '3.49.3': ('3.49.2', '3.49.3'),
+    '3.49.4': ('3.49.3', '3.49.4'),
 }
 
 
 def columns(name):
+    if name in RECOVERIES:
+        return RECOVERY_HEADER
+    if name in FOOTWORK:
+        return TRACKING_HEADER
     if name in WALLS:
         return CORNER_HEADER
     if name in PILES:
         return PILE_HEADER
-    return COUNTS if name in ADDITIONAL else HEADER
+    return COUNTS if name in ADDITIONAL or name in ICE_REPEATS else HEADER
 
 
-def load(version, name, release='3.49.3'):
+def load(version, name, release='3.49.4'):
     path = ROOT / release / version / (name + '.csv')
     if name in SCENARIOS:
         scenes, count = SCENARIOS[name]
@@ -65,7 +78,7 @@ def load(version, name, release='3.49.3'):
             raise ValueError(f'{path} line {i} has missing or extra fields')
         for k in header[len(keys):]:
             row[k] = int(row[k])
-            if row[k] < (-1 if k in ('firstAfterTurn', 'freeze', 'toggle', 'fuseAt') else 0):
+            if row[k] < (-1 if k in ('firstAfterTurn', 'freeze', 'toggle', 'fuseAt', 'arrived') else 0):
                 raise ValueError(f'{path} line {i} has invalid {k}')
         if (row.get('missedCut') or row.get('mode') == 'trap' and row['freeze'] < 0 or
                 name == 'visibility' and not row['blindTicks'] or name == 'switch' and row['toggle'] < 0):
@@ -73,6 +86,19 @@ def load(version, name, release='3.49.3'):
         if name in ADDITIONAL or name in WALLS or name in PILES:
             if row['ports'] or row['firstAfterTurn'] > 120:
                 raise ValueError(f'{path} line {i} has an invalid time or teleport')
+        if name in FOOTWORK or name in RECOVERIES:
+            pool = row['scene'] in {'push', 'driven', 'coast', 'tide', 'shallows'}
+            if (row['ports'] or row['chain'] > row['direct'] or row['falls'] > 1 or
+                    row['firstAfterTurn'] > (430 if pool else 120)):
+                raise ValueError(f'{path} line {i} has invalid combat measurements')
+        if name in RECOVERIES:
+            if (row['cleared'] != int(row['arrived'] >= 0) or row['arrived'] >= 190 or
+                    row['cornerHits'] > row['direct'] or row['boxed'] > 188 or
+                    row['idle'] > 188 or row['perched'] > 188 or row['hops'] > 188 or
+                    (not pool and (row['boxed'] or row['cornerHits']))):
+                raise ValueError(f'{path} line {i} has invalid recovery measurements')
+        if name in FOOTWORK and max(row['ready'], row['entries'], row['late']) > 188:
+            raise ValueError(f'{path} line {i} exceeds the tracking window')
         if name in WALLS:
             empty = {'wall', 'quick', 'mirror', 'offset', 'water', 'trench', 'cliff'}
             attempts = 0 if row['scene'] in empty else 2
@@ -97,13 +123,21 @@ def load(version, name, release='3.49.3'):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--release', choices=VERSIONS, default='3.49.3')
-    release = parser.parse_args().release
+    parser.add_argument('--release', choices=VERSIONS, default='3.49.4')
+    parser.add_argument('--repeats', action='store_true', help='read the independent extra batches')
+    args = parser.parse_args()
+    release = args.release
     names = [*SCHEDULE, 'strict', 'visibility', 'switch']
     if release != '3.49.1':
         names.extend(ADDITIONAL)
-    if release == '3.49.3':
+    if release in ('3.49.3', '3.49.4'):
         names.extend([*WALLS, *PILES, *ARCHERS])
+    if release == '3.49.4':
+        names.extend([*RECOVERIES, *FOOTWORK])
+    if args.repeats:
+        if release != '3.49.4':
+            parser.error('the additional repeat batches are available with --release 3.49.4')
+        names = [*BOW_REPEATS, *ICE_REPEATS]
     for version in VERSIONS[release]:
         data = {name: load(version, name, release) for name in names}
         print(version, sum(map(len, data.values())), 'trials')
@@ -115,7 +149,20 @@ def main():
             for key, group in groups.items():
                 def total(*fields):
                     return sum(r[k] for r in group for k in fields)
-                if name in ADDITIONAL or name in WALLS or name in PILES:
+                if name in RECOVERIES or name in FOOTWORK:
+                    hits = total('direct', 'sweep')
+                    first = [r['firstAfterTurn'] for r in group if r['firstAfterTurn'] >= 0]
+                    more = {k: total(k) for k in columns(name)[5:]
+                            if k not in ('firstAfterTurn', 'arrived', 'chain', 'idle') and total(k)}
+                    more.update(resumed=len(first), worstChain=max(r['chain'] for r in group))
+                    if first:
+                        more['meanTicks'] = round(mean(first), 1)
+                    if name in RECOVERIES:
+                        reached = [r['arrived'] for r in group if r['arrived'] >= 0]
+                        if reached:
+                            more['meanExit'] = round(mean(reached), 1)
+                        more['longestStill'] = max(r['idle'] for r in group)
+                elif name in ADDITIONAL or name in WALLS or name in PILES or name in ICE_REPEATS:
                     hits = total('direct', 'sweep')
                     more = {k: total(k) for k in columns(name)[5:]
                             if k not in ('firstAfterTurn', 'fuseAt') and total(k)}
@@ -126,7 +173,7 @@ def main():
                         more['resumed'] = len(first)
                         if first:
                             more['meanTicks'] = round(mean(first), 1)
-                elif name in SCHEDULE or name in ARCHERS:
+                elif name in SCHEDULE or name in ARCHERS or name in BOW_REPEATS:
                     hits = total('direct', 'sweep')
                     more = dict(arrows=total('arrows'), falls=total('falls'))
                     if key not in ('cut', 'cut4', 'abort', 'blind', 'carttrigger'):
@@ -138,7 +185,7 @@ def main():
                 else:
                     hits = total('damage')
                     more = {k: total(k) for k in ('heldHits', 'heldBites', 'heldDanger', 'blindTicks',
-                                                  'blindBack', 'blindAmbush', 'residue') if total(k)}
+                                                  'blindBack', 'blindAmbush', 'residue', 'falls', 'ports') if total(k)}
                 print(f'  {name}/{key} n={len(group)} hits={hits} bites={total("bites")} exposed={total("exposed")}',
                       *(f'{k}={v}' for k, v in more.items()))
 

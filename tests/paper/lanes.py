@@ -1,4 +1,4 @@
-"""Run a short, reproducible bridge drill in an empty Paper 26.4 world with GuardLab 1.9.8."""
+"""Run a short, reproducible bridge drill in an empty Paper 26.4 world with the local GuardLab plugin."""
 from pathlib import Path
 import argparse
 import os
