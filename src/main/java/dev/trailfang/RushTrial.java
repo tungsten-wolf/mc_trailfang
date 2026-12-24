@@ -8,12 +8,26 @@ import org.bukkit.entity.Player;
  * movement policy. Contact, damage and recovery are still vanilla goals. */
 final class RushTrial {
     static final String TAG="trailfang.rush";
+    /** Ticks after its own bite in which a guard still counts as being in contact. */
+    private static final int CONTACT=30;
+    /** Ticks for which a guard keeps to ordinary combat once its table asks for that. */
+    private static final int PLAIN=4;
     private Location goal;
-    private long last=-100, turn=-100, touch=-100;
+    private long last=-100, turn=-100, touch=-100, plain=-100;
     private int side;
     private RushPolicy policy;
     private RushFormation formation;
     private RushCounter counter;
+
+    /** Ordinary guards may borrow the footwork once they are in contact, never on the way there.
+     * A straight run reaches an attacker before the owner is hit. Weaving arrives too late. */
+    private static boolean guard(Companion c) {
+        return c.app.cfg.contactFootwork && !c.wolf.getScoreboardTags().contains(TAG);
+    }
+
+    static boolean active(Companion c) {
+        return c.app.cfg.contactFootwork || c.wolf.getScoreboardTags().contains(TAG);
+    }
 
     void reset() {
         goal=null; last=turn=touch=-100; side=0;
@@ -106,7 +120,8 @@ final class RushTrial {
     private boolean steer(Companion c,Pack.State s,Player p,Location a,Location b,long t,double bite) {
         var w=c.wolf;
         boolean falling=!w.isOnGround();
-        if(falling && !w.getScoreboardTags().contains(RushPolicy.TAG))return false;
+        boolean guard=guard(c), trained=guard || w.getScoreboardTags().contains(RushPolicy.TAG);
+        if(falling && !trained)return false;
         if(w.isInWater() || p.isInWater() || Math.abs(a.getY()-b.getY())>1.32 ||
                 !Disengage.eligible(c,s,p,a,falling) || c.diving.active || c.ownerSneaking() ||
                 c.reflex.leads(t) || Reputation.intervening(c) || !Evasion.threat(c,p,a) ||
@@ -116,6 +131,11 @@ final class RushTrial {
             if(a==null)return false;
         }
         double x=a.getX()-b.getX(),z=a.getZ()-b.getZ(),d=Math.hypot(x,z);
+        if(guard) {
+            if(t<plain && plain-t<=PLAIN)return false;
+            var h=s.enemy(p.getUniqueId());
+            if(d>bite+.25 && (h.ownBite<s.started || t-h.ownBite>CONTACT))return false;
+        }
         // A lateral cut can keep requesting a point just outside a narrow
         // strip. Hand the entire step to ordinary lane combat, including
         // the carry tick and the return after the player turns away.
@@ -128,14 +148,15 @@ final class RushTrial {
         // recent contact while the player and wolf push one another.
         boolean near=d<1.80 || t-touch<=10 && d<2.86;
         double leaving=s.duel.openingRate(a,b,t);
-        boolean trained=w.getScoreboardTags().contains(RushPolicy.TAG);
-        Pack.Role role=trained && w.getScoreboardTags().contains(RushFormation.TAG)?
+        // A guard of a place reads where that place is, not how its pack is spread.
+        var post=guard?c.sitHome:null;
+        Pack.Role role=trained && post==null && (guard || w.getScoreboardTags().contains(RushFormation.TAG))?
                 Pack.role(p,c.ownerId):null;
         // The last survivor uses the full solo policy. A stale census
         // cannot assign a lane or suppress a personal response to a hit.
         boolean grouped=role!=null && role.checked<=t && t-role.checked<=1 && role.positions.size()>=2
                 && role.positions.size()<=4;
-        if(d>1.74 && ahead>0 && trained) {
+        if(d>1.74 && ahead>0 && trained && !guard) {
             var h=s.enemy(p.getUniqueId());
             // Keep approaching through an isolated pair of opening hits.
             // Once we have landed a bite, break a repeated combo earlier.
@@ -163,14 +184,19 @@ final class RushTrial {
         } else if(side==0 || d>=4.17 && (t>=turn || along>=width))cut(s,a,x,z,d,t);
         boolean learned=d<4.17 && ahead>0 && trained;
         if(learned) {
-            if(policy==null)policy=new RushPolicy();
-            side=policy.plan(w,s,s.enemy(p.getUniqueId()),a,b,t,d,near,cross,leaving,side);
+            if(policy==null)policy=new RushPolicy(guard);
+            side=policy.plan(w,s,s.enemy(p.getUniqueId()),a,b,t,d,near,cross,leaving,side,post);
         } else if(policy!=null)policy.reset();
         boolean team=grouped && d<5.64 && (ahead>0 || near);
         if(team) {
-            if(formation==null)formation=new RushFormation();
+            if(formation==null)formation=new RushFormation(guard);
             side=formation.plan(s,role,w,a,b,d,ahead,cross,near,t,side);
         } else if(formation!=null)formation.reset();
+        // Ordinary combat keeps every step that the guard tables do not claim.
+        if(guard && (team?formation.plain:!learned || policy.plain)) {
+            plain=t+PLAIN;
+            return false;
+        }
         for(int i=0;i<3;i++) {
             int hand=i==1?-side:side;
             Location step;
@@ -216,7 +242,7 @@ final class RushTrial {
     void carry(Companion c,Pack.State s,Player p,long t) {
         if(t!=last+1 || goal==null || s.goal!=goal || !s.controlling || s.avoiding ||
                 !p.getUniqueId().equals(s.foe) || c.wolf.getPathfinder().hasPath() ||
-                !c.wolf.getScoreboardTags().contains(TAG) || c.onUrgentMission())return;
+                !active(c) || c.onUrgentMission())return;
         var b=p.getLocation();
         if(Pack.protectOwner(c,s.enemy(s.foe),c.owner(),b,s.intent,t))return;
         if(steer(c,s,p,c.wolf.getLocation(),b,t,Tactics.meleeReach(c.wolf.getWidth(),p.getWidth())))

@@ -228,6 +228,8 @@ public final class RefactoredSuiteTest {
         checkClose(s.swimSpeed, 1.0, 1e-9, "default swimSpeed");
         checkClose(s.combatSpeed, 0.15, 1e-9, "default ground bonus");
         check(new Settings(loadYaml("movement:\n  combat-speed-bonus: 0\n")).combatSpeed == 0, "vanilla speed can be restored");
+        check(!s.contactFootwork && !new Settings(loadYaml("")).contactFootwork, "learned guard footwork stays opt-in");
+        check(new Settings(loadYaml("combat:\n  contact-footwork: true\n")).contactFootwork, "learned guard footwork can be enabled");
         checkClose(s.followSwimSpeed, 1.2, 1e-9, "owner-only swimming");
         Settings oldPace = new Settings(loadYaml("settings-version: 40\nmovement:\n  swim-speed: 1.5\n  chase-speed: 1.34\n  flee-speed: 1.36\n  emergency-speed-bonus: 0.08\n"));
         check(oldPace.chaseSpeed == 1 && oldPace.fleeSpeed == 1 && oldPace.swimSpeed == 1, "legacy speeds isolated");

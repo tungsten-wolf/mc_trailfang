@@ -14,9 +14,17 @@ final class RushPolicy {
     private int choice, sign, zone;
     private double tilt;
     private long until, lastHit = -100;
+    private final boolean guard;
+    /** A guard's table asked for ordinary combat instead of footwork. */
+    boolean plain;
+
+    RushPolicy(boolean guard) {
+        this.guard = guard;
+    }
 
     void reset() {
         choice = sign = 0;
+        plain = guard;
         until = 0;
         lastHit = -100;
     }
@@ -39,7 +47,7 @@ final class RushPolicy {
     }
 
     int plan(Wolf wolf, Pack.State s, Pack.History history, Location a, Location b, long tick,
-             double distance, boolean near, double cross, double opening, int hand) {
+             double distance, boolean near, double cross, double opening, int hand, Location post) {
         int band = !wolf.isOnGround() ? 3 : near ? 2 : distance < 3.18 ? 1 : 0;
         if (tick >= until || history.direct != lastHit || band != zone) {
             lastHit = history.direct;
@@ -47,13 +55,23 @@ final class RushPolicy {
             double strafe = s.duel.lateralRate(a,b,tick);
             boolean hurt = history.direct > history.ownBite && tick - history.direct <= 32;
             int state = context(band, cross, opening, strafe, hurt);
-            choice = choose(state, history.ownBite < s.started);
+            choice = guard && post == null ? GuardFootwork.solo(wolf.getUniqueId(), state) : choose(state, history.ownBite < s.started);
+            plain = guard && choice == 0;
             until = tick + (near ? 3 : 5);
             var v = wolf.getVelocity();
             double lateral = (v.getX() * (a.getZ()-b.getZ()) - v.getZ() * (a.getX()-b.getX())) / distance;
             int moving = Math.abs(lateral) < .04 ? hand : lateral > 0 ? 1 : -1;
             int outside = Math.abs(cross) < .12 ? moving : cross > 0 ? 1 : -1;
             int drift = Math.abs(strafe) < .065 ? outside : strafe > 0 ? 1 : -1;
+            if (guard && post != null) {
+                // Which way round the player brings this wolf between the player and the post.
+                double px = post.getX() - b.getX(), pz = post.getZ() - b.getZ(), far = Math.max(.01, Math.hypot(px, pz));
+                double x = (a.getX() - b.getX()) / distance, z = (a.getZ() - b.getZ()) / distance;
+                drift = px * z - pz * x > 0 ? 1 : -1;
+                choice = GuardFootwork.post(wolf.getUniqueId(),
+                        GuardFootwork.context(band, cross, (px * x + pz * z) / far, drift == outside, hurt));
+                plain = choice == 0;
+            }
             sign = switch (choice) {
                 case 1, 7, 8 -> moving;
                 case 2, 3 -> outside;
