@@ -36,6 +36,8 @@ final class Motion {
     private boolean sprinting;
     private final NamespacedKey stepKey;
     private final NamespacedKey speedKey;
+    static final NamespacedKey STROKE = new NamespacedKey("trailfang", "swimming");
+    private double efficiency;
     private Location landing;
     final Fall fall = new Fall();
     private long launched;
@@ -114,7 +116,7 @@ final class Motion {
         long now = this.app.time;
         boolean escaping = this.pet.escape != null || this.pet.pressure.fleeing(now) || this.pet.retreating && now < this.pet.dangerUntil;
         boolean intercepting = this.pet.intercept != null;
-        boolean active = roaming
+        boolean active = roaming && Pace.following(this.pet)
             && !this.pet.ownerSneaking()
             && this.app.cfg.emergencySpeed > 0.0
             && urgent(now, this.pet.runUntil, this.pet.protectUntil, escaping, intercepting)
@@ -143,7 +145,24 @@ final class Motion {
         }
     }
 
+    // Only modify vanilla's in-water input and drag, never land speed or
+    // attack resistance. Let the game accelerate, turn and brake the wolf.
+    // This transient key coexists with equipment and is removed on detach.
+    void water() {
+        water(this.w.isInWater() && !this.w.isInsideVehicle() && !this.w.isInLava()
+                ? Pace.efficiency(this.w.isOnGround()) : 0);
+    }
+
+    private void water(double value) {
+        // Reconcile a removed key once a second while still in the water.
+        if (this.efficiency == value && (value == 0 || this.app.time % 20 != 0)) return;
+        WolfGear.change(this.w.getAttribute(Attribute.WATER_MOVEMENT_EFFICIENCY),
+                STROKE, value, Operation.ADD_NUMBER);
+        this.efficiency = value;
+    }
+
     void reset() {
+        water(0);
         this.fall.reset();
         this.stepHeight(false);
         this.sprint(false);
@@ -283,7 +302,7 @@ final class Motion {
         if (this.ledge == null || this.ledge != this.pet.escape || this.ledge.getWorld() != at.getWorld()
             || this.ledge.distanceSquared(at) > 3 || !Lava.pad(this.pet, at, this.ledge)) return false;
         this.w.getPathfinder().stopPathfinding();
-        return Precision.steer(this.w, this.ledge, Math.min(1.15, this.app.cfg.fleeSpeed));
+        return Precision.steer(this.w, this.ledge, this.app.cfg.fleeSpeed);
     }
 
     void evadeHunter(Mob hunter, boolean cross, boolean covered) {
@@ -974,14 +993,6 @@ final class Motion {
     void safety(boolean roaming) {
         if (!this.fall.tick(this.pet, this.pet.owner(), roaming, this.landing != null)) {
             boolean diving = this.pet.diving.move(this.pet, roaming);
-            if (!diving && roaming && this.w.isInWater() && this.app.cfg.swimSpeed > 1.0 && this.w.getPathfinder().hasPath()) {
-                PathResult path = this.w.getPathfinder().getCurrentPath();
-                Location next = path == null ? null : PathNodes.next(this.pet, path);
-                if (next != null && next.getWorld() == this.w.getWorld() && Landing.safeStep(next)) {
-                    this.w.setVelocity(swim(this.w.getVelocity(), next.toVector().subtract(this.w.getLocation().toVector()), this.app.cfg.swimSpeed));
-                }
-            }
-
             if (this.app.cfg.current && this.w.isInWater() && !this.w.isInsideVehicle()) {
                 this.resistFlow();
             }
@@ -1083,59 +1094,40 @@ final class Motion {
         }
     }
 
-    static Vector swim(Vector velocity, Vector route, double factor) {
-        Vector heading = route.clone().setY(0);
-        Vector result = velocity.clone();
-        double speed = Math.hypot(velocity.getX(), velocity.getZ());
-        if (!(factor <= 1.0) && !(speed >= 0.23) && !(heading.lengthSquared() < 0.04) && !(heading.dot(velocity) < -0.01)) {
-            double extra = Math.min(0.23 - speed, 0.04 * (factor - 1.0));
-            return result.add(heading.normalize().multiply(extra));
-        }
-
-        return result;
-    }
-
     private void resistFlow() {
         World world = this.w.getWorld();
         BoundingBox box = this.w.getBoundingBox();
         Vector flow = new Vector();
-        int cells = 0;
-
-        for (int x = (int)Math.floor(box.getMinX() + 0.001); x <= Math.floor(box.getMaxX() - 0.001); x++) {
-            for (int z = (int)Math.floor(box.getMinZ() + 0.001); z <= Math.floor(box.getMaxZ() - 0.001); z++) {
-                if (world.isChunkLoaded(x >> 4, z >> 4)) {
-                    for (int y = (int)Math.floor(box.getMinY() + 0.001); y <= Math.floor(box.getMaxY() - 0.001); y++) {
-                        FluidData data = world.getFluidData(x, y, z);
-                        if (data.getFluidType() == Fluid.WATER) {
-                            Location pos = new Location(world, x, y, z);
-                            if (!(y + data.computeHeight(pos) < box.getMinY())) {
-                                flow.add(data.computeFlowDirection(pos));
-                                cells++;
-                            }
-                        }
-                    }
+        // EntityFluidInteraction visits x/y/z, accumulating maximum depth.
+        // Just a paw in shallow water contributes less at a stream seam.
+        double depth = 0;
+        for (int x = (int)Math.floor(box.getMinX() + .001); x < box.getMaxX() - .001; x++) {
+            for (int y = (int)Math.floor(box.getMinY() + .001); y < box.getMaxY() - .001; y++) {
+                for (int z = (int)Math.floor(box.getMinZ() + .001); z < box.getMaxZ() - .001; z++) {
+                    if (!world.isChunkLoaded(x >> 4, z >> 4)) return;
+                    FluidData data = world.getFluidData(x, y, z);
+                    if (data.getFluidType() != Fluid.WATER) continue;
+                    Location pos = new Location(world, x, y, z);
+                    double submersion = y + data.computeHeight(pos) - box.getMinY();
+                    if (submersion < .001) continue;
+                    depth = Math.max(depth, submersion);
+                    Vector impulse = data.computeFlowDirection(pos);
+                    flow.add(depth < .4 ? impulse.multiply(depth) : impulse);
                 }
             }
         }
 
-        if (cells != 0 && !(flow.lengthSquared() < 1.0E-5)) {
-            boolean nav = this.pet.diving.active || this.w.getPathfinder().hasPath();
-            Vector current = this.w.getVelocity();
-            Vector counter = counterCurrent(current, flow, nav);
-            this.w.setVelocity(nav ? counter : current.clone().multiply(0.15).add(counter.multiply(0.85)));
+        if (flow.lengthSquared() >= 1.0E-5) {
+            this.w.setVelocity(counterCurrent(this.w.getVelocity(), flow));
         }
     }
 
-    static Vector counterCurrent(Vector velocity, Vector flow, boolean navigating) {
-        if (flow.lengthSquared() < 1.0E-5) {
-            return velocity.clone();
-        }
-
-        Vector v = velocity.clone();
-        if (!navigating && Math.hypot(v.getX(), v.getZ()) < 0.09) {
-            v.setX(0).setZ(0);
-        }
-
-        return v.subtract(flow.clone().normalize().multiply(0.014));
+    // Paper 26.4 normalizes the combined flow for non-player mobs and adds
+    // .014 blocks/tick once. Remove 98% of that impulse only. Scaling the
+    // wolf's velocity, even while idle, would also erase real knockback.
+    static Vector counterCurrent(Vector velocity, Vector flow) {
+        Vector result = velocity.clone();
+        if (flow.lengthSquared() < 1.0E-5) return result;
+        return result.subtract(flow.clone().normalize().multiply(.014 * .98));
     }
 }

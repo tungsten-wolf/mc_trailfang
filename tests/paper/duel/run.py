@@ -13,6 +13,9 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from lanes import PROPERTIES
 
+SWIM = ("player,wildOpen,steady,finOpen,wildFlowIdle,guardFlowIdle,wildFlow,guardFlow,"
+        "wildFlowHit,guardFlowHit,finFlowHit,beach,guardFlowUp,turn")
+PACE = "input1.0,input1.2,input1.34,vanilla,base1,rush1,learn1,base4,rush4,learn4,owner,transfer,water1.0,waterGuard,waterOwner"
 RIM = ",".join(mode + field for field in
                "edge edge4 pace pace4 near near4 shift shift4 hop hop4 hide hide4 post post4 empty empty4 flat wide mirror mirror4 axis axis4 end end4".split()
                for mode in ("base","rush","aiwk"))
@@ -74,9 +77,25 @@ def run(args):
         pursuit = HERE.parent / "pursuit"
         probe = pursuit / "probe/Lanes.java" if args.plan else HERE / "DuelChecks.java"
         sources = [probe]
-        if kit:
+        if getattr(args, "swim", False):
+            probe = HERE / "SwimmingChecks.java"
+            sources.append(probe)
+        elif getattr(args, "pace", False):
+            probe = HERE / "PaceChecks.java"
+            sources.append(probe)
+            # Recreate the old defaults, never the operator's server settings.
+            if args.legacy:
+                cfg = plugins / "TrailFang" / "config.yml"
+                cfg.parent.mkdir()
+                cfg.write_text("settings-version: 40\nmovement:\n  follow-speed: 1.22\n"
+                               "  chase-speed: 1.34\n  flee-speed: 1.36\n  swim-speed: 1.2\n"
+                               "  emergency-speed-bonus: 0.08\n", encoding="ascii")
+        elif kit:
             probe = HERE / "KitChecks.java"
             sources.append(probe)
+        elif getattr(args, "rally", False):
+            probe = HERE / "RallyChecks.java"
+            sources.extend((probe, HERE / "Rival.java"))
         elif getattr(args, "policy", False):
             probe = HERE / "PolicyChecks.java"
             sources.extend((probe, HERE / "Rival.java"))
@@ -108,6 +127,10 @@ def run(args):
             extra.append("-Dwolves=" + str(args.wolves))
             if args.solo:
                 extra.append("-Dsolo=true")
+        if getattr(args, "bare", False):
+            extra.append("-Dbare=true")
+        if getattr(args, "cover", False):
+            extra.append("-Dcover=true")
         if getattr(args, "counter", False):
             extra.append("-Dcounter=true")
         if getattr(args, "combo", False):
@@ -121,9 +144,17 @@ def run(args):
         log = out / "server.log"
         count = len(args.scenes.split(",")) * args.repeat
         header, prefix, done = HEADER, "DUELCHECK result ", "DUELCHECK done"
-        if kit:
+        if getattr(args, "swim", False):
+            header = "scene run ports".split()
+        elif getattr(args, "pace", False):
+            header = "scene run bites ports".split()
+        elif kit:
             header = "index wolves rush learned".split()
             count = 8
+        elif getattr(args, "rally", False):
+            header = ("scene seed field wolves release direct sweep focus chain exposed alone crowd idle trapped "
+                      "exit join firstBite early later turn falls ports overspeed "
+                      "reengage assist earlyEscape soloExposure overlap").split()
         elif getattr(args, "policy", False):
             header = ("scene seed pattern lag delay cooldown direct bites chain firstBite close rear "
                       "locked aim swings exposed span100 falls ports").split()
@@ -207,6 +238,10 @@ if __name__ == "__main__":
     extra = parser.add_mutually_exclusive_group()
     extra.add_argument("--pressure", action="store_true")
     extra.add_argument("--rush", action="store_true")
+    extra.add_argument("--swim", action="store_true", help="Still water, cross-current, knockback and beach")
+    extra.add_argument("--pace", action="store_true", help="Grass track with a native wild wolf control")
+    parser.add_argument("--bare", action="store_true", help="Measure unarmored guards with --pace")
+    parser.add_argument("--legacy", action="store_true", help="Use pre-3.50 default speeds with --pace")
     extra.add_argument("--rim", action="store_true")
     extra.add_argument("--shake", action="store_true")
     extra.add_argument("--kit", type=Path, help="Check GuardLab commands with a disposable mock player")
@@ -227,7 +262,20 @@ if __name__ == "__main__":
         options.rush = True
     if options.plan and (options.guard or options.trace or options.scenes != SCENES or options.repeat != 3):
         parser.error("--plan uses a fixed set of trials, only --realtime can be added")
-    if options.shake or options.rim:
+    if options.bare and not options.pace:
+        parser.error("--bare is for --pace only")
+    if options.legacy and not options.pace:
+        parser.error("--legacy is for --pace only")
+    if options.swim:
+        if options.plan or options.scenes != SCENES:
+            parser.error("--swim uses its own scenes")
+        options.scenes = SWIM
+    elif options.pace:
+        if options.plan or options.scenes != SCENES:
+            parser.error("--pace uses its own scenes")
+        options.scenes = PACE
+        options.guard = True
+    elif options.shake or options.rim:
         scenes = SHAKE if options.shake else RIM
         if options.plan:
             parser.error("Only one suite can be selected")

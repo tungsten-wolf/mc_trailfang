@@ -101,6 +101,7 @@ final class Pack implements Listener {
   final Surf surf=new Surf();
   final WallExit wallExit=new WallExit();
   final RushTrial rushTrial=new RushTrial();
+  Rally rally;
   final MoveProgress progress=new MoveProgress();
   FallingAnvil falling;
   final SwimChase swimmer=new SwimChase();
@@ -120,7 +121,7 @@ final class Pack implements Listener {
    duel.reset();perch.reset();surf.reset();brink.reset();waypoint.reset();support.reset();footwork.reset();footstep.crossing.clear();evasion.reset();stride.reset();intent=Campaign.Move.NEUTRAL;
    crossing.reset();
    bankArcher.reset();drying.reset();
-   wallExit.reset();rushTrial.reset();
+   wallExit.reset();rushTrial.reset();rally=null;
    foe=id;started=t;next=failed=approachUntil=arcUntil=retryJoin=0;
    controlling=flank=avoiding=false;goal=null;
    random.setSeed(31L*seed+t);side=random.nextBoolean()?1:-1;
@@ -189,6 +190,7 @@ final class Pack implements Listener {
    s.support.carry(c,s,opponent,t);
    s.footwork.carry(c,s,opponent,t);
    s.wallExit.carry(c,s,opponent,t);
+   if(s.rally!=null)s.rally.carry(c,s,opponent,t);
   }
   s.precision.mesh.carry(c,t);
   s.precision.fine.carry(c,s,t);
@@ -378,7 +380,7 @@ final class Pack implements Listener {
    if(c.wolf.getTarget() instanceof Player target && !Stride.inside(c,target,a))return false;
    if(spacing>0&&a.distanceSquared(enemy)<spacing*spacing)return false;
   }
-  if(!pf.moveTo(r,1.2))return false; // preserve the existing PvP navigation speed
+  if(!pf.moveTo(r,Pace.WALK))return false;
   s.goal=goal;s.failed=0;s.controlling=true;s.validateAt=c.app.time+3;return true;
  }
  static void hold(State s,Pathfinder pf){
@@ -435,6 +437,10 @@ final class Pack implements Listener {
   }
   if(!urgent && hazard==null && s.falling!=null && s.falling.move(c,s,p,here,pf,t))return true;
   if(!urgent && hazard==null && s.crack.move(c,s,p,here,t))return true;
+  if(!urgent && hazard==null && !bow && d<14 && Rally.trained(c)){
+   if(s.rally==null)s.rally=new Rally();
+   if(s.rally.move(c,s,p,here,center,pf,t,bite,dot))return true;
+  }
   if(!urgent && hazard==null && !wet && d<9 && NarrowLane.guardBar(c,s,p,here,center,pf,t))return true;
   if(!urgent && hazard==null && visible && !wet && d<=9 && w.getScoreboardTags().contains(RushTrial.TAG) &&
       s.rushTrial.move(c,s,p,here,center,pf,t,bite))return true;
@@ -458,6 +464,9 @@ final class Pack implements Listener {
   }
   if(!wet && !urgent && hazard==null && !w.isInWater() && c.app.cfg.foresight && role.ambush.active()
       && role.ambush.move(c,s,p,here,center,front,role.foresight,pf,t))return true;
+  if(!wet && !bow && !urgent && hazard==null && d>7 && d<=22 && !s.evasion.pressured(t) &&
+          Bank.skirt(c,s,p,here,center,role,pf,t,d))return true;
+  s.stride.cancelShore(c,s,pf);
   if(w.isInWater()) {
    if(s.evasion.swim(c,s,p,here,pf,t,hazard))return true;
    if(!urgent && hazard==null && h.disengage.move(c,s,p,here,pf,t,visible))return true;
@@ -515,7 +524,7 @@ final class Pack implements Listener {
   if(shield!=s.duel.shield){s.next=0;s.stride.reset();s.duel.shield=shield;}
   // Contact, interception and fine steering all follow the original strike check.
   if(!wet && !urgent && hazard==null && d>reach+2.5 && Passage.waiting(c,here,center))return true;
-  if(!wet&&(d>bite||!visible)&&hazard==null&&s.precision.move(c,here,center,1.2)){
+  if(!wet&&(d>bite||!visible)&&hazard==null&&s.precision.move(c,here,center,Pace.WALK)){
    h.fails=0;h.blockedUntil=0;s.controlling=true;s.next=0;s.goal=null;return true;
   }
   if(!wet && d<=12 && (d>bite || !visible) &&

@@ -136,7 +136,7 @@ final class Evasion {
         // This candidate passed the full short body sweep. Ask the same vanilla
         // controller for a single step, without creating a new global path.
         if(!c.app.reservePath()) {
-            if(!Precision.steer(c.wolf,target,1.2))return false;
+            if(!Precision.steer(c.wolf,target,Pace.WALK))return false;
             if(nav.hasPath())nav.stopPathfinding();
             s.goal=goal=target;
             lastSide=side;
@@ -162,7 +162,7 @@ final class Evasion {
             prev=p;
         }
         // Do not take a winding route that first walks back under the crosshair.
-        if(!nav.moveTo(path,1.2)) return false;
+        if(!nav.moveTo(path,Pace.WALK)) return false;
         local=false;
         lastSide=side;
         s.goal=goal=end;
@@ -317,7 +317,7 @@ final class Evasion {
                     && (local ? Traversal.walk(c,from,goal,false)!=null : Traversal.edge(from,goal,c));
             if(valid && !fresh && t<until && !focus.isBlocking() && (p!=null || !consuming(focus)) &&
                     from.distanceSquared(goal)>.14
-                    && (!local || Precision.steer(c.wolf,goal,1.2))) return true;
+                    && (!local || Precision.steer(c.wolf,goal,Pace.WALK))) return true;
             active=local=false;
             if(!valid && goal==s.goal) {
                 if(nav.hasPath())nav.stopPathfinding();

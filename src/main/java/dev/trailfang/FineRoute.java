@@ -380,7 +380,7 @@ final class FineRoute {
     void clearGuide(){turn=target=null;jump=null;guided=false;}
     void brake(Companion c,Location here){
         clearGuide();
-        Precision.steer(c.wolf,here,1.2);
+        Precision.steer(c.wolf,here,Pace.WALK);
     }
 
     boolean move(Companion c,Location from,Location end,double speed){

@@ -183,6 +183,54 @@ public final class WolfBehaviorTest {
         check(!turning.game.trace.substring(from).contains("setRotation"), "a swimming wolf on a path is never turned back to its momentum");
     }
 
+    private static void waterControl() throws Exception {
+        Vector struck = new Vector(.2,.21,-.33), stream = new Vector(3,0,4);
+        Vector carried = Motion.counterCurrent(struck, stream);
+        check(struck.equals(new Vector(.2,.21,-.33)) && stream.equals(new Vector(3,0,4)),
+                "counter-current leaves velocity and direction inputs intact");
+        check(carried.distance(new Vector(.2-.014*.98*.6,.21,-.33-.014*.98*.8))<1e-9,
+                "only the water impulse is cancelled after a hit");
+        check(Motion.counterCurrent(struck,new Vector()).equals(struck), "no change in still water");
+        check(Motion.counterCurrent(struck,new Vector(.002,0,0)).equals(struck), "ignore a cancelling pair of flows");
+        check(Motion.counterCurrent(struck,new Vector(0,-1,0)).distance(
+                new Vector(.2,.21+.014*.98,-.33))<1e-9, "falling current leaves horizontal momentum alone");
+        for (boolean deep : new boolean[]{false,true}) {
+            Stage stage = new Stage(CombatScenarioTest.emptyConfig(),deep,6.5);
+            var actor = stage.wolf();
+            var motion = stage.pet().motion;
+            var efficiency = actor.attribute("water_movement_efficiency");
+            var land = actor.attribute("movement_speed");
+            var resistance = actor.attribute("knockback_resistance");
+            var external = new org.bukkit.attribute.AttributeModifier(new org.bukkit.NamespacedKey("probe","extra"),
+                .03,org.bukkit.attribute.AttributeModifier.Operation.ADD_NUMBER);
+            efficiency.addTransientModifier(external);
+            stage.block(Material.WATER,5,7,64);
+            for(int i=0;i<12;i++)motion.water();
+            check(efficiency.getModifiers().size()==2 && efficiency.getModifiers().contains(external),
+                    "a transient stroke does not stack or replace an unrelated effect");
+            double water=efficiency.getModifiers().stream().filter(v->!external.equals(v))
+                    .mapToDouble(org.bukkit.attribute.AttributeModifier::getAmount).sum();
+            double grip=deep?water*.5:water;
+            double perSecond=20*(.02+.28*grip)*.3/(.2+.254*grip);
+            check(Math.abs(perSecond-2)<.01, "both wading and floating target two blocks per second");
+            check(land.getModifiers().isEmpty() && resistance.getModifiers().isEmpty(),
+                    "no movement speed or knockback attribute boost");
+            efficiency.removeModifier(Motion.STROKE);
+            stage.game.app.time = 20;
+            motion.water();
+            check(efficiency.getModifiers().size()==2, "cleanup reconciles at the next swimming check");
+            actor.at.setX(10.5);
+            motion.water();
+            check(efficiency.getModifiers().size()==1 && efficiency.getModifiers().contains(external),
+                    "only our modifier is removed on shore");
+            actor.at.setX(6.5);
+            motion.water();
+            motion.reset();
+            check(efficiency.getModifiers().size()==1 && efficiency.getModifiers().contains(external),
+                    "detach clears a stroke even underwater");
+        }
+    }
+
     private static boolean leaps(Stage stage, CombatScenarioTest.Actor target) {
         Leap leap = new Leap();
         for (int i = 0; i < 120; i++) {
@@ -435,9 +483,12 @@ public final class WolfBehaviorTest {
 
     /** Whether the wolf runs across the line of aim within the first ticks of a draw. */
     private static boolean weaves(Duel duel) {
-        for (int i = 0; i < 12; i++) {
+        // Exercise actual travel across the aim line. Velocity at the
+        // end of a tick has already been multiplied by ground friction.
+        double before = duel.stage.wolf().at.getZ();
+        for (int i = 0; i < 15; i++) {
             duel.tick();
-            if (duel.leads() && Math.abs(duel.stage.wolf().velocity.getZ()) > 0.1) return true;
+            if (duel.leads() && Math.abs(duel.stage.wolf().at.getZ()-before) > .70) return true;
         }
         return false;
     }
@@ -469,7 +520,7 @@ public final class WolfBehaviorTest {
         check(Reflex.ticksToShot((Player) idle.archer.entity) == -1, "eating is no draw");
 
         Duel near = new Duel(6);
-        for (int i = 0; i < 8; i++) near.tick();
+        for (int i = 0; i < 13; i++) near.tick();
         check(near.gap() < 4.2 && Math.abs(near.stage.wolf().at.getZ() - 0.5) < 0.6, "a wolf that can bite before the shot runs straight in, now " + near.gap());
 
         int fired = 0, hits = 0, slowest = 0;
@@ -674,8 +725,12 @@ public final class WolfBehaviorTest {
 
             Lane flight = new Lane(way, start).enemy(8.5, 0.5);
             for (int t = 0; t < 140; t++) flight.step(8.5 + 0.21 * t, 0.5, EAST);
+            double pursuitGap = flight.nearest().at.distance(flight.walker.at);
+            check(flight.bites==0 && pursuitGap>6 && pursuitGap<8.45,
+                    "a vanilla wolf cannot overtake a faster walker on a straight path: " + where + ", gap " + pursuitGap);
+            for (int t = 0; t < 125; t++) flight.step(8.5+0.21*139, 0.5, EAST);
             check(!flight.recalled(), "no wolf is called back while it chases: " + where);
-            check(flight.close > 60 && flight.bites >= 3, "an enemy that flees at walking speed is caught: " + where + ", " + flight.close + " ticks, " + flight.bites + " bites");
+            check(flight.close > 60 && flight.bites >= 3, "catch up promptly once the faster walker stops: " + where + ", " + flight.close + " ticks, " + flight.bites + " bites");
 
             Lane guard = new Lane(way, start).enemy(14.5, 0.5);
             int first = -1;
@@ -683,12 +738,12 @@ public final class WolfBehaviorTest {
                 guard.step(14.5, 0.5, WEST);
                 if (first < 0 && guard.bites > 0) first = t;
             }
-            boolean singleFile = way == Way.BRIDGE || way == Way.CAUSEWAY;
+            boolean singleFile = way != Way.OPEN;
             if (singleFile) {
                 double d = guard.nearest().at.distance(guard.walker.at);
                 check(first < 0 && d >= 3.3 && d < 6, "watch the sword from outside reach: " + where + ", gap " + d);
             } else {
-                check(first >= 0 && first < 110, "close on open ground or in a corridor: " + where + ", first bite " + first);
+                check(first >= 0 && first < 110, "close on open ground: " + where + ", first bite " + first);
             }
             check(!guard.recalled(), "a wolf that waits its turn is not called back: " + where);
 
@@ -696,7 +751,7 @@ public final class WolfBehaviorTest {
             duel.fights = true;
             for (int t = 0; t < 400; t++) duel.step(14.5, 0.5, WEST);
             if (singleFile) {
-                check(duel.hits == 0 && duel.close == 0, "do not feed a sword on an exposed crossing: " + where);
+                check(duel.hits == 0 && duel.close == 0, "do not feed a sword in a single file: " + where);
                 duel.fights = false;
                 for (int t = 0; t < 110; t++) duel.step(Math.min(18, 14.5 + .18*t), .5, EAST);
                 check(duel.bites >= 1, "take the opening when the guard turns away: " + where);
@@ -732,7 +787,14 @@ public final class WolfBehaviorTest {
             }
             String where = "every " + beat + " ticks, " + size + " wolves";
             check(!hopper.recalled(), "changing between the way and the water does not send the pack home: " + where);
-            check(hopper.close > 120 && hopper.bites >= 6, "the pack keeps up with it: " + where + ", " + hopper.close + " ticks, " + hopper.bites + " bites");
+            check(hopper.close > 120 && hopper.bites >= 6, "intercept a moving target in water: " + where + ", " + hopper.close + " close, " + hopper.bites + " bites");
+            int before = hopper.bites;
+            // The wolf can come ashore on either side of the crossing.
+            // Turn away from the actual approach, then keep that heading.
+            double look = hopper.nearest().at.getX()<14.5 ? EAST : WEST;
+            // Allow a 120-tick swim back to the dry side and five cooldowns.
+            for (int t = 0; t < 220; t++) hopper.step(14.5, .5, look);
+            check(hopper.bites >= before + 5 && !hopper.recalled(), "recover and attack on land: " + where + ", " + hopper.close + " ticks, " + hopper.bites + " bites");
         }
 
         // An enemy that swims on is faster. The wolf must not end up alone in the water.
@@ -796,33 +858,33 @@ public final class WolfBehaviorTest {
 
     /** Keep space on an exposed strip, then close together when the guard turns. */
     private static void testRush() throws Exception {
-        for (Way way : new Way[]{Way.HALL, Way.BRIDGE, Way.CAUSEWAY}) {
+        for (Way way : new Way[]{Way.HALL, Way.TUNNEL, Way.BRIDGE, Way.CAUSEWAY}) {
             Lane lane = new Lane(way, 2.5, 1.2, -0.1).enemy(14.5, 0.5);
             lane.fights = true;
             int together = 0;
-            boolean exposed = way != Way.HALL;
-            if (exposed) {
-                for (int t = 0; t < 120; t++) lane.step(14.5, 0.5, WEST);
-                check(lane.hits == 0 && lane.close == 0, "the waiting pack stays safe: " + way);
-                lane.fights = false;
-            }
+            for (int t = 0; t < 120; t++) lane.step(14.5, 0.5, WEST);
+            check(lane.hits == 0 && lane.close == 0, "the waiting pack stays safe: " + way);
+            lane.fights = false;
             for (int t = 0; t < 400; t++) {
-                lane.step(14.5, 0.5, exposed ? EAST : WEST);
+                lane.step(14.5, 0.5, EAST);
                 long near = lane.stage.wolves.stream().filter(wolf -> wolf.at.distance(lane.walker.at) < 3.2).count();
                 if (near >= 2) together++;
             }
             check(together > 200, "wolves do not wait for each other on a narrow way: " + way + ", together for " + together + " ticks");
             check(lane.bites > lane.hits && lane.bites >= 12, "use the opening together: " + way + ", " + lane.bites + " bites, " + lane.hits + " hits");
-            if (exposed) {
-                lane.fights = true;
-                for (int t = 0; t < 60; t++) lane.step(14.5, .5, WEST);
-                int hits = lane.hits, close = lane.close;
-                for (int t = 0; t < 120; t++) lane.step(14.5, .5, WEST);
-                double gap = lane.nearest().at.distance(lane.walker.at);
-                check(lane.hits == hits && lane.close == close && gap >= 3.3 && gap < 6,
-                        "clear the sword again when the guard faces the pack: " + way + ", gap " + gap);
-                check(!lane.recalled(), "the pack returns to guard on foot: " + way);
-            }
+            lane.fights = true;
+            for (int t = 0; t < 60; t++) lane.step(14.5, .5, WEST);
+            int hits = lane.hits, close = lane.close;
+            check(hits <= 2, "leave the file before three consecutive hits: " + way);
+            for (int t = 0; t < 120; t++) lane.step(14.5, .5, WEST);
+            double gap = lane.nearest().at.distance(lane.walker.at);
+            check(lane.hits == hits && lane.close == close && gap >= 3.3 && gap < 6,
+                    "clear the sword again when the guard faces the pack: " + way + ", gap " + gap);
+            int before = lane.bites;
+            lane.fights = false;
+            for (int t = 0; t < 90; t++) lane.step(14.5, .5, EAST);
+            check(lane.bites > before, "take the next opening after a withdrawal: " + way);
+            check(!lane.recalled(), "the pack returns to guard on foot: " + way);
         }
     }
 
@@ -1099,6 +1161,7 @@ public final class WolfBehaviorTest {
         testCalmFollow();
         testPressedFollow();
         testSwimming();
+        waterControl();
         testLeap();
         testNoLeapInPvp();
         testOdds();

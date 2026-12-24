@@ -145,7 +145,7 @@ final class RushTrial {
                 var step=counter.step(h,p.getUniqueId(),a,x,z,d,ahead,cross,leaving,side==0?s.side:side,t);
                 if(step!=null && free(c,s,p,a,step) && AfterRetreat.pad(c,s,p,a,step,t) &&
                         Bank.land(a,step) && Evasion.crowd(c,step,t)<.75 &&
-                        Precision.steer(w,step,Math.min(c.app.cfg.chaseSpeed,1.34))) {
+                        Precision.steer(w,step,Pace.WALK)) {
                     goal=step;
                     if(policy!=null)policy.reset();
                     if(formation!=null)formation.reset();
@@ -192,7 +192,7 @@ final class RushTrial {
                     (!AfterRetreat.pad(c,s,p,a,step,t) || !Bank.land(a,step) ||
                      Evasion.crowd(c,step,t)>.75))continue;
             double error=Math.sqrt(OwnerIntent.horizontalSquared(a,step));
-            double speed=Math.min(c.app.cfg.chaseSpeed,near?Math.clamp(error*2.45,.52,1.34):1.34);
+            double speed=near?Math.clamp(error*2.45,.52,Pace.WALK):Pace.WALK;
             if(!Precision.steer(w,step,speed))return false;
             if(i==1){
                 if(policy!=null)policy.reset();

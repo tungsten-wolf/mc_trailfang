@@ -106,7 +106,7 @@ final class AirPocket {
             until=now+24;
             goal=approach(c,at,opening,hazard);
         }
-        if(goal==null || !Precision.steer(w,goal,Math.min(1.2,c.app.cfg.chaseSpeed*c.app.cfg.swimSpeed)))return false;
+        if(goal==null || !Precision.steer(w,goal,c.app.cfg.chaseSpeed*c.app.cfg.swimSpeed))return false;
         last=hazard==null?now:-100;
         if(w.getPathfinder().hasPath())w.getPathfinder().stopPathfinding();
         return true;

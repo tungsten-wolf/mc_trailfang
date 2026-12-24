@@ -48,9 +48,11 @@ final class Reflex {
     static final double CHARGE = 6.5;
     /** After an arrow hit it inside NEAR, weaving does not help against this archer. Run at it for this long. */
     private static final int SORE = 60;
-    /** Blocks per tick a charging wolf surely covers. */
-    private static final double PACE = 0.33;
-    private static final double BITE = 1.7;
+    // Four ticks to build lateral momentum on grass. Do not change side
+    // in the final draw or steer straight into the just-released arrow.
+    private static final int CUT = 4;
+    private static final double RELEASE = 7.0;
+    private static final double RUN_IN = 4.15;
     /** Distance between the centres of wolf and arrow that is surely a miss. */
     private static final double MISS = 0.9;
     private static final int HORIZON = 24;
@@ -66,6 +68,8 @@ final class Reflex {
     private Vector escape;
     private int side = 1;
     private long flipAt;
+    private long cutUntil;
+    private UUID cutting;
     private long fullSince = -1;
     private long struckAt = Long.MIN_VALUE / 2;
 
@@ -206,9 +210,11 @@ final class Reflex {
     /** The direction to run while an enemy draws, or null to leave the approach alone. */
     private Vector weave(Companion c, Location from, Location there, long now) {
         Player archer = this.archer(c, from);
+        boolean coast = archer == null && now <= this.cutUntil && this.foe.getUniqueId().equals(this.cutting);
         if (archer == null) {
             this.fullSince = -1;
-            return null;
+            if (!coast) return null;
+            archer = this.foe;
         }
 
         Pack.State s = Pack.state(c);
@@ -225,8 +231,10 @@ final class Reflex {
 
         Vector across = new Vector(-line.getZ(), 0.0, line.getX());
         double gap = Math.hypot(there.getX() - from.getX(), there.getZ() - from.getZ());
+        if (coast) return gap > RELEASE + .8 ? across.multiply(this.side) : ahead;
         int wait = ticksToShot(archer);
         this.fullSince = wait > 0 ? -1 : this.fullSince < 0 ? now : this.fullSince;
+        double pace = Pace.ground(c);
         double share;
         if (now < c.pvpUnreachableUntil) {
             if (gap < PvpTactics.FAR_ARCHER_MIN - 1.0) {
@@ -241,15 +249,25 @@ final class Reflex {
                 return null;
             }
             share = 0.75;
-        } else if (gap <= CHARGE || gap <= NEAR && now - this.struckAt <= SORE || gap - BITE <= wait * PACE) {
+        } else if (gap <= CHARGE || gap <= RUN_IN + wait * pace * .96 ||
+                   gap <= NEAR && now - this.struckAt <= SORE) {
             return ahead;
-        } else if (gap <= NEAR) {
-            share = this.fullSince < 0 || now - this.fullSince < CIRCLE ? 0.98 : 0.8;
+        } else if (wait <= CUT) {
+            share = this.fullSince < 0 || now - this.fullSince < CIRCLE ? 1.0 : .80;
+            if (wait <= 1) {
+                this.cutUntil = now + CUT;
+                this.cutting = archer.getUniqueId();
+            }
         } else {
-            share = 0.75;
+            // Approach far enough to close after the shot. Spend the
+            // remaining movement across the line of aim.
+            double available = Math.max(.2, (wait - CUT) * pace);
+            double toward = Math.clamp((gap - RELEASE) / available, .08, 1.);
+            share = gap < NEAR + 1 ? Math.sqrt(1 - toward * toward) : .55;
         }
 
-        if (now >= this.flipAt) {
+        if (now >= this.flipAt && (this.flipAt == 0 || wait > CUT + 2 ||
+                this.fullSince >= 0 && now - this.fullSince > CUT + 2)) {
             ThreadLocalRandom random = ThreadLocalRandom.current();
             if (random.nextDouble() < 0.85) {
                 this.side = -this.side;

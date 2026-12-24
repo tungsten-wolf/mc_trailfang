@@ -188,7 +188,7 @@ final class ShoreApproach {
                     }
                 }
 
-                if (safe && reachedLand && nav.moveTo(path, 1.32)) {
+                if (safe && reachedLand && nav.moveTo(path, Pace.WALK)) {
                     return true;
                 }
             }

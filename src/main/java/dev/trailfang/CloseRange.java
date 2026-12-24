@@ -139,7 +139,7 @@ final class CloseRange {
         s.stride.reset();s.next=0;s.flank=s.avoiding=false;
         Pack.hold(s,nav);
         s.precision.fine.clearGuide();
-        if(!Precision.steer(c.wolf,chosen,1.2))return false;
+        if(!Precision.steer(c.wolf,chosen,Pace.WALK))return false;
         s.footstep.approach(c,a,chosen);
         hand=shoulder;aim=chosen;issued=t;entering=true;
         return true;
@@ -176,7 +176,7 @@ final class CloseRange {
         Pack.hold(s,nav);
         s.stride.reset();s.next=0;s.flank=s.avoiding=false;
         s.precision.fine.clearGuide();
-        if(!Precision.steer(c.wolf,chosen,1.2))return false;
+        if(!Precision.steer(c.wolf,chosen,Pace.WALK))return false;
         hand=sign;aim=chosen;issued=t;entering=true;
         return true;
     }
@@ -258,9 +258,9 @@ final class CloseRange {
         s.precision.fine.clearGuide();
         aim=null;issued=-100;
         if(chosen!=null && a.distanceSquared(chosen)>.044){
-            double speed=a.distanceSquared(chosen)<.24?.66:1.2;
+            double speed=a.distanceSquared(chosen)<.24?.66:Pace.WALK;
             if(Precision.steer(c.wolf,chosen,speed)){s.footstep.approach(c,a,chosen);aim=chosen;issued=t;}
-        }else Precision.steer(c.wolf,a,1.2);
+        }else Precision.steer(c.wolf,a,Pace.WALK);
         return true;
     }
     void carry(Companion c,Pack.State s,Player p,Location a,long now){
@@ -273,6 +273,6 @@ final class CloseRange {
                 && (a.distanceSquared(b)>bite*bite || Footwork.watched(c,p,aim,bite)))return;
         if(previous!=null && previous.distanceSquared(b)<.36 &&
                 (entering || a.distanceSquared(b)<(bite+.86)*(bite+.86)) &&
-                safe(c,s,p,a,b,aim,bite))Precision.steer(c.wolf,aim,1.2);
+                safe(c,s,p,a,b,aim,bite))Precision.steer(c.wolf,aim,Pace.WALK);
     }
 }

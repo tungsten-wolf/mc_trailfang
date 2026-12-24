@@ -43,8 +43,8 @@ final class BridgeApproach {
                 foot.getType()==org.bukkit.Material.WATER);
     }
 
-    // Limit the special case to a continuous strip with a drop on both
-    // sides. Keep the normal corridor, doorway, corner and stair planners.
+    // Limit the special case to a continuous strip with drops or walls on both
+    // sides. Keep the normal doorway, corner and stair planners.
     private static boolean bridge(Companion c,Player p,Location a,Location b,boolean x,double side){
         int start=x?a.getBlockX():a.getBlockZ(),finish=x?b.getBlockX():b.getBlockZ();
         int step=Integer.compare(finish,start);
@@ -53,7 +53,7 @@ final class BridgeApproach {
         for(int i=start;;i+=step){
             var at=along(a,x,side,i+.5);
             at.setY(plane(a));
-            boolean narrow=open(at.clone().add(x?0:1,0,x?1:0)) && open(at.clone().add(x?0:-1,0,x?-1:0));
+            boolean narrow=file(at,x);
             if(!narrow && i!=start && i!=finish || !deck(c,p,at))return false;
             if(narrow)thin++;
             if(i==finish)break;
@@ -87,7 +87,43 @@ final class BridgeApproach {
         double axis=x?a.getX():a.getZ(),delta=(x?b.getX():b.getZ())-axis;
         var middle=along(a,x,side,axis+Math.clamp(delta*.5,-1.5,1.5));
         middle.setY(plane(a));
-        return open(middle.clone().add(x?0:1,0,x?1:0)) && open(middle.clone().add(x?0:-1,0,x?-1:0));
+        return file(middle,x);
+    }
+
+    private static boolean file(Location mid,boolean x){
+        var left=mid.clone().add(x?0:1,0,x?1:0);
+        var right=mid.clone().add(x?0:-1,0,x?-1:0);
+        if(open(left) && open(right))return true;
+        // Require two high walls for three cells. A single doorway, post
+        // or step must leave the ordinary approach available.
+        for(int i=-1;i<=1;i++) {
+            if(!wall(left.clone().add(x?i:0,0,x?0:i)) ||
+                    !wall(right.clone().add(x?i:0,0,x?0:i)))return false;
+        }
+        return true;
+    }
+
+    private static boolean wall(Location at) {
+        return Traversal.loaded(at) && !at.getBlock().isPassable() &&
+                !at.getBlock().getRelative(BlockFace.UP).isPassable();
+    }
+
+    static Location withdraw(Companion c,Pack.State s,Player p,Location a,Location b,long t,double radius){
+        if(!Traversal.loaded(a) || !Traversal.loaded(b) || Math.abs(plane(a)-plane(b))>.05 ||
+                c.intercept!=null || c.returningToOwner || t<c.recallUntil || !PursuitPolicy.chasing(c,p)
+                || s.survey.trap(a,b) || !Survey.supported(p,b))return null;
+        long since=t-s.enemy(p.getUniqueId()).ownerHit;
+        if(c.sitHome==null && since>=0 && since<=24)return null;
+        boolean x=Math.abs(a.getX()-b.getX())>=Math.abs(a.getZ()-b.getZ());
+        double side=(x?b.getBlockZ():b.getBlockX())+.5;
+        double axis=x?a.getX():a.getZ(),target=x?b.getX():b.getZ();
+        double dir=Math.copySign(1,axis-target);
+        if(Math.abs(side-(x?a.getZ():a.getX()))>.76 || Math.abs(axis-target)<.86 ||
+                !file(along(a,x,side,axis),x) || !file(along(a,x,side,axis+dir),x))return null;
+        double n=Math.min(2.36,radius+1.48-Math.abs(axis-target));
+        Location end=along(a,x,side,axis+dir*n);
+        Location stop=along(a,x,side,axis+dir*(n+.60));
+        return path(c,s,p,a,end,t) && path(c,s,p,end,stop,t) && c.motion.safeCombatPath(a,stop)?end:null;
     }
 
     static Location choose(Companion c,Pack.State s,Player p,Location a,Location b,
@@ -127,8 +163,8 @@ final class BridgeApproach {
         // or make a watched approach across a whole sword length safe.
         boolean brief=role.foresight.brief(t);
         if(ready && brief && d<=bite+.25)guarded=false;
-        if(c.resolve.presses(t) && (!guarded && (ready || c.resolve.chasing(p.getUniqueId(),t)) || NarrowLane.cornered(c,p,a,b)))return null;
-        boolean wait=!ready || guarded || (window.aimed(c,s,p,a,b,role,t,bite) || aimed) && c.resolve.holds(c,t);
+        if(!rescue && c.resolve.presses(t) && (!guarded && (ready || c.resolve.chasing(p.getUniqueId(),t)) || NarrowLane.cornered(c,p,a,b)))return null;
+        boolean wait=!ready || guarded || !rescue && (window.aimed(c,s,p,a,b,role,t,bite) || aimed) && c.resolve.holds(c,t);
         boolean leaving=!aimed && Hunt.along(a,b,b.getDirection().setY(0))<-.55*d &&
                 c.resolve.showingBack(p.getUniqueId(),a,t);
         double gap=wait?radius+(brief || leaving?.95:1.54):Math.min(1.16,bite-.24);

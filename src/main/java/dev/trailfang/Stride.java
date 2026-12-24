@@ -9,7 +9,7 @@ import org.bukkit.util.Vector;
  * wrong side of the requested fractional waypoint (Paper uses grid nodes).
  * Validate that endpoint and the path before replacing a useful order. */
 final class Stride {
-    enum Kind { SHOULDER, REAR, WING, SPACE, BANK, WADE, CLIMB, ALIGN, JOIN, PEEL, RELIEF, LAND, SCREEN, WIDE, CUT, RESCUE, SPLIT, FAN, SLIP, BREAK, POST, SCATTER, SUMMIT, WAYPOINT }
+    enum Kind { SHOULDER, REAR, WING, SPACE, BANK, SHORE, WADE, CLIMB, ALIGN, JOIN, PEEL, RELIEF, LAND, SCREEN, WIDE, CUT, RESCUE, SPLIT, FAN, SLIP, BREAK, POST, SCATTER, SUMMIT, WAYPOINT }
     private Location goal,focus;
     private Kind kind;
     private long until;
@@ -30,6 +30,10 @@ final class Stride {
 
     void cancelWaypoint(Companion c,Pack.State state,Pathfinder nav){
         if(waypoint())cancelOwned(c,state,nav);
+    }
+
+    void cancelShore(Companion c,Pack.State state,Pathfinder nav) {
+        if(kind==Kind.SHORE)cancelOwned(c,state,nav);
     }
 
     void cancelWade(Companion c,Pack.State state,Pathfinder nav) {
@@ -74,7 +78,7 @@ final class Stride {
                 Traversal.pad(c,at)!=null;
     }
 
-    private static boolean outside(Kind action) {return action==Kind.SCREEN || action==Kind.WIDE || action==Kind.FAN || action==Kind.BREAK || action==Kind.WAYPOINT;}
+    private static boolean outside(Kind action) {return action==Kind.SHORE || action==Kind.SCREEN || action==Kind.WIDE || action==Kind.FAN || action==Kind.BREAK || action==Kind.WAYPOINT;}
 
     // Check the closest point on the whole segment, including Paper paths
     // that skip intermediate nodes. A pushed wolf may leave an unsafe band.
@@ -155,11 +159,11 @@ final class Stride {
                 (from.distanceSquared(goal)>9?9:4) : 0;
         if(c.app.time>=until+extra || moved>.65 || turn>43 && kind!=Kind.SUMMIT && !waypoint() ||
                 from.distanceSquared(goal)<.12)return false;
-        return local ? Precision.steer(c.wolf,goal,wade?swimSpeed(c):1.2) : nav.hasPath();
+        return local ? Precision.steer(c.wolf,goal,wade?swimSpeed(c):Pace.WALK) : nav.hasPath();
     }
 
     private static double swimSpeed(Companion c) {
-        return Math.min(1.2,c.app.cfg.chaseSpeed*c.app.cfg.swimSpeed);
+        return c.app.cfg.chaseSpeed*c.app.cfg.swimSpeed;
     }
 
     static boolean forward(Location from,Location wish,Location end,double tolerance) {
@@ -239,7 +243,7 @@ final class Stride {
                     }
                 }
                 if(ok && (wet ? nav.moveTo(route,swimSpeed(c)) :
-                        nav.moveTo(route,1.2)))actual=end;
+                        nav.moveTo(route,Pace.WALK)))actual=end;
             }
         }
         // No path budget, an obstructed grid centre or a rounded-away turn:
@@ -247,7 +251,7 @@ final class Stride {
         if(actual==null && !wet && action!=Kind.WAYPOINT && (!outside(action) || clear(c,p,from,wish)) && from.distanceSquared(wish)<=8.41 && c.wolf.isOnGround() &&
                 !c.wolf.isInWater() && !c.motion.airborne() && c.wolf.getFireTicks()<=0 &&
                 c.motion.safeCombatPath(from,wish) && Traversal.walk(c,from,wish,false)!=null &&
-                Precision.steer(c.wolf,wish,1.2)) {
+                Precision.steer(c.wolf,wish,Pace.WALK)) {
             if(nav.hasPath())nav.stopPathfinding();
             direct=true;
             actual=wish;

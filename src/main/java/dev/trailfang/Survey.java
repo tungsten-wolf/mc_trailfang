@@ -266,7 +266,7 @@ final class Survey {
         actor=p.getUniqueId();way=vault=lip;runout=exit;
         s.precision.fine.clearGuide();s.stride.reset();s.next=0;s.avoiding=s.flank=false;
         Pack.hold(s,c.wolf.getPathfinder());
-        if(!Precision.steer(c.wolf,lip,1.2))return false;
+        if(!Precision.steer(c.wolf,lip,Pace.WALK))return false;
         s.footstep.approach(c,here,lip);launched=now;
         return true;
     }
@@ -279,7 +279,7 @@ final class Survey {
         var floor=at.clone().subtract(0,1,0).getBlock();
         if(!plug(floor) || hinge(floor.getType()))return false;
         var dest=Traversal.dismount(c,at,runout,floor.getBoundingBox());
-        if(dest==null || dest.distanceSquared(runout)>.01 || !Precision.steer(c.wolf,dest,1.2))return false;
+        if(dest==null || dest.distanceSquared(runout)>.01 || !Precision.steer(c.wolf,dest,Pace.WALK))return false;
         s.precision.fine.clearGuide();s.stride.reset();s.next=0;s.flank=s.avoiding=false;
         Pack.hold(s,c.wolf.getPathfinder());
         return true;
@@ -746,7 +746,7 @@ final class Survey {
     }
     boolean move(Companion c,Pack.State s,Player p,Location here,Location target,
                  Pack.Role role,long t,double bite,boolean visible,boolean footwork){
-        return direct(c,s,p,here,target,role,t,bite,visible,1.2,footwork);
+        return direct(c,s,p,here,target,role,t,bite,visible,Pace.WALK,footwork);
     }
     private boolean direct(Companion c,Pack.State s,Player p,Location here,Location target,
                            Pack.Role role,long t,double bite,boolean visible,double speed,boolean footwork){

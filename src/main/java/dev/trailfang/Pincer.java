@@ -290,8 +290,7 @@ final class Pincer {
         if(fore<.57-2.7*speed || interrupt && fore<1.45 && lateral>1.0) {
             // Faster runners reach the crossing sooner. A ready bite aims
             // for the nearer hip instead of overshooting the moving target.
-            double pace=.215;
-            if(s.gear.sprint>0)pace*=Math.clamp(Vitals.of(c).speed,.75,1.45);
+            double pace=Pace.ground(c);
             double lead=Math.clamp((lateral-.6)/pace,0,15)*speed;
             if(s.gear.bite>0 && c.nextAttack<=t+4 && KitTactics.fit(c,Vitals.of(c),t))
                 lead=Math.max(0,lead-.09*s.gear.bite);

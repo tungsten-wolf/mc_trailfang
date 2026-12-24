@@ -1,6 +1,76 @@
 # 별도 Paper에서 단독·무리 움직임 학습하기
 
-[3.49.8 측정값](../../results/3.49.8/README.md) · [설치 및 대련 명령](../../../tools/duel/README.md)
+## 3.50.0 속도와 무리 복귀
+
+[대련 결과와 한계](../../results/3.50.0/README.md) · [실험 목록과 선택표](../../results/3.50.0/study.json) · [대련 서버](../../../tools/duel/README.md)
+
+배포본에는 이미 계산한 이동 선택표만 들어 있습니다. 일반 경비와 야생집은 학습한 돌진을 사용하지 않습니다. 학습이 필요한 쪽에만 임시 탐색 코드를 붙이며 상대와 늑대가 한꺼번에 학습하지 않습니다. 개인 대련, 접속 기록과 월드는 학습에 쓰지 않습니다.
+
+### 저장한 결과를 검사하려면
+
+저장소 루트에서 Python 3.11 이상으로 실행합니다. 외부 패키지와 서버가 필요 없습니다. 첫 실행 때도 별도 설치 없이 검사할 수 있습니다.
+
+```text
+python -B tests/paper/duel/test_learn.py
+python -B tests/paper/duel/verify350.py
+python -B tests/paper/duel/display350.py --check
+python -B tests/paper/duel/fit.py --matrix tests/results/3.50.0/matrices/recovery.json --minimum 16
+```
+
+`verify350.py`는 학습과 평가의 시작 번호 중복, 훈련한 표와 실제 선택한 부분, JAR 안의 표, 지상과 수중 이동 기록, 같은 조건에서 비교한 대련 및 `summary.json`을 검사합니다. `display350.py`를 옵션 없이 실행하면 `tests/results/3.50.0/report.html`을 다시 만듭니다. 이 파일을 브라우저에서 열고 지형, 상대와 마릿수를 선택하세요. 표에 쓰는 집계값이 파일 안에 있어 인터넷 연결이 필요 없습니다.
+
+### 새 대련을 만들려면
+
+[준비 안내](../README.md#준비)에 따라 한 번 구동한 Paper 26.4, Java 25와 빌드용 `deps/`를 준비하세요. 다음은 PowerShell 예시입니다. `PAPER_DIR`을 그 Paper 폴더로 설정하고 아직 없는 출력 경로를 지정합니다. 서버에서 필요한 라이브러리와 실행 파일만 임시 폴더에 복사해 독립 월드를 엽니다. `--realtime`을 붙이면 20 TPS로 확인합니다. 일반 실험은 서버 틱을 빠르게 진행합니다. 어떤 경우에도 `isolated-training-only.jar`와 검사 플러그인을 운영 서버에 복사하지 마세요.
+
+```powershell
+$paper = $env:PAPER_DIR
+$duel = "tests/paper/duel"
+$jar = "releases/TrailFang-3.50.0.jar"
+$study = Get-Content -Raw -Encoding UTF8 tests/results/3.50.0/study.json | ConvertFrom-Json
+$hunter = $study.models.hunter
+$previous = $study.models.legacy
+$off = "0" * 48
+python -B "$duel/run.py" $paper $jar out/grass --pace --legacy --repeat 4
+python -B "$duel/run.py" $paper $jar out/noarmor --pace --legacy --bare --repeat 4
+python -B "$duel/run.py" $paper $jar out/water --swim --repeat 4
+python -B "$duel/rally.py" $paper $jar out/without --begin 700128 --size 144 --wolves 3 --table $off
+python -B "$duel/rally.py" $paper $jar out/with --begin 700128 --size 144 --wolves 3
+python -B "$duel/learn.py" $paper $jar out/ground --begin 720000 --size 504 --wolves 2 --rival $hunter
+python -B "$duel/learn.py" $paper $jar out/before --begin 720000 --size 504 --wolves 2 --rival $hunter --candidate --squad $previous
+python -B "$duel/learn.py" $paper $jar out/opponent --begin 730008 --size 504 --wolves 4 --rival $hunter --control random
+python -B "$duel/support.py" out/ground.csv --from-run out/ground
+```
+
+- `--pace --legacy`는 구형 설정에서 보행 입력, 실제 이동, 주인 추종에서 전투로의 전환을 검사합니다. 기본 경비 장비는 인챈트가 없는 늑대 갑옷입니다. `--bare`를 붙이면 갑옷까지 벗깁니다. `--swim`은 같은 입력으로 물살, 정지, 가속, 방향 전환, 물가와 피격을 검사합니다. `speed.py --folder out/tracks --export OLD_PACE OLD_SWIM NEW_PACE NEW_SWIM`에 두 버전을 실행한 폴더 4개를 순서대로 지정하면 고정 열의 수치와 상태만 추립니다.
+- `rally.py`는 24판씩 6개 지형을 순환합니다. 짧게 확인할 때는 `--stride 24 --size 6`을 사용합니다. `--table`을 모두 0으로 지정하면 탈출·재합류 방향 선택만 기존 전술에 맡깁니다. 동료가 막고 있는 좁은 입구를 비켜주는 규칙, 지형 안전 검사와 속도는 양쪽에 공통입니다. `--raw`는 별도 돌진 대조군입니다.
+- `learn.py`는 기본적으로 돌진과 학습 돌진을 같은 조건에서 모두 실행합니다. `--candidate --squad`는 특정한 협동 표만 지정해 한쪽만 측정합니다. `--control random`은 같은 학습 늑대를 상대로 상대가 학습한 경우와 무작위인 경우를 비교합니다.
+- 별도 계단 검사에는 `run.py`의 `--guard --scenes archer,archer4,archerslow,archerslow4,archermid,archermid4 --repeat 30 --trace`를 사용합니다. `archer_floor.py out/archer out/archer.csv`로 높이 기준과 아래 바닥 착지 표본을 함께 집계합니다.
+
+### 새 선택표 학습
+
+```powershell
+python -B "$duel/learn.py" $paper $jar out/hunter --begin 740016 --size 504 --wolves 3 --opponent learned
+python -B "$duel/fit.py" --role hunter --matrix out/hunter.json out/hunter/steps.csv
+python -B "$duel/learn.py" $paper $jar out/pack --begin 750024 --size 504 --wolves 3 --train --rival $hunter
+python -B "$duel/fit.py" --role squad --matrix out/pack.json out/pack/steps.csv
+python -B "$duel/rally.py" $paper $jar out/return --begin 760032 --size 576 --wolves 3 --train --rival $hunter
+python -B "$duel/fit.py" --role rally --minimum 16 --prior 32 --matrix out/return.json out/return/steps.csv
+```
+
+위 명령은 작은 독립 실험입니다. 여기서 `$hunter`는 배포 실험에서 학습한 고정 상대입니다. 다른 상대를 쓰려면 먼저 얻은 32자 선택표를 전달합니다. 여러 마릿수와 상대를 합칠 때는 서로 겹치지 않는 번호로 실험한 여러 `steps.csv`를 같은 `fit.py` 명령에 넘깁니다. 새로 훈련한 복귀 표를 검증할 때는 학습과 개발에 쓰지 않은 번호로 `rally.py --table`을 사용합니다. 결과를 설치된 서버에 자동 적용하는 절차는 없습니다.
+
+`study.json`의 `training`에는 실행별 시작 번호, 마릿수, 역할, 상대와 실험 빌드 검증값을 기록했습니다. `formation`은 무리가 함께 탐색합니다. `partners`는 앞서 학습한 동료들 옆에서 한 마리씩 움직임을 바꿉니다. `cover`는 동료의 지원 없이 혼자 노출되는 시간에 추가 감점을 넣은 후보입니다. `recovery`는 [지형 실험](RallyChecks.java)에서 수집합니다. 실험 중에 만든 중간 JAR은 배포하지 않습니다. 저장한 전이 집계에서 같은 표를 다시 만들 수 있지만 최종 JAR로 새로 시뮬레이션하면 중간 빌드, 월드와 개체 난수 때문에 결과가 달라질 수 있습니다.
+
+복귀에는 홈, 흐르는 물, 잔잔한 물, 고립, 재합류, 동료 지원의 6개 상황이 있습니다. 직전 피격, 동료와의 거리, 상대 시선에 따라 48개 상태로 나누고 기존 움직임, 바깥쪽, 양옆, 동료 방향과 대각선 중 하나를 고릅니다. 시야가 닿는 같은 주인의 동료만 참고합니다. 명령, 폭발·화재 대응과 구조가 우선이며 안전한 발판과 제동 거리가 사라지면 즉시 기존 전술로 돌아갑니다. 판단할 때는 실험 번호, 상대가 돌아설 시점, 실험 점수와 지형 이름을 알 수 없습니다.
+
+학습 시 실제 물기와 피해, 첫 안전 탈출, 첫 재합류, 재합류 뒤 직접 물기, 퇴로와 고립 시간을 반영합니다. 같은 거리를 헤엄치며 반복해서 점수를 얻지 못하도록 물길에서의 진전은 최고 기록만 사용합니다. 한 행동부터 다음 판단까지의 보상을 틱당 0.951로 할인합니다. 복귀는 16회, 나머지는 24회 이상 관측된 행동끼리 비교하고 각 상태 평균을 관측 32개만큼 더해 드문 선택의 과대평가를 줄입니다. 관측이 부족한 상태에서는 기존 전술을 유지합니다.
+
+---
+
+# 3.49.8 당시의 실험 절차
+
+아래 내용은 3.49.8의 기준과 실행 예시입니다. 저장한 결과는 지금도 검사할 수 있습니다. 이전 JAR로 탐색을 다시 실행하려면 소스와 실험 도구도 해당 태그에서 사용하세요.
 
 ## 저장된 결과 확인
 

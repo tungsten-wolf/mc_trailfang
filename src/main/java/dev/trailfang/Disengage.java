@@ -142,7 +142,7 @@ final class Disengage {
         if(t>contactUntil)contactUntil=latest+Math.min(latest-older-1,13);
         Pack.hold(s,nav);s.stride.reset();s.next=0;s.flank=s.avoiding=false;
         s.goal=contact=spot;faced=t;
-        return Precision.steer(w,spot,Math.min(1.34,c.app.cfg.chaseSpeed));
+        return Precision.steer(w,spot,c.app.cfg.chaseSpeed);
     }
 
     void carryContact(Companion c,Pack.State s,Player p,long t){
@@ -156,7 +156,7 @@ final class Disengage {
                 PvpTactics.aimedHazardBlock(p)!=null)return;
         var land=a.clone();land.setY(contact.getY());
         if(AfterRetreat.pad(c,s,p,land,contact,t) && Traversal.across(c,land,contact)!=null)
-            Precision.steer(c.wolf,contact,Math.min(1.34,c.app.cfg.chaseSpeed));
+            Precision.steer(c.wolf,contact,c.app.cfg.chaseSpeed);
     }
 
     // A single block down is allowed only off the full floor already
@@ -296,8 +296,8 @@ final class Disengage {
         return false;
     }
     private boolean steer(Companion c,Player p,Location from,Location goal){
-        double pace=c.wolf.isInWater()?Math.min(1.2,c.app.cfg.chaseSpeed*c.app.cfg.swimSpeed):
-                c.app.time-latest<=26?Math.min(c.app.cfg.fleeSpeed,1.36):1.2;
+        double pace=c.wolf.isInWater()?c.app.cfg.chaseSpeed*c.app.cfg.swimSpeed:
+                Pace.WALK;
         if(!Precision.steer(c.wolf,goal,pace))return false;
         SwimChase.shore(c,p,from,goal);
         return true;

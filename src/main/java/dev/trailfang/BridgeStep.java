@@ -150,10 +150,10 @@ final class BridgeStep {
             Pack.hold(s,nav);
             s.stride.reset();s.precision.fine.clearGuide();
             s.goal=exit;s.flank=false;s.avoiding=true;s.next=0;
-            if(Precision.steer(c.wolf,exit,1.2))return true;
+            if(Precision.steer(c.wolf,exit,Pace.WALK))return true;
         }else if(c.app.reservePath()){
             var path=nav.findPath(exit);
-            if(route(c,path,a,lip,exit) && nav.moveTo(path,1.2)){
+            if(route(c,path,a,lip,exit) && nav.moveTo(path,Pace.WALK)){
                 launched=true;
                 s.goal=exit;s.controlling=s.avoiding=true;s.flank=false;s.next=0;
                 return true;

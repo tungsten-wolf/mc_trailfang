@@ -363,7 +363,7 @@ def details(folder):
     assert fresh["E"]==data["E"] and fresh["H"]==data["H"]
     learned=folder/"round-1700000006000.csv"
     learned.write_text(latest.read_text(encoding="utf8").replace("1.10.0","1.11.0")
-                       .replace("3.49.7","3.49.8").replace("diamond_bite","rush_learn_diamond_bite"),
+                       .replace("3.49.7","3.50.0").replace("diamond_bite","rush_learn_diamond_bite"),
                        encoding="utf8")
     with learned.open(encoding="utf8",newline="") as f:
         samples=list(csv.DictReader(f))
@@ -377,7 +377,7 @@ def details(folder):
                               yaw="0",los="true")
             w.writerow(sample)
     final=lib.load("live",0,"")["view"]
-    assert final["lab"]=="GuardLab 1.11.0" and final["version"]=="3.49.8"
+    assert final["lab"]=="GuardLab 1.11.0" and final["version"]=="3.50.0"
     assert final["E"]==data["E"] and final["H"]==data["H"]
     assert final["footwork"]=="learn" and fresh["footwork"]==""
     single=pressure.analyse(learned)

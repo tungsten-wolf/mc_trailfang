@@ -35,7 +35,7 @@ final class Surf {
         Location from=w.getLocation();
         if(goal==shelf){
             if(flow(c,from) && level(c,p,from,goal))
-                Precision.steer(w,goal,Math.min(1.2,c.app.cfg.chaseSpeed*c.app.cfg.swimSpeed));
+                Precision.steer(w,goal,c.app.cfg.chaseSpeed*c.app.cfg.swimSpeed);
             return;
         }
         if(from.getWorld()!=goal.getWorld() || Waterline.surface(from)!=goal.getBlockY() ||
@@ -45,7 +45,7 @@ final class Surf {
         if(goal==bend){
             if(!surfacePath(c,p,from,goal,null,false) || !channel(c,p,goal,exit,null,true))return;
         }else if(goal!=exit || !channel(c,p,from,goal,null,true))return;
-        Precision.steer(w,goal,Math.min(1.2,c.app.cfg.chaseSpeed*c.app.cfg.swimSpeed));
+        Precision.steer(w,goal,c.app.cfg.chaseSpeed*c.app.cfg.swimSpeed);
     }
 
     // Use the same exposure cost for exits between rays as for the rays
@@ -413,7 +413,7 @@ final class Surf {
                     Traversal.clips(prev,test,w.getWidth()*.5,w.getHeight()))return false;
             prev=test;
         }
-        return Precision.steer(w,exit,Math.min(1.2,c.app.cfg.chaseSpeed*c.app.cfg.swimSpeed));
+        return Precision.steer(w,exit,c.app.cfg.chaseSpeed*c.app.cfg.swimSpeed);
     }
 
     // A path around a one-cell refuge often ends on its far side. The
@@ -479,7 +479,7 @@ final class Surf {
                 if(score<cost && level(c,p,at,to)){cost=score;shelf=to;}
             }
         }
-        if(shelf==null || !Precision.steer(c.wolf,shelf,Math.min(1.2,c.app.cfg.chaseSpeed*c.app.cfg.swimSpeed)))
+        if(shelf==null || !Precision.steer(c.wolf,shelf,c.app.cfg.chaseSpeed*c.app.cfg.swimSpeed))
             return false;
         shelfLast=sent=t;stroke=shelf;exit=bend=null;
         if(nav.hasPath())nav.stopPathfinding();
@@ -563,7 +563,7 @@ final class Surf {
         }
         if(exit==null){bend=null;return false;}
         if(!pressed && hazard==null && h!=null && h.direct>=s.wetSince)shore(c,s,p,at,t);
-        double speed=Math.min(1.2,c.app.cfg.chaseSpeed*c.app.cfg.swimSpeed);
+        double speed=c.app.cfg.chaseSpeed*c.app.cfg.swimSpeed;
         if(!pressed || t-h.direct>22 || t-h.ownBite<=6 || h.pushed!=h.direct ||
                 h.chain<2 && at.distanceSquared(exit)<=66 ||
                 at.clone().subtract(0,1,0).getBlock().getType()!=Material.WATER ||

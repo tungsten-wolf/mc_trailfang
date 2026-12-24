@@ -91,7 +91,7 @@ final class BiteWindow {
                     s.survey.rejected(a,at))return false;
             prev=at;
         }
-        if(!live && !nav.moveTo(path,1.2))return false;
+        if(!live && !nav.moveTo(path,Pace.WALK))return false;
         s.stride.reset();s.goal=end;s.next=0;s.controlling=true;s.flank=s.avoiding=false;
         return true;
     }
@@ -168,7 +168,7 @@ final class BiteWindow {
         double dx=a.getX()-b.getX(),dz=a.getZ()-b.getZ(),d=Math.hypot(dx,dz);
         if(d<.1 || d>radius+.93 || Math.abs(a.getY()-b.getY())>.65)return false;
         double distance=a.distance(b);
-        if(ready && !exposed(distance,bite,1,true,false,tool.endsWith("_AXE"),age))return false;
+        if(ready && !exposed(c,distance,bite,1,true,false,tool.endsWith("_AXE"),age))return false;
         double yaw=Math.toRadians(b.getYaw()),fx=-Math.sin(yaw),fz=Math.cos(yaw);
         double along=dx*fx+dz*fz,lateral=dx*fz-dz*fx;
         double half=.5*c.wolf.getWidth()*(Math.abs(fx)+Math.abs(fz));
@@ -217,19 +217,19 @@ final class BiteWindow {
     // Having a route to the enemy is not enough. A sword trained on the
     // approach can hit again before a grounded wolf crosses the gap.
     // Use the last observed blow, never the player's attack meter.
-    static boolean exposed(double distance,double bite,double facing,boolean focused,
+    private static boolean exposed(Companion c,double distance,double bite,double facing,boolean focused,
                            boolean missed,boolean axe,long since){
         if(distance<=bite+.12 || facing<=(focused?.49:.68))return false;
-        double ticks=1+Math.ceil((distance-bite)/.245);
+        double ticks=1+Math.ceil((distance-bite)/Pace.ground(c));
         if(missed && ticks<=9)return false;
         return since<0 || since+ticks>(axe?16:10);
     }
 
     // Crossing time must include the ground the opponent gives up.
     // A small yaw error is not an opening for the entire approach.
-    static boolean tooSlow(double distance,double bite,double receding,long since,boolean axe,boolean missed){
+    static boolean tooSlow(double distance,double bite,double receding,long since,boolean axe,boolean missed,double speed){
         if(distance<=bite+.10 || receding<.075)return false;
-        double ticks=1+Math.ceil((distance-bite)/Math.max(.04,.245-receding));
+        double ticks=1+Math.ceil((distance-bite)/Math.max(.01,speed-receding));
         if(missed && ticks<=9)return false;
         return since<0 || since+ticks>(axe?16:10);
     }
@@ -253,7 +253,7 @@ final class BiteWindow {
         if(Pack.protectOwner(c,h,c.owner(),b,s.intent,t))return false;
         boolean axe=p.getInventory().getItemInMainHand().getType().name().endsWith("_AXE");
         if(rate>=.075)s.duel.rememberRetreat(t);
-        return tooSlow(a.distance(b),bite,Math.max(rate,.075),t-h.direct,axe,role.habits.miss(t));
+        return tooSlow(a.distance(b),bite,Math.max(rate,.075),t-h.direct,axe,role.habits.miss(t),Pace.ground(c));
     }
 
     // The centre may just leave the 60 degree cone while a shoulder
@@ -432,7 +432,7 @@ final class BiteWindow {
         boolean axe=p.getInventory().getItemInMainHand().getType().name().endsWith("_AXE");
         double width=.5*c.wolf.getWidth()*(Math.abs(front.getX())+Math.abs(front.getZ()));
         boolean risk=d<=radius+1.15 &&
-                exposed(a.distance(b),bite,along/d,age<=36 || role.habits.focused(c.wolf.getUniqueId(),t),
+                exposed(c,a.distance(b),bite,along/d,age<=36 || role.habits.focused(c.wolf.getUniqueId(),t),
                         role.habits.miss(t),axe,age) &&
                 inLine(lateral,along,yawRate,width) &&
                 level(along,p.getEyeLocation().getY()-a.getY(),c.wolf.getHeight(),width,b.getPitch());
@@ -550,7 +550,7 @@ final class BiteWindow {
         long age=t-s.enemy(p.getUniqueId()).direct;
         boolean axe=p.getInventory().getItemInMainHand().getType().name().endsWith("_AXE");
         double half=.5*c.wolf.getWidth()*(Math.abs(fx)+Math.abs(fz));
-        return exposed(at.distance(b),bite,along/d,age<=36 || role.habits.focused(c.wolf.getUniqueId(),t),
+        return exposed(c,at.distance(b),bite,along/d,age<=36 || role.habits.focused(c.wolf.getUniqueId(),t),
                        role.habits.miss(t),axe,age) && inLine(x*fz-z*fx,along,0,half) &&
                 level(along,p.getEyeLocation().getY()-at.getY(),c.wolf.getHeight(),half,b.getPitch());
     }
@@ -635,13 +635,13 @@ final class BiteWindow {
             var role=Pack.role(p,c.ownerId);
             boolean ready=c.nextAttack<=now && !Duel.waitHit(c,p,1,role.positions.size()==1);
             var checked=BridgeApproach.choose(c,s,p,a,target,role,now,bite,radius,this,ready);
-            if(checked!=null && checked.distanceSquared(exit)<.49)Precision.steer(w,checked,1.2);
+            if(checked!=null && checked.distanceSquared(exit)<.49)Precision.steer(w,checked,Pace.WALK);
             return;
         }
         Location b=p.getLocation();
         if(outward(a.getX()-b.getX(),a.getZ()-b.getZ(),exit.getX()-a.getX(),exit.getZ()-a.getZ(),radius+.56) &&
                 !s.survey.rejected(a,exit) && Traversal.across(c,a,exit)!=null && Stride.inside(c,p,exit))
-            Precision.steer(w,exit,1.2);
+            Precision.steer(w,exit,Pace.WALK);
     }
     // A post or tip can support one paw above an adjacent full block.
     // Neither counts as a new standing destination.
@@ -684,7 +684,7 @@ final class BiteWindow {
         last=t;blocked=true;s.next=0;s.stride.reset();s.flank=s.avoiding=false;
         Pack.hold(s,nav);
         s.precision.fine.clearGuide();
-        Precision.steer(c.wolf,exit==null?a:exit,1.2);
+        Precision.steer(c.wolf,exit==null?a:exit,Pace.WALK);
         return true;
     }
 
@@ -712,6 +712,20 @@ final class BiteWindow {
         double facing=Hunt.along(a,b,b.getDirection().setY(0))/Math.max(.01,Math.sqrt(f));
         boolean ready=c.nextAttack<=t && !Duel.waitHit(c,p,facing,role.positions.size()==1);
         boolean held=near && close.attached(p,a,b,t,bite,visible,s.enemy(p.getUniqueId()));
+        // On a single file an opponent turning back can cover both
+        // shoulders. Make room down the checked centre before rejoining
+        // the queue. Never cut off a ready bite or an owner rescue.
+        // At the edge of a swim, finish getting ashore before changing direction.
+        if(t-s.wetLast>12 && narrow && visible && f<(radius+.72)*(radius+.72) && (f>bite*bite || !ready) &&
+                !p.isInWater() && !ShoreApproach.water(b) && Footwork.watched(c,p,a,radius) &&
+                bridgeWeapon(c,s,p,a,b,t)){
+            var clear=BridgeApproach.withdraw(c,s,p,a,b,t,radius);
+            if(clear!=null){
+                watchedAt=slip=cut=-100;
+                exit=clear;bridgeStep=null;
+                return separate(c,s,a,nav,t);
+            }
+        }
         Location deck=held?null:NarrowLane.middle(c,a);
         if(deck!=null){
             watchedAt=slip=cut=-100;

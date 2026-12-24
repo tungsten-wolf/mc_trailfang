@@ -62,7 +62,7 @@ public final class PackRouteTest {
                 int before = lane.bites, first = -1;
                 lane.fights = false;
                 for (int t = 0; t < 140; t++) {
-                    lane.step(5 + depth + 0.21 * t, 0.5, EAST);
+                    lane.step(5 + depth + 0.21 * Math.min(t,48), 0.5, EAST);
                     if (lane.bites > before && first < 0) first = t;
                 }
                 System.out.println("Retreat +" + depth + "  start=" + delay + "  firstAttack=" + first);
@@ -91,14 +91,21 @@ public final class PackRouteTest {
             for (int t = 0; t < 250; t++) lane.step(7.5, 0.5, WEST);
             lane.fights = false;
             int before = lane.bites, direct = 0;
-            for (int t = 0; t < 140; t++) {
+            // The runner is faster. It stops before leaving its owner's
+            // defence radius. A straight chase must then close the gap.
+            int run = pace > .24 ? 100 : 140;
+            for (int t = 0; t < run; t++) {
                 lane.step(7.5 + pace * t, 0.5, EAST);
                 if (lane.stage.pack.stream().map(Pack::state).anyMatch(s -> s.chased != null && s.goal == s.chased)) direct++;
             }
+            double gap = lane.nearest().at.distance(lane.walker.at);
+            check(gap<6.8+(pace-Pace.GRASS)*run && lane.bites==before && !lane.recalled(),
+                "keep up with a faster runner without an artificial catch or teleport " + way + " gap " + gap);
+            double x = 7.5 + pace * (run-1);
+            for (int t = 0; t < 155; t++) lane.step(x, 0.5, EAST);
             System.out.println("Run down " + way + " " + pace + "  attacks=" + (lane.bites - before) + "  direct=" + direct);
             check(lane.bites - before >= 10, "the pack trails a fleeing enemy " + way + " " + pace);
-            check(direct > 5, "the pack does not run straight after it " + pace);
-            double x = 7.5 + pace * 139;
+            check(direct > run * .5, "the pack does not run straight after it " + pace);
             for (int t = 0; t < 3; t++) lane.step(x, 0.5, WEST);
             check(lane.stage.pack.stream().map(Pack::state).noneMatch(s -> s.chased != null && s.goal == s.chased),
                 "an enemy that turned round is not run down");
@@ -604,12 +611,14 @@ public final class PackRouteTest {
         duel.rememberRetreat(18);
         duel.observe(enemy.add(4,0,0),20,true);
         check(!duel.recentRetreat(20) && duel.openingRate(here,enemy,20)==0, "reject displaced samples");
-        check(BiteWindow.tooSlow(2.85,1.65,.12,0,false,false), "sword recovers before contact");
-        check(!BiteWindow.tooSlow(2.85,1.65,.12,0,true,false), "a fresh axe hit leaves more time");
-        check(!BiteWindow.tooSlow(1.65,1.65,.19,90,false,false), "never suppress a reachable bite");
-        check(!BiteWindow.tooSlow(2.2,1.65,.10,90,false,true), "short opening after a miss");
-        check(BiteWindow.tooSlow(2.8,1.65,.23,90,false,true), "a miss does not permit an endless chase");
-        check(!BiteWindow.tooSlow(2.8,1.65,0,90,false,false), "stationary stance uses the usual rules");
+        check(BiteWindow.tooSlow(2.85,1.65,.12,0,false,false,Pace.GRASS), "sword recovers before contact");
+        check(BiteWindow.tooSlow(2.85,1.65,.12,0,true,false,Pace.GRASS), "even a fresh axe recovers before a long approach");
+        check(!BiteWindow.tooSlow(2.75,1.65,.12,0,true,false,Pace.GRASS), "a fresh axe leaves time over a shorter gap");
+        check(!BiteWindow.tooSlow(2.85,1.65,.12,0,true,false,Pace.progress(1.07)), "enchantments count in the crossing estimate");
+        check(!BiteWindow.tooSlow(1.65,1.65,.19,90,false,false,Pace.GRASS), "never suppress a reachable bite");
+        check(!BiteWindow.tooSlow(2.2,1.65,.10,90,false,true,Pace.GRASS), "short opening after a miss");
+        check(BiteWindow.tooSlow(2.8,1.65,.23,90,false,true,Pace.GRASS), "a miss does not permit an endless chase");
+        check(!BiteWindow.tooSlow(2.8,1.65,0,90,false,false,Pace.GRASS), "stationary stance uses the usual rules");
 
         var body = new BoundingBox(0,80,0,.6,80.85,.6);
         var falling = new BoundingBox(.59,83,.2,1.57,83.98,1.18);
@@ -618,7 +627,164 @@ public final class PackRouteTest {
         check(!FallingAnvil.below(body,falling.clone().shift(0,-4,0)), "block has passed the wolf");
     }
 
+    private static void learningBoundary() throws Exception {
+        Lane lane = new Lane(Way.OPEN, 6.5, 1.5).enemy(11.5, .5);
+        var stage = lane.stage;
+        Companion leader = stage.pet(), other = stage.pack.get(1);
+        var a = stage.wolf();
+        var b = stage.wolves.get(1);
+        Player p = (Player) lane.walker.entity;
+        var squad = java.util.Set.of(RushTrial.TAG, RushPolicy.TAG, RushFormation.TAG);
+        a.target = b.target = p;
+        check(!Rally.trained(leader), "ordinary guards do not run the sparring policy");
+        a.tags = java.util.Set.of(RushTrial.TAG);
+        check(!Rally.trained(leader), "raw charge does not use recovery learning");
+        a.tags = java.util.Set.of(RushPolicy.TAG);
+        check(!Rally.trained(leader), "one leftover tag cannot enable training");
+        a.tags = squad;
+        check(Rally.trained(leader), "explicitly opted-in fighter");
+        check(!Rally.teammate(leader, other, p), "do not commandeer an ordinary wolf");
+        b.tags = java.util.Set.of(RushTrial.TAG, RushPolicy.TAG);
+        check(!Rally.teammate(leader, other, p), "other solo trials stay independent");
+        b.tags = squad;
+        check(Rally.teammate(leader, other, p), "visible active packmate on the same target");
+        b.sitting = true;
+        check(!Rally.teammate(leader, other, p), "sitting order comes first");
+        b.sitting = false;
+        b.target = null;
+        check(!Rally.teammate(leader, other, p), "stopped pursuit cancels support");
+        b.target = p;
+        other.sitHome = b.at.clone();
+        check(!Rally.teammate(leader, other, p), "home and roaming groups stay separate");
+        other.sitHome = null;
+        other.returningToOwner = true;
+        check(!Rally.teammate(leader, other, p), "recall cancels support");
+        other.returningToOwner = false;
+        var used = new java.util.BitSet();
+        for (int i=0; i<Rally.STATES; i++) {
+            int key = Rally.context(i/8, (i&4)!=0, (i&2)!=0, (i&1)!=0);
+            int action = Rally.choose(a.uuid, key);
+            check(!used.get(key) && action>=0 && action<Rally.ACTIONS, "distinct valid rally state " + key);
+            used.set(key);
+        }
+        var s = Pack.state(leader);
+        s.foe = p.getUniqueId();
+        var route = new RallyStep(a.at.clone().add(-1.5,0,0), null, RallyStep.RETURN);
+        check(route.safe(leader,s,p,a.at,lane.walker.at), "checked dry route");
+        var unsafe = new RallyStep(a.at.clone().add(2.4,0,0), null, RallyStep.RETURN);
+        check(!unsafe.safe(leader,s,p,a.at,lane.walker.at), "a reunion is no excuse to cross a blade");
+        stage.game.blocks.put(CombatScenarioTest.cell(5,64,0), Material.STONE);
+        check(!route.safe(leader,s,p,a.at,lane.walker.at), "a new obstruction cancels a decision");
+    }
+
+    private static void streamSeam() throws Exception {
+        Lane lane = new Lane(Way.OPEN, 6.5).enemy(11.5, .5);
+        var stage = lane.stage;
+        Companion c = stage.pet();
+        var at = stage.wolf().at.clone();
+        at.setX(6.12);
+        var water = CombatScenarioTest.cell(5,64,0);
+        var below = CombatScenarioTest.cell(5,63,0);
+        check(!WallExit.shore(c,at), "a dry threshold needs the dry surface check");
+        stage.game.blocks.put(water, Material.WATER);
+        for (int level : new int[]{0, 1, 7, 8, 15}) {
+            stage.game.levels.put(water, level);
+            check(WallExit.shore(c,at)==(level>0 && level<8), "stream edge, water level " + level);
+        }
+        stage.game.levels.put(water, 4);
+        for (var block : new Material[]{Material.AIR, Material.WATER, Material.LAVA, Material.MAGMA_BLOCK}) {
+            stage.game.blocks.put(below, block);
+            check(!WallExit.shore(c,at), "an unsafe riverbed cancels the step: " + block);
+        }
+        stage.game.blocks.put(below, Material.STONE);
+        stage.game.blocks.put(CombatScenarioTest.cell(6,65,0), Material.STONE);
+        check(!WallExit.shore(c,at), "low overhang on the dry side");
+        stage.game.blocks.put(CombatScenarioTest.cell(6,65,0), Material.AIR);
+        stage.game.blocks.put(CombatScenarioTest.cell(6,63,1), Material.AIR);
+        at.setZ(.87);
+        check(!WallExit.shore(c,at), "the corner under a single paw still matters");
+    }
+
+    private static void shallows() throws Exception {
+        Lane lane = new Lane(Way.OPEN, 6.5).enemy(11.5, .5);
+        var stage = lane.stage;
+        var c = stage.pet();
+        var state = Pack.state(c);
+        Player p = (Player)lane.walker.entity;
+        stage.wolf().target = p;
+        state.foe = p.getUniqueId();
+        var a = stage.wolf().at;
+        var b = lane.walker.at;
+        b.setYaw(-90);
+        var end = b.clone().subtract(1.12,0,0);
+        for (int x=9; x<=12; x++) {
+            long cell=CombatScenarioTest.cell(x,64,0);
+            stage.game.blocks.put(cell,Material.WATER);
+            stage.game.levels.put(cell, 6);
+        }
+        for(int i=0;i<42;i++)c.resolve.tick(c,++c.app.time);
+        long t=c.app.time;
+        check(SwimChase.ford(c,state,p,a,b,end,t), "turn and cross a supported thin current");
+        b.setYaw(90);
+        check(!SwimChase.ford(c,state,p,a,b,end,t), "the player turning back cancels the stroke immediately");
+        b.setYaw(-90);
+        var history=state.enemy(state.foe);
+        history.direct=t;
+        check(!SwimChase.ford(c,state,p,a,b,end,t), "a recent direct hit vetoes a ford");
+        history.direct=-9999;
+        long cell=CombatScenarioTest.cell(9,64,0);
+        for(int level : new int[]{0,8,15}) {
+            stage.game.levels.put(cell,level);
+            check(!SwimChase.ford(c,state,p,a,b,end,t), "no sources or falling water along a ford " + level);
+        }
+        stage.game.levels.put(cell,6);
+        long support=CombatScenarioTest.cell(9,63,0);
+        for (var below : new Material[]{Material.AIR,Material.LAVA,Material.MAGMA_BLOCK,Material.WATER}) {
+            stage.game.blocks.put(support,below);
+            check(!SwimChase.ford(c,state,p,a,b,end,t), "no broken or unsafe ford bed " + below);
+        }
+        stage.game.blocks.put(support,Material.STONE);
+        stage.game.blocks.put(CombatScenarioTest.cell(9,65,0), Material.STONE);
+        check(!SwimChase.ford(c,state,p,a,b,end,t), "a blocked head cancels the whole crossing");
+        stage.game.blocks.put(CombatScenarioTest.cell(9,65,0), Material.AIR);
+        check(SwimChase.ford(c,state,p,a,b,end,t), "recheck the changed crossing");
+        check(!SwimChase.ford(c,state,p,a,b,b.clone().add(.8,0,0),t), "no shortcut through the player");
+        check(!SwimChase.ford(c,state,p,a,b,b.clone().add(-2.4,0,0),t), "end in real bite range");
+    }
+
+    private static void lookoutSteps() throws Exception {
+        Lane lane = new Lane(Way.OPEN, 6.5).enemy(11.5, .5);
+        var stage = lane.stage;
+        var c = stage.pet();
+        Player p = (Player)lane.walker.entity;
+        var a = stage.wolf().at;
+        var sight = lane.walker.at.clone().add(0,4.6,0);
+        var next = a.clone().add(1,1,0);
+        long t = ++c.app.time;
+        long step = CombatScenarioTest.cell(7,64,0);
+        check(PvpTrackGoal.lookout(c,p,a,sight,t)==null, "a memory cannot invent a step");
+        stage.game.blocks.put(step, Material.STONE);
+        var pad=PvpTrackGoal.lookout(c,p,a,sight,++c.app.time);
+        check(pad!=null && pad.distanceSquared(next)<.001, "one step above the archer's blind spot");
+        long head = CombatScenarioTest.cell(7,65,0);
+        stage.game.blocks.put(head,Material.GLASS);
+        check(PvpTrackGoal.lookout(c,p,a,sight,++c.app.time)==null, "cancel when glass closes in");
+        stage.game.blocks.put(head,Material.AIR);
+        var near = sight.clone().subtract(1.1,0,0);
+        check(PvpTrackGoal.lookout(c,p,a,near,++c.app.time)==null, "no blind entry into weapon reach");
+        for(var obstacle : new Material[]{Material.MAGMA_BLOCK, Material.WATER, Material.LAVA, Material.AIR}){
+            stage.game.blocks.put(step,obstacle);
+            check(PvpTrackGoal.lookout(c,p,a,sight,++c.app.time)==null, "changed stair: "+obstacle);
+        }
+        stage.game.blocks.put(step,Material.STONE);
+        check(PvpTrackGoal.lookout(c,p,a,sight,++c.app.time)!=null, "return to a clear step");
+    }
+
     public static void main(String[] args) throws Exception {
+        learningBoundary();
+        streamSeam();
+        shallows();
+        lookoutSteps();
         progressAndOpenings();
         cornersAndCarts();
         movingHazards();

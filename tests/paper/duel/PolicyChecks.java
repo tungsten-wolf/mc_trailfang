@@ -4,6 +4,7 @@ import com.destroystokyo.paper.entity.ai.VanillaGoal;
 import io.papermc.paper.event.player.PlayerArmSwingEvent;
 import org.bukkit.*;
 import org.bukkit.attribute.Attribute;
+import org.bukkit.craftbukkit.entity.CraftWolf;
 import org.bukkit.entity.Wolf;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -22,6 +23,7 @@ public final class PolicyChecks extends DuelChecks {
     private static final int COUNT=Integer.getInteger("wolves",1);
     private static final boolean COUNTER=Boolean.getBoolean("counter");
     private static final boolean SOLO=Boolean.getBoolean("solo");
+    private static final boolean COVER=Boolean.getBoolean("cover");
     private static final String PARTNERS=System.getProperty("partners","");
     private static final String RIVAL=System.getProperty("rival","");
     private static final class Trace {
@@ -44,6 +46,7 @@ public final class PolicyChecks extends DuelChecks {
     private final Trace[] traces=new Trace[COUNT];
     private Trace human;
     private boolean collect, learned, adversary, randomRival, controlRival;
+    private int speedFlags, speedTicks;
     private Rival rival;
     private int seed, pattern, lag, delay, cooldown, chain, worst, previous, focus, crowd, crossfire;
     private int close, rear, locked, aligned, firstBite, attacks, exposure;
@@ -116,6 +119,7 @@ public final class PolicyChecks extends DuelChecks {
         x=startX;z=0;
         chain=worst=close=rear=locked=aligned=attacks=exposure=0;
         supported=supportedTicks=openTicks=openRun=longestOpen=0;
+        speedFlags=speedTicks=0;
         firstBite=previous=-1;
         low=high=0;
         rival=switch(mode) {
@@ -201,7 +205,7 @@ public final class PolicyChecks extends DuelChecks {
             previous=-1;
             if(rival!=null)rival.bitten();
             human.reward[t]-=4.5;
-            credit(pack.indexOf(e.getDamager()),5,2.50);
+            credit(pack.indexOf(e.getDamager()),COVER?5.5:5,COVER?3.2:2.50);
             if(firstBite<0)firstBite=t;
         }
     }
@@ -279,6 +283,19 @@ public final class PolicyChecks extends DuelChecks {
             var w=trace.wolf;
             var a=trace.path[t];
             var box=w.getBoundingBox();
+            if(!collect){
+                // Read only the native controller and attributes, never the
+                // distance travelled (collisions and hits can add motion).
+                var v=((CraftWolf)w).getHandle();
+                speedTicks++;
+                if(v.getMoveControl().getSpeedModifier()>1.000001 || v.getSpeed()>.300001f ||
+                        w.getAttribute(Attribute.MOVEMENT_SPEED).getValue()>.300001){
+                    if(speedFlags++==0)log("speedCheck "+scene+","+t+","+i+","+
+                            v.getMoveControl().getSpeedModifier()+","+v.getSpeed()+","+
+                            w.getAttribute(Attribute.MOVEMENT_SPEED).getValue()+","+
+                            Bukkit.getMobGoals().getRunningGoals(w).stream().map(g->g.getKey().toString()).toList());
+                }
+            }
             double wx=a.getX()-x,wz=a.getZ()-z;
             double d2=a.distanceSquared(b);
             closest=Math.min(closest,d2);
@@ -343,9 +360,19 @@ public final class PolicyChecks extends DuelChecks {
             supportedTicks++;
         }
         if(atRisk && !covered){
+            // Shared cost for moving inside sword range without any
+            // potential bite. It cannot be dodged by swapping the leader.
+            if(COVER) {
+                double cost=.060*Math.min(2,exposure-priorExposure)+(openRun>=8?.055:0);
+                for(var tr:traces)tr.reward[t]-=cost;
+            }
             openTicks++;
             longestOpen=Math.max(longestOpen,++openRun);
         }else openRun=0;
+        // An actual bite remains far more valuable than this short
+        // positioning credit. Never reward idle distance or piling up.
+        if(COVER && covered && atRisk)
+            for(var tr:traces)tr.reward[t]+=.021;
         if(front && back){
             crossfire++;
             for(var tr:traces)tr.reward[t]+=.033;
@@ -411,6 +438,7 @@ public final class PolicyChecks extends DuelChecks {
             if(adversary)outcomes(human,seed);
             else if(collect)for(int i=0;i<COUNT;i++)outcomes(traces[i],COUNT==1?seed:4*seed+i);
             String extra=COUNT>1?","+COUNT+","+sweep+","+crowd+","+crossfire:"";
+            if(!collect)log("inputs "+scene+","+speedTicks+","+speedFlags);
             if(COUNT>1 && !collect)
                 log("coverage "+String.join(",",scene,""+supported,""+(exposure-supported),
                         ""+supportedTicks,""+openTicks,""+longestOpen));

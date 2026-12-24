@@ -303,7 +303,7 @@ final class PvpManeuvers {
             }
         }
 
-        return nav.moveTo(path, speed);
+        return nav.moveTo(path, Math.min(Pace.WALK, speed));
     }
 
     static boolean encircle(Companion pet, Player foe, Location from, Pathfinder nav, long now, Location avoid) {
@@ -349,7 +349,7 @@ final class PvpManeuvers {
                     }
 
                     state.nextMove = now + 4L;
-                    return nav.moveTo(path, 1.26);
+                    return nav.moveTo(path, Pace.WALK);
                 }
 
                 return false;
@@ -461,7 +461,7 @@ final class PvpManeuvers {
                         }
                     }
 
-                    return nav.moveTo(approach, 1.24);
+                    return nav.moveTo(approach, Pace.WALK);
                 }
             }
 
@@ -527,7 +527,7 @@ final class PvpManeuvers {
                             return true;
                         }
 
-                        state.retry = nav.moveTo(path, backOff ? 1.36 : 1.21) ? 0 : (slot + 1) % 6;
+                        state.retry = nav.moveTo(path, Pace.WALK) ? 0 : (slot + 1) % 6;
                         return true;
                     }
                 }

@@ -98,7 +98,7 @@ final class Exchange {
         }
         // Estimate the next swing from the witnessed blow alone. If a
         // counterbite is available first, cut inside the near shoulder.
-        double speed=.245*Vitals.of(c).speed;
+        double speed=Pace.ground(c);
         double eta=Math.max(c.nextAttack-t,(d-bite)/speed+1);
         long remaining=(sword?10:16)-age;
         // If a late landing leaves no time to get out of reach, stay

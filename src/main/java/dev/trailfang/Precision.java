@@ -41,8 +41,8 @@ final class Precision {
                     Terrain.forwardGap(owner.getLocation(),from,tunnel)>-3.5)return planned;
         } else if (!fighting && c.goal.followingOwner() && Quiet.waitTurn(c,from,end)) return Long.MAX_VALUE;
         if(tunnel==null && !fighting && c.goal.followingOwner() && Passage.waiting(c,from,end))return Long.MAX_VALUE;
-        double speed=c.retreating || c.app.time<c.recallUntil ? c.app.cfg.fleeSpeed :
-                fighting ? c.app.cfg.chaseSpeed : c.goal.followSpeed();
+        double speed=fighting || !c.goal.followingOwner() ? Pace.WALK : Pace.selected(c.app.cfg,true,
+                c.retreating || c.app.time<c.recallUntil,c.goal.followSpeed(),false);
         if(!fighting && c.goal.followingOwner()
                 && c.app.cfg!=null && c.app.cfg.initialized && c.app.cfg.enhancedFollowPathfinding) {
             if(GuardDuty.untangleFollow(c,from,end,speed))return Long.MAX_VALUE;

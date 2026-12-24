@@ -276,7 +276,7 @@ final class Footwork {
 
     private boolean send(Companion c,Pack.State s,Pathfinder nav,Location q,long t){
         Pack.hold(s,nav);
-        if(!Precision.steer(c.wolf,q,1.2)){reset();s.controlling=false;return false;}
+        if(!Precision.steer(c.wolf,q,Pace.WALK)){reset();s.controlling=false;return false;}
         s.stride.reset();s.precision.fine.clearGuide();
         s.goal=goal=q;s.controlling=s.avoiding=true;s.flank=false;s.next=0;sent=t;
         return true;
@@ -300,7 +300,7 @@ final class Footwork {
         double reach=BiteWindow.reach(p);
         if(sidestep && !watched(c,p,a,reach))return;
         if(fresh(c,s,p,a,b,t,reach,Math.max(.30,c.wolf.getWidth()*.5)))
-            Precision.steer(c.wolf,goal,1.2);
+            Precision.steer(c.wolf,goal,Pace.WALK);
     }
 
     boolean choose(Companion c,Pack.State s,Player p,Location a,Pathfinder nav,long t){
@@ -322,6 +322,16 @@ final class Footwork {
         // pressure from behind. Do not probe every distant corridor each tick.
         if(!jump && !own(s) && t<quietUntil)return false;
         boolean closed=entrance(a,b,t,ux,uz,d,r);
+        // A junction may have one good shoulder, even when the passage
+        // ahead is only one cell wide. Stop reserving that junction once
+        // the opponent has really turned. The route still has to pass
+        // the usual footing, braking, and melee checks.
+        if (closed && !close && !p.isBlocking() && c.resolve.showingBack(p.getUniqueId(),a,t)
+                && Hunt.along(a,b,b.getDirection())<-.40*d && Evasion.visible(c,p)) {
+            mouth=occupant=null;
+            release(s);
+            return false;
+        }
         boolean hold=holdUntil>t && watch!=null && watch.getWorld()==b.getWorld() &&
                 flat(b,watch)<1.45*1.45 && d<=reach+2.18 && !close &&
                 watched(c,p,a,reach+1) && leap(c,s,a,b,ux,uz,d,r,nav);

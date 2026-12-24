@@ -12,8 +12,13 @@ PREFIX = "DUELCHECK coverage "
 
 def extract(directory, dest):
     with (directory / "server.log").open("r", encoding="utf8", errors="replace") as source:
-        extra = {}
+        extra, inputs = {}, {}
         for line in source:
+            if "DUELCHECK inputs " in line:
+                scene, ticks, flags = line.strip().split("DUELCHECK inputs ",1)[1].split(",")
+                if scene in inputs:
+                    raise ValueError("Duplicate controller sample")
+                inputs[scene] = (int(ticks), int(flags))
             if PREFIX not in line:
                 continue
             scene, *parts = line.strip().split(PREFIX,1)[1].split(",")
@@ -24,9 +29,12 @@ def extract(directory, dest):
         rows = list(csv.DictReader(f))
     if not rows or not extra:
         raise ValueError("The coverage log requires paired multi-wolf encounters")
+    audit = bool(inputs)
     for r in rows:
         r.update(extra.pop(r["scene"]))
-    if extra:
+        if audit:
+            r["speedTicks"], r["speedFlags"] = inputs.pop(r["scene"])
+    if extra or inputs:
         raise ValueError("Unpaired coverage sample")
     with dest.open("x",encoding="ascii",newline="") as f:
         writer = csv.DictWriter(f, fieldnames=list(rows[0]), lineterminator="\n")
@@ -34,18 +42,22 @@ def extract(directory, dest):
         writer.writerows(rows)
 
 
+def validate_row(r):
+    n = r.get("wolves",1)
+    if not (2 <= n <= 4 and r["covered"] + r["uncovered"] == r["exposed"]
+            and r["coveredTicks"] <= r["close"] and r["coveredTicks"] + r["uncoveredTicks"] <= 188
+            and r["coveredTicks"] <= r["covered"] <= (n-1)*r["coveredTicks"]
+            and r["uncoveredTicks"] <= r["uncovered"] <= n*r["uncoveredTicks"]
+            and r["longestOpen"] <= r["uncoveredTicks"]
+            and (r["longestOpen"]==0) == (r["uncoveredTicks"]==0)):
+        raise ValueError(f"Inconsistent coverage for seed {r['seed']}")
+
+
 def validate(path):
     mode, ps = paired.read_pairs([path])
     for a,b in ps:
         for r in (a,b):
-            n = r.get("wolves",1)
-            if not (2 <= n <= 4 and r["covered"] + r["uncovered"] == r["exposed"]
-                    and r["coveredTicks"] <= r["close"] and r["coveredTicks"] + r["uncoveredTicks"] <= 188
-                    and r["coveredTicks"] <= r["covered"] <= (n-1)*r["coveredTicks"]
-                    and r["uncoveredTicks"] <= r["uncovered"] <= n*r["uncoveredTicks"]
-                    and r["longestOpen"] <= r["uncoveredTicks"]
-                    and (r["longestOpen"]==0) == (r["uncoveredTicks"]==0)):
-                raise ValueError(f"Inconsistent coverage for seed {a['seed']}")
+            validate_row(r)
     return mode, ps
 
 

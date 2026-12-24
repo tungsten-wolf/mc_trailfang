@@ -28,6 +28,13 @@ def load(path):
 
 
 def constant(name, key="TABLE"):
+    # This verifies 3.49.8. Later releases keep the solo trainee but may
+    # ship a different formation, so check that fit against its own binary.
+    if name == "RushFormation":
+        with zipfile.ZipFile(ROOT/"releases/TrailFang-3.49.8.jar") as z:
+            matches = re.findall(rb"[0-7]{120}", z.read("dev/trailfang/RushFormation.class"))
+        require(len(matches)==1 and key=="TABLE", "Missing historical formation")
+        return matches[0].decode("ascii")
     src = (SOURCE/(name+".java")).read_text(encoding="utf8")
     expr = re.search(r"private static final String " + key + r"\s*=([^;]+);", src)
     require(expr is not None, f"Missing {name}.{key}")

@@ -1,0 +1,2867 @@
+{
+  "bend": {
+    "alone": {
+      "delta": -5.89974,
+      "margin": 1.33486,
+      "n": 768,
+      "totals": [
+        30867,
+        26336
+      ]
+    },
+    "assist": {
+      "delta": -0.00521,
+      "margin": 0.01021,
+      "n": 576,
+      "totals": [
+        573,
+        570
+      ]
+    },
+    "chain": {
+      "delta": -0.32682,
+      "margin": 0.0799,
+      "n": 768,
+      "totals": [
+        2140,
+        1889
+      ]
+    },
+    "count": 768,
+    "crowd": {
+      "delta": -10.66667,
+      "margin": 7.16367,
+      "n": 768,
+      "totals": [
+        164270,
+        156078
+      ]
+    },
+    "direct": {
+      "delta": -0.41667,
+      "margin": 0.08151,
+      "n": 768,
+      "totals": [
+        2351,
+        2031
+      ]
+    },
+    "early": {
+      "delta": -0.34635,
+      "margin": 0.091,
+      "n": 768,
+      "totals": [
+        806,
+        540
+      ]
+    },
+    "earlyEscape": {
+      "delta": -0.0013,
+      "margin": 0.00255,
+      "n": 768,
+      "totals": [
+        768,
+        767
+      ]
+    },
+    "exit": {
+      "delta": 0,
+      "margin": 0.0,
+      "n": 768,
+      "totals": [
+        768,
+        768
+      ]
+    },
+    "exposed": {
+      "delta": -6.50391,
+      "margin": 1.40934,
+      "n": 768,
+      "totals": [
+        32029,
+        27034
+      ]
+    },
+    "falls": {
+      "delta": 0,
+      "margin": 0.0,
+      "n": 768,
+      "totals": [
+        0,
+        0
+      ]
+    },
+    "firstBite": {
+      "delta": -0.00521,
+      "margin": 0.01398,
+      "n": 768,
+      "totals": [
+        752,
+        748
+      ]
+    },
+    "idle": {
+      "delta": -0.37891,
+      "margin": 0.89705,
+      "n": 768,
+      "totals": [
+        2590,
+        2299
+      ]
+    },
+    "join": {
+      "delta": -0.00174,
+      "margin": 0.01129,
+      "n": 576,
+      "totals": [
+        571,
+        570
+      ]
+    },
+    "later": {
+      "delta": -0.44271,
+      "margin": 0.11,
+      "n": 768,
+      "totals": [
+        11047,
+        10707
+      ]
+    },
+    "overlap": {
+      "delta": 0.03385,
+      "margin": 1.17313,
+      "n": 768,
+      "totals": [
+        6589,
+        6615
+      ]
+    },
+    "overspeed": {
+      "delta": 0,
+      "margin": 0.0,
+      "n": 768,
+      "totals": [
+        0,
+        0
+      ]
+    },
+    "ports": {
+      "delta": 0,
+      "margin": 0.0,
+      "n": 768,
+      "totals": [
+        0,
+        0
+      ]
+    },
+    "reengage": {
+      "delta": -0.00174,
+      "margin": 0.02285,
+      "n": 576,
+      "totals": [
+        551,
+        550
+      ]
+    },
+    "soloExposure": {
+      "delta": -4.95703,
+      "margin": 1.22758,
+      "n": 768,
+      "totals": [
+        28131,
+        24324
+      ]
+    },
+    "sweep": {
+      "delta": -0.00781,
+      "margin": 0.01573,
+      "n": 768,
+      "totals": [
+        25,
+        19
+      ]
+    },
+    "trapped": {
+      "delta": 0,
+      "margin": 0.0,
+      "n": 768,
+      "totals": [
+        0,
+        0
+      ]
+    },
+    "turn": {
+      "delta": 0,
+      "margin": 0.0,
+      "n": 768,
+      "totals": [
+        768,
+        768
+      ]
+    },
+    "wait": {
+      "delta": 2.71094,
+      "margin": 1.03989,
+      "n": 768,
+      "totals": [
+        12038,
+        14120
+      ]
+    }
+  },
+  "cut": {
+    "alone": {
+      "delta": -11.75391,
+      "margin": 1.48156,
+      "n": 768,
+      "totals": [
+        21478,
+        12451
+      ]
+    },
+    "assist": {
+      "delta": -0.02604,
+      "margin": 0.04652,
+      "n": 576,
+      "totals": [
+        328,
+        313
+      ]
+    },
+    "chain": {
+      "delta": -0.91536,
+      "margin": 0.10149,
+      "n": 768,
+      "totals": [
+        1765,
+        1062
+      ]
+    },
+    "count": 768,
+    "crowd": {
+      "delta": 22.86328,
+      "margin": 8.17086,
+      "n": 768,
+      "totals": [
+        70811,
+        88370
+      ]
+    },
+    "direct": {
+      "delta": -0.97005,
+      "margin": 0.10506,
+      "n": 768,
+      "totals": [
+        1818,
+        1073
+      ]
+    },
+    "early": {
+      "delta": -0.05599,
+      "margin": 0.02536,
+      "n": 768,
+      "totals": [
+        60,
+        17
+      ]
+    },
+    "earlyEscape": {
+      "delta": -0.00521,
+      "margin": 0.01694,
+      "n": 768,
+      "totals": [
+        663,
+        659
+      ]
+    },
+    "exit": {
+      "delta": -0.00781,
+      "margin": 0.01731,
+      "n": 768,
+      "totals": [
+        687,
+        681
+      ]
+    },
+    "exposed": {
+      "delta": -11.77083,
+      "margin": 1.48427,
+      "n": 768,
+      "totals": [
+        21496,
+        12456
+      ]
+    },
+    "falls": {
+      "delta": 0,
+      "margin": 0.0,
+      "n": 768,
+      "totals": [
+        0,
+        0
+      ]
+    },
+    "firstBite": {
+      "delta": -0.02734,
+      "margin": 0.04367,
+      "n": 768,
+      "totals": [
+        321,
+        300
+      ]
+    },
+    "idle": {
+      "delta": 13.42969,
+      "margin": 6.18078,
+      "n": 768,
+      "totals": [
+        80047,
+        90361
+      ]
+    },
+    "join": {
+      "delta": 0.10243,
+      "margin": 0.03388,
+      "n": 576,
+      "totals": [
+        462,
+        521
+      ]
+    },
+    "later": {
+      "delta": -0.23698,
+      "margin": 0.25062,
+      "n": 768,
+      "totals": [
+        4743,
+        4561
+      ]
+    },
+    "overlap": {
+      "delta": 11.94271,
+      "margin": 4.6759,
+      "n": 768,
+      "totals": [
+        25844,
+        35016
+      ]
+    },
+    "overspeed": {
+      "delta": 0,
+      "margin": 0.0,
+      "n": 768,
+      "totals": [
+        0,
+        0
+      ]
+    },
+    "ports": {
+      "delta": 0,
+      "margin": 0.0,
+      "n": 768,
+      "totals": [
+        0,
+        0
+      ]
+    },
+    "reengage": {
+      "delta": 0.07465,
+      "margin": 0.05026,
+      "n": 576,
+      "totals": [
+        162,
+        205
+      ]
+    },
+    "soloExposure": {
+      "delta": -9.98307,
+      "margin": 1.30117,
+      "n": 768,
+      "totals": [
+        19393,
+        11726
+      ]
+    },
+    "sweep": {
+      "delta": -0.02995,
+      "margin": 0.01581,
+      "n": 768,
+      "totals": [
+        31,
+        8
+      ]
+    },
+    "trapped": {
+      "delta": 0.33464,
+      "margin": 4.24804,
+      "n": 768,
+      "totals": [
+        39362,
+        39619
+      ]
+    },
+    "turn": {
+      "delta": -0.02214,
+      "margin": 0.02612,
+      "n": 768,
+      "totals": [
+        582,
+        565
+      ]
+    },
+    "wait": {
+      "delta": 2.75,
+      "margin": 3.87011,
+      "n": 768,
+      "totals": [
+        62168,
+        64280
+      ]
+    }
+  },
+  "flow": {
+    "alone": {
+      "delta": -1.47135,
+      "margin": 1.15794,
+      "n": 768,
+      "totals": [
+        54675,
+        53545
+      ]
+    },
+    "assist": {
+      "delta": -0.05729,
+      "margin": 0.03179,
+      "n": 576,
+      "totals": [
+        516,
+        483
+      ]
+    },
+    "chain": {
+      "delta": -0.14323,
+      "margin": 0.11014,
+      "n": 768,
+      "totals": [
+        3618,
+        3508
+      ]
+    },
+    "count": 768,
+    "crowd": {
+      "delta": 0.22917,
+      "margin": 9.12814,
+      "n": 768,
+      "totals": [
+        82385,
+        82561
+      ]
+    },
+    "direct": {
+      "delta": -0.17578,
+      "margin": 0.08695,
+      "n": 768,
+      "totals": [
+        6188,
+        6053
+      ]
+    },
+    "early": {
+      "delta": -0.08464,
+      "margin": 0.06802,
+      "n": 768,
+      "totals": [
+        1542,
+        1477
+      ]
+    },
+    "earlyEscape": {
+      "delta": 0.03646,
+      "margin": 0.02541,
+      "n": 768,
+      "totals": [
+        46,
+        74
+      ]
+    },
+    "exit": {
+      "delta": 0.01953,
+      "margin": 0.02759,
+      "n": 768,
+      "totals": [
+        642,
+        657
+      ]
+    },
+    "exposed": {
+      "delta": -2.13151,
+      "margin": 1.18373,
+      "n": 768,
+      "totals": [
+        55639,
+        54002
+      ]
+    },
+    "falls": {
+      "delta": 0,
+      "margin": 0.0,
+      "n": 768,
+      "totals": [
+        0,
+        0
+      ]
+    },
+    "firstBite": {
+      "delta": 0.02995,
+      "margin": 0.02427,
+      "n": 768,
+      "totals": [
+        681,
+        704
+      ]
+    },
+    "idle": {
+      "delta": -4.55208,
+      "margin": 8.61393,
+      "n": 768,
+      "totals": [
+        62252,
+        58756
+      ]
+    },
+    "join": {
+      "delta": 0.03819,
+      "margin": 0.04456,
+      "n": 576,
+      "totals": [
+        370,
+        392
+      ]
+    },
+    "later": {
+      "delta": -1.0026,
+      "margin": 0.4818,
+      "n": 768,
+      "totals": [
+        14880,
+        14110
+      ]
+    },
+    "overlap": {
+      "delta": -0.16927,
+      "margin": 0.355,
+      "n": 768,
+      "totals": [
+        866,
+        736
+      ]
+    },
+    "overspeed": {
+      "delta": 0,
+      "margin": 0.0,
+      "n": 768,
+      "totals": [
+        0,
+        0
+      ]
+    },
+    "ports": {
+      "delta": 0,
+      "margin": 0.0,
+      "n": 768,
+      "totals": [
+        0,
+        0
+      ]
+    },
+    "reengage": {
+      "delta": 0.03125,
+      "margin": 0.04327,
+      "n": 576,
+      "totals": [
+        258,
+        276
+      ]
+    },
+    "soloExposure": {
+      "delta": -0.95833,
+      "margin": 1.03179,
+      "n": 768,
+      "totals": [
+        52315,
+        51579
+      ]
+    },
+    "sweep": {
+      "delta": 0.00521,
+      "margin": 0.01083,
+      "n": 768,
+      "totals": [
+        3,
+        7
+      ]
+    },
+    "trapped": {
+      "delta": -14.68099,
+      "margin": 8.99071,
+      "n": 768,
+      "totals": [
+        166500,
+        155225
+      ]
+    },
+    "turn": {
+      "delta": -0.00651,
+      "margin": 0.02211,
+      "n": 768,
+      "totals": [
+        713,
+        708
+      ]
+    },
+    "wait": {
+      "delta": 10.11849,
+      "margin": 6.53757,
+      "n": 768,
+      "totals": [
+        78821,
+        86592
+      ]
+    }
+  },
+  "hunter": {
+    "random-2": {
+      "bites": {
+        "delta": 1.02976,
+        "margin": 0.28459,
+        "n": 504,
+        "totals": [
+          2128,
+          2647
+        ]
+      },
+      "chain": {
+        "delta": 3.12302,
+        "margin": 0.24349,
+        "n": 504,
+        "totals": [
+          955,
+          2529
+        ]
+      },
+      "count": 504,
+      "covered": {
+        "delta": 12.17262,
+        "margin": 2.41666,
+        "n": 504,
+        "totals": [
+          10097,
+          16232
+        ]
+      },
+      "crowd": {
+        "delta": -1.01984,
+        "margin": 0.49775,
+        "n": 504,
+        "totals": [
+          800,
+          286
+        ]
+      },
+      "direct": {
+        "delta": 6.16667,
+        "margin": 0.23723,
+        "n": 504,
+        "totals": [
+          2714,
+          5822
+        ]
+      },
+      "exposed": {
+        "delta": 97.44444,
+        "margin": 4.98789,
+        "n": 504,
+        "totals": [
+          42692,
+          91804
+        ]
+      },
+      "firstBite": {
+        "delta": 0.03373,
+        "margin": 0.02001,
+        "n": 504,
+        "totals": [
+          482,
+          499
+        ]
+      },
+      "locked": {
+        "delta": 0.33135,
+        "margin": 0.8703,
+        "n": 504,
+        "totals": [
+          3598,
+          3765
+        ]
+      },
+      "passes3498": true,
+      "rear": {
+        "delta": 8.61905,
+        "margin": 2.51823,
+        "n": 504,
+        "totals": [
+          13479,
+          17823
+        ]
+      },
+      "sweeps": {
+        "delta": -0.01389,
+        "margin": 0.07395,
+        "n": 504,
+        "totals": [
+          177,
+          170
+        ]
+      },
+      "trade": {
+        "delta": 5.12996,
+        "margin": 0.3422
+      },
+      "uncovered": {
+        "delta": 85.27183,
+        "margin": 5.36651,
+        "n": 504,
+        "totals": [
+          32595,
+          75572
+        ]
+      }
+    },
+    "random-3": {
+      "bites": {
+        "delta": 1.9623,
+        "margin": 0.29942,
+        "n": 504,
+        "totals": [
+          3264,
+          4253
+        ]
+      },
+      "chain": {
+        "delta": 1.47222,
+        "margin": 0.18925,
+        "n": 504,
+        "totals": [
+          947,
+          1689
+        ]
+      },
+      "count": 504,
+      "covered": {
+        "delta": 35.75992,
+        "margin": 4.20023,
+        "n": 504,
+        "totals": [
+          33763,
+          51786
+        ]
+      },
+      "crowd": {
+        "delta": 18.48214,
+        "margin": 2.00047,
+        "n": 504,
+        "totals": [
+          7279,
+          16594
+        ]
+      },
+      "direct": {
+        "delta": 5.38294,
+        "margin": 0.23586,
+        "n": 504,
+        "totals": [
+          3366,
+          6079
+        ]
+      },
+      "exposed": {
+        "delta": 110.04563,
+        "margin": 5.72994,
+        "n": 504,
+        "totals": [
+          71825,
+          127288
+        ]
+      },
+      "firstBite": {
+        "delta": 0.02381,
+        "margin": 0.01332,
+        "n": 504,
+        "totals": [
+          492,
+          504
+        ]
+      },
+      "locked": {
+        "delta": 0.60119,
+        "margin": 1.18675,
+        "n": 504,
+        "totals": [
+          7070,
+          7373
+        ]
+      },
+      "passes3498": true,
+      "rear": {
+        "delta": 24.18452,
+        "margin": 3.63746,
+        "n": 504,
+        "totals": [
+          25412,
+          37601
+        ]
+      },
+      "sweeps": {
+        "delta": 0.85317,
+        "margin": 0.16271,
+        "n": 504,
+        "totals": [
+          1196,
+          1626
+        ]
+      },
+      "trade": {
+        "delta": 3.84722,
+        "margin": 0.31396
+      },
+      "uncovered": {
+        "delta": 74.28571,
+        "margin": 5.97666,
+        "n": 504,
+        "totals": [
+          38062,
+          75502
+        ]
+      }
+    },
+    "random-4": {
+      "bites": {
+        "delta": 2.07937,
+        "margin": 0.30772,
+        "n": 504,
+        "totals": [
+          3518,
+          4566
+        ]
+      },
+      "chain": {
+        "delta": 1.35317,
+        "margin": 0.1488,
+        "n": 504,
+        "totals": [
+          934,
+          1616
+        ]
+      },
+      "count": 504,
+      "covered": {
+        "delta": 53.64881,
+        "margin": 5.80251,
+        "n": 504,
+        "totals": [
+          49570,
+          76609
+        ]
+      },
+      "crowd": {
+        "delta": 30.3631,
+        "margin": 4.03109,
+        "n": 504,
+        "totals": [
+          18811,
+          34114
+        ]
+      },
+      "direct": {
+        "delta": 5.48016,
+        "margin": 0.20803,
+        "n": 504,
+        "totals": [
+          3455,
+          6217
+        ]
+      },
+      "exposed": {
+        "delta": 126.97222,
+        "margin": 7.01333,
+        "n": 504,
+        "totals": [
+          89215,
+          153209
+        ]
+      },
+      "firstBite": {
+        "delta": 0.02778,
+        "margin": 0.01436,
+        "n": 504,
+        "totals": [
+          490,
+          504
+        ]
+      },
+      "locked": {
+        "delta": 2.71825,
+        "margin": 1.41277,
+        "n": 504,
+        "totals": [
+          8219,
+          9589
+        ]
+      },
+      "passes3498": true,
+      "rear": {
+        "delta": 24.35913,
+        "margin": 4.38163,
+        "n": 504,
+        "totals": [
+          33116,
+          45393
+        ]
+      },
+      "sweeps": {
+        "delta": 1.55159,
+        "margin": 0.22667,
+        "n": 504,
+        "totals": [
+          1885,
+          2667
+        ]
+      },
+      "trade": {
+        "delta": 4.17659,
+        "margin": 0.3079
+      },
+      "uncovered": {
+        "delta": 73.32341,
+        "margin": 6.42404,
+        "n": 504,
+        "totals": [
+          39645,
+          76600
+        ]
+      }
+    }
+  },
+  "pond": {
+    "alone": {
+      "delta": -0.08073,
+      "margin": 0.15682,
+      "n": 768,
+      "totals": [
+        5661,
+        5599
+      ]
+    },
+    "assist": {
+      "delta": -0.00174,
+      "margin": 0.0034,
+      "n": 576,
+      "totals": [
+        576,
+        575
+      ]
+    },
+    "chain": {
+      "delta": 0.00391,
+      "margin": 0.02436,
+      "n": 768,
+      "totals": [
+        816,
+        819
+      ]
+    },
+    "count": 768,
+    "crowd": {
+      "delta": -0.90365,
+      "margin": 3.53363,
+      "n": 768,
+      "totals": [
+        82528,
+        81834
+      ]
+    },
+    "direct": {
+      "delta": 0.00391,
+      "margin": 0.02436,
+      "n": 768,
+      "totals": [
+        816,
+        819
+      ]
+    },
+    "early": {
+      "delta": 0,
+      "margin": 0.0,
+      "n": 768,
+      "totals": [
+        0,
+        0
+      ]
+    },
+    "earlyEscape": {
+      "delta": 0.0026,
+      "margin": 0.01083,
+      "n": 768,
+      "totals": [
+        758,
+        760
+      ]
+    },
+    "exit": {
+      "delta": 0,
+      "margin": 0.0,
+      "n": 768,
+      "totals": [
+        768,
+        768
+      ]
+    },
+    "exposed": {
+      "delta": -0.08073,
+      "margin": 0.15682,
+      "n": 768,
+      "totals": [
+        5661,
+        5599
+      ]
+    },
+    "falls": {
+      "delta": 0,
+      "margin": 0.0,
+      "n": 768,
+      "totals": [
+        0,
+        0
+      ]
+    },
+    "firstBite": {
+      "delta": 0.00911,
+      "margin": 0.02181,
+      "n": 768,
+      "totals": [
+        714,
+        721
+      ]
+    },
+    "idle": {
+      "delta": -0.51172,
+      "margin": 1.38422,
+      "n": 768,
+      "totals": [
+        16025,
+        15632
+      ]
+    },
+    "join": {
+      "delta": 0,
+      "margin": 0.0,
+      "n": 576,
+      "totals": [
+        576,
+        576
+      ]
+    },
+    "later": {
+      "delta": -0.03906,
+      "margin": 0.06604,
+      "n": 768,
+      "totals": [
+        6332,
+        6302
+      ]
+    },
+    "overlap": {
+      "delta": -0.33203,
+      "margin": 0.51348,
+      "n": 768,
+      "totals": [
+        2050,
+        1795
+      ]
+    },
+    "overspeed": {
+      "delta": 0,
+      "margin": 0.0,
+      "n": 768,
+      "totals": [
+        0,
+        0
+      ]
+    },
+    "ports": {
+      "delta": 0,
+      "margin": 0.0,
+      "n": 768,
+      "totals": [
+        0,
+        0
+      ]
+    },
+    "reengage": {
+      "delta": 0.01215,
+      "margin": 0.02908,
+      "n": 576,
+      "totals": [
+        522,
+        529
+      ]
+    },
+    "soloExposure": {
+      "delta": -0.08073,
+      "margin": 0.15682,
+      "n": 768,
+      "totals": [
+        5661,
+        5599
+      ]
+    },
+    "sweep": {
+      "delta": 0,
+      "margin": 0.0,
+      "n": 768,
+      "totals": [
+        0,
+        0
+      ]
+    },
+    "trapped": {
+      "delta": -0.39844,
+      "margin": 0.95928,
+      "n": 768,
+      "totals": [
+        43167,
+        42861
+      ]
+    },
+    "turn": {
+      "delta": 0,
+      "margin": 0.0,
+      "n": 768,
+      "totals": [
+        768,
+        768
+      ]
+    },
+    "wait": {
+      "delta": 0.54036,
+      "margin": 0.81472,
+      "n": 768,
+      "totals": [
+        68388,
+        68803
+      ]
+    }
+  },
+  "previous": {
+    "rival-2": {
+      "bites": {
+        "delta": -0.02183,
+        "margin": 0.2035,
+        "n": 504,
+        "totals": [
+          2721,
+          2710
+        ]
+      },
+      "chain": {
+        "delta": -0.03968,
+        "margin": 0.24208,
+        "n": 504,
+        "totals": [
+          2492,
+          2472
+        ]
+      },
+      "count": 504,
+      "covered": {
+        "delta": -0.47421,
+        "margin": 2.20023,
+        "n": 504,
+        "totals": [
+          16779,
+          16540
+        ]
+      },
+      "crowd": {
+        "delta": -0.47619,
+        "margin": 0.40782,
+        "n": 504,
+        "totals": [
+          721,
+          481
+        ]
+      },
+      "direct": {
+        "delta": -0.01587,
+        "margin": 0.1278,
+        "n": 504,
+        "totals": [
+          5751,
+          5743
+        ]
+      },
+      "exposed": {
+        "delta": -0.24603,
+        "margin": 3.71758,
+        "n": 504,
+        "totals": [
+          91095,
+          90971
+        ]
+      },
+      "firstBite": {
+        "delta": 0.00198,
+        "margin": 0.01291,
+        "n": 504,
+        "totals": [
+          497,
+          498
+        ]
+      },
+      "locked": {
+        "delta": -0.10714,
+        "margin": 0.86858,
+        "n": 504,
+        "totals": [
+          3901,
+          3847
+        ]
+      },
+      "rear": {
+        "delta": -0.27183,
+        "margin": 2.3802,
+        "n": 504,
+        "totals": [
+          18337,
+          18200
+        ]
+      },
+      "sweeps": {
+        "delta": -0.05357,
+        "margin": 0.07974,
+        "n": 504,
+        "totals": [
+          233,
+          206
+        ]
+      },
+      "trade": {
+        "delta": 0.02083,
+        "margin": 0.26299
+      },
+      "uncovered": {
+        "delta": 0.22817,
+        "margin": 4.47683,
+        "n": 504,
+        "totals": [
+          74316,
+          74431
+        ]
+      }
+    },
+    "rival-3": {
+      "bites": {
+        "delta": 0.08929,
+        "margin": 0.23835,
+        "n": 504,
+        "totals": [
+          4141,
+          4186
+        ]
+      },
+      "chain": {
+        "delta": -0.10119,
+        "margin": 0.21142,
+        "n": 504,
+        "totals": [
+          1787,
+          1736
+        ]
+      },
+      "count": 504,
+      "covered": {
+        "delta": -0.70833,
+        "margin": 4.04957,
+        "n": 504,
+        "totals": [
+          50548,
+          50191
+        ]
+      },
+      "crowd": {
+        "delta": -3.88294,
+        "margin": 2.56656,
+        "n": 504,
+        "totals": [
+          17997,
+          16040
+        ]
+      },
+      "direct": {
+        "delta": 0.09921,
+        "margin": 0.13241,
+        "n": 504,
+        "totals": [
+          6054,
+          6104
+        ]
+      },
+      "exposed": {
+        "delta": -10.70635,
+        "margin": 4.70542,
+        "n": 504,
+        "totals": [
+          131845,
+          126449
+        ]
+      },
+      "firstBite": {
+        "delta": 0,
+        "margin": 0.0,
+        "n": 504,
+        "totals": [
+          504,
+          504
+        ]
+      },
+      "locked": {
+        "delta": 0.6746,
+        "margin": 1.02981,
+        "n": 504,
+        "totals": [
+          6962,
+          7302
+        ]
+      },
+      "rear": {
+        "delta": 1.43254,
+        "margin": 3.49436,
+        "n": 504,
+        "totals": [
+          35656,
+          36378
+        ]
+      },
+      "sweeps": {
+        "delta": -0.0754,
+        "margin": 0.17527,
+        "n": 504,
+        "totals": [
+          1694,
+          1656
+        ]
+      },
+      "trade": {
+        "delta": 0.02778,
+        "margin": 0.30168
+      },
+      "uncovered": {
+        "delta": -9.99802,
+        "margin": 6.30906,
+        "n": 504,
+        "totals": [
+          81297,
+          76258
+        ]
+      }
+    },
+    "rival-4": {
+      "bites": {
+        "delta": 0.12897,
+        "margin": 0.23738,
+        "n": 504,
+        "totals": [
+          4613,
+          4678
+        ]
+      },
+      "chain": {
+        "delta": -0.0754,
+        "margin": 0.17388,
+        "n": 504,
+        "totals": [
+          1605,
+          1567
+        ]
+      },
+      "count": 504,
+      "covered": {
+        "delta": -2.91865,
+        "margin": 5.43627,
+        "n": 504,
+        "totals": [
+          78542,
+          77071
+        ]
+      },
+      "crowd": {
+        "delta": -2.26786,
+        "margin": 4.52661,
+        "n": 504,
+        "totals": [
+          34878,
+          33735
+        ]
+      },
+      "direct": {
+        "delta": 0.0377,
+        "margin": 0.12507,
+        "n": 504,
+        "totals": [
+          6121,
+          6140
+        ]
+      },
+      "exposed": {
+        "delta": -6.5119,
+        "margin": 5.3304,
+        "n": 504,
+        "totals": [
+          156065,
+          152783
+        ]
+      },
+      "firstBite": {
+        "delta": 0,
+        "margin": 0.0,
+        "n": 504,
+        "totals": [
+          504,
+          504
+        ]
+      },
+      "locked": {
+        "delta": -0.44246,
+        "margin": 1.2992,
+        "n": 504,
+        "totals": [
+          9727,
+          9504
+        ]
+      },
+      "rear": {
+        "delta": -1.01587,
+        "margin": 4.03838,
+        "n": 504,
+        "totals": [
+          46344,
+          45832
+        ]
+      },
+      "sweeps": {
+        "delta": -0.01389,
+        "margin": 0.21046,
+        "n": 504,
+        "totals": [
+          2685,
+          2678
+        ]
+      },
+      "trade": {
+        "delta": 0.09821,
+        "margin": 0.28669
+      },
+      "uncovered": {
+        "delta": -3.59325,
+        "margin": 7.16916,
+        "n": 504,
+        "totals": [
+          77523,
+          75712
+        ]
+      }
+    },
+    "script-2": {
+      "bites": {
+        "delta": 0.14286,
+        "margin": 0.15734,
+        "n": 504,
+        "totals": [
+          1791,
+          1863
+        ]
+      },
+      "chain": {
+        "delta": -0.04167,
+        "margin": 0.0988,
+        "n": 504,
+        "totals": [
+          981,
+          960
+        ]
+      },
+      "count": 504,
+      "covered": {
+        "delta": 1.78175,
+        "margin": 1.911,
+        "n": 504,
+        "totals": [
+          10071,
+          10969
+        ]
+      },
+      "crowd": {
+        "delta": -1.91667,
+        "margin": 0.88608,
+        "n": 504,
+        "totals": [
+          2563,
+          1597
+        ]
+      },
+      "direct": {
+        "delta": 0.18849,
+        "margin": 0.15664,
+        "n": 504,
+        "totals": [
+          2467,
+          2562
+        ]
+      },
+      "exposed": {
+        "delta": 0.7619,
+        "margin": 2.83882,
+        "n": 504,
+        "totals": [
+          42414,
+          42798
+        ]
+      },
+      "firstBite": {
+        "delta": -0.00198,
+        "margin": 0.02167,
+        "n": 504,
+        "totals": [
+          411,
+          410
+        ]
+      },
+      "locked": {
+        "delta": 0.4246,
+        "margin": 0.93211,
+        "n": 504,
+        "totals": [
+          2801,
+          3015
+        ]
+      },
+      "rear": {
+        "delta": 1.91468,
+        "margin": 1.73208,
+        "n": 504,
+        "totals": [
+          11112,
+          12077
+        ]
+      },
+      "sweeps": {
+        "delta": -0.13095,
+        "margin": 0.06317,
+        "n": 504,
+        "totals": [
+          264,
+          198
+        ]
+      },
+      "trade": {
+        "delta": 0.01984,
+        "margin": 0.19475
+      },
+      "uncovered": {
+        "delta": -1.01984,
+        "margin": 2.90677,
+        "n": 504,
+        "totals": [
+          32343,
+          31829
+        ]
+      }
+    },
+    "script-3": {
+      "bites": {
+        "delta": -0.05952,
+        "margin": 0.17746,
+        "n": 504,
+        "totals": [
+          2819,
+          2789
+        ]
+      },
+      "chain": {
+        "delta": -0.10119,
+        "margin": 0.10473,
+        "n": 504,
+        "totals": [
+          1004,
+          953
+        ]
+      },
+      "count": 504,
+      "covered": {
+        "delta": 1.62103,
+        "margin": 3.06542,
+        "n": 504,
+        "totals": [
+          31013,
+          31830
+        ]
+      },
+      "crowd": {
+        "delta": -6.13492,
+        "margin": 1.74197,
+        "n": 504,
+        "totals": [
+          10885,
+          7793
+        ]
+      },
+      "direct": {
+        "delta": 0.05754,
+        "margin": 0.15003,
+        "n": 504,
+        "totals": [
+          3184,
+          3213
+        ]
+      },
+      "exposed": {
+        "delta": -6.2877,
+        "margin": 3.36764,
+        "n": 504,
+        "totals": [
+          71919,
+          68750
+        ]
+      },
+      "firstBite": {
+        "delta": -0.00595,
+        "margin": 0.01696,
+        "n": 504,
+        "totals": [
+          446,
+          443
+        ]
+      },
+      "locked": {
+        "delta": 2.17262,
+        "margin": 0.99629,
+        "n": 504,
+        "totals": [
+          5414,
+          6509
+        ]
+      },
+      "rear": {
+        "delta": 2.36905,
+        "margin": 2.75615,
+        "n": 504,
+        "totals": [
+          24020,
+          25214
+        ]
+      },
+      "sweeps": {
+        "delta": -0.02381,
+        "margin": 0.11741,
+        "n": 504,
+        "totals": [
+          1205,
+          1193
+        ]
+      },
+      "trade": {
+        "delta": -0.10516,
+        "margin": 0.21438
+      },
+      "uncovered": {
+        "delta": -7.90873,
+        "margin": 3.49142,
+        "n": 504,
+        "totals": [
+          40906,
+          36920
+        ]
+      }
+    },
+    "script-4": {
+      "bites": {
+        "delta": -0.05952,
+        "margin": 0.16644,
+        "n": 504,
+        "totals": [
+          3056,
+          3026
+        ]
+      },
+      "chain": {
+        "delta": 0.00198,
+        "margin": 0.10173,
+        "n": 504,
+        "totals": [
+          996,
+          997
+        ]
+      },
+      "count": 504,
+      "covered": {
+        "delta": 0.625,
+        "margin": 3.92608,
+        "n": 504,
+        "totals": [
+          48007,
+          48322
+        ]
+      },
+      "crowd": {
+        "delta": -0.12302,
+        "margin": 2.43427,
+        "n": 504,
+        "totals": [
+          19383,
+          19321
+        ]
+      },
+      "direct": {
+        "delta": 0.00992,
+        "margin": 0.13411,
+        "n": 504,
+        "totals": [
+          3400,
+          3405
+        ]
+      },
+      "exposed": {
+        "delta": 1.28373,
+        "margin": 3.99292,
+        "n": 504,
+        "totals": [
+          86506,
+          87153
+        ]
+      },
+      "firstBite": {
+        "delta": -0.00198,
+        "margin": 0.01697,
+        "n": 504,
+        "totals": [
+          429,
+          428
+        ]
+      },
+      "locked": {
+        "delta": -0.22222,
+        "margin": 1.08574,
+        "n": 504,
+        "totals": [
+          6289,
+          6177
+        ]
+      },
+      "rear": {
+        "delta": -1.31349,
+        "margin": 3.00381,
+        "n": 504,
+        "totals": [
+          30618,
+          29956
+        ]
+      },
+      "sweeps": {
+        "delta": 0.00992,
+        "margin": 0.15071,
+        "n": 504,
+        "totals": [
+          1896,
+          1901
+        ]
+      },
+      "trade": {
+        "delta": -0.0744,
+        "margin": 0.21075
+      },
+      "uncovered": {
+        "delta": 0.65873,
+        "margin": 3.77908,
+        "n": 504,
+        "totals": [
+          38499,
+          38831
+        ]
+      }
+    }
+  },
+  "rim": {
+    "alone": {
+      "delta": -24.52995,
+      "margin": 1.97886,
+      "n": 768,
+      "totals": [
+        27312,
+        8473
+      ]
+    },
+    "assist": {
+      "delta": -0.00521,
+      "margin": 0.01404,
+      "n": 576,
+      "totals": [
+        568,
+        565
+      ]
+    },
+    "chain": {
+      "delta": -1.72917,
+      "margin": 0.15309,
+      "n": 768,
+      "totals": [
+        2180,
+        852
+      ]
+    },
+    "count": 768,
+    "crowd": {
+      "delta": 65.02474,
+      "margin": 12.5263,
+      "n": 768,
+      "totals": [
+        178257,
+        228196
+      ]
+    },
+    "direct": {
+      "delta": -1.73438,
+      "margin": 0.15322,
+      "n": 768,
+      "totals": [
+        2184,
+        852
+      ]
+    },
+    "early": {
+      "delta": -0.00391,
+      "margin": 0.00441,
+      "n": 768,
+      "totals": [
+        3,
+        0
+      ]
+    },
+    "earlyEscape": {
+      "delta": 0.39844,
+      "margin": 0.03539,
+      "n": 768,
+      "totals": [
+        441,
+        747
+      ]
+    },
+    "exit": {
+      "delta": 0.33724,
+      "margin": 0.03442,
+      "n": 768,
+      "totals": [
+        488,
+        747
+      ]
+    },
+    "exposed": {
+      "delta": -24.54297,
+      "margin": 1.98061,
+      "n": 768,
+      "totals": [
+        27322,
+        8473
+      ]
+    },
+    "falls": {
+      "delta": -0.33724,
+      "margin": 0.03442,
+      "n": 768,
+      "totals": [
+        280,
+        21
+      ]
+    },
+    "firstBite": {
+      "delta": 0.30729,
+      "margin": 0.03985,
+      "n": 768,
+      "totals": [
+        425,
+        661
+      ]
+    },
+    "idle": {
+      "delta": -55.15104,
+      "margin": 5.81664,
+      "n": 768,
+      "totals": [
+        94373,
+        52017
+      ]
+    },
+    "join": {
+      "delta": 0.31424,
+      "margin": 0.03915,
+      "n": 576,
+      "totals": [
+        379,
+        560
+      ]
+    },
+    "later": {
+      "delta": 1.25,
+      "margin": 0.20548,
+      "n": 768,
+      "totals": [
+        7715,
+        8675
+      ]
+    },
+    "overlap": {
+      "delta": 11.15234,
+      "margin": 1.8543,
+      "n": 768,
+      "totals": [
+        8525,
+        17090
+      ]
+    },
+    "overspeed": {
+      "delta": 0,
+      "margin": 0.0,
+      "n": 768,
+      "totals": [
+        0,
+        0
+      ]
+    },
+    "ports": {
+      "delta": 0,
+      "margin": 0.0,
+      "n": 768,
+      "totals": [
+        0,
+        0
+      ]
+    },
+    "reengage": {
+      "delta": 0.27257,
+      "margin": 0.04697,
+      "n": 576,
+      "totals": [
+        318,
+        475
+      ]
+    },
+    "soloExposure": {
+      "delta": -24.30078,
+      "margin": 1.96788,
+      "n": 768,
+      "totals": [
+        27127,
+        8464
+      ]
+    },
+    "sweep": {
+      "delta": -0.0013,
+      "margin": 0.00255,
+      "n": 768,
+      "totals": [
+        1,
+        0
+      ]
+    },
+    "trapped": {
+      "delta": -109.12109,
+      "margin": 8.44124,
+      "n": 768,
+      "totals": [
+        103641,
+        19836
+      ]
+    },
+    "turn": {
+      "delta": 0.10547,
+      "margin": 0.02233,
+      "n": 768,
+      "totals": [
+        680,
+        761
+      ]
+    },
+    "wait": {
+      "delta": -13.89583,
+      "margin": 2.9467,
+      "n": 768,
+      "totals": [
+        50336,
+        39664
+      ]
+    }
+  },
+  "rush": {
+    "rival-2": {
+      "bites": {
+        "delta": -0.54762,
+        "margin": 0.23059,
+        "n": 504,
+        "totals": [
+          2986,
+          2710
+        ]
+      },
+      "chain": {
+        "delta": 0.66667,
+        "margin": 0.2492,
+        "n": 504,
+        "totals": [
+          2136,
+          2472
+        ]
+      },
+      "count": 504,
+      "covered": {
+        "delta": -16.9504,
+        "margin": 2.47786,
+        "n": 504,
+        "totals": [
+          25083,
+          16540
+        ]
+      },
+      "crowd": {
+        "delta": -6.09325,
+        "margin": 0.86177,
+        "n": 504,
+        "totals": [
+          3552,
+          481
+        ]
+      },
+      "direct": {
+        "delta": -1.74206,
+        "margin": 0.13454,
+        "n": 504,
+        "totals": [
+          6621,
+          5743
+        ]
+      },
+      "exposed": {
+        "delta": -15.26587,
+        "margin": 3.62298,
+        "n": 504,
+        "totals": [
+          98665,
+          90971
+        ]
+      },
+      "firstBite": {
+        "delta": -0.00992,
+        "margin": 0.01026,
+        "n": 504,
+        "totals": [
+          503,
+          498
+        ]
+      },
+      "locked": {
+        "delta": -0.56746,
+        "margin": 0.8605,
+        "n": 504,
+        "totals": [
+          4133,
+          3847
+        ]
+      },
+      "passes3498": false,
+      "rear": {
+        "delta": -5.69048,
+        "margin": 2.68543,
+        "n": 504,
+        "totals": [
+          21068,
+          18200
+        ]
+      },
+      "sweeps": {
+        "delta": -1.06151,
+        "margin": 0.14685,
+        "n": 504,
+        "totals": [
+          741,
+          206
+        ]
+      },
+      "trade": {
+        "delta": 1.7252,
+        "margin": 0.30875
+      },
+      "uncovered": {
+        "delta": 1.68452,
+        "margin": 4.76659,
+        "n": 504,
+        "totals": [
+          73582,
+          74431
+        ]
+      }
+    },
+    "rival-3": {
+      "bites": {
+        "delta": 0.21825,
+        "margin": 0.23832,
+        "n": 504,
+        "totals": [
+          4076,
+          4186
+        ]
+      },
+      "chain": {
+        "delta": 0.01786,
+        "margin": 0.1855,
+        "n": 504,
+        "totals": [
+          1727,
+          1736
+        ]
+      },
+      "count": 504,
+      "covered": {
+        "delta": -7.98413,
+        "margin": 4.12832,
+        "n": 504,
+        "totals": [
+          54215,
+          50191
+        ]
+      },
+      "crowd": {
+        "delta": -14.87897,
+        "margin": 2.55773,
+        "n": 504,
+        "totals": [
+          23539,
+          16040
+        ]
+      },
+      "direct": {
+        "delta": -0.95437,
+        "margin": 0.12517,
+        "n": 504,
+        "totals": [
+          6585,
+          6104
+        ]
+      },
+      "exposed": {
+        "delta": -11.36706,
+        "margin": 4.36129,
+        "n": 504,
+        "totals": [
+          132178,
+          126449
+        ]
+      },
+      "firstBite": {
+        "delta": 0,
+        "margin": 0.0,
+        "n": 504,
+        "totals": [
+          504,
+          504
+        ]
+      },
+      "locked": {
+        "delta": 0.80556,
+        "margin": 0.9878,
+        "n": 504,
+        "totals": [
+          6896,
+          7302
+        ]
+      },
+      "passes3498": true,
+      "rear": {
+        "delta": 6.0496,
+        "margin": 3.60198,
+        "n": 504,
+        "totals": [
+          33329,
+          36378
+        ]
+      },
+      "sweeps": {
+        "delta": -1.20437,
+        "margin": 0.18587,
+        "n": 504,
+        "totals": [
+          2263,
+          1656
+        ]
+      },
+      "trade": {
+        "delta": 1.7748,
+        "margin": 0.28917
+      },
+      "uncovered": {
+        "delta": -3.38294,
+        "margin": 6.03296,
+        "n": 504,
+        "totals": [
+          77963,
+          76258
+        ]
+      }
+    },
+    "rival-4": {
+      "bites": {
+        "delta": -0.16071,
+        "margin": 0.23056,
+        "n": 504,
+        "totals": [
+          4759,
+          4678
+        ]
+      },
+      "chain": {
+        "delta": 0.16071,
+        "margin": 0.16126,
+        "n": 504,
+        "totals": [
+          1486,
+          1567
+        ]
+      },
+      "count": 504,
+      "covered": {
+        "delta": -12.69048,
+        "margin": 5.18124,
+        "n": 504,
+        "totals": [
+          83467,
+          77071
+        ]
+      },
+      "crowd": {
+        "delta": -32.69444,
+        "margin": 4.70396,
+        "n": 504,
+        "totals": [
+          50213,
+          33735
+        ]
+      },
+      "direct": {
+        "delta": -0.85119,
+        "margin": 0.12247,
+        "n": 504,
+        "totals": [
+          6569,
+          6140
+        ]
+      },
+      "exposed": {
+        "delta": -16.69048,
+        "margin": 5.23201,
+        "n": 504,
+        "totals": [
+          161195,
+          152783
+        ]
+      },
+      "firstBite": {
+        "delta": 0,
+        "margin": 0.0,
+        "n": 504,
+        "totals": [
+          504,
+          504
+        ]
+      },
+      "locked": {
+        "delta": -0.38294,
+        "margin": 1.34314,
+        "n": 504,
+        "totals": [
+          9697,
+          9504
+        ]
+      },
+      "passes3498": true,
+      "rear": {
+        "delta": 2.50992,
+        "margin": 4.30251,
+        "n": 504,
+        "totals": [
+          44567,
+          45832
+        ]
+      },
+      "sweeps": {
+        "delta": -1.96825,
+        "margin": 0.24869,
+        "n": 504,
+        "totals": [
+          3670,
+          2678
+        ]
+      },
+      "trade": {
+        "delta": 1.6746,
+        "margin": 0.30844
+      },
+      "uncovered": {
+        "delta": -4,
+        "margin": 6.41211,
+        "n": 504,
+        "totals": [
+          77728,
+          75712
+        ]
+      }
+    },
+    "script-2": {
+      "bites": {
+        "delta": 1.00595,
+        "margin": 0.19883,
+        "n": 504,
+        "totals": [
+          1356,
+          1863
+        ]
+      },
+      "chain": {
+        "delta": -0.30754,
+        "margin": 0.13197,
+        "n": 504,
+        "totals": [
+          1115,
+          960
+        ]
+      },
+      "count": 504,
+      "covered": {
+        "delta": 3.57341,
+        "margin": 2.08996,
+        "n": 504,
+        "totals": [
+          9168,
+          10969
+        ]
+      },
+      "crowd": {
+        "delta": -6.22817,
+        "margin": 1.04063,
+        "n": 504,
+        "totals": [
+          4736,
+          1597
+        ]
+      },
+      "direct": {
+        "delta": 0.31944,
+        "margin": 0.18082,
+        "n": 504,
+        "totals": [
+          2401,
+          2562
+        ]
+      },
+      "exposed": {
+        "delta": -4.19048,
+        "margin": 3.14333,
+        "n": 504,
+        "totals": [
+          44910,
+          42798
+        ]
+      },
+      "firstBite": {
+        "delta": 0.07143,
+        "margin": 0.02845,
+        "n": 504,
+        "totals": [
+          374,
+          410
+        ]
+      },
+      "locked": {
+        "delta": 1.7004,
+        "margin": 0.92788,
+        "n": 504,
+        "totals": [
+          2158,
+          3015
+        ]
+      },
+      "passes3498": false,
+      "rear": {
+        "delta": 9.17063,
+        "margin": 1.99996,
+        "n": 504,
+        "totals": [
+          7455,
+          12077
+        ]
+      },
+      "sweeps": {
+        "delta": -0.40079,
+        "margin": 0.08194,
+        "n": 504,
+        "totals": [
+          400,
+          198
+        ]
+      },
+      "trade": {
+        "delta": 0.8869,
+        "margin": 0.23005
+      },
+      "uncovered": {
+        "delta": -7.76389,
+        "margin": 3.42896,
+        "n": 504,
+        "totals": [
+          35742,
+          31829
+        ]
+      }
+    },
+    "script-3": {
+      "bites": {
+        "delta": 1.48611,
+        "margin": 0.19971,
+        "n": 504,
+        "totals": [
+          2040,
+          2789
+        ]
+      },
+      "chain": {
+        "delta": -0.13294,
+        "margin": 0.1191,
+        "n": 504,
+        "totals": [
+          1020,
+          953
+        ]
+      },
+      "count": 504,
+      "covered": {
+        "delta": 14.90873,
+        "margin": 3.06674,
+        "n": 504,
+        "totals": [
+          24316,
+          31830
+        ]
+      },
+      "crowd": {
+        "delta": -13.47619,
+        "margin": 1.94166,
+        "n": 504,
+        "totals": [
+          14585,
+          7793
+        ]
+      },
+      "direct": {
+        "delta": 0.7877,
+        "margin": 0.17695,
+        "n": 504,
+        "totals": [
+          2816,
+          3213
+        ]
+      },
+      "exposed": {
+        "delta": 6.56151,
+        "margin": 3.83464,
+        "n": 504,
+        "totals": [
+          65443,
+          68750
+        ]
+      },
+      "firstBite": {
+        "delta": 0.09722,
+        "margin": 0.02759,
+        "n": 504,
+        "totals": [
+          394,
+          443
+        ]
+      },
+      "locked": {
+        "delta": 4.2996,
+        "margin": 1.20957,
+        "n": 504,
+        "totals": [
+          4342,
+          6509
+        ]
+      },
+      "passes3498": false,
+      "rear": {
+        "delta": 19.83532,
+        "margin": 3.09803,
+        "n": 504,
+        "totals": [
+          15217,
+          25214
+        ]
+      },
+      "sweeps": {
+        "delta": 0,
+        "margin": 0.13143,
+        "n": 504,
+        "totals": [
+          1193,
+          1193
+        ]
+      },
+      "trade": {
+        "delta": 0.69841,
+        "margin": 0.22165
+      },
+      "uncovered": {
+        "delta": -8.34722,
+        "margin": 4.22892,
+        "n": 504,
+        "totals": [
+          41127,
+          36920
+        ]
+      }
+    },
+    "script-4": {
+      "bites": {
+        "delta": 0.98016,
+        "margin": 0.1903,
+        "n": 504,
+        "totals": [
+          2532,
+          3026
+        ]
+      },
+      "chain": {
+        "delta": -0.03175,
+        "margin": 0.12108,
+        "n": 504,
+        "totals": [
+          1013,
+          997
+        ]
+      },
+      "count": 504,
+      "covered": {
+        "delta": 8.87103,
+        "margin": 3.9135,
+        "n": 504,
+        "totals": [
+          43851,
+          48322
+        ]
+      },
+      "crowd": {
+        "delta": -18.42857,
+        "margin": 3.07379,
+        "n": 504,
+        "totals": [
+          28609,
+          19321
+        ]
+      },
+      "direct": {
+        "delta": 0.38492,
+        "margin": 0.16567,
+        "n": 504,
+        "totals": [
+          3211,
+          3405
+        ]
+      },
+      "exposed": {
+        "delta": 0.14087,
+        "margin": 4.11845,
+        "n": 504,
+        "totals": [
+          87082,
+          87153
+        ]
+      },
+      "firstBite": {
+        "delta": 0.04762,
+        "margin": 0.02091,
+        "n": 504,
+        "totals": [
+          404,
+          428
+        ]
+      },
+      "locked": {
+        "delta": -2.17063,
+        "margin": 1.32572,
+        "n": 504,
+        "totals": [
+          7271,
+          6177
+        ]
+      },
+      "passes3498": false,
+      "rear": {
+        "delta": 11.29563,
+        "margin": 3.1247,
+        "n": 504,
+        "totals": [
+          24263,
+          29956
+        ]
+      },
+      "sweeps": {
+        "delta": -0.35714,
+        "margin": 0.17171,
+        "n": 504,
+        "totals": [
+          2081,
+          1901
+        ]
+      },
+      "trade": {
+        "delta": 0.77381,
+        "margin": 0.22983
+      },
+      "uncovered": {
+        "delta": -8.73016,
+        "margin": 4.17495,
+        "n": 504,
+        "totals": [
+          43231,
+          38831
+        ]
+      }
+    }
+  },
+  "split": {
+    "alone": {
+      "delta": -9.28255,
+      "margin": 1.41558,
+      "n": 768,
+      "totals": [
+        37399,
+        30270
+      ]
+    },
+    "assist": {
+      "delta": 0,
+      "margin": 0.0118,
+      "n": 576,
+      "totals": [
+        570,
+        570
+      ]
+    },
+    "chain": {
+      "delta": -0.3138,
+      "margin": 0.08429,
+      "n": 768,
+      "totals": [
+        2275,
+        2034
+      ]
+    },
+    "count": 768,
+    "crowd": {
+      "delta": -4.97786,
+      "margin": 6.96723,
+      "n": 768,
+      "totals": [
+        175963,
+        172140
+      ]
+    },
+    "direct": {
+      "delta": -0.6276,
+      "margin": 0.08925,
+      "n": 768,
+      "totals": [
+        2810,
+        2328
+      ]
+    },
+    "early": {
+      "delta": -0.52214,
+      "margin": 0.09458,
+      "n": 768,
+      "totals": [
+        1125,
+        724
+      ]
+    },
+    "earlyEscape": {
+      "delta": 0,
+      "margin": 0.0,
+      "n": 768,
+      "totals": [
+        768,
+        768
+      ]
+    },
+    "exit": {
+      "delta": 0,
+      "margin": 0.0,
+      "n": 768,
+      "totals": [
+        768,
+        768
+      ]
+    },
+    "exposed": {
+      "delta": -14.25911,
+      "margin": 1.66299,
+      "n": 768,
+      "totals": [
+        44297,
+        33346
+      ]
+    },
+    "falls": {
+      "delta": 0,
+      "margin": 0.0,
+      "n": 768,
+      "totals": [
+        0,
+        0
+      ]
+    },
+    "firstBite": {
+      "delta": -0.02604,
+      "margin": 0.01684,
+      "n": 768,
+      "totals": [
+        753,
+        733
+      ]
+    },
+    "idle": {
+      "delta": 0.32422,
+      "margin": 0.15668,
+      "n": 768,
+      "totals": [
+        754,
+        1003
+      ]
+    },
+    "join": {
+      "delta": 0,
+      "margin": 0.0118,
+      "n": 576,
+      "totals": [
+        570,
+        570
+      ]
+    },
+    "later": {
+      "delta": -0.17448,
+      "margin": 0.09551,
+      "n": 768,
+      "totals": [
+        11433,
+        11299
+      ]
+    },
+    "overlap": {
+      "delta": -1.94271,
+      "margin": 1.0432,
+      "n": 768,
+      "totals": [
+        5679,
+        4187
+      ]
+    },
+    "overspeed": {
+      "delta": 0,
+      "margin": 0.0,
+      "n": 768,
+      "totals": [
+        0,
+        0
+      ]
+    },
+    "ports": {
+      "delta": 0,
+      "margin": 0.0,
+      "n": 768,
+      "totals": [
+        0,
+        0
+      ]
+    },
+    "reengage": {
+      "delta": -0.02604,
+      "margin": 0.02607,
+      "n": 576,
+      "totals": [
+        548,
+        533
+      ]
+    },
+    "soloExposure": {
+      "delta": -7.52734,
+      "margin": 1.12188,
+      "n": 768,
+      "totals": [
+        29835,
+        24054
+      ]
+    },
+    "sweep": {
+      "delta": -0.16146,
+      "margin": 0.04991,
+      "n": 768,
+      "totals": [
+        213,
+        89
+      ]
+    },
+    "trapped": {
+      "delta": 0,
+      "margin": 0.0,
+      "n": 768,
+      "totals": [
+        0,
+        0
+      ]
+    },
+    "turn": {
+      "delta": 0,
+      "margin": 0.0,
+      "n": 768,
+      "totals": [
+        768,
+        768
+      ]
+    },
+    "wait": {
+      "delta": 1.6224,
+      "margin": 0.84114,
+      "n": 768,
+      "totals": [
+        9172,
+        10418
+      ]
+    }
+  }
+}

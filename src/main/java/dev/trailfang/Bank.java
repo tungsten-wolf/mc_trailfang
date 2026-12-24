@@ -93,6 +93,51 @@ final class Bank {
         return Hunt.inReach(c,p,at,margin+weapon);
     }
 
+    // Once both fighters are dry, they may be on opposite banks.
+    // Stay on this bank and close the distance in stages until the normal melee plan can see
+    // a dry line. Never replace this detour with a swim at the player.
+    static boolean skirt(Companion c,Pack.State s,Player p,Location from,Location target,
+                         Pack.Role role,Pathfinder nav,long t,double d){
+        if(s.wetLast<0 || t-s.wetLast>260 || !c.wolf.isOnGround() || c.wolf.isInWater() ||
+                c.wolf.getFireTicks()>0 || c.motion.airborne() || c.diving.active ||
+                c.retreating || c.ownerSneaking() || c.onUrgentMission() || c.restricted || c.reflex.leads(t) ||
+                Math.abs(from.getY()-target.getY())>.65 || !PursuitPolicy.chasing(c,p) ||
+                !Stride.inside(c,p,target) || !Evasion.visible(c,p) ||
+                !ShoreApproach.cross(from,target))return false;
+        double length=Math.min(5.8,d-BiteWindow.reach(p)-1.65);
+        if(length<2.0)return false;
+        if(s.stride.keep(c,s,p,from,nav,null,Kind.SHORE))return true;
+        // A paw can still hang over water after climbing onto the bank.
+        // Use the supported block already underfoot before chaining dry paths.
+        Location solid=GuardDuty.regain(c,p,from);
+        if(solid!=null && !Landing.touchesSculk(solid) && !exposed(c,p,solid,.75) &&
+                Hunt.crowd(c,role,solid,true)==0 && s.enemy(p.getUniqueId()).tactics.trapCost(solid,t)<=0 &&
+                Precision.steer(c.wolf,solid,Pace.WALK)){
+            s.stride.reset();
+            Pack.hold(s,nav);
+            s.next=0;
+            return true;
+        }
+        if(t<s.bankProbe)return false;
+        s.bankProbe=t+4;
+        double dx=target.getX()-from.getX(), dz=target.getZ()-from.getZ();
+        boolean longerX=Math.abs(dx)>Math.abs(dz);
+        for(int i=0;i<2;i++){
+            boolean alongX=i==0?longerX:!longerX;
+            double delta=alongX?dx:dz;
+            if(Math.abs(delta)<.82)continue;
+            double step=Math.clamp(delta,-length,length);
+            var wish=from.clone().add(alongX?step:0,0,alongX?0:step).toBlockLocation().add(.5,0,.5);
+            var pad=Hunt.ground(c,p,from,wish,null);
+            if(pad==null || pad.distance(target)>d-.04 || !land(from,pad) ||
+                    !Perch.guardRoom(c,pad) || Landing.touchesSculk(pad) ||
+                    Hunt.crowd(c,role,pad,true)>0 || exposed(c,p,pad,.74) ||
+                    s.enemy(p.getUniqueId()).tactics.trapCost(pad,t)>0)continue;
+            if(s.stride.issue(c,s,p,from,nav,null,pad,Kind.SHORE,13))return true;
+        }
+        return false;
+    }
+
     // Close long sight lines in dry stages. A whole pack must not wait at
     // home because none of the near-bank positions was inside the first scan.
     private static boolean stage(Companion c,Pack.State s,Player p,Location here,Location center,

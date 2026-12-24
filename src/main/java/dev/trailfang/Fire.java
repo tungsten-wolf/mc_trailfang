@@ -202,7 +202,7 @@ final class Fire extends WolfGoal {
             }
 
             this.endFallback();
-            if (!nav.moveTo(path, 1.35)) {
+            if (!nav.moveTo(path, Pace.WALK)) {
                 return false;
             }
 

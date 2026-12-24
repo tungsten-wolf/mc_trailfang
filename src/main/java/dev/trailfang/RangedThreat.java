@@ -188,7 +188,7 @@ final class RangedThreat implements Listener {
                                     }
                                 }
 
-                                if (safe && reachedLand && nav.moveTo(path, 1.32)) {
+                                if (safe && reachedLand && nav.moveTo(path, Pace.WALK)) {
                                     return state.active = true;
                                 }
                             }

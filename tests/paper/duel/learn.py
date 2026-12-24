@@ -77,7 +77,7 @@ def instrument(jar, folder, table=None, pack=False, squad=None, counter=False):
     return out
 
 
-def batch(paper, jar, folder, begin, size, training, realtime, rival=None, opponent=None, control=None, combo=False, wolves=1, solo=False, trace=False, counter=False, partners=None):
+def batch(paper, jar, folder, begin, size, training, realtime, rival=None, opponent=None, control=None, combo=False, wolves=1, solo=False, trace=False, counter=False, partners=None, cover=False, candidate=False):
     token="[0-9a-r]{32}" if wolves > 1 else "[0-9a-d]{32}"
     if opponent and (training or rival):
         raise ValueError("Only one side can explore per training run")
@@ -97,12 +97,16 @@ def batch(paper, jar, folder, begin, size, training, realtime, rival=None, oppon
         arms=("mix",) if training else ("old","new")
     else:
         arms=("fit",) if training else ("raw","qai")
+    if candidate:
+        if training or control or solo:
+            raise ValueError("Candidate-only measurement requires a frozen learned arm")
+        arms=arms[-1:]
     scenes=",".join(arm+str(b) for b in range(begin,begin+size)
                     for arm in (arms[::-1] if b%2 else arms))
     args=Namespace(paper=paper,jar=jar,out=folder,plan=None,rush=False,trace=trace,guard=True,
                    repeat=1,pressure=False,recovery=False,corners=False,piles=False,tracking=False,
                    realtime=realtime,policy=True,scenes=scenes,rival=rival,control=control,combo=combo,
-                   wolves=wolves,solo=solo,counter=counter,partners=partners)
+                   wolves=wolves,solo=solo,counter=counter,partners=partners,cover=cover)
     sha=hashlib.sha256(jar.read_bytes()).hexdigest()
     run.run(args)
     (folder/"sha.txt").write_text(sha,encoding="ascii")
@@ -126,6 +130,8 @@ def main():
     parser.add_argument("--wolves",type=int,choices=range(1,5),default=1,help="Explore formation with 2 to 4 wolves")
     parser.add_argument("--squad",help="Test this frozen 120-state pack table")
     parser.add_argument("--partners",help="During pack training, rotate one explorer among teammates using this 120-state table")
+    parser.add_argument("--cover",action="store_true",help="Give pack explorers shared credit for cover and an early bite")
+    parser.add_argument("--candidate",action="store_true",help="Only measure the frozen learned arm for development")
     parser.add_argument("--solo",action="store_true",help="Compare pack to independent trained wolves")
     parser.add_argument("--wolf",help="Test a frozen wolf table using only the disposable JAR")
     parser.add_argument("--opponent",choices=("rush","learned"),help="Explore rival against a fixed wolf")
@@ -138,6 +144,8 @@ def main():
     args=parser.parse_args()
     if args.partners is not None and (not args.train or args.wolves==1 or not re.fullmatch("[0-7]{120}", args.partners)):
         parser.error("--partners requires a 120-state table, --train and --wolves 2..4")
+    if args.cover and (not args.train or args.wolves<2):
+        parser.error("--cover needs --train with 2..4 wolves")
     if args.counter and (not args.train or args.wolves!=1):
         parser.error("--counter needs a solo --train run")
     if args.solo and (args.wolves==1 or args.train or args.opponent or args.control):
@@ -153,7 +161,7 @@ def main():
         jar=instrument(jar,args.out.with_name(args.out.name+"-probe"),args.wolf,
                        args.train and args.wolves>1,args.squad,args.counter)
     batch(args.paper,jar,args.out,args.begin,args.size,args.train,args.realtime,args.rival,args.opponent,args.control,
-          args.combo,args.wolves,args.solo,args.trace,args.counter,args.partners)
+          args.combo,args.wolves,args.solo,args.trace,args.counter,args.partners,args.cover,args.candidate)
     record = {k:v for k,v in vars(args).items() if k not in {"paper","out","jar"}}
     record["base"] = hashlib.sha256(args.jar.read_bytes()).hexdigest()
     record["probe"] = hashlib.sha256(jar.read_bytes()).hexdigest()

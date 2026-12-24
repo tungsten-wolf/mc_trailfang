@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>TrailFang 3.50.0 · 이동 속도와 무리 전술</title>
+<style>
+:root{--bg:#f4f5f0;--card:#fff;--ink:#192f28;--sub:#53675e;--line:#dfe5dd;--a:#64788b;--b:#097453;--soft:#e4f2e9;--shade:#f7f9f6;--alert:#9e4d26;--on:white;--active:#164836}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1816;--card:#152420;--ink:#f1f6f1;--sub:#abc2b9;--line:#31453f;--a:#a5b8cc;--b:#75ddaa;--soft:#213c32;--shade:#182c25;--alert:#ffb080;--on:#0a3025;--active:#8be4bb}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,"Malgun Gothic",sans-serif;letter-spacing:-.015em;font-variant-numeric:tabular-nums;word-break:keep-all}
+main{width:min(1020px,100%);margin:auto;padding:26px clamp(15px,3.6vw,44px) 54px}
+header,.brand,.flex,nav,.choice,.stats,.legend{display:flex;align-items:center;flex-wrap:wrap;gap:9px}
+header,.flex{justify-content:space-between}
+header{border-bottom:1px solid var(--line);padding-bottom:16px}
+.brand{font-size:19px;font-weight:800;letter-spacing:-.03em}
+.brand span{font-size:13px;font-weight:700;color:var(--b);letter-spacing:.01em}
+svg{color:var(--b)}
+small,p,footer,.legend,.hint{color:var(--sub)}
+small,footer,.legend,.hint{font-size:13px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(26px,3.5vw,35px);letter-spacing:-.055em;margin:27px 0 5px;line-height:1.22}
+h2{font-size:19px;letter-spacing:-.03em}
+nav{margin-top:24px;gap:5px}
+button,select{font:inherit;font-size:14px;font-weight:650;cursor:pointer;border:1px solid var(--line);border-radius:9px;background:var(--card);color:inherit;padding:8px 13px;min-height:40px}
+button[aria-pressed=true]{color:var(--on);background:var(--active);border-color:var(--active)}
+:focus-visible{outline:3px solid var(--b);outline-offset:3px}
+label{color:var(--sub);font-size:13px;font-weight:650}
+select{display:block;color:var(--ink);margin-top:4px;min-width:125px}
+.choice{margin:16px 0;gap:13px}
+.choice:empty{display:none}
+.card{margin-top:17px;border:1px solid var(--line);background:var(--card);border-radius:17px;overflow:hidden}
+.top{padding:19px 23px;background:var(--soft)}
+.top p{font-size:14px;margin-top:6px}
+.stats{align-items:stretch;margin:17px 0 2px}
+.stat{flex:1 0 25%;min-width:0;padding-right:6px}
+.stat+.stat{border-left:1px solid var(--line);padding-left:22px}
+.stat div{font-weight:750;font-size:clamp(22px,3.6vw,32px);letter-spacing:-.045em;color:var(--b);line-height:1.28}
+.stat small{display:block;margin-bottom:4px}
+.legend{gap:14px;font-size:13px}
+.legend span:before{content:"";display:inline-block;vertical-align:1px;width:8px;height:8px;margin-right:5px;background:var(--a);border-radius:2px}
+.legend span+span:before{background:var(--b)}
+.bars{display:flex;flex-direction:column;gap:4px;padding:0 4px}
+.bars i{display:block;height:7px;background:var(--a);border-radius:3px}
+.bars i+i{background:var(--b)}
+.body{padding:16px 23px 10px}
+.grid{display:grid;grid-template-columns:minmax(145px,1.6fr) 2.3fr repeat(2,minmax(75px,.76fr)) minmax(92px,1.1fr);gap:14px;align-items:center;padding:10px 0;text-align:right}
+.grid+.grid{border-top:1px solid var(--line)}
+.grid b:first-child{text-align:left;font-size:14px;font-weight:600}
+.grid .val{color:var(--b);font-weight:700}
+.grid .diff{font-size:13px}
+.grid .diff em{display:block;color:var(--sub);font-style:normal;font-size:11px}
+.key,.key b:first-child{color:var(--sub);font-size:12px!important}
+.good{color:var(--b)}
+.bad{color:var(--alert)}
+.lanes{padding:16px 23px 13px;border-bottom:1px solid var(--line)}
+.lanes label{font-weight:700}
+.lanes output{font-weight:700;color:var(--b);font-size:14px}
+.lanes input{display:block;width:100%;margin:10px 0 8px;height:20px;accent-color:var(--b);cursor:pointer}
+.lane{display:grid;grid-template-columns:112px 1fr 74px;align-items:center;gap:10px;font-size:13px;padding:3px 0}
+.lane b{text-align:right}
+.lane div{background:repeating-linear-gradient(to right,var(--line) 0 1px,transparent 1px calc(100% / 6)),var(--shade);border-right:1px solid var(--line);border-radius:3px}
+.lane i{display:block;height:10px;border-radius:3px;background:var(--a)}
+.lane.main i{background:var(--b)}
+.lane.main{color:var(--b);font-weight:700}
+.lanes p{font-size:12px;margin-top:8px}
+.hint{background:var(--shade);padding:13px 23px;border-top:1px solid var(--line)}
+details{margin-top:21px;color:var(--sub);font-size:14px}
+summary{cursor:pointer;color:var(--ink);font-weight:700;margin-bottom:10px}
+details p+p{margin-top:8px}
+footer{margin-top:23px;border-top:1px solid var(--line);padding-top:15px}
+@media(max-width:660px){
+ .top,.body,.hint,.lanes{padding:14px}
+ .lane{grid-template-columns:86px 1fr 63px;gap:6px;font-size:12px}
+ .stat small{min-height:3.05em}
+ .stat div{white-space:nowrap}
+ .stat div.ratio{font-size:clamp(14px,4.15vw,21px)}
+ .stat+.stat{padding-left:11px}
+ .grid{grid-template-columns:1.35fr .8fr .8fr 1fr;gap:5px;font-size:13px}
+ .grid b:first-child{font-size:13px}
+ .bars{display:none}
+ .stat small{font-size:12px}
+ .stat div{font-size:21px}
+ .choice{gap:8px}
+ button,select{padding:7px 10px;font-size:13px}
+ .legend{margin:0 0 5px}
+ select{min-width:86px}
+ .hint,small,footer{font-size:12px}
+}
+@media(max-width:370px){.stat div{font-size:18px}.stat div.ratio{font-size:13px}.top,.body,.hint,.lanes{padding:11px}.stat+.stat{padding-left:7px}.grid .diff{font-size:12px}}
+@media print{body{background:white;color:black}nav{display:none}.grid{break-inside:avoid}*{print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="brand"><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true">
+<path fill="currentColor" d="M3 3 12 9h8l9-6-1 15-12 12L4 18z"/>
+<path d="m6 10 7 5 3 9 3-9 7-5-3 9-7 8-7-8z" fill="var(--card)"/>
+<path d="m10 16 4 1-2 2zm12 0-4 1 2 2zm-9 6h6l-3 3z" fill="currentColor"/></svg>
+TrailFang <span>3.50.0</span></div>
+<small>Paper 26.4 &nbsp; / &nbsp; 격리 서버 실험</small>
+</header>
+<h1>늑대의 이동 속도와 무리 전술</h1>
+<p>지상과 수중에서의 이동, 동료에게 돌아오는 과정, 빈틈을 놓치지 않고 다시 물었는지 비교합니다.</p>
+<nav aria-label="비교할 실험">
+<button data-tab="speed" aria-pressed="true">이동 속도</button>
+<button data-tab="terrain" aria-pressed="false">탈출과 재합류</button>
+<button data-tab="charge" aria-pressed="false">평지 대련</button>
+<button data-tab="formation" aria-pressed="false">협동 비교</button>
+<button data-tab="stairs" aria-pressed="false">계단의 궁수</button>
+<button data-tab="opponent" aria-pressed="false">훈련 상대</button>
+</nav>
+<div id="filters" class="choice"></div>
+<article class="card" aria-live="polite">
+<div class="top">
+<div class="flex"><h2 id="title"></h2><small id="count"></small></div>
+<p id="info"></p>
+<div class="stats" id="stats"></div>
+</div>
+<section id="lanes" class="lanes" aria-label="정수에서 출발한 뒤 이동 거리" hidden>
+<div class="flex"><label for="elapsed">출발 후 이동 거리</label><output for="elapsed" id="clock"></output></div>
+<input type="range" min="0" max="120" value="20" id="elapsed" step="1" aria-describedby="lane-note">
+<div id="runners"></div>
+<p id="lane-note">슬라이더로 출발 후 6초까지 비교하세요. 눈금 간격은 4블록입니다. 잔잔한 물에서 늑대는 이동 입력 1.0, 모의 플레이어는 전력 수영으로 각각 네 번 측정했습니다.</p>
+</section>
+<div class="body">
+<div class="flex"><div class="legend"><span id="first"></span><span id="second"></span></div><small id="caption"></small></div>
+<div id="table" role="table" aria-label="측정값 비교"></div>
+</div>
+<div class="hint" id="hint"></div>
+</article>
+<details><summary>측정 방식과 한계</summary>
+<p>이동 속도는 20틱을 1초로 보고 직선 구간에서 잰 수평 거리의 중앙값입니다. 발판, 물살, 가속 중인 시간, 방향 전환과 충돌에 따라 실제 속도는 달라집니다. 주인 따라잡기와 인챈트는 별도로 표시했습니다. 표의 ‘같은 입력의 수영’은 길들인 늑대에게 두 버전 모두 1.0으로 이동을 지시한 값입니다. ‘경비 늑대 수영’은 버전마다 실제로 선택한 추격 속도입니다. 출발 후 이동 거리는 네 번의 측정에서 각 시점까지 간 거리의 중앙값입니다. 플레이어는 서버에서 조작한 모의 상대입니다.</p>
+<p>평지와 탈출·협동 실험은 같은 시작 조건에서 한 판씩 짝지었습니다. 계단의 궁수는 두 버전에서 같은 배치를 각각 반복했습니다. 성공률 차이는 퍼센트포인트(pp), 나머지는 판당 평균 차이입니다. ± 값은 짝별 차이의 표준오차에 1.96을 곱한 근삿값입니다. 한 무리의 늑대와 여러 틱을 각각 독립 표본으로 세지 않았습니다. 같은 지형을 반복하고 여러 항목을 비교했으므로 실제 승률을 예측할 수는 없습니다.</p>
+<p>기본 돌진과 학습 돌진의 기존 평지 평가 기준은 한 조건에서 최소 400쌍을 요구합니다. 물기에서 직격 피격과 휩쓸기 피격의 절반을 뺀 판당 점수가 0.25 이상 개선되고 차이의 구간 하한이 0보다 커야 합니다. 추락·순간이동 없이 첫 물기 지연이 평균 3틱 이내여야 합니다. 물기 횟수와 한 번이라도 문 판이 각각 97% 이상 유지되고, 직격과 노출이 각각 5% 넘게 늘지 않으며, 겹침이 3% 이상 줄거나 휩쓸기 피격이 줄어야 합니다.</p>
+<p>지형 검사에서는 처음 떨어져 있는 늑대를 추적합니다. 시작점에서 수평으로 1.36칸 이상 떨어진 마른 발판에서 5틱을 버티면 탈출, 동료와 시야가 통하고 0.92~4.25칸 거리를 6틱 유지하면 재합류입니다. 혼자일 때는 무리 지표를 생략합니다. 동료가 한 번이라도 물었는지와 처음 떨어진 늑대가 재합류 뒤 직접 물었는지를 구별합니다.</p>
+<p>‘검만 닿는 노출’은 거리로 추정합니다. 플레이어 눈에서 늑대 몸까지 3칸 이내이면서 두 발 위치 사이가 1.65칸을 넘을 때 셉니다. 다른 늑대도 물 수 없는 경우를 따로 셉니다. 가까이 모인 시간은 지형에서 0.9칸 미만, 평지에서 상대 주변 4칸 이내에 있는 두 늑대가 1.05칸 미만으로 붙어 있던 틱입니다. 조준이나 근접만으로 적중을 세지 않습니다.</p>
+</details>
+<footer id="footer"></footer>
+</main>
+<script>
+"use strict";
+const data=/*DATA*/;
+const $=id=>document.getElementById(id);
+const places={
+ rim:["유리 외길의 홈","한 칸 낮은 홈에서 시작합니다. 뒤로 올라설 수 있는 길은 한 줄입니다."],
+ cut:["아래쪽 출구","외길 한쪽에 한 칸 낮은 넓은 잔디밭이 있습니다. 그쪽으로 빠진 경우도 안전한 탈출로 셉니다."],
+ flow:["흐르는 물","벽과 유리 사이에 물살을 만듭니다. 상대가 등을 보인 뒤 여울에 남아 물어도 재공격이지만, 탈출에는 마른 발판이 필요합니다."],
+ pond:["연못","연못에서 시작해 물가로 빠져나옵니다. 정수에서의 별도 학습 선택은 적용하지 않았습니다."],
+ split:["잎과 유리 사이","늑대 한 마리를 무리와 떨어뜨립니다. 잎과 유리 양쪽으로 길이 열려 있습니다."],
+ bend:["굽은 물가","서로 떨어진 늑대가 물가와 모퉁이를 돌아 동료에게 접근합니다."]
+};
+const studies={
+ terrain:["복귀 선택 끔","복귀 선택 켬","양쪽 모두 같은 기본 이동, 훈련한 돌진과 협동을 사용합니다. 탈출과 재합류 방향을 고르는 표만 바꿨습니다."],
+ charge:["기본 돌진","학습 돌진","평지에서 /guard rush와 /guard learn을 비교합니다. 같은 마릿수로 싸우며, 플레이어의 조준과 이동은 모의 상대가 담당합니다."],
+ formation:["기존 협동","이번 협동","두 쪽 모두 3.50.0입니다. 동료와 함께 접근할 자리를 고르는 표만 바꿨습니다. 네 마리는 기존 표를 유지해 같은 설정의 반복 편차를 보여 줍니다."],
+ opponent:["무작위 상대","학습 상대","같은 학습 늑대를 두고 모의 상대의 행동을 바꿨습니다. 직격은 상대가 늑대에게 적중시킨 횟수입니다."]
+};
+const names={
+ exit:"안전한 곳으로 탈출",earlyEscape:"상대가 돌아서기 전 탈출",join:"동료와 재합류",reengage:"재합류 후 직접 물기",assist:"동료의 물기 성공",turn:"돌아선 뒤 재공격",wait:"물기까지 걸린 틱",direct:"늑대가 맞은 직격",sweep:"휩쓸기 피격",sweeps:"휩쓸기 피격",chain:"최장 연속 직격",alone:"지원 없는 노출",uncovered:"지원 없는 노출",exposed:"검만 닿는 노출",covered:"동료가 닿는 노출",crowd:"전체 겹침",overlap:"돌아서기 전 겹침",idle:"정체 시간",trapped:"탈출 전 위험 시간",early:"돌아서기 전 물기",later:"돌아선 뒤 물기",falls:"떨어진 늑대",bites:"물기 횟수",firstBite:"한 번 이상 물기",rear:"뒤에서 밀착",locked:"후방 0.5칸 부근"
+};
+const fields=["exit","earlyEscape","join","reengage","assist","turn","wait","direct","sweep","chain","alone","exposed","overlap","crowd","idle","early","later","falls"];
+const ground=["firstBite","bites","direct","sweeps","chain","uncovered","covered","exposed","crowd","rear","locked"];
+const pct=new Set(["exit","earlyEscape","join","reengage","assist","turn","firstBite"]);
+const lower=new Set(["direct","sweep","sweeps","chain","falls","uncovered","alone","idle","wait","exposed","overlap","crowd"]);
+const movement={waterGuard:"경비 늑대 수영",vanilla:"바닐라 늑대 지상",base1:"일반 경비 지상",rush1:"돌진 지상",learn1:"학습 돌진 지상",base4:"일반 경비 네 마리",rush4:"돌진 네 마리",learn4:"학습 네 마리",transfer:"따라잡기 → 전투",owner:"주인 따라잡기",waterOwner:"수중 따라잡기",steady:"같은 입력의 수영",wildOpen:"야생 늑대 수영",finOpen:"물갈퀴 III 수영",player:"플레이어 전력 수영"};
+let groupSize=1, firstShot=0;
+let tab="speed", number=0, mode="both", surface="rim";
+const count=n=>n.toLocaleString("ko-KR");
+const signed=(x,k)=>Number(x.toFixed(k))===0?(0).toFixed(k):(x>0?"+":"")+x.toFixed(k);
+const set=(id,value)=>{$(id).textContent=value};
+function options(label,values,selected,onchange){
+ const holder=document.createElement("label"),select=document.createElement("select");
+ holder.textContent=label;
+ values.forEach(([value,label])=>select.add(new Option(label,value,false,value===selected)));
+ select.onchange=()=>{onchange(select.value);draw()};
+ holder.appendChild(select);$("filters").appendChild(holder);
+}
+function controls(){
+ $("filters").replaceChildren();
+ if(tab==="speed")return;
+ if(tab==="stairs"){
+  options("무리",[[1,"1마리"],[4,"4마리"]],groupSize,v=>groupSize=Number(v));
+  options("첫 사격 시점",[[0,"전체"],[14,"14틱"],[22,"22틱"],[30,"30틱"]],firstShot,v=>firstShot=Number(v));
+  return;
+ }
+ if(tab==="terrain")options("지형",Object.entries(places).map(([k,v])=>[k,v[0]]),surface,v=>surface=v);
+ const sizes=tab==="terrain"?[1,2,3,4]:[2,3,4];
+ if(!sizes.includes(number))number=0;
+ options("무리",[[0,"전체"],...sizes.map(n=>[n,n+"마리"])],number,v=>number=Number(v));
+ if(tab!=="opponent")options("모의 상대",[["both","전체"],["script","정해진 동작"],["rival","학습한 상대"]],mode,v=>mode=v);
+}
+function facts(values){
+ $("stats").innerHTML=values.map(([label,x])=>'<div class="stat"><small>'+label+'</small><div class="'+(String(x).includes("/")?"ratio":"")+'">'+x+'</div></div>').join("");
+}
+function header(first,second){
+ set("first",first);set("second",second);
+ $("table").innerHTML='<div role="row" class="grid key"><b role="columnheader">항목</b><div class="bars" aria-hidden="true"></div><span role="columnheader">기준</span><span role="columnheader">비교</span><span role="columnheader">차이</span></div>';
+}
+function row(label,x,y,decimals,suffix,max,delta,margin,kind){
+ const fmt=v=>v.toFixed(decimals)+suffix;
+ const width=v=>Math.min(100,100*v/Math.max(max,0.00001)).toFixed(2)+"%";
+ const outer=document.createElement("div");outer.className="grid";outer.setAttribute("role","row");
+ outer.innerHTML='<b role="rowheader">'+label+'</b><div class="bars" aria-hidden="true"><i style="width:'+width(x)+'"></i><i style="width:'+width(y)+'"></i></div><span role="cell">'+fmt(x)+'</span><span role="cell" class="val">'+fmt(y)+'</span><span role="cell" class="diff '+kind+'">'+delta+(margin?'<em>± '+margin+'</em>':'')+'</span>';
+ $("table").appendChild(outer);
+}
+function showLanes(){
+ const tick=Number($("elapsed").value), t=(tick/20).toFixed(2)+"초 · "+tick+"틱";
+ set("clock",t);
+ $("elapsed").setAttribute("aria-valuetext",t);
+ const labels={wildOpen:"야생 늑대",steady:"길들인 늑대",finOpen:"물갈퀴 III",player:"모의 플레이어"};
+ $("runners").innerHTML=Object.entries(labels).map(([key,label])=>{
+   const distance=data.distances[key][tick];
+   return '<div class="lane'+(key==="steady"?" main":"")+'"><span>'+label+'</span><div aria-hidden="true"><i style="width:'+(100*distance/24)+'%"></i></div><b>'+distance.toFixed(2)+'칸</b></div>';
+ }).join("");
+}
+$("elapsed").addEventListener("input",showLanes);
+function showSpeed(){
+ showLanes();
+ const a=data.speed["3.49.8"], b=data.speed["3.50.0"];
+ set("title","직선 이동 속도");set("count","초당 칸 수 · 20 TPS");
+ set("info","경비 늑대는 이전 설정 그대로 인챈트 없는 갑옷을 입혀 측정했습니다. 갑옷을 벗겨도 결과는 같았습니다. 물살 실험에는 장비 없는 성체를 썼습니다.");
+ facts([["경비 늑대 수영",b.waterGuard.toFixed(3)],["물살을 거슬러",b.guardFlowUp.toFixed(3)],["물살을 따라",b.downstream.toFixed(3)]]);
+ header("3.49.8","3.50.0");set("caption","같은 축 · 초당 0~8칸");
+ Object.entries(movement).forEach(([k,label])=>row(label,a[k],b[k],3,"",8,signed(b[k]-a[k],3),"",""));
+ set("hint","흐르는 물을 가로지르는 동안 옆으로 밀린 거리 "+b.guardFlowDrift.toFixed(3)+"칸 · 같은 흐름에서 정지한 늑대가 120틱 동안 밀린 거리 "+b.guardFlowIdle.toFixed(3)+"칸 · 최초 피격 수평 속도 "+b.guardFlowHit.toFixed(2)+"칸/틱 · 피격 후 20틱 이동 거리 "+a.guardFlowHitDistance.toFixed(2)+" → "+b.guardFlowHitDistance.toFixed(2)+"칸");
+}
+function stairReport(){
+ const r=data.stairs[groupSize+"/"+firstShot];
+ set("title","계단 옆 유리 외길 · "+groupSize+"마리");
+ set("count","버전별 "+r.count+"판");
+ set("info","쇠뇌를 든 상대가 가장 가까운 늑대를 겨눕니다. 첫 사격 시점부터 32틱마다 사격 기회가 있고 190틱에 등을 보입니다. 돌아서기 전 물기는 횟수로, 돌아선 뒤 한 번이라도 물면 성공한 판으로 셉니다.");
+ facts([["돌아선 뒤 물기",r.resume[1]+"/"+r.count],["그전 물기",r.bites[1]+"회"],["화살 피격",r.arrows[1]+"회"]]);
+ header("3.49.8","3.50.0");set("caption","버전별 합계 · 항목별 축");
+ const label={resume:"돌아선 뒤 물었던 판",bites:"돌아서기 전 물기",arrows:"화살 피격",falls:"높이 97 미만 진입",bottom:"맨 아래 바닥 착지"};
+ for(const [key,name] of Object.entries(label)){
+   const [a,b]=r[key];
+   row(name,a,b,0,"",key==="resume"?r.count:Math.max(a,b),signed(b-a,0),"","");
+ }
+ set("hint","낮은 계단의 높이는 96이라 97 아래로 내려간 늑대가 전부 추락한 것은 아닙니다. 2틱 간격으로 높이 95의 바닥에 착지한 늑대를 따로 셌습니다. 각 판에서 같은 늑대는 항목별로 한 번만 셉니다.");
+}
+function draw(){
+ $("lanes").hidden=tab!=="speed";
+ if(tab==="speed"){showSpeed();return}
+ if(tab==="stairs"){stairReport();return}
+ const hill=tab==="terrain",field=hill?surface:"flat";
+ const key=field+"/"+(tab==="opponent"?"both":mode)+"/"+number;
+ const s=data[tab][key], [a,b,desc]=studies[tab],noExit=hill&&["split","bend"].includes(field);
+ set("title",hill?places[field][0]:document.querySelector('[data-tab="'+tab+'"]').textContent);
+ set("count",count(s.count)+"쌍 · "+count(s.count*2)+"판");
+ set("info",(hill?places[field][1]+" ":"")+desc);
+ const preferred=hill?[noExit?(s.join?"join":"wait"):"exit",s.join&&!noExit?"join":"direct","turn"]:["firstBite","bites","direct"];
+ const selected=[...new Set(preferred.filter(k=>s[k]).concat(["direct","alone","turn"]))].slice(0,3);
+ facts(selected.map(k=>{
+   const r=s[k],n=r.totals[1];
+   return [names[k],pct.has(k)?count(n)+"/"+count(r.n):(n/r.n).toFixed(2)+(k==="wait"?"틱":"회")];
+ }));
+ header(a,b);set("caption","비교 조건의 요약 · 항목별 축");
+ const display=hill?fields:ground;
+ for(const k of display){
+   if(!s[k] || (noExit&&["exit","earlyEscape"].includes(k)) || (number===1&&["overlap","crowd"].includes(k)))continue;
+   const r=s[k],percent=pct.has(k),factor=percent?100:1;
+   const [x,y]=r.totals.map(t=>factor*t/r.n);
+   const places=percent?1:2,unit=percent?"pp":"";
+   const mixed=tab==="opponent"||["covered","crowd","overlap"].includes(k);
+   const win=r.delta*(lower.has(k)?-1:1);
+   const color=mixed||Math.abs(win)<=r.margin?"":win>0?"good":"bad";
+   row(names[k],x,y,places,percent?"%":"",percent?100:Math.max(x,y),signed(r.delta*factor,places)+unit,(r.margin*factor).toFixed(places)+unit,color);
+ }
+ let note=hill?"‘돌아선 뒤’는 무리 중 한 마리라도 물었을 때입니다. 끝까지 못 물면 남은 시간을 전부 대기 시간으로 셉니다.":"마릿수가 다른 결과는 한 판의 무리 전체를 단위로 셉니다. 뒤에서 밀착한 시간은 물기가 가능한 거리에서만 셉니다.";
+ if(tab==="charge"){
+  if(typeof s.passes3498==="boolean")note+=" 이 조건은 3.49.8 당시의 평지 평가 기준을 "+(s.passes3498?"충족했습니다.":"충족하지 못했습니다.");
+  else note+=" 마릿수와 모의 상대를 하나씩 고르면 이전 평지 평가 기준의 충족 여부를 확인할 수 있습니다.";
+ }
+ if(hill&&s.join)note+=" 재합류 관련 지표는 무리로 진행한 "+count(s.join.n)+"쌍을 기준으로 계산했습니다.";
+ set("hint",note+" 노출은 늑대별 틱의 합, 겹침은 두 마리씩 짝을 지어 센 틱의 합입니다.");
+}
+document.querySelectorAll("nav button").forEach(button=>button.addEventListener("click",()=>{
+ tab=button.dataset.tab;
+ for(const b of document.querySelectorAll("nav button"))b.setAttribute("aria-pressed",String(b===button));
+ controls();draw();
+}));
+set("footer","별도 서버에서 학습한 "+count(data.training)+"판과 평가를 분리했습니다. 이 파일에는 집계값만 있으며 인터넷 연결 없이 볼 수 있습니다.");
+draw();
+</script>
+</body>
+</html>

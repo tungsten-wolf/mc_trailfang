@@ -166,7 +166,7 @@ final class AfterRetreat {
         Pack.hold(s,nav);
         path=false;back=true;partner=null;
         Location at=exit==null?a.clone():exit;
-        if(!Precision.steer(c.wolf,at,1.2))return false;
+        if(!Precision.steer(c.wolf,at,Pace.WALK))return false;
         started=t;own(s,at,p,t);
         return true;
     }
@@ -216,7 +216,7 @@ final class AfterRetreat {
         if(path){
             if(!nav.hasPath() || !route(c,s,p,a,b,nav.getCurrentPath(),goal,t,min))return false;
         }else if(nav.hasPath() || !segment(c,s,p,a,goal,b,t,min) ||
-                !Survey.line(c,p,goal) || !Precision.steer(c.wolf,goal,1.2))return false;
+                !Survey.line(c,p,goal) || !Precision.steer(c.wolf,goal,Pace.WALK))return false;
         sent=t;return true;
     }
 
@@ -316,11 +316,11 @@ final class AfterRetreat {
                     if(t<probe || !c.app.reservePath())break;
                     probe=t+12;
                     var result=NavRange.find(c,nav,target);
-                    if(!route(c,s,p,a,b,result,target,t,min) || !nav.moveTo(result,1.2))break;
+                    if(!route(c,s,p,a,b,result,target,t,min) || !nav.moveTo(result,Pace.WALK))break;
                 }else{
                     if(!Survey.line(c,p,target) || !segment(c,s,p,a,target,b,t,min))continue;
                     Pack.hold(s,nav);
-                    if(!Precision.steer(c.wolf,target,1.2))continue;
+                    if(!Precision.steer(c.wolf,target,Pace.WALK))continue;
                 }
                 opponentAt=b.clone();started=t;until=t+(around?29:13);next=t+(around?22:15);
                 path=around;back=false;partner=peer;turn=sign;
@@ -330,7 +330,7 @@ final class AfterRetreat {
         var clear=clearTip(c,s,p,a,b,t,min);
         if(clear!=null){
             Pack.hold(s,nav);
-            if(Precision.steer(c.wolf,clear,1.2)){
+            if(Precision.steer(c.wolf,clear,Pace.WALK)){
                 opponentAt=b.clone();started=t;until=t+11;next=t+12;
                 path=back=false;partner=peer;turn=0;
                 own(s,clear,p,t);return true;
@@ -356,6 +356,6 @@ final class AfterRetreat {
             double min=limit(BiteWindow.reach(p),far);
             if(flat(a,b)<min*min || !segment(c,s,p,a,goal,b,t,min) || !Survey.line(c,p,goal))return;
         }
-        Precision.steer(c.wolf,goal,1.2);
+        Precision.steer(c.wolf,goal,Pace.WALK);
     }
 }

@@ -244,7 +244,7 @@ final class Brink {
         double margin=gap(at,half);
         if(pad!=null && recovering){
             if(t<=until && margin>1.8 && support(c,p,at,half,pad)!=null &&
-                    Precision.steer(w,pad,Math.min(1.2,c.app.cfg.chaseSpeed))){
+                    Precision.steer(w,pad,c.app.cfg.chaseSpeed)){
                 issued=t;return true;
             }
             start=pad=null;return false;
@@ -254,7 +254,7 @@ final class Brink {
             next=t+10;
             if(margin>1.8){
                 Location back=support(c,p,at,half,null);
-                if(back!=null && Precision.steer(w,back,Math.min(1.2,c.app.cfg.chaseSpeed))){
+                if(back!=null && Precision.steer(w,back,c.app.cfg.chaseSpeed)){
                     issued=t;pad=back;recovering=true;until=t+5;return true;
                 }
             }

@@ -92,7 +92,7 @@ final class FallingAnvil {
                 pad=q;best=distance;
             }
         }
-        if(pad==null || !Precision.steer(w,pad,Math.min(c.app.cfg.fleeSpeed,1.15)))return false;
+        if(pad==null || !Precision.steer(w,pad,c.app.cfg.fleeSpeed))return false;
         Pack.hold(s,nav);s.stride.reset();s.precision.fine.clearGuide();
         s.goal=pad;s.next=0;s.avoiding=true;s.flank=false;
         return true;

@@ -331,6 +331,11 @@ final class TrackGoal extends WolfGoal {
                             Surf.lift(this.pet, from, nextWaterStep != null ? nextWaterStep : end);
                         }
                         if (homing) {
+                            if (GuardDuty.pass(this.pet, from, end, now)) {
+                                this.previous = null;
+                                this.nextPath = now;
+                                return;
+                            }
                             if (from.distanceSquared(end) <= 0.7224999999999999 || now - this.movedAt >= 60L) {
                                 Pack.sit(this.pet);
                                 this.reset();
@@ -418,24 +423,12 @@ final class TrackGoal extends WolfGoal {
                                         }
                                     }
 
-                                    double speed = homing
-                                        ? this.app.cfg.catchUpSpeed
-                                        : (
-                                            escaping || rushing || this.pet.retreating || this.app.time < this.pet.recallUntil
-                                                ? this.app.cfg.fleeSpeed
-                                                : (resting ? 1.0 : (!fighting && !resting ? this.followSpeed() : this.app.cfg.chaseSpeed))
-                                        );
+                                    double speed = Pace.selected(this.app.cfg, this.following && !rushing,
+                                        this.pet.retreating || now < this.pet.recallUntil, this.followSpeed(), this.w.isInWater());
                                     if (nowStealth) {
-                                        speed = Math.min(0.85, this.app.cfg.catchUpSpeed * 0.7);
+                                        speed = Math.min(0.85, this.app.cfg.catchUpSpeed * 0.7)
+                                            * (this.w.isInWater() ? this.app.cfg.followSwimSpeed : 1.0);
                                         this.pet.motion.sprint(false);
-                                    }
-
-                                    if (kiting) {
-                                        speed = this.app.cfg.fleeSpeed;
-                                    }
-
-                                    if (this.w.isInWater()) {
-                                        speed *= this.app.cfg.swimSpeed;
                                     }
 
                                     if (resting && stall > 18L) {

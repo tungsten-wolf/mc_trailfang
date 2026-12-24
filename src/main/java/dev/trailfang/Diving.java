@@ -380,7 +380,7 @@ final class Diving {
             w.setVelocity(
                 toward.lengthSquared() < stopSq
                     ? current.multiply(0.35).setY(Math.clamp(toward.getY() * 0.12 - 0.025, -0.11, 0.1))
-                    : steer(current, toward, c.app.cfg.swimSpeed)
+                    : steer(current, toward, c.ownerId.equals(aim.getUniqueId()) ? c.app.cfg.followSwimSpeed : Pace.WALK)
             );
             return true;
         }

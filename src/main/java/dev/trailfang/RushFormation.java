@@ -11,10 +11,10 @@ final class RushFormation {
     static final String TAG = "trailfang.squad";
     static final int STATES = 120, ACTIONS = 8;
     private static final String TABLE =
-            "25001300470714714777171121640741" +
-            "43774675427245112451774745610704" +
+            "75007140770577754305721035457464" +
+            "42077502750772437332727470770714" +
             "14061101420704075241444417441747" +
-            "161624272376712567666770";
+            "640470000205670467666770";
     private int choice, sign, oldBand = -1, oldCount;
     private long until;
     private double tilt;

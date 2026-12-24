@@ -206,7 +206,7 @@ final class Ambush {
             if (path != null && Stride.clearRoute(c,p,from,path)) return true;
             Pack.hold(s,nav);
         }
-        return this.go(c, s, p, from, nav, end, Math.min(1.2, c.app.cfg.chaseSpeed), now, false);
+        return this.go(c, s, p, from, nav, end, c.app.cfg.chaseSpeed, now, false);
     }
 
     private static void settle(Pack.State s) {

@@ -1,8 +1,8 @@
-# TrailFang 3.49.8 — 런타임 항목은 /tf reload 로 반영할 수 있습니다.
+# TrailFang 3.50.0 — 런타임 항목은 /tf reload 로 반영할 수 있습니다.
 # 문법이 틀리면 /tf reload 는 지금 설정을 유지하고 위치를 알려 줍니다. 쓸 수 없는 값은 목록으로 보여 줍니다.
 # (부트스트랩 전용 항목인 전용 인챈트 이름·음소거 사운드 변종·언어 레지스트리명과 visuals 는 서버 재시작 필요)
 # 거리 단위는 블록입니다. 20틱은 보통 1초이며 체력 2가 하트 1칸입니다.
-settings-version: 43
+settings-version: 44
 
 movement:
   # 위기, 추격 지연과 장애물을 판단해 평소보다 일찍 주인에게 합류합니다.
@@ -12,8 +12,8 @@ movement:
   emergency-rescue: true
   # 자발적 하강 한도입니다. 4~5칸은 전투 중에만 허용합니다. 일반 추종은 최대 3칸입니다. 0으로 설정하면 사용하지 않습니다.
   max-drop: 5
-  # 수영 중 경로를 따라갈 때 적용하는 속도 배율입니다.
-  swim-speed: 1.2
+  # 주인을 따라 수영할 때만 쓰는 배율입니다.
+  follow-swim-speed: 1.2
   # true: 잠수 허용 / false: 수면 수영만 허용 (호흡 인챈트 착용 시 개별 허용)
   dive: false
   # 처음 설치했을 때 이미 언로드된 늑대를 찾습니다. 엔티티 파일을 백그라운드에서 한 번 읽습니다.
@@ -25,10 +25,12 @@ movement:
   follow-speed: 1.0
   # 10블록 이상 뒤처졌거나, 주인이 달리거나, 위험하거나, 수영할 때의 속도입니다. follow-speed보다 느리게는 적용되지 않습니다.
   catch-up-speed: 1.22
-  chase-speed: 1.34
-  flee-speed: 1.36
-  # 긴급 방어와 도주 중 지상 이동 속도 증가율입니다. 0이면 끄고 최대 0.25까지 적용합니다.
-  emergency-speed-bonus: 0.08
+  # 주인에게 소환되거나 후퇴해서 돌아가는 경우에만 씁니다.
+  follow-return-speed: 1.36
+  # 긴급하게 주인을 따라가는 동안에만 적용되는 지상 보너스입니다.
+  follow-emergency-bonus: 0.08
+  # 기본 추격·도주·경비의 이동 배율은 바닐라 1.0입니다. 구판의 chase-speed 등은 전투에 쓰지 않습니다.
+  # 장비 없는 성체의 직선 수영은 잔잔한 물에서 초당 약 2칸입니다(20 TPS).
   stuck-ticks: 60
   paths-per-tick: 14
   gap-jump: true

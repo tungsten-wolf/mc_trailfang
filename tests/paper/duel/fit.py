@@ -11,7 +11,7 @@ from pathlib import Path
 
 GAMMA = .951
 SHAPES = {"wolf": (64, 10), "rival": (32, 14), "squad": (120, 8), "hunter": (32, 28),
-          "counter": (24, 8)}
+          "counter": (24, 8), "rally": (48, 6)}
 REWARD = 100_000
 WEIGHT = 1_000_000
 

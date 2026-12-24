@@ -1,8 +1,8 @@
-# TrailFang 3.49.8 경비 대련 서버와 분석 도구
+# TrailFang 3.50.0 경비 대련 서버와 분석 도구
 
 혼자 연습할 수 있는 Paper 26.4 서버에 경비 대련장과 야생집을 만듭니다. 서버가 기록한 시선, 늑대의 몸 크기와 지형을 바탕으로 실시간 관측실과 다시 보기를 제공합니다. 화면 녹화나 클라이언트 모드는 필요 없습니다.
 
-[대련용 ZIP](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.49.8/TrailFang-3.49.8-duel.zip) · [파일 검증값](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.49.8/TrailFang-3.49.8-duel.zip.sha256) · [소스](https://github.com/tungsten-wolf/mc_trailfang/tree/v3.49.8/tools/duel)
+[대련용 ZIP](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-duel.zip) · [파일 검증값](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-duel.zip.sha256) · [소스](https://github.com/tungsten-wolf/mc_trailfang/tree/v3.50.0/tools/duel)
 
 ## 시작하기
 
@@ -38,7 +38,11 @@
 
 **학습 돌진**은 `/guard learn`으로 시작한 대련에서만 사용합니다. 적에게 접근하는 각도, 좌우 이동과 연속 피격 대응을 훈련했습니다. 무리는 앞선 동료와 상대의 방향을 함께 봅니다. 같은 주인과 같은 상대를 둔 늑대만 고려하며 각자 물기 대기 시간과 밀려난 상태를 유지합니다. 한 마리만 남으면 단독 대응을 사용할 수 있습니다.
 
-연습하려면 `/guard rush 2`와 `/guard learn 2`를 번갈아 써 보세요. 두 명령 모두 플레이어 인벤토리를 유지합니다. 배포한 선택표는 고정되어 있습니다. 훈련용 상대와 탐색 코드는 이 대련 서버에 올라가지 않으며 플레이어 기록을 훈련 서버로 보내지 않습니다. [평가 조건과 한계](https://github.com/tungsten-wolf/mc_trailfang/blob/v3.49.8/tests/results/3.49.8/README.md)를 참고하세요.
+장비 없는 성체의 기본 지상 이동은 바닐라와 같습니다. 잔잔한 물에서는 초당 약 2칸을 헤엄칩니다. 같은 마릿수와 장비로 비교하세요. 질주와 물갈퀴, 주인 따라잡기는 실제 속도에 영향을 줍니다.
+
+`/guard learn 4`에서는 한 마리가 얕은 홈에서 빠져나올 때 다리 입구와 착지 공간을 관찰해 보세요. 동료와 거리를 좁히고, 상대가 등을 보이면 다시 물 기회를 노립니다. `/guard 4`와 야생집은 이 실험에 참여하지 않습니다.
+
+연습하려면 `/guard rush 2`와 `/guard learn 2`를 번갈아 써 보세요. 두 명령 모두 플레이어 인벤토리를 유지합니다. 배포한 선택표는 고정되어 있습니다. 훈련용 상대와 탐색 코드는 이 대련 서버에 올라가지 않으며 플레이어 기록을 훈련 서버로 보내지 않습니다. [평가 조건과 한계](https://github.com/tungsten-wolf/mc_trailfang/blob/v3.50.0/tests/results/3.50.0/README.md)를 참고하세요.
 
 ## 설치와 접속 설정
 
@@ -100,7 +104,7 @@ python check_kit.py
 
 `ground_study.py`는 일반 대련 시작점이 확인된 경기의 측면 이동 공간과 점프 전후를 추출합니다. `mesh_probe.py`는 마른 대련장 바닥에서 같은 높이의 충돌면을 합쳐 경로를 찾는 실험입니다. 기록된 위치 가까이에서 목적지 X, Z를 골라야 합니다. 실제 늑대의 목적지를 바꾸지 않습니다. `mesh_shapes.py`는 격리 검사 `--shapes`의 `paper.log` 또는 추출한 도형 자료를 읽습니다.
 
-`check_kit.py`는 내려받기나 약관 동의 없이 합성 기록, 접속 제한, 설치 파일, 피해 집계와 충돌면을 검사합니다. GuardLab 소스는 `guardlab/`에 있습니다. [전체 저장소](https://github.com/tungsten-wolf/mc_trailfang/tree/v3.49.8)에서 컴파일 의존성을 받은 후 `python tools/duel/compile_lab.py`로 재빌드합니다. 배포용 묶음은 저장소 루트에서 `python scripts/package_duel.py TrailFang-3.49.8-duel.zip`으로 생성합니다.
+`check_kit.py`는 내려받기나 약관 동의 없이 합성 기록, 접속 제한, 설치 파일, 피해 집계와 충돌면을 검사합니다. GuardLab 소스는 `guardlab/`에 있습니다. [전체 저장소](https://github.com/tungsten-wolf/mc_trailfang/tree/v3.50.0)에서 컴파일 의존성을 받은 후 `python tools/duel/compile_lab.py`로 재빌드합니다. 배포용 묶음은 저장소 루트에서 `python scripts/package_duel.py TrailFang-3.50.0-duel.zip`으로 생성합니다.
 
 ## 데이터 보관
 

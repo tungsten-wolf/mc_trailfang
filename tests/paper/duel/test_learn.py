@@ -9,6 +9,8 @@ import fit
 import paired
 import release
 import support
+import verify350
+import speed
 
 
 class Learning(unittest.TestCase):
@@ -75,12 +77,53 @@ class Learning(unittest.TestCase):
             release.training_seeds(study)
 
     def test_pack_shapes(self):
-        for role, top, letter, size in [("squad",7,"7",120), ("counter",7,"7",24), ("hunter",27,"r",32)]:
+        for role, top, letter, size in [("squad",7,"7",120), ("counter",7,"7",24), ("hunter",27,"r",32), ("rally",5,"5",48)]:
             choice = fit.fit(self.data(f"1,2,{size-1},{top},90000,1,-1\n", role), 1, 0)
             self.assertEqual(choice, "0" * (size-1) + letter)
             for s, a in ((size,0), (0,top+1)):
                 with self.assertRaises(ValueError):
                     self.data(f"1,2,{s},{a},90000,1,-1\n", role)
+
+    def test_holdouts(self):
+        seen = set()
+        ids = verify350.check_seeds(seen, dict(begin=8,size=4))
+        self.assertEqual(list(ids),[8,9,10,11])
+        for entry in (dict(begin=11,size=2),dict(begin=7,size=2),dict(begin=-1,size=8),
+                      dict(begin=1,size=0),dict(begin=15,size=2,stride=3)):
+            with self.assertRaises(ValueError):
+                verify350.check_seeds(seen,entry)
+        self.assertEqual(seen,{8,9,10,11})
+        config = {"models":{"hunter":"h"}, "TrailFang-3.50.0.jar":"jar"}
+        run = dict(wolves=3,train=False,base="jar",rival="h")
+        verify350.check_eval(run,config,True,3)
+        for change in (dict(wolves=2),dict(train=True),dict(raw=True),
+                       dict(cover=True),dict(stride=24),dict(rival=None),dict(solo=True)):
+            with self.assertRaises(ValueError):
+                verify350.check_eval(run|change,config,True,3)
+
+    def test_recovery_denominators(self):
+        single = dict(wolves=1,join=-1,turn=-1,field="rim",release=106)
+        pack = dict(wolves=3,join=-1,turn=0,field="flow",release=98)
+        pairs = [(single,dict(single,turn=20)),(pack,dict(pack,join=120)),
+                 (pack,dict(pack,turn=-1))]
+        s = verify350.summarize(pairs,"turn join wait")
+        self.assertEqual(s["turn"]["totals"],[2,2])
+        self.assertEqual(s["join"]["n"],2)
+        self.assertEqual(s["join"]["totals"],[0,1])
+        self.assertEqual(s["wait"]["totals"],[180,384])
+
+    def test_measurement_data(self):
+        for name,header in (("swim",speed.SWIM),("pace",speed.PACE)):
+            scene = (speed.run.SWIM if name=="swim" else speed.run.PACE).split(",")[0]
+            row = {key:("false" if key in ("water","ground","path","target") else "0")
+                   for key in header}
+            row["scene"] = scene
+            for change in (dict(scene="unknown"),dict(tick="1"),dict(x="nan"),
+                           dict(z="infinity"),dict(ground="maybe"),{}):
+                values = row | change
+                data = ",".join(header)+"\n"+",".join(values[k] for k in header)+"\n"
+                with self.assertRaises(ValueError):
+                    speed.parse(data,name)
 
     def test_single_and_pack_gates(self):
         # Current probes also write the team columns for a lone wolf.

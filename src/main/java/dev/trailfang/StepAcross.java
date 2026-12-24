@@ -321,7 +321,7 @@ final class StepAcross {
             return s.support.guard(c,s,p,a,null,nav,t);
         Pack.hold(s,nav);
         asked=t;foe=p.getUniqueId();confirmed=obscured=false;
-        if(!Precision.steer(c.wolf,visible?end:a,1.2)){clear();return false;}
+        if(!Precision.steer(c.wolf,visible?end:a,Pace.WALK)){clear();return false;}
         s.footstep.approach(c,a,end);
         if(!visible && s.footstep.requested(c,a,end)){
             screen=q;watched=p.getUniqueId();peek=t+40;
@@ -430,7 +430,7 @@ final class StepAcross {
     // shoulders to clear the rod before resuming ordinary steering.
     private boolean drive(Companion c,Location at,long elapsed){
         return post && elapsed<=8 && at.getY()-from.getY()<1 ||
-                Precision.steer(c.wolf,end,1.2);
+                Precision.steer(c.wolf,end,Pace.WALK);
     }
 
     void carry(Companion c,long t){

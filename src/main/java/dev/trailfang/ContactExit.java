@@ -107,6 +107,6 @@ final class ContactExit {
         if(goal==null || goal.getBlockY()!=end.getBlockY())return false;
         var nav=c.wolf.getPathfinder();
         if(nav.hasPath())nav.stopPathfinding();
-        return Precision.steer(c.wolf,goal,Math.min(1.15,c.app.cfg.fleeSpeed));
+        return Precision.steer(c.wolf,goal,c.app.cfg.fleeSpeed);
     }
 }

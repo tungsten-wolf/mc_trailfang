@@ -17,6 +17,57 @@ final class GuardDuty implements Listener {
     private final TrailFang app;
     GuardDuty(TrailFang app) { this.app=app; }
 
+    // Losing the pursuit beyond the post radius ends combat. The same
+    // visible sword can still be between the wolf and its assigned seat.
+    // Walk around its reach without reacquiring a target or moving the post.
+    static boolean pass(Companion c, Location at, Location home, long now) {
+        Wolf w = c.wolf;
+        if (w.getTarget()!=null || w.isInWater() || !w.isOnGround() || w.isInLava() ||
+                w.isSitting() || w.getFireTicks()>0 || c.grudge.foes.isEmpty() ||
+                c.restricted || c.transferring || c.retreating || c.emergencyRescue ||
+                c.escape!=null || c.intercept!=null || c.kite!=null || c.motion.airborne() ||
+                c.sitHome!=home || !PvpManeuvers.state(c).returning || !c.free() ||
+                !CombatRules.pvpAllowed(w.getWorld()) || c.hazardAt(at) || !Precision.controlled(w))return false;
+        double hx=home.getX()-at.getX(), hz=home.getZ()-at.getZ();
+        double length=Math.hypot(hx,hz);
+        if (length<4)return false;
+        hx/=length; hz/=length;
+        Player foe=null;
+        double nearest=9, room=0;
+        for (var id:c.grudge.foes) {
+            var p=Bukkit.getPlayer(id);
+            if (!Evasion.opponent(c,p,at))continue;
+            var b=p.getLocation();
+            double dx=b.getX()-at.getX(), dz=b.getZ()-at.getZ(), d=Math.hypot(dx,dz);
+            if (Math.abs(b.getY()-at.getY())>1.55 || d>=nearest || d<.01 ||
+                    dx*hx+dz*hz<=0 || !Evasion.visible(c,p) || !BiteWindow.armed(c,Pack.state(c),p,at,now))continue;
+            double pad=BiteWindow.reach(p)+w.getWidth()*.5+.73;
+            if (Math.abs(dx*hz-dz*hx)>=pad || OwnerIntent.horizontalSquared(b,home)<(pad+.5)*(pad+.5))continue;
+            foe=p;
+            nearest=d;
+            room=pad;
+        }
+        if (foe==null)return false;
+        var b=foe.getLocation();
+        double nx=(at.getX()-b.getX())/nearest, nz=(at.getZ()-b.getZ())/nearest;
+        double cross=nx*hz-nz*hx;
+        double side=Math.abs(cross)<.02 ? ((w.getEntityId()&1)==0?1:-1) : Math.signum(cross);
+        double away=Math.clamp((room+.12-nearest)*.9,-.86,1.15);
+        for (int sign=1;sign>=-1;sign-=2) {
+            double dx=nx*away-nz*side*sign, dz=nz*away+nx*side*sign;
+            double scale=1.88/Math.hypot(dx,dz);
+            Location pad=at.clone().add(dx*scale,0,dz*scale);
+            if (!Traversal.loaded(pad) || !at.getWorld().getWorldBorder().isInside(pad) ||
+                    Traversal.surface(c,pad,.01,.01)==null || Landing.touchesSculk(pad) ||
+                    c.hazardAt(pad) || Traversal.walk(c,at,pad,true)==null ||
+                    !c.motion.safeCombatPath(at,pad))continue;
+            if (!Precision.steer(w,pad,Pace.WALK))return false;
+            if (w.getPathfinder().hasPath())w.getPathfinder().stopPathfinding();
+            return true;
+        }
+        return false;
+    }
+
     // Step off a visibly cracking floor while still on it. Only one level
     // step; keep an existing movement order or a bite that is already possible.
     static boolean loose(Companion c,Pack.State s,Player p,Location from,Location enemy,long now,double bite) {
@@ -128,7 +179,7 @@ final class GuardDuty implements Listener {
             if(c.escape!=null && c.escape.getWorld()==a.getWorld())score+=.025*exit.distanceSquared(c.escape);
             if(score<cost){cost=score;best=exit;}
         }
-        if(best==null || !Precision.steer(w,best,Math.min(1.36,c.app.cfg.fleeSpeed)))return false;
+        if(best==null || !Precision.steer(w,best,c.app.cfg.fleeSpeed))return false;
         if(w.getPathfinder().hasPath())w.getPathfinder().stopPathfinding();
         return true;
     }
@@ -186,7 +237,7 @@ final class GuardDuty implements Listener {
         }
         // If sealed in, never issue a new route through the surrounding
         // web. Check again on the next decision. Vanilla owns the slowdown.
-        if(!Precision.steer(w,exit==null?from:exit,1.2))return false;
+        if(!Precision.steer(w,exit==null?from:exit,Pace.WALK))return false;
         if(w.getPathfinder().hasPath())w.getPathfinder().stopPathfinding();
         return true;
     }
@@ -248,7 +299,7 @@ final class GuardDuty implements Listener {
         s.bankSince=now;
         Location pad=regain(c,p,here);
         if(pad!=null && !Hunt.inReach(c,p,pad,1.) && Hunt.crowd(c,role,pad,true)==0 &&
-                h.tactics.trapCost(pad,now)<=0 && Precision.steer(wolf,pad,1.2))return true;
+                h.tactics.trapCost(pad,now)<=0 && Precision.steer(wolf,pad,Pace.WALK))return true;
         Location visible=null;
         double nearest=Double.POSITIVE_INFINITY;
         for(var m:role.positions) {

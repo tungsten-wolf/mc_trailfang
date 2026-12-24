@@ -27,6 +27,8 @@ final class PvpTrackGoal extends WolfGoal {
     private long nextPath;
     private long retryTargetUntil = -1L;
     private int detourAttempt;
+    private Location archerSight, lookoutStep;
+    private long sightAt, peekUntil, nextPeek;
 
     PvpTrackGoal(Companion pet) {
         super(pet);
@@ -84,6 +86,8 @@ final class PvpTrackGoal extends WolfGoal {
 
     void reset() {
         this.destination = null;
+        this.archerSight = this.lookoutStep = null;
+        this.sightAt = this.peekUntil = this.nextPeek = -1000;
         this.anchor = null;
         this.prevFoeLoc = null;
         this.prevFoeTick = 0L;
@@ -199,6 +203,11 @@ final class PvpTrackGoal extends WolfGoal {
                     this.destination = foe.getUniqueId();
                 }
 
+                if (from.distanceSquared(end)<14*14 && PvpTactics.holdingRanged(foe) &&
+                        (now - this.sightAt >= 4 || now<this.peekUntil) && Evasion.visible(this.pet, foe)) {
+                    this.archerSight = foe.getEyeLocation();
+                    this.sightAt = now;
+                }
                 this.trackFoeMotion(end, now);
                 if (this.anchor == null || this.anchor.getWorld() != this.w.getWorld() || this.anchor.distanceSquared(from) > 0.5625) {
                     this.movedAt = now;
@@ -581,6 +590,68 @@ final class PvpTrackGoal extends WolfGoal {
         return dummyLoc != null ? dummyLoc : fallback;
     }
 
+    // A covered stair can keep refreshing its own hiding place.
+    // After a quiet interval look back one safe step at a time toward
+    // the last sighting. Never read a hidden opponent's aim to choose it.
+    private boolean peek(Player foe, Location at, Pathfinder nav, long now) {
+        boolean climbing = now<peekUntil;
+        if (archerSight==null || now-sightAt<50 || now-sightAt>200 ||
+                at.getWorld()!=archerSight.getWorld() || !climbing && (now<nextPeek || !pet.pvpCover ||
+                pet.pvpPost==null || at.getWorld()!=pet.pvpPost.getWorld() ||
+                at.distanceSquared(pet.pvpPost)>1.44) ||
+                !w.isOnGround() || w.isInWater() || w.isInLava() || w.getFireTicks()>0 ||
+                pet.onUrgentMission() || pet.ownerSneaking() || pet.restricted || pet.transferring ||
+                pet.hazardAt(at) || !Traversal.loaded(at) || !Traversal.loaded(archerSight) ||
+                !PursuitPolicy.chasing(pet,foe) || !pet.canFight() || w.isSitting() || w.isLeashed() ||
+                w.isInsideVehicle() || !w.getPassengers().isEmpty() || Reputation.intervening(pet))return false;
+        if (!app.cfg.jump || w.getRemainingAir()<100 || w.getFreezeTicks()>0 ||
+                !w.isAware() || !w.hasAI() || w.getTarget()!=foe || w.isUnderWater() ||
+                now - pet.pvpKnockbackTick < 12 || !Stride.inside(pet,foe,at) ||
+                NarrowLane.fragile(at) || !Perch.guardRoom(pet,at) ||
+                GuardDuty.webbed(at,w.getWidth()*.5) || Landing.touchesSculk(at) ||
+                Traversal.surface(pet,at,.02,.02)==null) return false;
+        double dy=archerSight.getY()-at.getY();
+        if (dy<3.25 || dy>6.25 || Math.abs(at.getY()-at.getBlockY())>.02) return false;
+        if(!climbing)nextPeek=now+10;
+        Location pad=lookout(pet,foe,at,archerSight,now);
+        if(pad==null || !app.reservePath())return false;
+        var route=nav.findPath(pad);
+        var aim=PathNodes.end(pet,route);
+        if (aim==null || aim.getWorld()!=at.getWorld() || aim.distanceSquared(pad)>.01 ||
+                !route.canReachFinalPoint() || !usable(route) || PathNodes.steps(pet,route).size()>2 ||
+                !PvpManeuvers.move(nav,route,Pace.WALK,pet))return false;
+        lookoutStep=pad;
+        pet.pvpCover=false;
+        pet.pvpPost=null;
+        if(!climbing){
+            peekUntil=now+42;
+            nextPeek=now+84;
+        }
+        nextPath=now+3;
+        movedAt=now;
+        return true;
+    }
+
+    static Location lookout(Companion pet,Player foe,Location at,Location archerSight,long now) {
+        if(at.getWorld()!=archerSight.getWorld() || !Traversal.loaded(archerSight) ||
+                !Traversal.loaded(at))return null;
+        Wolf w=pet.wolf;
+        int x=Integer.signum(archerSight.getBlockX()-at.getBlockX());
+        int z=Integer.signum(archerSight.getBlockZ()-at.getBlockZ());
+        boolean along=Math.abs(archerSight.getX()-at.getX())>=Math.abs(archerSight.getZ()-at.getZ());
+        int dx=along?x:0, dz=along?0:z;
+        var pad=at.toBlockLocation().add(.5+dx,1,.5+dz);
+        if(!Traversal.loaded(pad) || !Stride.inside(pet,foe,pad) || !Perch.guardRoom(pet,pad) ||
+                Landing.touchesSculk(pad) || NarrowLane.fragile(pad) || pet.hazardAt(pad) ||
+                !Footing.clear(at,pad) || !pet.motion.safeCombatPath(at,pad) ||
+                Traversal.surface(pet,pad,.02,.02)==null || Evasion.crowd(pet,pad,now)>.8 ||
+                OwnerIntent.horizontalSquared(archerSight,pad)<4*4 ||
+                GuardDuty.webbed(pad,w.getWidth()*.5) || !Landing.safeStep(pad) ||
+                ShoreApproach.water(pad) || Mechanisms.loose(pad.clone().subtract(0,1,0).getBlock()) ||
+                !LowStep.clearance(pet,at,pad,pad.getY(),pad.getY()+.31+w.getHeight()))return null;
+        return pad;
+    }
+
     private boolean handleUnreachablePvp(Player foe, Location from, Pathfinder nav, long now, Location avoidAim) {
         if (Pack.combat(this.pet, foe, from, nav, now, avoidAim)) {
             return true;
@@ -616,6 +687,23 @@ final class PvpTrackGoal extends WolfGoal {
 
         Location anchor = this.pvpAnchor(from);
         if (rangedFoe && (pillarHeight || groundBlocked)) {
+            if (now<peekUntil && (now==sightAt || avoidAim!=null || this.pet.onUrgentMission() ||
+                    this.pet.ownerSneaking() || !PursuitPolicy.chasing(this.pet,foe)))peekUntil=now;
+            if (now<peekUntil && nav.hasPath()) {
+                var aim=PathNodes.end(this.pet, nav.getCurrentPath());
+                if (aim==null || aim.getWorld()!=lookoutStep.getWorld() ||
+                        aim.distanceSquared(lookoutStep)>.01)peekUntil=now;
+                else if (Traversal.loaded(aim) && !this.pet.hazardAt(aim) && Landing.safeStep(aim) &&
+                        Traversal.surface(this.pet,aim,.02,.02)!=null && this.pet.motion.safeCombatPath(from,aim))
+                    return true;
+                else {
+                    nav.stopPathfinding();
+                    peekUntil=now;
+                }
+            }
+            if (now<peekUntil && !w.isOnGround())return true;
+            if (avoidAim==null && peek(foe,from,nav,now))return true;
+            peekUntil=now;
             Location foeEye = foe.getEyeLocation();
             boolean needCover = this.pet.pvpPost == null
                 || !this.pet.pvpCover

@@ -247,7 +247,7 @@ final class Rush {
             if(nav.hasPath())nav.stopPathfinding();
             return true;
         }
-        return local ? Precision.steer(c.wolf,goal,1.2) :
+        return local ? Precision.steer(c.wolf,goal,Pace.WALK) :
                 nav.hasPath() && usable(c,focus,from,goal,hazard,wet,nav.getCurrentPath());
     }
 
@@ -289,14 +289,14 @@ final class Rush {
         }
         for(Location at:new Location[]{best,other}) {
             if(at==null)continue;
-            local=!wet && Precision.steer(c.wolf,at,1.2);
+            local=!wet && Precision.steer(c.wolf,at,Pace.WALK);
             if(local) {
                 if(nav.hasPath())nav.stopPathfinding();
             } else {
                 if(!c.app.reservePath())break;
                 var path=nav.findPath(at);
                 if(!usable(c,focus,from,at,hazard,wet,path) ||
-                        !nav.moveTo(path,wet?c.app.cfg.chaseSpeed*c.app.cfg.swimSpeed:1.2))continue;
+                        !nav.moveTo(path,wet?c.app.cfg.chaseSpeed*c.app.cfg.swimSpeed:Pace.WALK))continue;
                 at=PathNodes.end(c,path);
             }
             start=from.clone();source=first.id;swimming=wet;

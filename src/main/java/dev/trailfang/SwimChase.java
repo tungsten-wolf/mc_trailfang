@@ -20,7 +20,7 @@ final class SwimChase {
 
     private Location stroke;
     private long sent=-100;
-    private boolean leg;
+    private boolean leg, wading;
 
     private static boolean ready(Companion c,Pack.State s,Player p,Location from){
         var w=c.wolf;
@@ -204,7 +204,7 @@ final class SwimChase {
 
     private static boolean steer(Companion c,Location goal){
         double pace=c.app.cfg.chaseSpeed*(c.wolf.isInWater()?c.app.cfg.swimSpeed:1);
-        return Precision.steer(c.wolf,goal,Math.min(1.2,pace));
+        return Precision.steer(c.wolf,goal,Math.min(Pace.WALK,pace));
     }
 
     // The surface planner starts at water level. Before letting a
@@ -283,11 +283,73 @@ final class SwimChase {
         return null;
     }
 
+    private static boolean turned(Companion c,Pack.State s,Player p,Location a,Location b,long t){
+        double dx=a.getX()-b.getX(),dz=a.getZ()-b.getZ();
+        double behind=-b.getDirection().setY(0).dot(new Vector(dx,0,dz));
+        var h=s.enemy(p.getUniqueId());
+        return behind>.15*Math.hypot(dx,dz) && t-h.packHit>16 && t-h.direct>16 &&
+                (c.resolve.showingBack(p.getUniqueId(),a,t) || c.resolve.settled(c,t));
+    }
+
+    // A player standing in a thin current is on the riverbed. Planning
+    // a full block higher leaves a dry pursuer parked outside the stream.
+    // Recheck the view, the opening, the bite and the complete runout.
+    static boolean ford(Companion c,Pack.State s,Player p,Location a,Location b,Location goal,long t){
+        if(!Traversal.loaded(a) || a.getWorld()!=b.getWorld() || a.getWorld()!=goal.getWorld() ||
+                !turned(c,s,p,a,b,t) || !Evasion.visible(c,p) || c.wolf.isUnderWater() ||
+                Math.abs(a.getY()-b.getBlockY())>.61 || a.getY()+.02<b.getBlockY() ||
+                b.getY()-b.getBlockY()>.55 || !Traversal.loaded(b) ||
+                b.getBlock().getType()!=Material.WATER || !Traversal.loaded(goal) ||
+                !Stride.inside(c,p,b) || !Stride.inside(c,p,goal) ||
+                s.survey.rejected(a,goal) || s.enemy(p.getUniqueId()).tactics.trapCost(goal,t)>0 ||
+                Evasion.crowd(c,goal,t)>.84 || !Perch.guardRoom(c,goal))return false;
+        var bed=b.clone();bed.setY(b.getBlockY());
+        if(!Bank.shallow(c,bed,null) || !(bed.getBlock().getBlockData() instanceof Levelled l) ||
+                l.getLevel()<=0 || l.getLevel()>=8 || goal.getY()!=bed.getY())return false;
+        double bite=Tactics.meleeReach(c.wolf.getWidth(),p.getWidth());
+        if(goal.distanceSquared(b)>bite*bite || a.distanceSquared(b)<=bite*bite)return false;
+        var start=a.clone();start.setY(bed.getY());
+        double dx=goal.getX()-a.getX(),dz=goal.getZ()-a.getZ(),len=Math.hypot(dx,dz);
+        if(len<.26 || len>8.35 || !c.motion.safeCombatPath(a,goal))return false;
+        var stop=goal.clone().add(.46*dx/len,0,.46*dz/len);
+        if(!Traversal.loaded(stop) || !c.motion.safeCombatPath(goal,stop) ||
+                CloseRange.crosses(a.getX()-b.getX(),a.getZ()-b.getZ(),
+                        stop.getX()-a.getX(),stop.getZ()-a.getZ(),(p.getWidth()+c.wolf.getWidth())*.5+.03))return false;
+        int steps=(int)Math.ceil((len+.46)/2.8);
+        var prev=start;
+        for(int i=1;i<=steps;i++){
+            var at=start.clone().add((stop.getX()-start.getX())*i/steps,0,(stop.getZ()-start.getZ())*i/steps);
+            if(!WallExit.bed(c,p,prev,at))return false;
+            prev=at;
+        }
+        return true;
+    }
+
+    private boolean cross(Companion c,Pack.State s,Player p,Location from,Location center,Pathfinder nav,long now){
+        double dx=from.getX()-center.getX(),dz=from.getZ()-center.getZ(),d=Math.hypot(dx,dz);
+        if(d<1 || d>9 || center.getBlock().getType()!=Material.WATER || center.getBlockY()!=from.getBlockY() ||
+                !turned(c,s,p,from,center,now))return false;
+        int side=s.side==0?1:s.side;
+        for(int hand:new int[]{side,-side,0}){
+            Location goal=center.clone();
+            goal.setY(center.getBlockY());
+            goal.add((1.12*dx+.56*hand*dz)/d,0,(1.12*dz-.56*hand*dx)/d);
+            if(ford(c,s,p,from,center,goal,now)){
+                leg=false;
+                wading=swim(c,s,p,from,goal,nav,now);
+                return wading;
+            }
+        }
+        return false;
+    }
+
     boolean pursue(Companion c,Pack.State s,Player p,Location from,Location center,Vector front,
                    Pathfinder nav,long now,double bite,boolean wet){
         stroke=null;
         var w=c.wolf;
         if(!ready(c,s,p,from) || !Traversal.loaded(center) || from.distanceSquared(center)>RANGE*RANGE)return false;
+        wading=false;
+        if(wet && cross(c,s,p,from,center,nav,now))return true;
         if(wet)observe(center,now);
         if(from.distanceSquared(center)>DIRECT*DIRECT)return wet && follow(c,s,p,from,center,nav,now);
         int y=wet?top(center):w.isInWater()?top(from):from.getBlockY();
@@ -307,10 +369,17 @@ final class SwimChase {
                 Stride.dry(c,p,from,null))return false;
         int side=s.side==0?1:s.side;
         double rear=d<3.5?.73:.42;
+        // Leave the far shoulder free for a partner. A plain swimmer is
+        // slow to reverse, so close to bite range before aiming behind.
+        boolean approach=wet && s.gear.depth==0 && w.isInWater() && d>bite+.18 &&
+                Pack.role(p,c.ownerId).positions.size()>1;
         for(int turn:new int[]{side,-side,0}){
             var goal=center.clone();
             goal.setY(y);
-            if(turn!=0)goal.add(-rear*front.getX()+turn*.5*front.getZ(),0,
+            if(turn!=0 && approach){
+                double dx=(from.getX()-center.getX())/d,dz=(from.getZ()-center.getZ())/d;
+                goal.add(.35*dx+turn*.56*dz,0,.35*dz-turn*.56*dx);
+            }else if(turn!=0)goal.add(-rear*front.getX()+turn*.5*front.getZ(),0,
                     -rear*front.getZ()-turn*.5*front.getX());
             if(!Traversal.loaded(goal) || !clear(c,p,from,goal))continue;
             boolean afloat=goal.getBlock().getRelative(BlockFace.DOWN).getType()==Material.WATER;
@@ -328,10 +397,11 @@ final class SwimChase {
 
     /** A wolf without Depth Strider goes in only for an enemy this close. */
     static final double SHORT=10;
-    /** This near, a splash and two strokes are enough, even if the enemy does not stay long. */
-    private static final double LEAP=4;
-    /** Its speed in deep water in blocks per tick. It never catches a faster swimmer. */
-    private static final double PADDLE=.115;
+    // Two seconds of level swimming. Against a swimmer the vertical
+    // difference between feet is often 1.4 even on a level shoreline.
+    // Count the horizontal crossing and bound the height separately.
+    private static final double MOVING=.10;
+    private static final double SHORT_CROSSING=40*MOVING;
     /** It gives up when it neither gets closer nor bites for this long, and rests as long. */
     private static final int TIRED=100;
     private long daredAt=-100,nearerAt,dryUntil;
@@ -344,11 +414,20 @@ final class SwimChase {
     boolean dares(Companion c,Pack.State s,Player p,Location from,Location center,long now,double bite,boolean wet){
         if(!wet || now<dryUntil || !c.wolf.hasLineOfSight(p))return false;
         double d=from.distance(center);
-        if(d>SHORT || d>bite+1 && c.resolve.pace()>PADDLE)return false;
+        if(d>SHORT || d>bite+1 && c.resolve.pace()>MOVING)return false;
+        // A successful escape should not immediately turn into another
+        // long swim at the same watched sword. Keep short crossings, a
+        // real opening and the equipped swimmer's independent pursuit.
+        if(!c.wolf.isInWater() && c.wolf.isOnGround() && s.wetLast>=0 && now-s.wetLast<100 &&
+                d>SHORT_CROSSING && s.gear.depth==0 && !c.onUrgentMission() &&
+                s.enemy(p.getUniqueId()).direct>=s.wetSince && BiteWindow.armed(c,s,p,from,now) &&
+                Hunt.along(from,center,center.getDirection())>.42*d)return false;
         if(now-daredAt>4){
             // Ask both every time. The wait counts from the first splash.
             boolean held=c.resolve.holds(c,now);
-            if(held || d>LEAP && !c.resolve.settled(c,now) || Vitals.of(c).exposure>=.77)return false;
+            boolean near=Math.abs(from.getY()-center.getY())<=1.5 &&
+                    OwnerIntent.horizontalSquared(from,center)<=SHORT_CROSSING*SHORT_CROSSING;
+            if(held || !near && !c.resolve.settled(c,now) || Vitals.of(c).exposure>=.77)return false;
             nearest=d;nearerAt=now;
         }else if(d<nearest-.5 || d<=bite){
             nearest=Math.min(nearest,d);nearerAt=now;
@@ -427,6 +506,10 @@ final class SwimChase {
                 w.getPathfinder().hasPath() || !w.hasLineOfSight(p))return;
         var from=w.getLocation();
         if(!ready(c,s,p,from) || from.getWorld()!=goal.getWorld())return;
+        if(wading){
+            if(ford(c,s,p,from,p.getLocation(),goal,now))steer(c,goal);
+            return;
+        }
         if(leg){
             if(clear(c,p,from,goal))steer(c,goal);
             return;

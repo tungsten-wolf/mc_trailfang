@@ -1,8 +1,8 @@
-# TrailFang 3.49.8
+# TrailFang 3.50.0
 
 Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와 평판을 다루는 플러그인입니다. 3.44.0의 공유 지형 지도를 바탕으로 늑대가 지나갈 수 있는 길과 싸우기 좋은 자리를 구분합니다. 이동에는 바닐라 길찾기와 보행을 사용합니다.
 
-[설치용 JAR](releases/TrailFang-3.49.8.jar) · [SHA-256](releases/TrailFang-3.49.8.jar.sha256) · [대련 서버와 분석 도구](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.49.8/TrailFang-3.49.8-duel.zip) · [전체 ZIP](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.49.8/TrailFang-3.49.8-full.zip) · [변경 내역과 확인 결과](docs/RELEASE-3.49.8.md) · [검사 방법](tests/paper/README.md)
+[설치용 JAR](releases/TrailFang-3.50.0.jar) · [SHA-256](releases/TrailFang-3.50.0.jar.sha256) · [대련 서버와 분석 도구](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-duel.zip) · [전체 ZIP](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-full.zip) · [변경 내역과 확인 결과](docs/RELEASE-3.50.0.md) · [검사 방법](tests/paper/README.md)
 
 ## 공격하거나 피하거나
 
@@ -17,10 +17,20 @@ Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와
 ## 설치
 
 1. 서버를 저장하고 종료합니다. 월드와 `plugins/TrailFang/`을 백업합니다.
-2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.49.8.jar` 한 개를 넣습니다.
-3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.49.8`가 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
+2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.50.0.jar` 한 개를 넣습니다.
+3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.50.0`가 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
 
 3.43.0 이하에서 올릴 때는 아래의 광물 갑옷 전환 안내를 먼저 읽어 주세요. 예전 버전으로 되돌릴 때는 월드와 플러그인 데이터도 함께 복원해야 합니다. `/guard`는 대련 도구 GuardLab의 명령입니다. TrailFang 자체를 설치할 때 GuardLab은 필요하지 않습니다.
+
+## 3.50.0 변경 사항
+
+- **지상 이동**은 일반 경비와 대련 모두 바닐라 늑대의 기본 속도를 사용합니다. 장비 없는 성체가 잔디 위에서 직선으로 달리면 초당 약 3.97칸입니다. 주인 따라잡기와 질주 인챈트는 유지합니다.
+- **수영**은 잔잔한 물에서 초당 약 2칸입니다. 물살이 미는 힘의 약 98%를 상쇄합니다. 공격에 맞았을 때의 밀침 저항은 그대로입니다. 여울 건너편 상대를 추격하기 전에는 강바닥과 멈출 자리를 확인합니다.
+- **대련 전용 협동**은 `/guard learn 2`부터 `/guard learn 4`까지 시험할 수 있습니다. 한 마리가 얕은 홈에 밀리면 가까운 발판을 먼저 노리고, 입구에 선 동료는 공간이 있으면 비켜섭니다. 실험에서는 탈출, 재합류, 상대가 돌아선 뒤의 물기를 각각 확인합니다.
+
+이전 설정을 그대로 두어도 전투와 도주의 기본 배율은 1.0입니다. `movement.chase-speed`는 사용하지 않으며 예전의 수영·복귀·긴급 가속 설정은 주인을 따라갈 때만 참조합니다.
+
+[3.50.0 변경 내역](docs/RELEASE-3.50.0.md) · [측정값과 한계](tests/results/3.50.0/README.md) · [학습 및 검증](tests/paper/duel/LEARNING.md) · [속도와 협동 비교표](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-report.html)
 
 ## 3.49.8 변경 사항
 
@@ -48,13 +58,13 @@ Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와
 
 ## 직접 대련과 분석
 
-[대련 서버 ZIP](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.49.8/TrailFang-3.49.8-duel.zip)을 새 폴더에 풀고 Java 25와 Python 3.11 이상에서 `start.cmd` 또는 `python duel.py start`를 실행하세요. 처음에 Paper를 내려받고 [Minecraft EULA](https://www.minecraft.net/en-us/eula)에 동의하면 이 PC에만 서버를 엽니다. 기존 서버의 월드에 설치하지 마세요.
+[대련 서버 ZIP](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-duel.zip)을 새 폴더에 풀고 Java 25와 Python 3.11 이상에서 `start.cmd` 또는 `python duel.py start`를 실행하세요. 처음에 Paper를 내려받고 [Minecraft EULA](https://www.minecraft.net/en-us/eula)에 동의하면 이 PC에만 서버를 엽니다. 기존 서버의 월드에 설치하지 마세요.
 
 - 게임에서 `127.0.0.1:25565`로 접속하고 `/guard 1`, `/guard diamond` 또는 `/guard wild`를 입력합니다. `/guard stop`은 대련을 끝냅니다.
 - `/guard rush`는 한 마리, `/guard rush 4`는 네 마리입니다. `/guard rush diamond`로 다이아 갑옷까지 함께 시험할 수 있습니다.
 - `/guard learn 3`은 학습한 세 마리, `/guard learn diamond 2 sprint`는 질주 다이아 두 마리입니다. 같은 수와 장비로 `rush`와 `learn`을 번갈아 비교하세요.
 - [실시간 관측실](http://127.0.0.1:18765/?pov=1)에서 조준선, 늑대 히트박스와 주변 지형을 확인합니다. `analyze.cmd`는 누가 거리를 좁혔는지와 물기 없이 맞은 횟수를 보여 줍니다.
-- [설정, 분석과 기록 관리](tools/duel/README.md) · [GuardLab 소스](tools/duel/guardlab) · [대련 ZIP 검증값](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.49.8/TrailFang-3.49.8-duel.zip.sha256)
+- [설정, 분석과 기록 관리](tools/duel/README.md) · [GuardLab 소스](tools/duel/guardlab) · [대련 ZIP 검증값](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-duel.zip.sha256)
 
 ## 3.49.3 변경 사항
 

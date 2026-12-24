@@ -56,7 +56,7 @@ final class Routes {
     }
 
     static int eta(Vitals v,double blocks) {
-        return (int)Math.ceil(blocks/(.27*v.speed));
+        return (int)Math.ceil(blocks/Pace.progress(v.speed));
     }
 
     static double assess(Companion c,Vitals v,Location from,PathResult path) {

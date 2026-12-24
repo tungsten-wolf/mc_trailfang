@@ -635,6 +635,7 @@ final class Companion {
     }
 
     void tick() {
+        this.motion.water();
         this.resolve.tick(this, this.app.time);
         Pack.tick(this);
         this.reflex.tick(this, this.app.time);

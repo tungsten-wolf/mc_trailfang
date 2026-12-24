@@ -74,6 +74,7 @@ public final class CombatScenarioTest {
     final StringBuilder trace = new StringBuilder();
     private final Map<UUID, Actor> actors = new LinkedHashMap<>();
     final Map<Long, Material> blocks = new HashMap<>();
+    final Map<Long, Integer> levels = new HashMap<>();
     /** Entities other than living ones, such as arrows in flight. */
     final Map<Entity, Location> loose = new LinkedHashMap<>();
     private final TreeMap<String, Integer> actions;
@@ -191,7 +192,7 @@ public final class CombatScenarioTest {
     }
 
     private static boolean solid(Material type) {
-        return type == Material.STONE;
+        return type == Material.STONE || type == Material.GLASS || type == Material.MAGMA_BLOCK;
     }
 
     private Block block(int x, int y, int z) {
@@ -207,7 +208,11 @@ public final class CombatScenarioTest {
             default -> UNSET;
         });
         BlockData data = type == Material.WATER || type == Material.LAVA
-            ? proxy(org.bukkit.block.data.Levelled.class, (name, args) -> "getMaterial".equals(name) ? type : UNSET)
+            ? proxy(org.bukkit.block.data.Levelled.class, (name, args) -> switch (name) {
+                case "getMaterial" -> type;
+                case "getLevel" -> levels.getOrDefault(cell(x, y, z), 0);
+                default -> UNSET;
+            })
             : proxy((Class<? extends BlockData>) (this.facings.containsKey(cell(x, y, z)) ? org.bukkit.block.data.type.Door.class : BlockData.class), (name, args) -> switch (name) {
                 case "getMaterial" -> type;
                 case "getFacing" -> this.facings.get(cell(x, y, z));
@@ -369,6 +374,7 @@ public final class CombatScenarioTest {
         boolean dead;
         boolean angry;
         boolean sitting;
+        java.util.Set<String> tags = java.util.Set.of();
         boolean blocking;
         boolean sprinting;
         boolean sneaking;
@@ -403,7 +409,7 @@ public final class CombatScenarioTest {
         Object call(String method, Object[] args) {
             return switch (method) {
                 case "getUniqueId" -> this.uuid;
-                case "getScoreboardTags" -> java.util.Set.of();
+                case "getScoreboardTags" -> tags;
                 case "getEntityId" -> this.id;
                 case "getName" -> this.name;
                 case "getWorld" -> CombatScenarioTest.this.world;
@@ -625,8 +631,15 @@ public final class CombatScenarioTest {
                 this.at.setYaw((float) (this.at.getYaw() + Math.clamp(turn, -90, 90)));
             }
             boolean wet = this.in(Material.WATER);
-            double grip = wet ? Math.min(3, depthStrider) / 3.0 * 0.5 : 1.0;
-            double push = (wet ? 0.02 + (speed - 0.02) * grip : speed) * speed * 0.98;
+            // Each fixture with physics enabled is floating in deep water.
+            // Paper caps the attribute at 1 before halving it off the bed.
+            double equipment = depthStrider / 3.0;
+            double stroke = wet ? this.attribute("water_movement_efficiency").getModifiers().stream()
+                    .mapToDouble(org.bukkit.attribute.AttributeModifier::getAmount).sum() : 0;
+            double grip = wet ? Math.clamp(equipment + stroke, 0, 1) * .5 : 1.0;
+            // Paper applies .30 × .30 on dry ground, .02 × .30 in water
+            // without equipment or a swimming modifier.
+            double push = (wet ? 0.02 + (speed - 0.02) * grip : speed) * speed;
             double yaw = Math.toRadians(this.at.getYaw());
             double vx = this.velocity.getX() - Math.sin(yaw) * push, vz = this.velocity.getZ() + Math.cos(yaw) * push;
             int y = 64;

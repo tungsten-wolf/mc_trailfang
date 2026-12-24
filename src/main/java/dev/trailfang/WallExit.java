@@ -48,7 +48,7 @@ final class WallExit {
     // In a thin current the paws are on the bed, not on a fictitious
     // full-height swimming surface. Check foot support under every step
     // and reject drops, sources, falling water and changes of level.
-    private static boolean bed(Companion c,Player p,Location a,Location to) {
+    static boolean bed(Companion c,Player p,Location a,Location to) {
         if(a.getY()!=to.getY() || a.getBlockY()!=a.getY() || a.distanceSquared(to)>9 ||
                 !Footing.clear(a,to))return false;
         int n=Math.max(1,(int)Math.ceil(a.distance(to)/.20));
@@ -62,10 +62,37 @@ final class WallExit {
             if(at.getBlock().getType()==Material.WATER) {
                 if(!Bank.shallow(c,at,null) || !(at.getBlock().getBlockData() instanceof Levelled l) ||
                         l.getLevel()<=0 || l.getLevel()>=8)return false;
-            } else if(Traversal.surface(c,at,.01,.01)==null)return false;
+            } else if(Traversal.surface(c,at,.01,.01)==null && !shore(c,at))return false;
             prev=at;
         }
         return true;
+    }
+
+    // A dry centre can still have a rear paw over the edge of a stream.
+    // The dry surface test deliberately rejects that footprint. Accept
+    // the seam only over the same continuous full-height bed, with no
+    // source, drop, overhang or deep water in any touched column.
+    static boolean shore(Companion c,Location at) {
+        if(at.getY()!=at.getBlockY() || !Traversal.loaded(at) || !at.getBlock().getType().isAir())return false;
+        double r=c.wolf.getWidth()*.5-.00001;
+        if(r<.04 || r>.5)return false;
+        boolean water=false;
+        for(int x=Location.locToBlock(at.getX()-r);x<=Location.locToBlock(at.getX()+r);x++){
+            for(int z=Location.locToBlock(at.getZ()-r);z<=Location.locToBlock(at.getZ()+r);z++){
+                var sample=new Location(at.getWorld(),x+.5,at.getY(),z+.5);
+                if(!Traversal.loaded(sample) || c.hazardAt(sample) || Landing.touchesSculk(sample))return false;
+                var cell=sample.getBlock();
+                var floor=cell.getRelative(BlockFace.DOWN);
+                if(!Traversal.footing(floor) || Mechanisms.loose(floor) || Landing.danger(floor.getType()) ||
+                        Landing.sculkTrigger(floor.getType()) || !cell.getRelative(BlockFace.UP).getType().isAir())
+                    return false;
+                if(cell.getType().isAir())continue;
+                if(cell.getType()!=Material.WATER || !(cell.getBlockData() instanceof Levelled level) ||
+                        level.getLevel()<=0 || level.getLevel()>=8 || !Bank.shallow(c,sample,null))return false;
+                water=true;
+            }
+        }
+        return water && !c.wolf.collidesAt(at);
     }
 
     static Location lane(Companion c, Pack.State s, Player p, Location a, Location foe,
@@ -182,7 +209,7 @@ final class WallExit {
             if(remaining>.38 && remaining<1.58 && c.wolf.isOnGround() &&
                     a.getY()<block.getY()+.03 && block.getBlock().getBoundingBox().getMaxY()>a.getY()+.60)
                 s.footstep.leavePen(c,end);
-            return Precision.steer(c.wolf,end,1.2);
+            return Precision.steer(c.wolf,end,Pace.WALK);
         }
     }
 
@@ -258,7 +285,7 @@ final class WallExit {
                 if(!clear(c,s,p,at,end))return false;
             } else if(!LowStep.clearance(c,at,end,at.getY(),c.wolf.getBoundingBox().getMaxY()+
                     Math.max(0,c.wolf.getVelocity().getY())))return false;
-            return at.distanceSquared(end)>.16 && Precision.steer(c.wolf,end,1.12);
+            return at.distanceSquared(end)>.16 && Precision.steer(c.wolf,end,Pace.WALK);
         }
     }
 
@@ -319,7 +346,7 @@ final class WallExit {
             step.setY(a.getY());
             if(!LowStep.clearance(c,a,step,a.getY(),a.getY()+c.wolf.getHeight()+
                     Math.max(0,c.wolf.getVelocity().getY()),true))return false;
-            return Precision.steer(c.wolf,step,Math.min(c.app.cfg.fleeSpeed,1.36));
+            return Precision.steer(c.wolf,step,c.app.cfg.fleeSpeed);
         }
     }
 
@@ -348,7 +375,7 @@ final class WallExit {
 
     // The player's blade can reach the top of the box over a lip that
     // hides both eyes. This exception is for a defensive exit only.
-    private static boolean exposed(Companion c,Pack.State s,Player p,Location a,long t) {
+    static boolean exposed(Companion c,Pack.State s,Player p,Location a,long t) {
         if(!recent(s.enemy(p.getUniqueId()),t) || !Evasion.threat(c,p,a) ||
                 !Hunt.inReach(c,p,a,.10) || c.wolf.isInWater())return false;
         var owner=c.owner();
@@ -419,7 +446,7 @@ final class WallExit {
             if(!LowStep.clearance(c,a,step,a.getY()+(Bank.shallow(c,a,null)?1:0),top))return false;
         }
         double speed=c.wolf.isInWater()?Math.min(c.app.cfg.fleeSpeed,c.app.cfg.chaseSpeed)*c.app.cfg.swimSpeed:
-                Math.min(c.app.cfg.fleeSpeed,1.36);
+                c.app.cfg.fleeSpeed;
         if(!Precision.steer(c.wolf,step,speed))return false;
         if(c.wolf.isInWater())SwimChase.shore(c,p,c.wolf.getLocation(),step);
         return true;

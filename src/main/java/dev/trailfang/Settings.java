@@ -28,6 +28,10 @@ final class Settings {
     final double followDistance;
     final double followSpeed;
     final double catchUpSpeed;
+    // Legacy speed settings now apply only to the owner-follow cases
+    // they used to control. Neither can multiply a combat approach.
+    final double followSwimSpeed;
+    final double followReturnSpeed;
     final double chaseSpeed;
     /** Whether wolves expect an opponent to repeat what it did before in the same fight. */
     final boolean foresight;
@@ -141,8 +145,9 @@ final class Settings {
         this.maxDrop = (int) read(c, "movement.max-drop", 5.0, 0.0, 5.0);
         boolean legacy = !c.contains("movement.burn-time-reduction", true);
         boolean prevSwim = c.getInt("settings-version", 0) < 39;
-        double speed = read(c, "movement.swim-speed", 1.2, 1.0, 1.6);
-        this.swimSpeed = (!legacy || speed != 1.25) && (!prevSwim || speed != 1.5) ? speed : 1.2;
+        double speed = read(c, ownerKey(c, "follow-swim-speed", "swim-speed"), 1.2, 1.0, 1.6);
+        this.swimSpeed = Pace.WALK;
+        this.followSwimSpeed = (!legacy || speed != 1.25) && (!prevSwim || speed != 1.5) ? speed : 1.2;
         this.dive = flag(c, "movement.dive", false);
         this.enhancedFollowPathfinding = flag(c, "movement.enhanced-follow-pathfinding", true);
         this.burnReduction = legacy && c.getInt("movement.extra-fire-decay", 3) == 0 ? 0.0 : read(c, "movement.burn-time-reduction", 0.5, 0.0, 0.95);
@@ -154,10 +159,11 @@ final class Settings {
         this.followDistance = migrate(c, before42, "movement.follow-distance", 5.0, 8.0, 3.0, 9.0);
         this.followSpeed = migrate(c, before42, "movement.follow-speed", 1.22, 1.0, 0.5, 2.0);
         this.catchUpSpeed = Math.max(this.followSpeed, read(c, "movement.catch-up-speed", 1.22, 0.5, 2.0));
-        this.chaseSpeed = read(c, "movement.chase-speed", 1.34, 0.5, 2.0);
+        this.chaseSpeed = Pace.WALK;
         boolean previous = c.getInt("settings-version", 0) < 38;
-        this.fleeSpeed = migrate(c, previous, "movement.flee-speed", 1.65, 1.36, 1.0, 2.0);
-        this.emergencySpeed = migrate(c, previous, "movement.emergency-speed-bonus", 0.15, 0.08, 0.0, 0.25);
+        this.fleeSpeed = Pace.WALK;
+        this.followReturnSpeed = migrate(c, previous, ownerKey(c, "follow-return-speed", "flee-speed"), 1.65, 1.36, 1.0, 2.0);
+        this.emergencySpeed = migrate(c, previous, ownerKey(c, "follow-emergency-bonus", "emergency-speed-bonus"), 0.15, 0.08, 0.0, 0.25);
         this.stuckTicks = (int) read(c, "movement.stuck-ticks", 60.0, 30.0, 600.0);
         this.pathBudget = (int) read(c, "movement.paths-per-tick", 14.0, 1.0, 80.0);
         this.jump = flag(c, "movement.gap-jump", true);
@@ -338,6 +344,11 @@ final class Settings {
         }
 
         return raw;
+    }
+
+    private static String ownerKey(FileConfiguration c, String current, String old) {
+        String key = "movement." + current;
+        return !c.contains(key, true) && c.contains("movement." + old, true) ? "movement." + old : key;
     }
 
     private double migrate(FileConfiguration c, boolean legacy, String key, double old, double value, double low, double high) {

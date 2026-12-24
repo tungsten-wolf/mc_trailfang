@@ -4,6 +4,17 @@ TrailFang의 [기본 대련](duel/README.md), [폭발물·붕괴·연속 피격�
 
 TrailFang 자체의 빌드와 오프라인 검사는 저장소 루트에서 `python scripts/test.py`로 실행합니다. 처음에는 [빌드 안내](../../README.md#빌드)를 따라 의존성을 준비하세요. 이 폴더는 실제 Paper의 충돌과 경로, 피해 이벤트를 보는 별도 실험입니다.
 
+## 3.50.0 이동 속도와 무리 복귀
+
+[검사 결과](../results/3.50.0/README.md) · [별도 서버에서 실험하기](duel/LEARNING.md)
+
+```text
+python -B tests/paper/duel/verify350.py
+python -B tests/paper/duel/speed.py
+```
+
+첫 명령은 학습 결과를 다시 계산하고 JAR과 짝지은 대련, 이동 측정값을 검사합니다. 두 번째 명령은 이동만 확인합니다. 실제 서버를 열지 않습니다. `--pace --legacy`는 구버전 설정을 재현하며 `--swim`은 물살과 피격을 구분합니다. 지형 비교에는 `rally.py`를 씁니다.
+
 ## 3.49.8 단독·무리 강화학습과 물가 검사
 
 [학습과 검증 재현](duel/LEARNING.md) · [저장한 비교 결과](../results/3.49.8/README.md)

@@ -38,10 +38,10 @@ final class KitTactics {
         if(g.sprint>0) {
             double bonus=WolfGear.sprintBonus(g.sprint);
             double gain=Math.min(1.8,run*Math.clamp(1-1/v.speed,0,bonus/(1+bonus)));
-            return Math.min(gain,Math.max(0,run-.27*wait));
+            return Math.min(gain,Math.max(0,run-Pace.GRASS*wait));
         }
         if(g.resistance>0)return facing>.60?.30+.32*g.resistance:.06*g.resistance;
-        double ready=Math.clamp(1-(wait-run/(.27*v.speed))/6,0,1);
+        double ready=Math.clamp(1-(wait-run/Pace.progress(v.speed))/6,0,1);
         return ready*Math.clamp((6.5-distance)/2.5,0,1)*(facing<.60?.48+.30*g.bite:.15*g.bite);
     }
 
