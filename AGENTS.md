@@ -1,6 +1,6 @@
 # TrailFang 개발 안내
 
-현재 배포본은 3.49.7입니다. [변경 내역과 검증](docs/RELEASE-3.49.7.md), [격리 Paper 검사](tests/paper/README.md), [빌드](README.md#빌드)를 참고하세요.
+현재 배포본은 3.49.8입니다. [변경 내역과 검증](docs/RELEASE-3.49.8.md), [격리 Paper 검사](tests/paper/README.md), [빌드](README.md#빌드)를 참고하세요.
 
 ## 행동 원칙
 
@@ -16,9 +16,12 @@
 
 ## 대련 전용 돌진
 
-- 일반 경비의 진입 조건을 완화하는 실험은 GuardLab의 `/guard rush`가 붙이는 `trailfang.rush` 태그 안에 격리합니다. 탐색과 다음 틱의 이동 모두 대상, 시야, 발판, 주인의 지시와 위협을 확인합니다. 기존 공격 사거리, 대기 시간과 넉백은 유지합니다.
+- 일반 경비의 진입 조건을 완화하는 실험은 GuardLab의 `/guard rush`와 `/guard learn`이 붙이는 `trailfang.rush` 태그 안에 격리합니다. 탐색과 다음 틱의 이동 모두 대상, 시야, 발판, 주인의 지시와 위협을 확인합니다. 기존 공격 사거리, 대기 시간과 넉백은 유지합니다.
 - 접촉 전에는 실측한 좌우 이동 폭, 피격과 첫 물기까지 걸린 시간을 함께 봅니다. 접촉 뒤에는 등 뒤 반평면과 0.5칸 목표 부근을 구분합니다. 조준선과 교차하는 위치는 서버 표본에 따른 추정으로만 보고, 직격과 물기는 피해 이벤트로 셉니다.
 - `python -B tests/paper/duel/compare.py --release 3.49.7`과 `python -B tests/paper/duel/width.py`로 저장한 결과를 확인합니다. `--rush`와 `--rush-motion`은 평지에서 실험용 돌진과 일반 경비를 모두 측정합니다.
+- `/guard learn`에는 `trailfang.learned`, 2~4마리에게는 `trailfang.squad`도 필요합니다. 일반 경비와 야생집에는 붙이지 않습니다. 탐색과 상대 학습은 [격리 Paper 실험](tests/paper/duel/LEARNING.md)에서만 실행합니다. 임시 학습용 JAR은 배포하지 않습니다.
+- `python -B tests/paper/duel/release.py`로 3.49.8의 선택표와 모의 대련을 확인합니다. 평가에 쓴 시작 조건으로 다시 학습하지 마세요. 무리는 한 판을 단위로 물기, 직격, 휩쓸기와 겹침을 집계합니다. `support.py`로 동료가 닿는 노출과 아무도 닿지 못하는 노출을 구분합니다. 자료가 바뀌면 `python -B tests/paper/duel/board.py`로 마릿수별 비교표를 다시 생성합니다.
+- 물가에서는 젖음과 실제 털기 동작을 구분합니다. 움직일 만한 공간, 물에 다시 들어갈 때의 취소, 앉기 유지와 피격 후 착지까지 확인합니다.
 
 ## 검사와 배포
 

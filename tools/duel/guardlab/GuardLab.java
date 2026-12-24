@@ -39,7 +39,7 @@ public final class GuardLab extends JavaPlugin implements Listener {
     private Method track, home, hostile;
     private Field retreat, post, returning, alertUntil, grudge, foes;
     private Field time, nextAttack, restUntil, goal, motion, evading, escape;
-    private static final String EXTRA="yaw,pitch,hand,intent,fireTicks,armor,escapePos,navPos,immune,offhand,oxygen,feet,draw,hook,speed,hooked,lava,sprint,sneak,blast,blastEnemy,blastSelf,blastAt,bodyWidth,bodyHeight,observed,observedAt,bankExit,fluid,mode,seatOrder,reputation,response,postAt,alertLeft,foe,otherTarget,trialStart,instrument,loadout,diveActive";
+    private static final String EXTRA="yaw,pitch,hand,intent,fireTicks,armor,escapePos,navPos,immune,offhand,oxygen,feet,draw,hook,speed,hooked,lava,sprint,sneak,blast,blastEnemy,blastSelf,blastAt,bodyWidth,bodyHeight,observed,observedAt,bankExit,fluid,mode,seatOrder,reputation,response,postAt,alertLeft,foe,otherTarget,trialStart,instrument,loadout,diveActive,coatWet,shaking";
     private static final String EMPTY=",".repeat(EXTRA.split(",").length);
     private GuardLabTerrain terrain;
     private Field stride,strideGoal,strideKind;
@@ -95,7 +95,7 @@ public final class GuardLab extends JavaPlugin implements Listener {
         m.setAccessible(true);
         return m;
     }
-    private static Field field(Class<?> c,String name) throws Exception {
+    private static Field field(Class<?> c,String name) throws NoSuchFieldException {
         Field f=c.getDeclaredField(name);
         f.setAccessible(true);
         return f;
@@ -455,10 +455,10 @@ public final class GuardLab extends JavaPlugin implements Listener {
     }
     @Override public List<String> onTabComplete(CommandSender sender,Command cmd,String label,String[] args){
         List<String> choices;
-        boolean rush=args.length>1 && args[0].equalsIgnoreCase("rush");
+        boolean rush=args.length>1 && (args[0].equalsIgnoreCase("rush") || args[0].equalsIgnoreCase("learn"));
         if(rush)args=java.util.Arrays.copyOfRange(args,1,args.length);
         if(args.length==1 && rush)choices=List.of("1","2","3","4","diamond");
-        else if(args.length==1)choices=List.of("1","2","3","4","diamond","rush","neutral","owner","wild","watch","arena","stop");
+        else if(args.length==1)choices=List.of("1","2","3","4","diamond","rush","learn","neutral","owner","wild","watch","arena","stop");
         else if(args.length==2 && GuardLabDiamond.command(args[0]))choices=List.of("1","2","3","4","random","bite","sprint","resistance");
         else if(args.length==3 && GuardLabDiamond.command(args[0]) && args[1].matches("[1-4]"))
             choices=List.of("random","bite","sprint","resistance");
@@ -467,12 +467,14 @@ public final class GuardLab extends JavaPlugin implements Listener {
         return choices.stream().filter(v->v.startsWith(prefix)).toList();
     }
     public boolean onCommand(CommandSender sender,Command cmd,String label,String[] args){
-        boolean rush=args.length>0 && args[0].equalsIgnoreCase("rush");
+        boolean learned=args.length>0 && args[0].equalsIgnoreCase("learn");
+        boolean rush=learned || args.length>0 && args[0].equalsIgnoreCase("rush");
         if(rush){
             args=args.length==1?new String[]{"1"}:java.util.Arrays.copyOfRange(args,1,args.length);
             if(!(sender instanceof Player) || !(GuardLabDiamond.command(args[0]) ||
                     args.length==1 && args[0].matches("[1-4]"))){
-                sender.sendMessage("/guard rush [1-4] 또는 /guard rush diamond [1-4] [random|bite|sprint|resistance]");
+                String trial=learned?"learn":"rush";
+                sender.sendMessage("/guard "+trial+" [1-4] 또는 /guard "+trial+" diamond [1-4] [random|bite|sprint|resistance]");
                 return true;
             }
         }
@@ -527,9 +529,16 @@ public final class GuardLab extends JavaPlugin implements Listener {
                 if(rush){
                     for(Wolf w:pack.keySet()){
                         if(!w.addScoreboardTag("trailfang.rush"))throw new IllegalStateException("Cannot set trial tag");
-                        kits.put(w,"rush_"+kits.getOrDefault(w,"normal"));
+                        if(learned && !w.addScoreboardTag("trailfang.learned"))
+                            throw new IllegalStateException("Cannot set learned duel tag");
+                        if(learned && pack.size()>1 && !w.addScoreboardTag("trailfang.squad"))
+                            throw new IllegalStateException("Cannot set pack movement tag");
+                        kits.put(w,(learned?"rush_learn_":"rush_")+kits.getOrDefault(w,"normal"));
                     }
-                    player.sendMessage("돌진 실험 | 좌우로 파고들고 등 뒤 0.5칸을 노립니다. 일반 대련은 /guard 1");
+                    player.sendMessage(learned?(pack.size()>1?
+                            "학습 돌진 | 무리가 서로 자리를 보며 접근합니다. 기존 돌진은 /guard rush":
+                            "학습 돌진 | 훈련한 움직임을 사용합니다. 기존 돌진은 /guard rush"):
+                            "돌진 실험 | 좌우로 파고들고 등 뒤 0.5칸을 노립니다. 일반 대련은 /guard 1");
                 }
                 player.sendMessage("대련 시작 | 오른쪽은 물가, 왼쪽은 계단 | 늑대가 Y="+BASE_Y+" 아래로 떨어지면 링아웃 | /guard stop");
             }
@@ -617,6 +626,26 @@ public final class GuardLab extends JavaPlugin implements Listener {
     private static String point(Location loc) {
         return loc==null?"":loc.getX()+"|"+loc.getY()+"|"+loc.getZ();
     }
+    // Optional Paper 26.4 observation. Wet fur alone does not prove an
+    // animation is playing. Leave the column blank if it cannot be read.
+    private Method wolfHandle;
+    private Field shaking;
+    private boolean unsupportedShake;
+    private String coat(LivingEntity e) {
+        if(!(e instanceof Wolf w))return ",,";
+        if(!w.isWet())return ",false,false";
+        if(unsupportedShake)return ",true,";
+        try{
+            if(wolfHandle==null)wolfHandle=w.getClass().getMethod("getHandle");
+            Object handle=wolfHandle.invoke(w);
+            if(shaking==null)shaking=field(handle.getClass(),"isShaking");
+            return ",true,"+shaking.getBoolean(handle);
+        }catch(ReflectiveOperationException | RuntimeException ex){
+            unsupportedShake=true;
+            getLogger().warning("Cannot observe shake animation, leaving shaking blank.");
+            return ",true,";
+        }
+    }
     private String detail(LivingEntity e,Object state,Location remembered,Location exit) throws ReflectiveOperationException {
         terrain.observe(e);
         var at=e.getLocation();
@@ -665,7 +694,7 @@ public final class GuardLab extends JavaPlugin implements Listener {
                 String.valueOf(e instanceof Player p && p.isSneaking()),risk,other,self,center)+","+observation(e,state,remembered)+","+fluid(e)+","+
                 (e==player?mode:"")+","+seatOrder(e)+standing(e)+","+(e==player?getPluginMeta().getVersion():"")+","+
                 kits.getOrDefault(e,"")+","+(e instanceof Wolf w && pack.get(w)!=null?
-                        String.valueOf(diveActive.getBoolean(diving.get(pack.get(w)))):"");
+                        String.valueOf(diveActive.getBoolean(diving.get(pack.get(w)))):"")+coat(e);
     }
     private int outs;
     private void ringOut(Wolf w){

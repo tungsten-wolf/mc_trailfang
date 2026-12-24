@@ -177,6 +177,56 @@ final class NarrowLane {
         return b.getType()==Material.LECTERN || LowStep.point(b);
     }
 
+    // A suspended bar across a narrow crest can trigger an unplanned
+    // vanilla jump. Test the transverse shape and both landing margins,
+    // not whether the block material happens to be opaque.
+    private static boolean crossbar(Location cell, boolean alongX) {
+        if(!Traversal.loaded(cell))return false;
+        var b=cell.getBlock();
+        if(b.getType().isAir() || b.isLiquid())return false;
+        for(var box:b.getCollisionShape().getBoundingBoxes()){
+            double lo=alongX?box.getMinZ():box.getMinX();
+            double hi=alongX?box.getMaxZ():box.getMaxX();
+            double depth=alongX?box.getWidthX():box.getWidthZ();
+            if(depth>.38 || lo>=.78 || hi<=.22 || box.getMinY()>=.83 || box.getMaxY()<=.21)continue;
+            if(blockedSides(cell,alongX) && solid(b.getRelative(BlockFace.DOWN)))return true;
+        }
+        return false;
+    }
+
+    static boolean barred(Location a,Location b) {
+        if(a.getWorld()!=b.getWorld() || Math.abs(a.getY()-b.getY())>1.52 || !Traversal.loaded(a))return false;
+        double dx=b.getX()-a.getX(),dz=b.getZ()-a.getZ();
+        boolean x=Math.abs(dx)>=Math.abs(dz);
+        double gap=Math.abs(x?dx:dz);
+        if(gap>8.6 || Math.abs(x?dz:dx)>1.36)return false;
+        var mid=center(a);
+        if(!blockedSides(mid,x))return false;
+        int dir=(x?dx:dz)<0?-1:1;
+        int count=Math.min(6,Math.abs(x?a.getBlockX()-b.getBlockX():a.getBlockZ()-b.getBlockZ()));
+        for(int i=0;i<=count;i++) {
+            var cell=shift(mid,x,i*dir);
+            if(!Traversal.loaded(cell))return false;
+            if(crossbar(cell,x))return true;
+            // Do not treat a different ledge beyond a usable shoulder
+            // or a change of level as part of our current one-block line.
+            if(i>0 && (!blockedSides(cell,x) || !solid(cell.getBlock().getRelative(BlockFace.DOWN))))
+                return false;
+        }
+        return false;
+    }
+
+    static boolean guardBar(Companion c,Pack.State s,Player p,Location a,Location b,Pathfinder nav,long t) {
+        if(!c.wolf.isOnGround() || !barred(a,b) || c.hazardAt(a) || !Perch.guardRoom(c,a) ||
+                !AfterRetreat.ready(c,s,p,a,t,p.getUniqueId().equals(c.focus)))return false;
+        boolean x=Math.abs(b.getX()-a.getX())>=Math.abs(b.getZ()-a.getZ());
+        double dir=Math.copySign(1,x?a.getX()-b.getX():a.getZ()-b.getZ());
+        double reach=BiteWindow.reach(p);
+        var exit=OwnerIntent.horizontalSquared(a,b)>(reach+1.56)*(reach+1.56)
+                ? null : out(c,s,p,a,b,x,dir,true,t,reach,reach+1.82);
+        return s.support.guard(c,s,p,a,exit,nav,t);
+    }
+
     private static boolean unplanned(Companion c,Player p,Location a) {
         if (!Traversal.loaded(a) || a.getY()-a.getBlockY()>.5)return false;
         var b=p.getLocation();
@@ -215,7 +265,8 @@ final class NarrowLane {
             && !c.diving.active && !c.emergencyRescue && c.kite==null && c.intercept==null && c.escape==null
             && !c.retreating && !c.returningHome && !c.returningToOwner && c.app.time>=c.recallUntil
             && PursuitPolicy.chasing(c,p) && (leavingSteps(c,p,w.getLocation()) ||
-                    fencedIn(w.getLocation())!=null || unplanned(c,p,w.getLocation()));
+                    fencedIn(w.getLocation())!=null || barred(w.getLocation(),p.getLocation()) ||
+                    unplanned(c,p,w.getLocation()));
     }
 
     static boolean backFromPost(Companion c, Pack.State s, Player p, Location a, Pathfinder nav, long now) {

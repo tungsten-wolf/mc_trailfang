@@ -174,7 +174,7 @@ function initGrid(){
   let stack=new Map();
   for(let y=76;y<=83;y++){
    let k=y===76&&rec.ground?'BEDROCK':edge===22?'GLASS':
-    (rec.lab==='GuardLab 1.9.6'||rec.lab==='GuardLab 1.9.7'||rec.lab==='GuardLab 1.9.8'||rec.lab==='GuardLab 1.9.9')&&!depth&&y===79+h?'GRASS_BLOCK':
+    ['GuardLab 1.9.6','GuardLab 1.9.7','GuardLab 1.9.8','GuardLab 1.9.9','GuardLab 1.10.0','GuardLab 1.11.0'].includes(rec.lab)&&!depth&&y===79+h?'GRASS_BLOCK':
     y<80-depth+h?(z>=6?'GRAVEL':'STONE'):y<80?'WATER':null;
    if(k)stack.set(y,k)
   }
@@ -925,7 +925,7 @@ function show(view,isNew){
  if(!T[focus]||!focus)focus=Object.keys(T).map(Number).find(k=>k>0)||1;
  if(bt>=start){bt=-1;bi=0;delta.clear();boxes.clear();levels.clear()}
  hide('#layout',false);hide('#msg',true);
- text('#version',[rec.trial?.name,modeLabel[rec.mode],rec.trialStart==='RESET'?'집·경비·평판 복원':rec.trialStart==='WATCH'?'이어 보기':'',rec.version?'v'+rec.version:'',rec.lab,rec.time].filter(Boolean).join('　·　'));
+ text('#version',[rec.trial?.name,modeLabel[rec.mode],rec.footwork==='learn'?'학습 돌진':rec.footwork==='rush'?'돌진':'',rec.trialStart==='RESET'?'집·경비·평판 복원':rec.trialStart==='WATCH'?'이어 보기':'',rec.version?'v'+rec.version:'',rec.lab,rec.time].filter(Boolean).join('　·　'));
  const list=$('#clips');list.replaceChildren();
  logs=E.map(([u,s,d,sweep,val])=>({u,s,d,val,copy:names[s]+' → '+names[d]+(sweep?' · 휩쓸기':''),color:colors[d||s],kind:s?'bite':'hit'}));
  for(let [u,d,r,val] of H)logs.push({u,d,val,copy:ko(r)+' → '+names[d],color:'#ffc57f',kind:'hazard'});

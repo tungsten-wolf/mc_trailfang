@@ -37,6 +37,10 @@ final class AfterRetreat {
 
     // Fire invokes the ordinary PvP goal only while it has no safe water route.
     static boolean ready(Companion c,Pack.State s,Player p,Location a,long t,boolean guarding,boolean fireFallback){
+        return !p.isInWater() && onFoot(c,p,a,t,guarding,fireFallback);
+    }
+
+    static boolean onFoot(Companion c,Player p,Location a,long t,boolean guarding,boolean fireFallback){
         var w=c.wolf;
         return w.getTarget()==p && w.isOnGround() && !w.isInWater() && !w.isInLava() &&
                 !w.isSitting() && w.isValid() && !w.isDead() && w.isAware() && w.hasAI() &&
@@ -46,7 +50,7 @@ final class AfterRetreat {
                 c.escape==null && c.intercept==null && c.kite==null && !c.emergencyRescue &&
                 !c.retreating && !c.returningHome && !c.returningToOwner && (guarding || !c.onUrgentMission()) &&
                 t>=c.recallUntil && !c.ownerSneaking() && c.free() && c.canFight() &&
-                !p.isInWater() && p.getWorld()==a.getWorld() && Evasion.threat(c,p,a) &&
+                p.getWorld()==a.getWorld() && Evasion.threat(c,p,a) &&
                 PursuitPolicy.chasing(c,p) && Stride.inside(c,p,a) && Precision.controlled(w);
     }
 

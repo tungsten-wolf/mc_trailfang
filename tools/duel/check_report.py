@@ -361,6 +361,52 @@ def details(folder):
     fresh=lib.load("live",0,"")["view"]
     assert fresh["lab"]=="GuardLab 1.10.0" and fresh["version"]=="3.49.7"
     assert fresh["E"]==data["E"] and fresh["H"]==data["H"]
+    learned=folder/"round-1700000006000.csv"
+    learned.write_text(latest.read_text(encoding="utf8").replace("1.10.0","1.11.0")
+                       .replace("3.49.7","3.49.8").replace("diamond_bite","rush_learn_diamond_bite"),
+                       encoding="utf8")
+    with learned.open(encoding="utf8",newline="") as f:
+        samples=list(csv.DictReader(f))
+    fields=list(dict.fromkeys([*samples[0],"bodyWidth","bodyHeight","yaw","los"]))
+    with learned.open("w",encoding="utf8",newline="") as f:
+        w=csv.DictWriter(f,fields)
+        w.writeheader()
+        for sample in samples:
+            if sample["event"]=="sample":
+                sample.update(bodyWidth=".6",bodyHeight="1.8" if sample["actor"]=="P" else ".85",
+                              yaw="0",los="true")
+            w.writerow(sample)
+    final=lib.load("live",0,"")["view"]
+    assert final["lab"]=="GuardLab 1.11.0" and final["version"]=="3.49.8"
+    assert final["E"]==data["E"] and final["H"]==data["H"]
+    assert final["footwork"]=="learn" and fresh["footwork"]==""
+    single=pressure.analyse(learned)
+    assert single["wolves"]["RED"]["rush"]["learned"] and "formation" not in single
+    group=folder/"group-test.csv"
+    fields=list(dict.fromkeys([*fields, "mode", "sitting", "target", "coatWet", "shaking"]))
+    with group.open("w", encoding="utf8",newline="") as f:
+        w=csv.DictWriter(f,fields)
+        w.writeheader()
+        common=dict(event="sample",x=0,y=80,z=0,yaw=0,bodyWidth=.6,los="true",mode="DUEL")
+        # One crowd of three, then a split, an uncovered tick, a covered
+        # tick, a missing teammate and a packet with no matching player.
+        for tick,coords in enumerate([[.3,.4,.7],[-1,1],[2.1,6.0],[2.1,-1.2],[2.2]]):
+            w.writerow(dict(common,tick=tick,actor="P",bodyHeight=1.8))
+            for name,z in zip(["RED","BLUE","GREEN"],coords):
+                w.writerow(dict(common,tick=tick,actor=name,z=z,bodyHeight=.85,
+                                loadout="rush_learn_normal",target="true",sitting="false",
+                                coatWet="true",shaking="true" if tick!=2 else "false"))
+        w.writerow(dict(common,tick=6,actor="BLUE",z=.8,bodyHeight=.85))
+    observed=pressure.analyse(group)
+    assert observed["formation"]==dict(ticks=4,opposite=1,pairs=3,crowded=1,
+                                       supported=1,uncovered=1), observed
+    assert "앞뒤 동시 접촉 1틱" in pressure.show(observed)
+    assert observed["wolves"]["RED"]["shake"]==dict(ticks=4,intervals=2,moving=2,
+                                                     travel=1.4,longest=0)
+    assert "formation" not in pressure.analyse(group,lo=4)
+    assert pressure.analyse(group,hi=1)["formation"]["ticks"]==2
+    page=Path(__file__).with_name("replay.template.html").read_text(encoding="utf8")
+    assert "'GuardLab 1.11.0'].includes(rec.lab)" in page and "rec.footwork==='learn'" in page
 
 
 if __name__=="__main__":

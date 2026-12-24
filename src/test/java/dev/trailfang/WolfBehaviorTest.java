@@ -1024,6 +1024,63 @@ public final class WolfBehaviorTest {
         return config;
     }
 
+    private static void learnedFootwork() {
+        java.util.Set<Integer> states=new java.util.HashSet<>();
+        for(int band=0;band<4;band++)for(double forward:new double[]{0,-.15,.15})
+            for(double strafe:new double[]{0,.2})for(double cross:new double[]{0,.8})
+                for(boolean hurt:new boolean[]{false,true}) {
+                    int state=RushPolicy.context(band,cross,forward,strafe,hurt);
+                    states.add(state);
+                    check(state==RushPolicy.context(band,-cross,forward,-strafe,hurt),"symmetric training state");
+                    check(state>=0 && state<RushPolicy.STATES,"bounded training state");
+                    for(boolean opening:new boolean[]{false,true}) {
+                        int move=RushPolicy.choose(state,opening);
+                        check(move>=0 && move<RushPolicy.ACTIONS,"bounded movement");
+                        if(state<32)check(move==RushPolicy.choose(state,false),"maintain diagonal charge");
+                    }
+                }
+        check(states.size()==RushPolicy.STATES,"unreachable movement state");
+        states.clear();
+        for(int count=2;count<=4;count++)for(int band=0;band<=4;band++)
+            for(int mask=0;mask<8;mask++) {
+                int state=RushFormation.context(count,band,(mask&4)!=0,(mask&2)!=0,(mask&1)!=0);
+                check(states.add(state) && state>=0 && state<RushFormation.STATES,"unique formation state");
+                int move=RushFormation.choose(new java.util.UUID(0,0),state);
+                check(move>=0 && move<RushFormation.ACTIONS,"bounded formation decision");
+            }
+        check(states.size()==RushFormation.STATES,"unreachable pack state");
+        states.clear();
+        for(double gap:new double[]{2,3,3.6})for(double cross:new double[]{.1,.7})
+            for(double opening:new double[]{-.11,0})for(int chain=2;chain<=3;chain++) {
+                int state=RushCounter.context(gap,cross,opening,chain);
+                check(state==RushCounter.context(gap,-cross,opening,chain),"symmetric counter state");
+                check(states.add(state) && state>=0 && state<RushCounter.STATES,"unique counter state");
+                int move=RushCounter.choose(state);
+                check(move>=0 && move<RushCounter.ACTIONS,"bounded counter decision");
+            }
+        check(states.size()==RushCounter.STATES,"unreachable counter state");
+        var memory=new Pack.History();
+        var counter=new RushCounter();
+        var foe=new java.util.UUID(1,2);
+        var feet=new Location(null,2.1,67,0);
+        memory.direct=80;
+        memory.impulse(80);
+        check(counter.step(memory,foe,feet,2.1,0,2.1,2.1,0,0,1,87)==null,
+                "one push is not a combo");
+        memory.direct=93;
+        memory.impulse(93);
+        check(counter.step(memory,foe,feet,2.1,0,2.1,2.1,0,0,1,94)==null,
+                "do not interfere with the initial knockback");
+        var step=counter.step(memory,foe,feet,2.1,0,2.1,2.1,0,0,1,100);
+        check(step!=null && Math.abs(Math.hypot(step.getX()-2.1,step.getZ())-1.56)<1e-8
+                && step.getY()==feet.getY(),"a short horizontal order");
+        check(counter.step(memory,foe,feet,2.1,0,2.1,2.1,0,0,1,111)==null,
+                "the short response must expire");
+        memory.ownBite=100;
+        check(counter.step(memory,foe,feet,2.1,0,2.1,2.1,0,0,1,101)==null,
+                "successful reply cancels a combo response");
+    }
+
     private static void rushRear() {
         for(int yaw=-360;yaw<=360;yaw+=15) {
             Location player=new Location(null,2,75,4,yaw,90);
@@ -1038,6 +1095,7 @@ public final class WolfBehaviorTest {
 
     public static void main(String[] args) throws Exception {
         rushRear();
+        learnedFootwork();
         testCalmFollow();
         testPressedFollow();
         testSwimming();

@@ -1,8 +1,8 @@
-# TrailFang 3.49.7 경비 대련 서버와 분석 도구
+# TrailFang 3.49.8 경비 대련 서버와 분석 도구
 
 혼자 연습할 수 있는 Paper 26.4 서버에 경비 대련장과 야생집을 만듭니다. 서버가 기록한 시선, 늑대의 몸 크기와 지형을 바탕으로 실시간 관측실과 다시 보기를 제공합니다. 화면 녹화나 클라이언트 모드는 필요 없습니다.
 
-[대련용 ZIP](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.49.7/TrailFang-3.49.7-duel.zip) · [파일 검증값](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.49.7/TrailFang-3.49.7-duel.zip.sha256) · [소스](https://github.com/tungsten-wolf/mc_trailfang/tree/v3.49.7/tools/duel)
+[대련용 ZIP](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.49.8/TrailFang-3.49.8-duel.zip) · [파일 검증값](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.49.8/TrailFang-3.49.8-duel.zip.sha256) · [소스](https://github.com/tungsten-wolf/mc_trailfang/tree/v3.49.8/tools/duel)
 
 ## 시작하기
 
@@ -22,17 +22,23 @@
 | `/guard diamond` | 다이아 갑옷 한 마리와 싸웁니다. 전용 인챈트 한 종류를 무작위로 고릅니다. 호흡 III과 물갈퀴 III이 있고 가시는 없습니다. |
 | `/guard diamond 2 sprint` | 두 마리 모두 질주를 선택합니다. 수와 `random`, `bite`, `sprint`, `resistance`를 조합할 수 있습니다. |
 | `/guard rush` 또는 `/guard rush 2` | 실험용 돌진을 켭니다. 기본 한 마리이고 1~4마리를 선택할 수 있습니다. |
+| `/guard learn` 또는 `/guard learn 2` | 별도 서버에서 훈련한 돌진을 씁니다. 한 마리로 시작하며 2~4마리는 동료와 함께 움직일 자리를 고릅니다. |
+| `/guard learn diamond 2 sprint` | 학습한 두 마리에게 풀인챈트 질주 다이아 갑옷을 입힙니다. 수와 전용 인챈트는 생략할 수 있습니다. |
 | `/guard rush diamond 1 sprint` | 돌진과 다이아 갑옷을 함께 시험합니다. 수와 전용 인챈트는 생략할 수 있습니다. |
 | `/guard neutral`, `/guard owner` | 중립 늑대 또는 주인이 직접 명령할 수 있는 늑대를 관찰합니다. |
 | `/guard wild` | 기존 상태를 백업하고 집과 주변 동서남북 36칸 범위, 다른 주인의 경비 네 마리와 방문자 평판을 복원합니다. 집 안 보관함은 비우고 야외 보관함과 내용물은 유지합니다. |
 | `/guard watch` | 집과 평판, 경비의 현 상태에서 관찰을 시작합니다. |
 | `/guard arena`, `/guard stop` | 대련장으로 돌아가거나 현재 관찰을 마칩니다. |
 
-**돌진 시험**은 GuardLab 1.10.0이 이번 대련에 생성한 경비에게만 적용됩니다. 상대를 볼 수 있고 안전하게 디딜 땅이 있으면 좌우로 크게 꺾거나 짧게 속이면서 파고듭니다. 검의 사거리 안에서도 대각선으로 파고들다가 가까워지면 어깨 쪽으로 꺾습니다. 붙은 뒤에는 플레이어가 돌아보는 방향에 맞춰 등 뒤 0.5칸을 계속 노립니다. 서로 미는 힘과 넉백 때문에 그 위치를 항상 유지할 수는 없습니다. 물이나 위험한 발판에서는 기존 판단에 맡깁니다. 몸이 드러난 채 검 사거리로 진입할 수 있어 조준이 빠른 상대에게는 취약합니다. 기본 전술과 비교하려면 같은 수와 갑옷을 골라 `/guard 1`과 `/guard rush 1`을 번갈아 실행하세요.
+**돌진 시험**은 GuardLab 1.11.0이 이번 대련에 생성한 경비에게만 적용됩니다. 상대를 볼 수 있고 안전하게 디딜 땅이 있으면 좌우로 크게 꺾거나 짧게 속이면서 파고듭니다. 검의 사거리 안에서도 대각선으로 파고들다가 가까워지면 어깨 쪽으로 꺾습니다. 붙은 뒤에는 플레이어가 돌아보는 방향에 맞춰 등 뒤 0.5칸을 계속 노립니다. 서로 미는 힘과 넉백 때문에 그 위치를 항상 유지할 수는 없습니다. 물이나 위험한 발판에서는 기존 판단에 맡깁니다. 몸이 드러난 채 검 사거리로 진입할 수 있어 조준이 빠른 상대에게는 취약합니다. 기본 전술과 비교하려면 같은 수와 갑옷을 골라 `/guard 1`과 `/guard rush 1`을 번갈아 실행하세요.
 
 일반 대련은 시작할 때 경기장을 다시 만들고 생존 모드, 체력과 허기를 준비합니다. 소지품은 초기화하지 않습니다. 아이템 소모와 장비의 내구도 변화는 남습니다. 제한 시간은 없고 대련장 바닥 아래로 떨어진 경비는 링아웃 처리됩니다. 집에서의 경고와 적대 판정은 TrailFang이 맡습니다.
 
 서버 창에서는 `list`, `save-all flush`, `op 닉네임`, `deop 닉네임`도 사용할 수 있습니다. 기본 OP는 없습니다. `guard test`는 대련장을 다시 만들고 네 마리의 경비 등록을 확인하므로 빈 시험 서버에서만 실행하세요.
+
+**학습 돌진**은 `/guard learn`으로 시작한 대련에서만 사용합니다. 적에게 접근하는 각도, 좌우 이동과 연속 피격 대응을 훈련했습니다. 무리는 앞선 동료와 상대의 방향을 함께 봅니다. 같은 주인과 같은 상대를 둔 늑대만 고려하며 각자 물기 대기 시간과 밀려난 상태를 유지합니다. 한 마리만 남으면 단독 대응을 사용할 수 있습니다.
+
+연습하려면 `/guard rush 2`와 `/guard learn 2`를 번갈아 써 보세요. 두 명령 모두 플레이어 인벤토리를 유지합니다. 배포한 선택표는 고정되어 있습니다. 훈련용 상대와 탐색 코드는 이 대련 서버에 올라가지 않으며 플레이어 기록을 훈련 서버로 보내지 않습니다. [평가 조건과 한계](https://github.com/tungsten-wolf/mc_trailfang/blob/v3.49.8/tests/results/3.49.8/README.md)를 참고하세요.
 
 ## 설치와 접속 설정
 
@@ -78,6 +84,9 @@ python jumps.py
 - 거리 변화는 피해 6틱 전과 직전의 중심 거리 차이입니다. 양쪽이 움직인 순서를 바꿔 두 번 계산해 평균합니다. 양수는 좁힘, 음수는 벌림입니다. 표본이 끊기면 추정하지 않습니다.
 - `python viewer.py --folder 기록폴더 --port 18766`은 Paper 없이 기존 기록을 재생합니다. `python replay.py 경기.csv 보기.html`은 독립 재생 파일을 생성합니다. 같은 이름의 `.terrain`을 CSV와 함께 보관하세요. HTML에도 이동과 지형 정보가 포함됩니다.
 
+- 일반 대련에서 한 틱에 두 마리 이상 관측되면 `pressure.py`가 무리의 움직임을 함께 요약합니다. 플레이어의 앞과 뒤에서 동시에 물기 거리까지 붙은 시간, 플레이어와 4칸 미만인 두 마리가 서로 1.05칸 미만으로 모인 시간을 셉니다. 여러 쌍이 모여도 한 틱으로 셉니다. 플레이어만 닿는 늑대가 있을 때 다른 늑대가 물기 거리까지 왔는지도 구분합니다. 접촉은 거리와 시야로 추정하며 실제 물기는 피해 기록으로 셉니다. 한 마리만 남은 구간은 무리 통계에서 빠집니다.
+- GuardLab 1.11.0부터 `coatWet`과 `shaking`으로 젖은 상태와 실제 털기 동작을 구분합니다. `pressure.py`는 전투 중 털기 표본에서 측정한 수평 이동과 정지 구간을 보여 줍니다. 넉백도 몸의 이동으로 잡힙니다. 예전 기록이나 관찰할 수 없는 항목은 미확인으로 남습니다.
+
 ## 지형 연구와 재현
 
 ```text
@@ -91,7 +100,7 @@ python check_kit.py
 
 `ground_study.py`는 일반 대련 시작점이 확인된 경기의 측면 이동 공간과 점프 전후를 추출합니다. `mesh_probe.py`는 마른 대련장 바닥에서 같은 높이의 충돌면을 합쳐 경로를 찾는 실험입니다. 기록된 위치 가까이에서 목적지 X, Z를 골라야 합니다. 실제 늑대의 목적지를 바꾸지 않습니다. `mesh_shapes.py`는 격리 검사 `--shapes`의 `paper.log` 또는 추출한 도형 자료를 읽습니다.
 
-`check_kit.py`는 내려받기나 약관 동의 없이 합성 기록, 접속 제한, 설치 파일, 피해 집계와 충돌면을 검사합니다. GuardLab 소스는 `guardlab/`에 있습니다. [전체 저장소](https://github.com/tungsten-wolf/mc_trailfang/tree/v3.49.7)에서 컴파일 의존성을 받은 후 `python tools/duel/compile_lab.py`로 재빌드합니다. 배포용 묶음은 저장소 루트에서 `python scripts/package_duel.py TrailFang-3.49.7-duel.zip`으로 생성합니다.
+`check_kit.py`는 내려받기나 약관 동의 없이 합성 기록, 접속 제한, 설치 파일, 피해 집계와 충돌면을 검사합니다. GuardLab 소스는 `guardlab/`에 있습니다. [전체 저장소](https://github.com/tungsten-wolf/mc_trailfang/tree/v3.49.8)에서 컴파일 의존성을 받은 후 `python tools/duel/compile_lab.py`로 재빌드합니다. 배포용 묶음은 저장소 루트에서 `python scripts/package_duel.py TrailFang-3.49.8-duel.zip`으로 생성합니다.
 
 ## 데이터 보관
 

@@ -33,6 +33,76 @@ def position(player, wolf):
     return int(distance <= (4.5 if (player.get("hand") or "").endswith("_SPEAR") else 3))
 
 
+class Formation:
+    """One pass over simultaneous, measured sparring positions."""
+    def __init__(self):
+        self.tick = None
+        self.members = {}
+        self.ticks = self.opposite = self.crowded = self.pairs = 0
+        self.uncovered = self.supported = 0
+
+    def sample(self, tick, player, wolf, state):
+        if tick != self.tick:
+            self.finish()
+            self.tick = tick
+        pos = tuple(float(wolf[k])-float(player[k]) for k in "xyz")
+        self.members[wolf["actor"]] = state, pos
+
+    def finish(self):
+        if len(self.members) >= 2:
+            self.ticks += 1
+            states = {s for s, _ in self.members.values()}
+            self.opposite += 2 in states and 3 in states
+            if 1 in states:
+                if max(states) >= 2:
+                    self.supported += 1
+                else:
+                    self.uncovered += 1
+            near = [p for _, p in self.members.values() if math.hypot(*p) < 4]
+            hits = sum(math.dist(p, q) < 1.05 for i, p in enumerate(near) for q in near[:i])
+            self.pairs += hits
+            self.crowded += hits > 0
+        self.members.clear()
+
+    def summary(self):
+        self.finish()
+        return dict(ticks=self.ticks, opposite=self.opposite, crowded=self.crowded,
+                    pairs=self.pairs, uncovered=self.uncovered, supported=self.supported)
+
+
+class Shake:
+    """Consecutive measured intervals, including motion from impacts."""
+    def __init__(self):
+        self.last = None
+        self.ticks = self.intervals = self.moving = self.pause = self.longest = 0
+        self.travel = 0.
+
+    def sample(self, tick, row):
+        if row.get("shaking") != "true" or row.get("target") != "true" or row.get("sitting") != "false":
+            self.last = None
+            self.pause = 0
+            return
+        self.ticks += 1
+        x, z = float(row["x"]), float(row["z"])
+        if self.last and self.last[0] == tick-1:
+            self.intervals += 1
+            length = math.hypot(self.last[1]-x, self.last[2]-z)
+            self.travel += length
+            if length > .035:
+                self.moving += 1
+                self.pause = 0
+            else:
+                self.pause += 1
+                self.longest = max(self.longest, self.pause)
+        else:
+            self.pause = 0
+        self.last = tick, x, z
+
+    def summary(self):
+        return dict(ticks=self.ticks, intervals=self.intervals, moving=self.moving,
+                    travel=round(self.travel, 2), longest=self.longest)
+
+
 class Rush:
     """The first 45 ticks before contact, in a fixed horizontal frame."""
     def __init__(self):
@@ -128,6 +198,9 @@ def analyse(path, lo=0, hi=None, detail=False, port=18765):
     positions = defaultdict(dict)
     events = defaultdict(list)
     rush = defaultdict(Rush)
+    shake = defaultdict(Shake)
+    learned = set()
+    formation = Formation()
     thorns = defaultdict(int)
     outs = {}
     result = dict(round=path.stem.removeprefix("round-"), version="", mode="", result="",
@@ -154,11 +227,16 @@ def analyse(path, lo=0, hi=None, detail=False, port=18765):
                     continue
                 if detail:
                     recent[actor].add(tick, player, r)
+                shake[actor].sample(tick, r)
                 state = position(player, r)
                 if state is not None:
                     positions[actor][tick] = state
+                    if result["mode"] == "DUEL":
+                        formation.sample(tick, player, r, state)
                     if (r.get("loadout") or "").startswith("rush_"):
                         rush[actor].sample(tick, player, r, state)
+                        if r["loadout"].startswith("rush_learn_"):
+                            learned.add(actor)
         elif event == "ringout":
             outs[actor] = tick
         elif event == "damage" and float(r["damage"]) > 0:
@@ -191,14 +269,21 @@ def analyse(path, lo=0, hi=None, detail=False, port=18765):
                      longest=streak, recovery=recontacts(states, groups["direct"]))
         longest, last = exchange(hits)
         entry.update(unanswered=longest, trailing=last)
+        if shake[name].ticks:
+            entry["shake"] = shake[name].summary()
         if name in rush:
             entry["rush"] = rush[name].summary(groups["direct"])
+            if name in learned:
+                entry["rush"]["learned"] = True
         if detail:
             entry["timeline"] = timeline[name]
         if streak and re.fullmatch(r"\d{13}", result["round"]):
             entry["link"] = (f'http://127.0.0.1:{port}/?pov=1&round={result["round"]}'
                              f'&tick={streak[-1]}&wolf={i}&zoom=4')
         result["wolves"][name] = entry
+    group = formation.summary()
+    if group["ticks"]:
+        result["formation"] = group
     return result
 
 
@@ -213,6 +298,12 @@ def show(record, tail=8):
         if last["kind"] == "ENTITY_ATTACK" and last["source"] in NAMES[1:]:
             reason = LABELS[NAMES.index(last["source"])]+" 물기"
         lines.append(f'플레이어 마지막 피해 · {last["tick"]}틱 {reason} {last["amount"]:.2f}')
+    if "formation" in record:
+        f = record["formation"]
+        lines.append(f'무리 동시 관측 {f["ticks"]}틱 · 앞뒤 동시 접촉 {f["opposite"]}틱 · '
+                     f'근처에서 1.05칸 미만으로 모인 시간 {f["crowded"]}틱')
+        lines.append(f'플레이어만 닿는 늑대가 있을 때 동료 접촉 {f["supported"]}틱 · '
+                     f'아무도 못 닿은 시간 {f["uncovered"]}틱')
     for name, data in record["wolves"].items():
         label = LABELS[NAMES.index(name)]
         gap = [s["gap"] for s in data["recovery"] if s["gap"] is not None]
@@ -226,10 +317,15 @@ def show(record, tail=8):
         if data["ringout"] is not None:
             line += f'  링아웃 {data["ringout"]}틱'
         lines.append(line)
+        if "shake" in data:
+            coat = data["shake"]
+            lines.append(f'  전투 중 물 털기 {coat["ticks"]}틱 · 수평 이동 {coat["moving"]}/{coat["intervals"]}구간 '
+                         f'{coat["travel"]}칸(밀림 포함) · 최장 정지 {coat["longest"]}틱')
         if "rush" in data:
             test = data["rush"]
             span = str(test["span"])+"칸" if test["span"] is not None else "미측정"
-            lines.append(f'  돌진 · 초반 좌우 폭 {span}, 후방 목표 근처 {test["locked"]}틱, '
+            mode = "학습 돌진" if test.get("learned") else "돌진"
+            lines.append(f'  {mode} · 초반 좌우 폭 {span}, 후방 목표 근처 {test["locked"]}틱, '
                          f'조준선 교차 {test["aim"]}/{test["measured"]}틱')
             if "alignment" in test:
                 for key, label in (("alignment", "연속 관측"), ("onDirect", "직격 시점")):

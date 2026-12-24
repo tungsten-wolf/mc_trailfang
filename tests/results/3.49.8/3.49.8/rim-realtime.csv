@@ -1,0 +1,9 @@
+scene,wolves,falls,ports,bites,after,crossed,jumps,high,edge,down,back
+baseedge4,4,0,0,0,16,0,0,0,0,0,417
+rushedge4,4,0,0,0,16,0,0,0,0,0,417
+aiwkedge4,4,0,0,0,16,0,0,0,0,0,417
+aiwkpace4,4,0,0,0,18,0,0,0,0,0,411
+aiwknear4,4,0,0,0,15,0,0,0,0,0,419
+aiwkaxis4,4,0,0,0,17,0,0,0,0,0,414
+aiwkwide,1,0,0,10,6,1,0,0,13,0,121
+aiwkempty,1,0,0,0,14,0,0,0,0,0,107

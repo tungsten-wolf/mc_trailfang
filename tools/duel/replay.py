@@ -49,7 +49,7 @@ class Round:
         self.primed = []
         self.outs = {}
         self.cubes = []
-        self.result = self.version = self.mode = ""
+        self.result = self.version = self.mode = self.footwork = ""
         self.stamp = path.stem.removeprefix("round-")
         self.time = (datetime.fromtimestamp(int(self.stamp)/1000).strftime("%m/%d %H:%M:%S")
                      if re.fullmatch(r"\d{13}", self.stamp) else "")
@@ -83,8 +83,10 @@ class Round:
             self.mode = row["mode"]
         if not actor and row.get("trialStart") in ("RESET","WATCH"):
             self.trial_start=row["trialStart"]
-        if not actor and row.get("instrument") in ("1.9.3","1.9.4","1.9.5","1.9.6","1.9.7","1.9.8","1.9.9","1.10.0"):
+        if not actor and row.get("instrument") in ("1.9.3","1.9.4","1.9.5","1.9.6","1.9.7","1.9.8","1.9.9","1.10.0","1.11.0"):
             self.lab = "GuardLab "+row["instrument"]
+        if actor and (row.get("loadout") or "").startswith("rush_"):
+            self.footwork = "learn" if row["loadout"].startswith("rush_learn_") else "rush"
         if not actor and row.get("version"):
             self.version = row["version"]
         track = self.tracks.setdefault(actor, [])
@@ -194,7 +196,7 @@ class Round:
         return dict(T={k:v[start:] for k,v in tracks.items()},E=tail(self.events),C=clips,
                     H=tail(self.hazards),A=highlights,outs=dict(self.outs),R=self.result,version=self.version,
                     B=tail(self.blocks),U=tail(self.actions),Q=tail(self.primed),S=tail(self.cubes),stamp=self.stamp,time=self.time,
-                    lab=self.lab,mode=self.mode,trialStart=getattr(self,"trial_start",None),start=start,ground="ground" in self.header)
+                    lab=self.lab,mode=self.mode,footwork=self.footwork,trialStart=getattr(self,"trial_start",None),start=start,ground="ground" in self.header)
 
 
 def scenes(tracks,events,hazards):

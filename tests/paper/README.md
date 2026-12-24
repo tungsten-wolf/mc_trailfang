@@ -4,6 +4,18 @@ TrailFang의 [기본 대련](duel/README.md), [폭발물·붕괴·연속 피격�
 
 TrailFang 자체의 빌드와 오프라인 검사는 저장소 루트에서 `python scripts/test.py`로 실행합니다. 처음에는 [빌드 안내](../../README.md#빌드)를 따라 의존성을 준비하세요. 이 폴더는 실제 Paper의 충돌과 경로, 피해 이벤트를 보는 별도 실험입니다.
 
+## 3.49.8 단독·무리 강화학습과 물가 검사
+
+[학습과 검증 재현](duel/LEARNING.md) · [저장한 비교 결과](../results/3.49.8/README.md)
+
+```text
+python -B tests/paper/duel/test_learn.py
+python -B tests/paper/duel/release.py
+python -B tests/paper/duel/board.py --check
+```
+
+별도 Paper에서 시험한 매 판의 두 조건, 한 마리와 2~4마리의 결과, 상대의 학습 효과를 구분합니다. `--shake`는 실제 물과 털기 동작을 관찰하고 `--rim`은 유리 외길의 추락과 길이 열린 뒤의 추격을 측정합니다.
+
 ## 준비
 
 - Java 25의 `java`, `javac`와 Python 3.10 이상을 사용합니다. 비교한 서버는 Paper 26.4 빌드 64입니다.

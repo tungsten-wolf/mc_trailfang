@@ -119,6 +119,19 @@ class Analysis(unittest.TestCase):
         self.assertEqual(stats.summary([11])["onDirect"],
                          dict(ticks=1, current=1, earlier3=1, earlier4=1))
 
+    def test_shake_intervals(self):
+        s = pressure.Shake()
+        w = dict(x=0, z=0, target="true", sitting="false", shaking="true")
+        s.sample(1, w)
+        s.sample(2, w)
+        s.sample(3, dict(w, z=.25))
+        s.sample(4, dict(w, target="false"))
+        s.sample(5, dict(w, x=12))
+        s.sample(6, dict(w, shaking=""))
+        s.sample(7, dict(w, sitting="true"))
+        s.sample(9, w)
+        self.assertEqual(s.summary(), dict(ticks=5, intervals=2, moving=1, travel=.25, longest=1))
+
     def test_terminal_damage(self):
         with TemporaryDirectory() as temp:
             path = Path(temp) / "round-1700000009000.csv"

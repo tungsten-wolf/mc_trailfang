@@ -57,6 +57,15 @@ final class Duel {
         return gap<.01?0:(x*dx+z*dz)/gap;
     }
 
+    // Same two agreeing observations as openingRate, projected onto the
+    // positive lateral direction used by the sparring approach.
+    double lateralRate(Location from, Location target, long tick) {
+        if (consistent < 2 || tick < sample || tick - sample > 2) return 0;
+        double x = from.getX()-target.getX(), z = from.getZ()-target.getZ();
+        double gap = Math.hypot(x,z);
+        return gap < .01 ? 0 : (dx*z - dz*x)/gap;
+    }
+
     void rememberRetreat(long tick) { movedAway=tick; }
 
     boolean recentRetreat(long tick) {

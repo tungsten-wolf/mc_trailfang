@@ -111,6 +111,7 @@ final class Pack implements Listener {
   final RestingPost seat=new RestingPost();
   final CrackingFloor crack=new CrackingFloor();
   final Bank.Archer bankArcher=new Bank.Archer();
+  final Bank.Drying drying=new Bank.Drying();
   final Mechanisms.Passage crossing=new Mechanisms.Passage();
   final BlastRisk blast=new BlastRisk();
   final Perch perch=new Perch();
@@ -118,7 +119,7 @@ final class Pack implements Listener {
   void reset(UUID id,long t,int seed){
    duel.reset();perch.reset();surf.reset();brink.reset();waypoint.reset();support.reset();footwork.reset();footstep.crossing.clear();evasion.reset();stride.reset();intent=Campaign.Move.NEUTRAL;
    crossing.reset();
-   bankArcher.reset();
+   bankArcher.reset();drying.reset();
    wallExit.reset();rushTrial.reset();
    foe=id;started=t;next=failed=approachUntil=arcUntil=retryJoin=0;
    controlling=flank=avoiding=false;goal=null;
@@ -434,6 +435,7 @@ final class Pack implements Listener {
   }
   if(!urgent && hazard==null && s.falling!=null && s.falling.move(c,s,p,here,pf,t))return true;
   if(!urgent && hazard==null && s.crack.move(c,s,p,here,t))return true;
+  if(!urgent && hazard==null && !wet && d<9 && NarrowLane.guardBar(c,s,p,here,center,pf,t))return true;
   if(!urgent && hazard==null && visible && !wet && d<=9 && w.getScoreboardTags().contains(RushTrial.TAG) &&
       s.rushTrial.move(c,s,p,here,center,pf,t,bite))return true;
   if(!urgent && hazard==null && d>bite && role.split.leave(c,s,p,here,t))return true;
@@ -479,7 +481,8 @@ final class Pack implements Listener {
    s.stride.reset();s.goal=null;s.next=0;s.controlling=true;s.avoiding=false;s.flank=false;return true;
   }
   if(wet && !urgent && visible && hazard==null && d<=10 &&
-      Bank.defended(c,s,p,here,center,radial,dot,role,pf,t,bite))return true;
+      (s.drying.move(c,s,p,here,center,radial,d,dot,pf,t) ||
+       Bank.defended(c,s,p,here,center,radial,dot,role,pf,t,bite)))return true;
   if(!urgent && hazard==null && wet && visible && d>reach+.5 && dot>.75 && w.isInWater() &&
       s.gear.depth==0 && h.direct>=s.wetSince && h.ownBite<h.direct && s.surf.finishing(s,here,t) &&
       BiteWindow.armed(c,s,p,here,t) && s.surf.leave(c,s,p,here,pf,null,bite))return true;

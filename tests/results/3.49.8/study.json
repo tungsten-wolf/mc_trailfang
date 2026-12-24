@@ -1,0 +1,723 @@
+{
+  "GuardLab-1.11.0.jar": "5bdbc3aef6783288c6dbdf2d66be7dc4c59274822820cd3d7fd33225fc4c35fc",
+  "TrailFang-3.49.8.jar": "950b8898bce275a5abe1143bef569387f47f213e07201ef7f1a11f2e245e76ac",
+  "formation": [
+    "formation",
+    "partners",
+    "formation"
+  ],
+  "models": {
+    "counter": "232223322232223202026202",
+    "entry": "0804803358320600113034376281040011312134003001038280433082220302",
+    "formation": "250013004707147147771711216407411302750545011057444171744044034714061101420704075241444417441747161624276667177667666770",
+    "hunter": "644g454g26e622mi43c6056401000e08",
+    "initial-hunter": "4887256042aei64m0e0800h10f000100",
+    "initial-solo": "04a204a0080005050000050100c00101",
+    "opponent": "04a805a00a0004050a0005d800000101",
+    "partners": "130045000401001720474105100040044377467542724511245177474561070454144577445707070154714144454540665612752376712576076166",
+    "pressure": "03a205aa080005040000091100000000",
+    "pressure-training": "08c405ca0b00040a0100091001010000",
+    "response-hunter": "24m64440420a83840c8a040201000100",
+    "response-solo": "05aa04a00c0005040000041800010101",
+    "wolf": "1101883318110402112030301131090680822120252108010181483012220104"
+  },
+  "pairs": {
+    "combo-1": {
+      "base": "950b8898bce275a5abe1143bef569387f47f213e07201ef7f1a11f2e245e76ac",
+      "begin": 256000,
+      "combo": true,
+      "control": null,
+      "counter": false,
+      "opponent": null,
+      "partners": null,
+      "probe": "950b8898bce275a5abe1143bef569387f47f213e07201ef7f1a11f2e245e76ac",
+      "realtime": false,
+      "rival": "03a205aa080005040000091100000000",
+      "size": 800,
+      "solo": false,
+      "squad": null,
+      "test": "combo",
+      "trace": false,
+      "train": false,
+      "wolf": null,
+      "wolves": 1
+    },
+    "pursuit-1": {
+      "base": "950b8898bce275a5abe1143bef569387f47f213e07201ef7f1a11f2e245e76ac",
+      "begin": 257000,
+      "combo": true,
+      "control": "random",
+      "counter": false,
+      "opponent": null,
+      "partners": null,
+      "probe": "950b8898bce275a5abe1143bef569387f47f213e07201ef7f1a11f2e245e76ac",
+      "realtime": false,
+      "rival": "03a205aa080005040000091100000000",
+      "size": 600,
+      "solo": false,
+      "squad": null,
+      "test": "pursuit",
+      "trace": false,
+      "train": false,
+      "wolf": null,
+      "wolves": 1
+    },
+    "random-1": {
+      "base": "950b8898bce275a5abe1143bef569387f47f213e07201ef7f1a11f2e245e76ac",
+      "begin": 248000,
+      "combo": false,
+      "control": "random",
+      "counter": false,
+      "opponent": null,
+      "partners": null,
+      "probe": "950b8898bce275a5abe1143bef569387f47f213e07201ef7f1a11f2e245e76ac",
+      "realtime": false,
+      "rival": "04a805a00a0004050a0005d800000101",
+      "size": 720,
+      "solo": false,
+      "squad": null,
+      "test": "random",
+      "trace": false,
+      "train": false,
+      "wolf": null,
+      "wolves": 1
+    },
+    "random-2": {
+      "base": "950b8898bce275a5abe1143bef569387f47f213e07201ef7f1a11f2e245e76ac",
+      "begin": 249000,
+      "combo": false,
+      "control": "random",
+      "counter": false,
+      "opponent": null,
+      "partners": null,
+      "probe": "950b8898bce275a5abe1143bef569387f47f213e07201ef7f1a11f2e245e76ac",
+      "realtime": false,
+      "rival": "644g454g26e622mi43c6056401000e08",
+      "size": 720,
+      "solo": false,
+      "squad": null,
+      "test": "random",
+      "trace": false,
+      "train": false,
+      "wolf": null,
+      "wolves": 2
+    },
+    "random-3": {
+      "base": "950b8898bce275a5abe1143bef569387f47f213e07201ef7f1a11f2e245e76ac",
+      "begin": 250000,
+      "combo": false,
+      "control": "random",
+      "counter": false,
+      "opponent": null,
+      "partners": null,
+      "probe": "950b8898bce275a5abe1143bef569387f47f213e07201ef7f1a11f2e245e76ac",
+      "realtime": false,
+      "rival": "644g454g26e622mi43c6056401000e08",
+      "size": 720,
+      "solo": false,
+      "squad": null,
+      "test": "random",
+      "trace": false,
+      "train": false,
+      "wolf": null,
+      "wolves": 3
+    },
+    "random-4": {
+      "base": "950b8898bce275a5abe1143bef569387f47f213e07201ef7f1a11f2e245e76ac",
+      "begin": 251000,
+      "combo": false,
+      "control": "random",
+      "counter": false,
+      "opponent": null,
+      "partners": null,
+      "probe": "950b8898bce275a5abe1143bef569387f47f213e07201ef7f1a11f2e245e76ac",
+      "realtime": false,
+      "rival": "644g454g26e622mi43c6056401000e08",
+      "size": 720,
+      "solo": false,
+      "squad": null,
+      "test": "random",
+      "trace": false,
+      "train": false,
+      "wolf": null,
+      "wolves": 4
+    },
+    "rival-1": {
+      "base": "950b8898bce275a5abe1143bef569387f47f213e07201ef7f1a11f2e245e76ac",
+      "begin": 244000,
+      "combo": false,
+      "control": null,
+      "counter": false,
+      "opponent": null,
+      "partners": null,
+      "probe": "950b8898bce275a5abe1143bef569387f47f213e07201ef7f1a11f2e245e76ac",
+      "realtime": false,
+      "rival": "04a805a00a0004050a0005d800000101",
+      "size": 840,
+      "solo": false,
+      "squad": null,
+      "test": "rival",
+      "trace": false,
+      "train": false,
+      "wolf": null,
+      "wolves": 1
+    },
+    "rival-2": {
+      "base": "950b8898bce275a5abe1143bef569387f47f213e07201ef7f1a11f2e245e76ac",
+      "begin": 245000,
+      "combo": false,
+      "control": null,
+      "counter": false,
+      "opponent": null,
+      "partners": null,
+      "probe": "950b8898bce275a5abe1143bef569387f47f213e07201ef7f1a11f2e245e76ac",
+      "realtime": false,
+      "rival": "644g454g26e622mi43c6056401000e08",
+      "size": 840,
+      "solo": false,
+      "squad": null,
+      "test": "rival",
+      "trace": false,
+      "train": false,
+      "wolf": null,
+      "wolves": 2
+    },
+    "rival-3": {
+      "base": "950b8898bce275a5abe1143bef569387f47f213e07201ef7f1a11f2e245e76ac",
+      "begin": 246000,
+      "combo": false,
+      "control": null,
+      "counter": false,
+      "opponent": null,
+      "partners": null,
+      "probe": "950b8898bce275a5abe1143bef569387f47f213e07201ef7f1a11f2e245e76ac",
+      "realtime": false,
+      "rival": "644g454g26e622mi43c6056401000e08",
+      "size": 840,
+      "solo": false,
+      "squad": null,
+      "test": "rival",
+      "trace": false,
+      "train": false,
+      "wolf": null,
+      "wolves": 3
+    },
+    "rival-4": {
+      "base": "950b8898bce275a5abe1143bef569387f47f213e07201ef7f1a11f2e245e76ac",
+      "begin": 247000,
+      "combo": false,
+      "control": null,
+      "counter": false,
+      "opponent": null,
+      "partners": null,
+      "probe": "950b8898bce275a5abe1143bef569387f47f213e07201ef7f1a11f2e245e76ac",
+      "realtime": false,
+      "rival": "644g454g26e622mi43c6056401000e08",
+      "size": 840,
+      "solo": false,
+      "squad": null,
+      "test": "rival",
+      "trace": false,
+      "train": false,
+      "wolf": null,
+      "wolves": 4
+    },
+    "script-1": {
+      "base": "950b8898bce275a5abe1143bef569387f47f213e07201ef7f1a11f2e245e76ac",
+      "begin": 240000,
+      "combo": false,
+      "control": null,
+      "counter": false,
+      "opponent": null,
+      "partners": null,
+      "probe": "950b8898bce275a5abe1143bef569387f47f213e07201ef7f1a11f2e245e76ac",
+      "realtime": false,
+      "rival": null,
+      "size": 840,
+      "solo": false,
+      "squad": null,
+      "test": "script",
+      "trace": false,
+      "train": false,
+      "wolf": null,
+      "wolves": 1
+    },
+    "script-2": {
+      "base": "950b8898bce275a5abe1143bef569387f47f213e07201ef7f1a11f2e245e76ac",
+      "begin": 241000,
+      "combo": false,
+      "control": null,
+      "counter": false,
+      "opponent": null,
+      "partners": null,
+      "probe": "950b8898bce275a5abe1143bef569387f47f213e07201ef7f1a11f2e245e76ac",
+      "realtime": false,
+      "rival": null,
+      "size": 840,
+      "solo": false,
+      "squad": null,
+      "test": "script",
+      "trace": false,
+      "train": false,
+      "wolf": null,
+      "wolves": 2
+    },
+    "script-3": {
+      "base": "950b8898bce275a5abe1143bef569387f47f213e07201ef7f1a11f2e245e76ac",
+      "begin": 242000,
+      "combo": false,
+      "control": null,
+      "counter": false,
+      "opponent": null,
+      "partners": null,
+      "probe": "950b8898bce275a5abe1143bef569387f47f213e07201ef7f1a11f2e245e76ac",
+      "realtime": false,
+      "rival": null,
+      "size": 840,
+      "solo": false,
+      "squad": null,
+      "test": "script",
+      "trace": false,
+      "train": false,
+      "wolf": null,
+      "wolves": 3
+    },
+    "script-4": {
+      "base": "950b8898bce275a5abe1143bef569387f47f213e07201ef7f1a11f2e245e76ac",
+      "begin": 243000,
+      "combo": false,
+      "control": null,
+      "counter": false,
+      "opponent": null,
+      "partners": null,
+      "probe": "950b8898bce275a5abe1143bef569387f47f213e07201ef7f1a11f2e245e76ac",
+      "realtime": false,
+      "rival": null,
+      "size": 840,
+      "solo": false,
+      "squad": null,
+      "test": "script",
+      "trace": false,
+      "train": false,
+      "wolf": null,
+      "wolves": 4
+    },
+    "solo-2": {
+      "base": "950b8898bce275a5abe1143bef569387f47f213e07201ef7f1a11f2e245e76ac",
+      "begin": 253000,
+      "combo": false,
+      "control": null,
+      "counter": false,
+      "opponent": null,
+      "partners": null,
+      "probe": "950b8898bce275a5abe1143bef569387f47f213e07201ef7f1a11f2e245e76ac",
+      "realtime": false,
+      "rival": "644g454g26e622mi43c6056401000e08",
+      "size": 800,
+      "solo": true,
+      "squad": null,
+      "test": "solo",
+      "trace": false,
+      "train": false,
+      "wolf": null,
+      "wolves": 2
+    },
+    "solo-3": {
+      "base": "950b8898bce275a5abe1143bef569387f47f213e07201ef7f1a11f2e245e76ac",
+      "begin": 254000,
+      "combo": false,
+      "control": null,
+      "counter": false,
+      "opponent": null,
+      "partners": null,
+      "probe": "950b8898bce275a5abe1143bef569387f47f213e07201ef7f1a11f2e245e76ac",
+      "realtime": false,
+      "rival": "644g454g26e622mi43c6056401000e08",
+      "size": 800,
+      "solo": true,
+      "squad": null,
+      "test": "solo",
+      "trace": false,
+      "train": false,
+      "wolf": null,
+      "wolves": 3
+    },
+    "solo-4": {
+      "base": "950b8898bce275a5abe1143bef569387f47f213e07201ef7f1a11f2e245e76ac",
+      "begin": 255000,
+      "combo": false,
+      "control": null,
+      "counter": false,
+      "opponent": null,
+      "partners": null,
+      "probe": "950b8898bce275a5abe1143bef569387f47f213e07201ef7f1a11f2e245e76ac",
+      "realtime": false,
+      "rival": "644g454g26e622mi43c6056401000e08",
+      "size": 800,
+      "solo": true,
+      "squad": null,
+      "test": "solo",
+      "trace": false,
+      "train": false,
+      "wolf": null,
+      "wolves": 4
+    }
+  },
+  "support": {
+    "2": {
+      "base": "950b8898bce275a5abe1143bef569387f47f213e07201ef7f1a11f2e245e76ac",
+      "begin": 262000,
+      "combo": false,
+      "control": null,
+      "counter": false,
+      "opponent": null,
+      "partners": null,
+      "probe": "950b8898bce275a5abe1143bef569387f47f213e07201ef7f1a11f2e245e76ac",
+      "realtime": false,
+      "rival": "644g454g26e622mi43c6056401000e08",
+      "size": 600,
+      "solo": true,
+      "squad": null,
+      "trace": false,
+      "train": false,
+      "wolf": null,
+      "wolves": 2
+    },
+    "3": {
+      "base": "950b8898bce275a5abe1143bef569387f47f213e07201ef7f1a11f2e245e76ac",
+      "begin": 261000,
+      "combo": false,
+      "control": null,
+      "counter": false,
+      "opponent": null,
+      "partners": null,
+      "probe": "950b8898bce275a5abe1143bef569387f47f213e07201ef7f1a11f2e245e76ac",
+      "realtime": false,
+      "rival": "644g454g26e622mi43c6056401000e08",
+      "size": 600,
+      "solo": true,
+      "squad": null,
+      "trace": false,
+      "train": false,
+      "wolf": null,
+      "wolves": 3
+    },
+    "4": {
+      "base": "950b8898bce275a5abe1143bef569387f47f213e07201ef7f1a11f2e245e76ac",
+      "begin": 260000,
+      "combo": false,
+      "control": null,
+      "counter": false,
+      "opponent": null,
+      "partners": null,
+      "probe": "950b8898bce275a5abe1143bef569387f47f213e07201ef7f1a11f2e245e76ac",
+      "realtime": false,
+      "rival": "644g454g26e622mi43c6056401000e08",
+      "size": 600,
+      "solo": true,
+      "squad": null,
+      "trace": false,
+      "train": false,
+      "wolf": null,
+      "wolves": 4
+    }
+  },
+  "training": {
+    "counter": [
+      {
+        "arm": "mix",
+        "begin": 82000,
+        "size": 1320,
+        "wolves": 1
+      },
+      {
+        "arm": "mix",
+        "begin": 83320,
+        "size": 1320,
+        "wolves": 1
+      },
+      {
+        "arm": "mix",
+        "begin": 84640,
+        "size": 1320,
+        "wolves": 1
+      }
+    ],
+    "entry": [
+      {
+        "arm": "fit",
+        "begin": 37000,
+        "size": 1560,
+        "wolves": 1
+      },
+      {
+        "arm": "mix",
+        "begin": 38560,
+        "size": 1560,
+        "wolves": 1
+      },
+      {
+        "arm": "fit",
+        "begin": 40120,
+        "size": 1560,
+        "wolves": 1
+      },
+      {
+        "arm": "mix",
+        "begin": 41680,
+        "size": 1560,
+        "wolves": 1
+      }
+    ],
+    "formation": [
+      {
+        "arm": "fit",
+        "begin": 121000,
+        "size": 1440,
+        "wolves": 2
+      },
+      {
+        "arm": "fit",
+        "begin": 122440,
+        "size": 1440,
+        "wolves": 3
+      },
+      {
+        "arm": "fit",
+        "begin": 123880,
+        "size": 1440,
+        "wolves": 4
+      },
+      {
+        "arm": "mix",
+        "begin": 126000,
+        "size": 1440,
+        "wolves": 2
+      },
+      {
+        "arm": "mix",
+        "begin": 127440,
+        "size": 1440,
+        "wolves": 3
+      },
+      {
+        "arm": "mix",
+        "begin": 128880,
+        "size": 1440,
+        "wolves": 4
+      }
+    ],
+    "hunter": [
+      {
+        "arm": "cpu",
+        "begin": 170000,
+        "size": 1200,
+        "wolves": 2
+      },
+      {
+        "arm": "cpu",
+        "begin": 171200,
+        "size": 1200,
+        "wolves": 3
+      },
+      {
+        "arm": "cpu",
+        "begin": 172400,
+        "size": 1200,
+        "wolves": 4
+      },
+      {
+        "arm": "npc",
+        "begin": 173600,
+        "size": 960,
+        "wolves": 2
+      },
+      {
+        "arm": "npc",
+        "begin": 174560,
+        "size": 960,
+        "wolves": 3
+      },
+      {
+        "arm": "npc",
+        "begin": 175520,
+        "size": 960,
+        "wolves": 4
+      }
+    ],
+    "initial-hunter": [
+      {
+        "arm": "npc",
+        "begin": 70000,
+        "size": 960,
+        "wolves": 2
+      },
+      {
+        "arm": "npc",
+        "begin": 70960,
+        "size": 960,
+        "wolves": 3
+      },
+      {
+        "arm": "npc",
+        "begin": 71920,
+        "size": 960,
+        "wolves": 4
+      }
+    ],
+    "initial-solo": [
+      {
+        "arm": "npc",
+        "begin": 10000,
+        "size": 1320,
+        "wolves": 1
+      },
+      {
+        "arm": "npc",
+        "begin": 12640,
+        "size": 1320,
+        "wolves": 1
+      }
+    ],
+    "opponent": [
+      {
+        "arm": "cpu",
+        "begin": 48000,
+        "size": 1400,
+        "wolves": 1
+      },
+      {
+        "arm": "cpu",
+        "begin": 49400,
+        "size": 1400,
+        "wolves": 1
+      }
+    ],
+    "partners": [
+      {
+        "arm": "fit",
+        "begin": 100000,
+        "size": 840,
+        "wolves": 2
+      },
+      {
+        "arm": "fit",
+        "begin": 100840,
+        "size": 840,
+        "wolves": 3
+      },
+      {
+        "arm": "fit",
+        "begin": 101680,
+        "size": 840,
+        "wolves": 4
+      },
+      {
+        "arm": "mix",
+        "begin": 103000,
+        "size": 840,
+        "wolves": 2
+      },
+      {
+        "arm": "mix",
+        "begin": 103840,
+        "size": 840,
+        "wolves": 3
+      },
+      {
+        "arm": "mix",
+        "begin": 104680,
+        "size": 840,
+        "wolves": 4
+      }
+    ],
+    "pressure": [
+      {
+        "arm": "cpu",
+        "begin": 131000,
+        "size": 1440,
+        "wolves": 1
+      },
+      {
+        "arm": "npc",
+        "begin": 132440,
+        "size": 1440,
+        "wolves": 1
+      }
+    ],
+    "pressure-training": [
+      {
+        "arm": "npc",
+        "begin": 44000,
+        "size": 1550,
+        "wolves": 1
+      },
+      {
+        "arm": "cpu",
+        "begin": 45550,
+        "size": 1550,
+        "wolves": 1
+      }
+    ],
+    "response-hunter": [
+      {
+        "arm": "cpu",
+        "begin": 116000,
+        "size": 840,
+        "wolves": 2
+      },
+      {
+        "arm": "cpu",
+        "begin": 116840,
+        "size": 840,
+        "wolves": 3
+      },
+      {
+        "arm": "cpu",
+        "begin": 117680,
+        "size": 840,
+        "wolves": 4
+      }
+    ],
+    "response-solo": [
+      {
+        "arm": "cpu",
+        "begin": 33000,
+        "size": 1536,
+        "wolves": 1
+      },
+      {
+        "arm": "cpu",
+        "begin": 34536,
+        "size": 1536,
+        "wolves": 1
+      }
+    ],
+    "wolf": [
+      {
+        "arm": "fit",
+        "begin": 37000,
+        "size": 1560,
+        "wolves": 1
+      },
+      {
+        "arm": "mix",
+        "begin": 38560,
+        "size": 1560,
+        "wolves": 1
+      },
+      {
+        "arm": "fit",
+        "begin": 40120,
+        "size": 1560,
+        "wolves": 1
+      },
+      {
+        "arm": "mix",
+        "begin": 41680,
+        "size": 1560,
+        "wolves": 1
+      }
+    ]
+  }
+}

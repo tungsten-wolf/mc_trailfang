@@ -201,6 +201,56 @@ final class Bank {
         }
     }
 
+    /** The vanilla coat keeps drying when the feet move. While a visible
+     * swimmer covers the shore we can move along a dry part of the bank
+     * instead of waiting for the whole animation with no path. */
+    static final class Drying {
+        private int side;
+        private long until, last=-100;
+
+        void reset() { side=0; until=0; last=-100; }
+
+        boolean move(Companion c,Pack.State s,Player p,Location a,Location b,
+                     Vector radial,double distance,double facing,Pathfinder nav,long t) {
+            var w=c.wolf;
+            if(!w.isWet() || w.isInWater() || w.isInRain() || w.isUnderWater() || !p.isInWater() ||
+                    facing<.5 || distance>10 || Math.abs(a.getY()-b.getY())>1.8 ||
+                    nav.hasPath() || c.reflex.leads(t) || c.diving.needsRescue ||
+                    Reputation.intervening(c) || !AfterRetreat.onFoot(c,p,a,t,true,false) ||
+                    !BiteWindow.armed(c,s,p,a,t) || !Evasion.visible(c,p) || !Stride.inside(c,p,b) ||
+                    c.hazardAt(a) || Landing.touchesSculk(a) || NarrowLane.unsafe(a) ||
+                    !Stride.dry(c,p,a,null) || exposed(c,p,a,.48))return false;
+            if(t-last>3) {
+                // Let an active approach, retreat or impulse finish.
+                var v=w.getVelocity();
+                if(v.getX()*v.getX()+v.getZ()*v.getZ()>.0036)return false;
+                side=s.side==0?1:s.side;
+                until=t+8;
+            } else if(t>=until) {
+                side=-side;
+                until=t+10;
+            }
+            for(int hand:new int[]{side,-side}) {
+                double away=distance>6.4?-.64:.14;
+                var delta=new Vector(radial.getZ()*hand,0,-radial.getX()*hand)
+                        .multiply(1.26).add(radial.clone().multiply(away));
+                var step=a.clone().add(delta);
+                var brake=step.clone().add(delta.normalize().multiply(.48));
+                if(!clear(c,s,p,a,step,t) || !clear(c,s,p,step,brake,t))continue;
+                if(!s.support.guard(c,s,p,a,step,nav,t))return false;
+                side=hand; last=t;
+                return true;
+            }
+            return false;
+        }
+
+        private static boolean clear(Companion c,Pack.State s,Player p,Location a,Location q,long t) {
+            return AfterRetreat.pad(c,s,p,a,q,t) && !exposed(c,p,q,.55) && Stride.clear(c,p,a,q)
+                    && land(a,q) && !NarrowLane.unsafe(q) && Evasion.crowd(c,q,t)<.75
+                    && Traversal.across(c,a,q)!=null;
+        }
+    }
+
     // A swimmer can point a sword up at the entire lip while staying
     // below the wolf's bite. Judge the approach before the direct swim
     // controller takes it, even when Depth Strider makes the water fast.

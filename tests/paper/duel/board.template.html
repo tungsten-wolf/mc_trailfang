@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>TrailFang 3.49.8 · 대련 비교</title>
+<style>
+:root{--bg:#f5f6f2;--paper:#fff;--ink:#1d3028;--dim:#58665e;--rule:#dce3dc;--tint:#e8f3eb;
+ --new:#117050;--old:#768299;--warn:#a94b27;--picked:#164d3a;--on:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1916;--paper:#152420;--ink:#edf5ee;--dim:#afc5bc;--rule:#30443e;
+ --tint:#20382e;--new:#7bdcaf;--old:#a2adc6;--warn:#ffa47b;--picked:#a1e7c2;--on:#13362b}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,"Malgun Gothic",sans-serif;font-variant-numeric:tabular-nums;word-break:keep-all}
+main{max-width:960px;margin:auto;padding:32px 24px 50px}
+header,.spread,.labels,.seg,.controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+header,.spread,.controls{justify-content:space-between}
+header{border-bottom:1px solid var(--rule);padding-bottom:18px}
+header b{font-size:17px;letter-spacing:.04em}
+header span,label,small,p,footer,.key{color:var(--dim)}
+header span,small,footer,.key{font-size:13px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(22px,3vw,30px);letter-spacing:-.04em;margin:23px 0 4px}
+h2{font-size:18px;letter-spacing:-.02em}
+.controls{gap:14px;margin:22px 0 16px;justify-content:flex-start}
+label,.key{font-weight:600}
+.seg,.labels{gap:5px}
+button,select{font:inherit;font-size:14px;font-weight:600;color:var(--ink);background:var(--paper);
+ border:1px solid var(--rule);padding:7px 11px;border-radius:8px;cursor:pointer;min-height:39px}
+button{min-width:46px}
+button[aria-pressed=true]{background:var(--picked);border-color:var(--picked);color:var(--on)}
+:focus-visible{outline:3px solid var(--new);outline-offset:2px}
+.card{border:1px solid var(--rule);border-radius:15px;overflow:hidden;background:var(--paper)}
+.over{padding:17px 20px;background:var(--tint)}
+.over p{font-size:14px;margin-top:6px}
+#effect{font-size:24px;font-weight:740}
+.good{color:var(--new)}
+.bad{color:var(--warn)}
+.table{padding:8px 20px}
+.row{display:grid;grid-template-columns:1.35fr 1.55fr 1fr 1fr 1fr;gap:12px;align-items:center;padding:10px 0}
+.row+.row{border-top:1px solid var(--rule)}
+.num{text-align:right}
+.label{font-weight:600}
+.key .num{font-weight:650}
+.bar span{display:block;height:6px;background:var(--old);border-radius:4px}
+.bar span+span{margin-top:4px;background:var(--new)}
+.dot::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:var(--old)}
+.dot.new::before{background:var(--new)}
+#notes{border-top:1px solid var(--rule);padding:13px 20px;font-size:13px}
+details{margin-top:22px;font-size:14px}
+summary{font-weight:650;cursor:pointer;padding:4px 0}
+details p{margin:7px 0}
+footer{margin-top:18px}
+@media(max-width:620px){
+ main{padding:17px 13px 36px}header{padding-bottom:12px}h1{margin-top:14px}
+ .controls{gap:9px}select{max-width:100%}label{font-size:13px}
+ .row{grid-template-columns:1.35fr 1fr 1fr .95fr;gap:4px;font-size:13px;padding:9px 0}
+ .row.key{font-size:12px}.bar{display:none}.table{padding:6px 11px}
+ .over,#notes{padding:13px}.over p{font-size:13px}.dot::before{margin-right:3px;width:6px;height:6px}
+ .spread{gap:4px}#effect{font-size:22px}h2{font-size:16px}}
+</style>
+<main>
+<header><b>TrailFang <span>3.49.8</span></b><span>격리 Paper 26.4 · 모의 대련 <span id="total"></span>쌍</span></header>
+<h1>대련에서 어떻게 달라졌을까?</h1>
+<p>같은 시작 조건으로 두 번 싸웠습니다. 늑대 수와 비교할 움직임을 골라 보세요.</p>
+<div class="controls">
+ <div class="seg" role="group" aria-label="늑대 수">
+  <button data-n="1">1마리</button><button data-n="2">2마리</button>
+  <button data-n="3">3마리</button><button data-n="4">4마리</button>
+ </div>
+ <div class="labels"><label for="mode">비교</label><select id="mode"></select></div>
+ <div class="labels"><label for="lag">관측 조건</label><select id="lag">
+  <option value="0">전체</option>
+  <option value="1">조준 반응 1~2틱</option><option value="2">조준 반응 3~4틱</option>
+  <option value="3">위치 지연 없음</option><option value="4">위치 지연 2~4틱</option>
+ </select></div>
+</div>
+<section class="card" aria-label="대련 결과">
+ <div class="over" aria-live="polite">
+  <div class="spread"><h2 id="headline"></h2><span id="effect"></span></div>
+  <p id="about"></p><p id="interval"></p>
+ </div>
+ <div class="table" role="table" aria-label="항목별 비교">
+  <div class="row key" role="row">
+   <span role="columnheader">판당 평균</span><span class="bar" aria-hidden="true"></span>
+   <span class="num dot" role="columnheader" id="before"></span>
+   <span class="num dot new" role="columnheader" id="after"></span>
+   <span class="num" role="columnheader">변화율</span>
+  </div>
+  <div id="metrics" role="rowgroup"></div>
+ </div>
+ <p id="notes"></p>
+</section>
+<details open>
+ <summary>수치를 읽는 방법</summary>
+ <p>늑대의 점수는 물기 횟수에서 직격 횟수를 빼고 휩쓸기 횟수의 절반을 더 뺀 값입니다. 상대의 실력 비교에서는 점수 부호를 바꿉니다. 위쪽 숫자는 두 번째 조건에서 첫 번째 조건을 뺀 판당 평균 점수 차이입니다. 95% 구간이 0을 포함하면 우열을 단정하기 어렵습니다.</p>
+ <p>한 판은 190틱입니다. 한 번도 물지 못하면 첫 물기 시간은 190틱으로 셉니다. 노출은 플레이어만 닿는 거리의 늑대별 시간을 더했습니다. 조준선이 실제로 닿았는지는 별개입니다. 물기·직격·휩쓸기는 실제 피해가 기록된 횟수입니다. 최장 연속 직격은 늑대가 한 번도 물지 못한 채 28틱 이내 간격으로 직접 맞은 횟수의 최댓값입니다. 무리는 표적이 바뀌어도 이어서 셉니다. 조준선 교차는 상대가 보는 늑대의 몸에 조준선이 닿은 틱을 셉니다. 후방 목표는 등 뒤 0.5칸 지점의 반경 0.46칸 안에 머문 시간입니다.</p>
+ <p>밀집은 플레이어와 4칸 미만인 늑대 두 마리가 1.05칸 미만으로 붙은 시간을 쌍마다 셉니다. 앞뒤 접촉은 플레이어 앞과 뒤에 동시에 물기 거리까지 온 틱입니다. 조준 반응은 보인 위치를 향해 시선을 옮기기까지의 모의 지연입니다. 위치 지연은 상대가 보는 늑대의 위치에 적용했습니다. 두 지연은 별개입니다.</p>
+</details>
+<footer>마릿수와 시작 조건을 맞춘 모의 결과입니다. 실제 사람을 상대로 한 승률은 측정하지 않았습니다. 시야 조건별 비교는 참고용입니다.</footer>
+</main>
+<script>
+"use strict";
+const data=/*MEASUREMENTS*/;
+const byId=id=>document.getElementById(id);
+const cases={
+ rival:["학습 상대","기존 돌진","학습 돌진","학습을 마친 같은 상대에게 기존 돌진과 학습 돌진을 시험했습니다."],
+ script:["12가지 이동","기존 돌진","학습 돌진","멈추거나, 뒷걸음질하거나, 옆으로 움직이는 상대를 만났습니다."],
+ solo:["협동 효과","각자 이동","협동 이동","같은 수의 학습 늑대에게 동료의 위치에 따라 움직임을 조정하는 선택만 켜고 껐습니다."],
+ combo:["연속 넉백","기존 돌진","학습 돌진","짧게 따라붙으며 연속으로 때리는 법을 배운 상대와 싸웠습니다."],
+ random:["상대 실력","무작위","학습 상대","같은 학습 늑대를 상대로 상대의 이동과 공격 간격 선택을 바꿨습니다."],
+ pursuit:["연속 넉백 상대","무작위","학습 상대","같은 학습 늑대를 상대로 연속 타격을 시도하는 상대의 학습 효과를 비교했습니다."]
+};
+const fields=[
+ ["bites","물기",1],["direct","직격",-1],["sweeps","휩쓸기",-1],
+ ["first","첫 물기 (틱)",-1],["landed","1회 이상 문 판",1],
+ ["chain","최장 연속 직격",-1],["aim","조준선 교차 (틱)",-1],
+ ["exposed","노출 (틱)",-1],["rear","후방 접촉 (틱)",1],["locked","후방 목표 (틱)",0],
+ ["crowd","밀집 (쌍·틱)",-1],["opposite","앞뒤 접촉 (틱)",0],["width","초반 좌우 폭 (칸)",0]
+];
+let size=4;
+const mode=byId("mode"), delay=byId("lag");
+const signed=(x,k=2)=>(x>0?"+":"")+x.toFixed(k);
+function render(){
+ const key=mode.value, config=cases[key], groups=data[key+"-"+size];
+ const opponent=key==="random"||key==="pursuit";
+ for(const o of delay.options)o.disabled=!groups[+o.value];
+ if(!groups[+delay.value])delay.value="0";
+ const [n,e,m,a,b]=groups[+delay.value];
+ byId("headline").textContent=size+"마리 · "+config[0]+" · "+(opponent?"상대":"늑대")+" 점수 차이";
+ byId("effect").textContent=signed(e)+"점";
+ byId("effect").className=e>m?"good":e< -m?"bad":"";
+ byId("about").textContent=config[3];
+ byId("interval").textContent=n.toLocaleString("ko-KR")+"쌍 · 평균 차이의 근사 95% 구간 "+signed(e-m)+" ~ "+signed(e+m)+"점";
+ byId("before").textContent=config[1];byId("after").textContent=config[2];
+ const rows=byId("metrics");rows.replaceChildren();
+ for(const [k,name,better] of fields){
+  if(!(k in a)||size>1&&k==="width")continue;
+  const x=a[k],y=b[k],top=Math.max(x,y)||1;
+  const tr=document.createElement("div");tr.className="row";tr.setAttribute("role","row");
+  const cell=(cls,val,role="cell")=>{
+   const z=document.createElement("span");z.className=cls;z.textContent=val;z.setAttribute("role",role);
+   tr.append(z);return z
+  };
+  cell("label",name,"rowheader");
+  const bars=cell("bar","");bars.setAttribute("aria-hidden","true");
+  for(const t of [x,y]){
+   const z=document.createElement("span");z.style.width=(100*t/top)+"%";bars.append(z)
+  }
+  const show=v=>k==="landed"?(100*v/n).toFixed(1)+"%":
+      (v/((k==="first"||k==="width")?1:n)).toFixed(k==="first"||k==="crowd"||k==="exposed"?1:2);
+  cell("num",show(x));cell("num",show(y));
+  const ratio=x?(y-x)*100/x:0, rounded=Math.round(ratio*10)/10;
+  const direction=(opponent?-1:1)*better*rounded;
+  cell("num "+(direction>0?"good":direction<0?"bad":""),x?signed(rounded,1)+"%":"—");
+  rows.append(tr);
+ }
+ byId("notes").textContent="변화율은 첫 번째 조건 대비 상대 변화입니다. 초록은 "+(opponent?"상대":"늑대")+"에게 유리한 방향입니다. 막대는 각 행 안에서만 비교하세요.";
+}
+function choose(n){
+ size=n;
+ document.querySelectorAll("[data-n]").forEach(el=>el.setAttribute("aria-pressed",String(+el.dataset.n===n)));
+ const previous=mode.value;
+ mode.replaceChildren();
+ for(const [id,[title]] of Object.entries(cases))if(data[id+"-"+size])mode.add(new Option(title,id));
+ mode.value=data[previous+"-"+size]?previous:"rival";render()
+}
+document.querySelectorAll("[data-n]").forEach(el=>el.addEventListener("click",()=>choose(+el.dataset.n)));
+mode.addEventListener("change",render);delay.addEventListener("change",render);
+byId("total").textContent=Object.values(data).reduce((s,g)=>s+g[0][0],0).toLocaleString("ko-KR");
+choose(size);
+</script>
+</html>

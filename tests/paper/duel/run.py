@@ -13,6 +13,11 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from lanes import PROPERTIES
 
+RIM = ",".join(mode + field for field in
+               "edge edge4 pace pace4 near near4 shift shift4 hop hop4 hide hide4 post post4 empty empty4 flat wide mirror mirror4 axis axis4 end end4".split()
+               for mode in ("base","rush","aiwk"))
+SHAKE = ",".join(mode + field for field in "open face near bank turn pool soaked drop wall sit lip opposite away clash".split()
+                 for mode in ("base","rush","aiwk"))
 SCENES = "bank,bank4,bankwall,bankturn,cut,cut4,abort,corner,blind,cart,carttrigger,crystal,crystallow,archer,archer4"
 PRESSURE = ("piston,piston4,wide,idle,detour,snare,plate,hall,sand,dune,neck,edge,cancel,rim,flat,trail,"
             "shore,skirmish,shooter,scatter,fan,twin,stack,cache,drift,rose,brush,thorn,post,blockade,nearpost,pour,splash,bluff,sluice,timed,drybridge,shelf,brittle,sheet,cold,packed,icepath,cracking,iceguard")
@@ -59,14 +64,26 @@ def run(args):
         plugins = bench / "plugins"
         plugins.mkdir()
         shutil.copyfile(args.jar, plugins / "TrailFang.jar")
-        properties = PROPERTIES.replace("max-players=1", "max-players=4")
+        kit = getattr(args, "kit", None)
+        if kit:
+            shutil.copyfile(kit, plugins / "GuardLab.jar")
+        properties = PROPERTIES if kit else PROPERTIES.replace("max-players=1", "max-players=4")
         (bench / "server.properties").write_text(properties + "online-mode=false\nenforce-secure-profile=false\n", encoding="utf8")
         libs = [*bench.glob("versions/26.4/*.jar"), *bench.glob("libraries/**/*.jar")]
         (bench / "compile.args").write_text('-cp "' + os.pathsep.join(p.as_posix() for p in libs) + '"', encoding="utf8")
         pursuit = HERE.parent / "pursuit"
         probe = pursuit / "probe/Lanes.java" if args.plan else HERE / "DuelChecks.java"
         sources = [probe]
-        if args.rush:
+        if kit:
+            probe = HERE / "KitChecks.java"
+            sources.append(probe)
+        elif getattr(args, "policy", False):
+            probe = HERE / "PolicyChecks.java"
+            sources.extend((probe, HERE / "Rival.java"))
+        elif getattr(args, "shake", False) or getattr(args, "rim", False):
+            probe = HERE / ("ShakeChecks.java" if args.shake else "RimChecks.java")
+            sources.append(probe)
+        elif args.rush:
             probe = HERE / "RushChecks.java"
             sources.append(probe)
         elif args.tracking:
@@ -87,10 +104,36 @@ def run(args):
             for f in (bench / "classes").rglob("*.class"):
                 z.write(f, f.relative_to(bench / "classes"))
         extra = [flag for flag, used in [("-Drealtime=true", args.realtime), ("-Dtrace=true", args.trace), ("-Dguard=true", args.guard)] if used]
+        if getattr(args, "wolves", 1) > 1:
+            extra.append("-Dwolves=" + str(args.wolves))
+            if args.solo:
+                extra.append("-Dsolo=true")
+        if getattr(args, "counter", False):
+            extra.append("-Dcounter=true")
+        if getattr(args, "combo", False):
+            extra.append("-Dcombo=true")
+        if getattr(args, "rival", None):
+            extra.append("-Drival=" + args.rival)
+        if getattr(args, "partners", None):
+            extra.append("-Dpartners=" + args.partners)
+        if getattr(args, "control", None):
+            extra.append("-Dcontrol=" + args.control)
         log = out / "server.log"
         count = len(args.scenes.split(",")) * args.repeat
         header, prefix, done = HEADER, "DUELCHECK result ", "DUELCHECK done"
-        if args.pressure:
+        if kit:
+            header = "index wolves rush learned".split()
+            count = 8
+        elif getattr(args, "policy", False):
+            header = ("scene seed pattern lag delay cooldown direct bites chain firstBite close rear "
+                      "locked aim swings exposed span100 falls ports").split()
+            if getattr(args, "wolves", 1) > 1:
+                header += ["wolves", "sweeps", "crowd", "opposite"]
+        elif getattr(args, "shake", False):
+            header = "scene start shaking fighting moving delay pause travel100 bites first exposed falls ports".split()
+        elif getattr(args, "rim", False):
+            header = "scene wolves falls ports bites after crossed jumps high edge down back".split()
+        elif args.pressure:
             header = COUNTS
         elif args.rush:
             header = RUSH_HEADER
@@ -119,6 +162,29 @@ def run(args):
         if (done not in text or "DUELCHECK failed" in text or "ERROR]" in text
                 or len(rows) != count or any(len(r) != len(header) for r in rows)):
             raise RuntimeError(f"Failed measurements, see {log}")
+        if kit:
+            census = [line.split("DUELCHECK census ",1)[1] for line in text.splitlines()
+                      if "DUELCHECK census " in line]
+            if census != ["34,4,0","52,3,1","72,2,2","94,1,3"]:
+                raise RuntimeError(f"Incorrect pack census {census}")
+            (out/"census.csv").write_text("tick,wolves,ringouts\n"+"\n".join(census)+"\n",
+                                           encoding="ascii",newline="\n")
+            folder = plugins / "GuardLab"
+            logs = list(folder.glob("round-*.csv"))
+            if len(logs) != count:
+                raise RuntimeError("Invalid trial count")
+            modes, shaking, wet = set(), 0, 0
+            for f in logs:
+                with f.open(encoding="utf8", newline="") as handle:
+                    samples = [r for r in csv.DictReader(handle)
+                               if r["event"] == "sample" and r["actor"] != "P"]
+                for r in samples:
+                    modes.add(r["loadout"])
+                    shaking += int(r["shaking"] == "true")
+                    wet += int(r["coatWet"] == "true")
+            if modes != {"", "rush_normal", "rush_learn_normal", "rush_learn_diamond_sprint"} or not wet or not shaking:
+                raise RuntimeError(f"Incorrect telemetry {modes} {wet=} {shaking=}")
+            print(f"Observed {wet} wet and {shaking} shaking samples")
         if args.plan == "switch" and int(rows[0][header.index("toggle")]) < 0:
             raise RuntimeError(f"No prediction triggered before reload, see {log}")
         if args.plan == "visibility" and any(int(r[header.index("blindTicks")]) == 0 for r in rows):
@@ -141,6 +207,9 @@ if __name__ == "__main__":
     extra = parser.add_mutually_exclusive_group()
     extra.add_argument("--pressure", action="store_true")
     extra.add_argument("--rush", action="store_true")
+    extra.add_argument("--rim", action="store_true")
+    extra.add_argument("--shake", action="store_true")
+    extra.add_argument("--kit", type=Path, help="Check GuardLab commands with a disposable mock player")
     extra.add_argument("--rush-motion", action="store_true",
                        help="Paired movement and two-tick tracking scenes")
     extra.add_argument("--tracking", action="store_true")
@@ -152,11 +221,22 @@ if __name__ == "__main__":
     parser.add_argument("--plan", choices=["strict", "visibility", "switch"])
     parser.add_argument("--realtime", action="store_true")
     options = parser.parse_args()
+    if options.kit and (options.plan or options.guard or options.scenes != SCENES):
+        parser.error("--kit uses a fixed set of player commands")
     if options.rush_motion:
         options.rush = True
     if options.plan and (options.guard or options.trace or options.scenes != SCENES or options.repeat != 3):
         parser.error("--plan uses a fixed set of trials, only --realtime can be added")
-    if options.pressure or options.corners or options.piles or options.recovery or options.tracking or options.rush:
+    if options.shake or options.rim:
+        scenes = SHAKE if options.shake else RIM
+        if options.plan:
+            parser.error("Only one suite can be selected")
+        if options.scenes == SCENES:
+            options.scenes = scenes
+        if not set(options.scenes.split(",")).issubset(scenes.split(",")):
+            parser.error("Unknown scene for this suite")
+        options.guard = True
+    elif options.pressure or options.corners or options.piles or options.recovery or options.tracking or options.rush:
         scenes = (MOTION if options.rush_motion else RUSH) if options.rush else TRACKING if options.tracking else RECOVERY if options.recovery else CORNERS if options.corners else BLUFF if options.piles else PRESSURE
         if options.plan:
             parser.error("--pressure, --corners, --piles, --rush, --tracking, --recovery and --plan are separate suites")
