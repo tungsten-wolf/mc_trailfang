@@ -260,7 +260,9 @@ final class PvpIntent implements Listener {
         } else kind = Kind.UNCERTAIN;
         double health = victim.getHealth();
         boolean urgent = defense && kind==Kind.DIRECT && damage>=3 && health-damage<=4;
-        return new Blow(now,release,source,kind,Math.max(0,damage),urgent);
+        boolean armed = defense && kind==Kind.DIRECT && victim instanceof Player
+                && (source!=null || CombatRules.isMeleeWeapon(attacker.getInventory().getItemInMainHand().getType()));
+        return new Blow(now,release,source,kind,Math.max(0,damage),urgent,armed);
     }
 
     private static boolean valid(Companion c, UUID owner, World world, Player other) {
@@ -341,7 +343,10 @@ final class PvpIntent implements Listener {
             }
         }
         if (blow==null || blow.kind()==Kind.STRAY) return;
+        // A friend on the list keeps the benefit of the doubt, like someone who just helped.
         boolean helper=helping(id,ownerId,world,blow.release());
+        if (blow.armed() && (!app.cfg.firstBlow || TrustList.trusted(app,ownerId,id)))
+            blow=new Blow(blow.at(),blow.release(),blow.origin(),blow.kind(),blow.damage(),blow.emergency());
         boolean request=false, warned=false, recorded=false;
         for (Companion c : List.copyOf(app.pets.values())) {
             if (!c.ownerId.equals(ownerId)) {

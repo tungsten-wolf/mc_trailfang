@@ -1,7 +1,10 @@
 package dev.trailfang;
 
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
 import org.bukkit.Location;
@@ -23,6 +26,11 @@ final class Campaign {
     private long sample=-9999,until,order=-9999;
     private int leaving;
     private Move move=Move.NEUTRAL;
+    /** Where every enemy near the owner was at the last sample, and when it last came after the owner. */
+    private final Map<UUID,Location> steps=new HashMap<>();
+    private final Map<UUID,Long> chases=new HashMap<>();
+    /** An enemy this far behind a fleeing owner is still a chaser. */
+    static final double CHASE=20;
 
     static void clear(Player p) {active.remove(p);}
 
@@ -83,6 +91,7 @@ final class Campaign {
             a.last=here;
             active.put(owner,a);
         }
+        a.follow(owner,here,pack,t);
         UUID id=enemy.getUniqueId();
         for(Companion c:pack) {
             Pack.State s=Pack.data.get(c);
@@ -120,15 +129,46 @@ final class Campaign {
         a.sample=t;
     }
 
+    /** Whether an enemy covered ground toward the place where the owner is now. An enemy that stays
+     * where it is, or fights a wolf far behind, does not count, however fast the owner runs. */
+    static boolean closing(Location before,Location now,Location owner,long ticks) {
+        return ticks>0 && Math.sqrt(OwnerIntent.horizontalSquared(before,owner))-
+                Math.sqrt(OwnerIntent.horizontalSquared(now,owner))>=.10*ticks;
+    }
+
+    private void follow(Player owner,Location here,List<Companion> pack,long t) {
+        long ticks=t-sample;
+        Set<UUID> foes=new HashSet<>();
+        for(Companion c:pack) if(c.sitHome==null) foes.addAll(c.grudge.foes);
+        steps.keySet().retainAll(foes);
+        chases.keySet().retainAll(foes);
+        for(UUID id:foes) {
+            if(!(owner.getWorld().getEntity(id) instanceof Player p) || !eligible(owner,p) ||
+                    here.distanceSquared(p.getLocation())>4*CHASE*CHASE) {steps.remove(id);continue;}
+            Location at=p.getLocation(), before=steps.put(id,at);
+            if(before!=null && before.getWorld()==at.getWorld() && ticks<=16 && closing(before,at,here,ticks))
+                chases.put(id,t);
+        }
+    }
+
+    /** The owner runs and this enemy runs after them. Dropping it now would leave the owner alone with it. */
+    static boolean chasing(Player owner,Player foe,long t) {
+        Campaign a=active.get(owner);
+        Long since=a==null?null:a.chases.get(foe.getUniqueId());
+        return since!=null && t>=since && t-since<=24;
+    }
+
     static boolean permit(boolean legal,Companion c,Player owner,LivingEntity enemy) {
         if(!legal || !(enemy instanceof Player p))return legal;
         if(c.sitHome!=null)return Cohesion.posts(c,p,c.sitHome);
         return owner==null || Cohesion.allow(c,owner,p);
     }
 
-    static boolean pursue(Player owner,Player foe,long t,double gap,boolean danger) {
+    /** {@code struck}: this enemy has just hit one of the wolves that left with the owner. */
+    static boolean pursue(Player owner,Player foe,long t,double gap,boolean danger,boolean struck) {
         Move intent=move(owner,t);
-        if(intent==Move.LEAVE)return gap<=12.25 || danger && gap<=30.25;
+        if(intent==Move.LEAVE)return gap<=12.25 || danger && gap<=30.25 || struck && gap<=144 ||
+                gap<=CHASE*CHASE && chasing(owner,foe,t);
         if(intent!=Move.SCREEN)return true;
         Campaign a=active.get(owner);
         // Keep the group close when the owner is healing. A close attacker

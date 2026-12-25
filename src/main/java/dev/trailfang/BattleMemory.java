@@ -18,7 +18,10 @@ final class BattleMemory {
 
     /** origin is the projectile ID, or null for a swing or a placed hazard.
      * release is the launch / placement tick. It stays constant across victims. */
-    record Blow(long at, long release, UUID origin, Kind kind, double damage, boolean emergency) {
+    record Blow(long at, long release, UUID origin, Kind kind, double damage, boolean emergency, boolean armed) {
+        Blow(long at, long release, UUID origin, Kind kind, double damage, boolean emergency) {
+            this(at, release, origin, kind, damage, emergency, false);
+        }
         boolean sameAction(Blow b) {
             if (origin != null && origin.equals(b.origin)) return true;
             if (origin != null && b.origin != null) return Math.abs(release - b.release) <= GROUP;
@@ -30,6 +33,7 @@ final class BattleMemory {
         boolean stronger(Blow b) {
             if (kind != b.kind) return kind.ordinal() < b.kind.ordinal();
             if (emergency != b.emergency) return emergency;
+            if (armed != b.armed) return armed;
             return damage > b.damage;
         }
     }
@@ -85,7 +89,9 @@ final class BattleMemory {
         // contact. Known crossfire was excluded before reaching the ledger.
         boolean repeatedShots = arrows > 0 && direct + arrows >= 2 && shortDamage + arrowDamage >= 8;
         boolean defend = switch (blow.kind) {
-            case DIRECT -> blow.emergency || longDamage >= 8 && (!helper || direct >= 2)
+            // A weapon swung at the owner is an attack. Someone who has just fought beside
+            // the owner may still have missed.
+            case DIRECT -> blow.emergency || blow.armed && !helper || longDamage >= 8 && (!helper || direct >= 2)
                     || direct >= 2 && shortDamage >= 5 || quick + possible >= 3 || repeatedShots;
             case ARROW -> repeatedShots || quick >= 3;
             // Contact means a new fire/lava placement on an occupied block,

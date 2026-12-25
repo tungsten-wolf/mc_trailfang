@@ -86,21 +86,25 @@ public final class PackRouteTest {
 
     /** The pack waited at the entrance and the opponent walks off. Staying close behind is not enough. */
     private static void runDown() throws Exception {
-        for (Way way : new Way[]{Way.BRIDGE, Way.HALL}) for (double pace : new double[]{0.21, 0.25}) {
+        for (Way way : new Way[]{Way.BRIDGE, Way.HALL}) for (double pace : new double[]{0.25, 0.32}) {
             Lane lane = duel(way, 2.5);
             for (int t = 0; t < 250; t++) lane.step(7.5, 0.5, WEST);
             lane.fights = false;
             int before = lane.bites, direct = 0;
-            // The runner is faster. It stops before leaving its owner's
-            // defence radius. A straight chase must then close the gap.
-            int run = pace > .24 ? 100 : 140;
+            // A wolf in a fight covers about .29 blocks a tick. It catches the slower runner.
+            // The faster one stops before leaving its owner's defence radius, and a
+            // straight chase must then close the gap.
+            double wolf = Pace.progress(1 + Pace.BONUS);
+            int run = pace > wolf ? 78 : 112;
             for (int t = 0; t < run; t++) {
                 lane.step(7.5 + pace * t, 0.5, EAST);
                 if (lane.stage.pack.stream().map(Pack::state).anyMatch(s -> s.chased != null && s.goal == s.chased)) direct++;
             }
             double gap = lane.nearest().at.distance(lane.walker.at);
-            check(gap<6.8+(pace-Pace.GRASS)*run && lane.bites==before && !lane.recalled(),
-                "keep up with a faster runner without an artificial catch or teleport " + way + " gap " + gap);
+            check(gap < 6.8 + Math.max(0, pace - wolf) * run && !lane.recalled(),
+                "keep up with a runner without a teleport " + way + " " + pace + " gap " + gap);
+            check(pace > wolf ? lane.bites == before : lane.bites > before,
+                "catch the slower runner and not the faster one " + way + " " + pace + " bites " + (lane.bites - before));
             double x = 7.5 + pace * (run-1);
             for (int t = 0; t < 155; t++) lane.step(x, 0.5, EAST);
             System.out.println("Run down " + way + " " + pace + "  attacks=" + (lane.bites - before) + "  direct=" + direct);

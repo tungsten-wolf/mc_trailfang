@@ -979,6 +979,8 @@ public final class TrailFang extends JavaPlugin implements Listener {
                     }
                 } else if (!this.syncingPack && intent != null) {
                     pet.clearSitHome();
+                } else if (!this.syncingPack && pet.sitHome == null && (w.isInWater() || w.isInLava() || w.getFireTicks() > 0)) {
+                    pet.floated();
                 }
             }
 

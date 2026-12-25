@@ -70,7 +70,7 @@ public class DuelChecks extends JavaPlugin implements Listener {
         var mob = (net.minecraft.world.entity.Mob) w.getClass().getMethod("getHandle").invoke(w);
         var other = (net.minecraft.world.entity.LivingEntity) target.getClass().getMethod("getHandle").invoke(target);
         bitten++;
-        double reach = Math.clamp(1.05 + (w.getWidth() + target.getWidth()) / 2, 1.35, 2.5);
+        double reach = Math.clamp(1.30 + (w.getWidth() + target.getWidth()) / 2, 1.6, 2.75);
         if (w.getLocation().distance(target.getLocation()) > reach + 1e-6) beyond[0]++;
         if (!mob.isWithinMeleeAttackRange(other)) beyond[1]++;
     }

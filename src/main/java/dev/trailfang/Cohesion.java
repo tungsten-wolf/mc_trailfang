@@ -14,7 +14,7 @@ import org.bukkit.entity.Player;
 final class Cohesion {
     private Cohesion() {}
 
-    private record View(long tick, boolean contact, double farthest, boolean hurt, long lastHit, int ready) {}
+    private record View(long tick, boolean contact, double farthest, boolean hurt, long lastHit, long packHit, int ready) {}
     private static final Map<Player, Map<UUID,View>> views=new WeakHashMap<>();
 
     private static boolean escort(Companion c,Player owner,Player foe) {
@@ -32,13 +32,13 @@ final class Cohesion {
         Location enemy=foe.getLocation(), origin=owner.getLocation();
         boolean hurt=false,contact=false;
         double farthest=0;
-        long hit=-9999;
+        long hit=-9999, struck=-9999;
         int ready=0;
         for(Companion m:c.app.pets.values()) {
             if(!m.ownerId.equals(c.ownerId) || m.sitHome!=null || m.wolf.getWorld()!=enemy.getWorld())continue;
             Pack.State state=Pack.data.get(m);
             Pack.History h=state==null?null:state.enemies.get(foe.getUniqueId());
-            if(h!=null) hit=Math.max(hit,h.ownerHit);
+            if(h!=null) {hit=Math.max(hit,h.ownerHit);struck=Math.max(struck,h.packHit);}
             if(!escort(m,owner,foe))continue;
             Location at=m.wolf.getLocation();
             if(!contact && PursuitPolicy.chasing(m,foe))
@@ -47,7 +47,7 @@ final class Cohesion {
             hurt|=m.wolf.getHealth()<m.maxHP()*.5;
             ready++;
         }
-        View result=new View(t,contact,farthest,hurt,hit,ready);
+        View result=new View(t,contact,farthest,hurt,hit,struck,ready);
         map.put(c.ownerId,result);
         return result;
     }
@@ -72,7 +72,7 @@ final class Cohesion {
         long t=c.app.time;
         View v=view(c,owner,foe);
         double gap=owner.getLocation().distanceSquared(foe.getLocation());
-        if(!Campaign.pursue(owner,foe,t,gap,t-v.lastHit<=24))return false;
+        if(!Campaign.pursue(owner,foe,t,gap,t-v.lastHit<=24,t-v.packHit<=24))return false;
         // Close defence is never withheld for a distant straggler. Independent
         // retreats, blast escapes and recalls have already left this group.
         if(gap<=64 || v.ready<2)return true;

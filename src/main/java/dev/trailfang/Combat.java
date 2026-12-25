@@ -329,10 +329,10 @@ final class Combat {
         }
     }
 
-    /** Where a bitten monster is pushed: away from the post of a guard, else from the owner. Null for anyone else:
-     * players, their wolves and animals are pushed as the game does it. */
+    /** Where a bitten monster or player is pushed: away from the post of a guard, else from the owner. Null for
+     * anyone else: their wolves and animals are pushed as the game does it. */
     Vector shove(Companion c, LivingEntity victim) {
-        if (!(victim instanceof Enemy)) return null;
+        if (!(victim instanceof Enemy || victim instanceof Player)) return null;
         Player owner = c.owner();
         Location anchor = c.sitHome != null ? c.sitHome
             : owner != null ? owner.getLocation() : this.app.dummies.anchor(c.ownerId, c.wolf.getWorld());

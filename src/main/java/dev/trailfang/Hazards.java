@@ -62,6 +62,8 @@ final class Hazards implements Listener {
     private final Map<UUID, Set<UUID>> creepers = new HashMap<>();
     private final Map<Hazards.Cell, LinkedHashMap<Hazards.Hot, Long>> heat = new HashMap<>();
     private final Map<UUID, Hazards.PlayerHazard> playerHazards = new HashMap<>();
+    /** When each player last emptied a lava bucket. */
+    private final Map<UUID, Long> pours = new HashMap<>();
     private final Map<UUID, Long> playerShots = new HashMap<>();
     private long tick;
     private static final int[] ANGLES = new int[]{0, 30, -30, 60, -60, 90, -90, 120, -120, 150, -150, 180};
@@ -154,6 +156,28 @@ final class Hazards implements Listener {
             && h.loc.getWorld() == at.getWorld() && h.loc.distanceSquared(at) <= 64;
     }
 
+    /** Someone who poured lava once in a fight does it again. Remember it for a minute and a half. */
+    private static final long POURER = 1800;
+
+    /** Whether this player has lately emptied a lava bucket, wherever that was. */
+    boolean pours(UUID player) {
+        return this.pours.containsKey(player);
+    }
+
+    /** Whether lava has spread or been poured near this place in the last four seconds. */
+    boolean lavaMoves(Location at) {
+        LinkedHashMap<Hazards.Hot, Long> recent = this.heat.get(new Hazards.Cell(at.getWorld().getUID(), at.getBlockX() >> 4, at.getBlockY() >> 4, at.getBlockZ() >> 4));
+        if (recent != null) {
+            for (Entry<Hazards.Hot, Long> entry : recent.entrySet()) {
+                Hazards.Hot h = entry.getKey();
+                if (h.type == Material.LAVA && entry.getValue() > this.tick && Math.abs(h.x - at.getBlockX()) <= 4 && Math.abs(h.z - at.getBlockZ()) <= 4) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     UUID recentHazardPlacerNear(Location loc, double radius, long now) {
         if (loc != null && loc.getWorld() != null && !this.playerHazards.isEmpty()) {
             double r2 = radius * radius;
@@ -223,6 +247,7 @@ final class Hazards implements Listener {
             Location loc = b.getLocation().add(0.5, 0.5, 0.5);
             this.recordHeat(b, Material.LAVA);
             this.recordPlayerHazard(event.getPlayer(), loc, Material.LAVA);
+            this.pours.put(event.getPlayer().getUniqueId(), this.tick);
             if (this.app != null && this.app.combat != null) {
                 this.app.combat.onPlayerHazardPlaced(event.getPlayer(), loc, Material.LAVA);
             }
@@ -246,6 +271,7 @@ final class Hazards implements Listener {
             }
 
             this.playerHazards.values().removeIf(h -> h.expires <= now);
+            this.pours.values().removeIf(at -> now - at > POURER);
             this.playerShots.values().removeIf(end -> end <= now);
         }
 

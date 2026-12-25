@@ -41,6 +41,11 @@ final class Settings {
     final boolean ward;
     final boolean lure;
     final boolean edgeKnockback;
+    /** Whether one blow with a weapon on the owner is enough to fight back. */
+    final boolean firstBlow;
+    /** Whether a wolf pinned in a corner may leap at the player who keeps hitting it. */
+    final boolean cornerLeap;
+    final boolean breakStalemate;
     final boolean sweepSpacing;
     final boolean weakGround;
     final boolean juke;
@@ -176,12 +181,12 @@ final class Settings {
         this.followSpeed = migrate(c, before42, "movement.follow-speed", 1.22, 1.0, 0.5, 2.0);
         this.catchUpSpeed = Math.max(this.followSpeed, read(c, "movement.catch-up-speed", 1.22, 0.5, 2.0));
         this.chaseSpeed = Pace.WALK;
-        boolean before46 = c.getInt("settings-version", 0) < 46;
         boolean previous = c.getInt("settings-version", 0) < 38;
         this.fleeSpeed = Pace.WALK;
         this.followReturnSpeed = migrate(c, previous, ownerKey(c, "follow-return-speed", "flee-speed"), 1.65, 1.36, 1.0, 2.0);
         this.emergencySpeed = migrate(c, previous, ownerKey(c, "follow-emergency-bonus", "emergency-speed-bonus"), 0.15, 0.08, 0.0, 0.25);
-        this.combatSpeed = read(c, "movement.combat-speed-bonus", Pace.BONUS, 0.0, 0.2);
+        boolean before48 = c.getInt("settings-version", 0) < 48;
+        this.combatSpeed = migrate(c, before48, "movement.combat-speed-bonus", 0.15, Pace.BONUS, 0.0, 0.3);
         this.stuckTicks = (int) read(c, "movement.stuck-ticks", 60.0, 30.0, 600.0);
         this.pathBudget = (int) read(c, "movement.paths-per-tick", 14.0, 1.0, 80.0);
         this.jump = flag(c, "movement.gap-jump", true);
@@ -195,7 +200,7 @@ final class Settings {
         this.guardAdjustment = read(c, "combat.guard-health-adjustment", 1.5, 0.0, 4.0);
         this.assistRatio = read(c, "combat.assist-health-ratio", 0.65, 0.1, 1.0);
         this.assistRadius = read(c, "combat.assist-radius", 10.0, 0.0, this.chaseLimit);
-        this.attackTicks = (int) migrate(c, before46, "combat.attack-interval-ticks", 18.0, 20.0, 20.0, 60.0);
+        this.attackTicks = (int) migrate(c, before48, "combat.attack-interval-ticks", 20.0, 18.0, 10.0, 60.0);
         this.retreat = read(c, "combat.retreat-ratio", 0.3, 0.05, 0.75);
         this.ownerProtection = flag(c, "combat.protect-from-owner", true);
         this.foresight = flag(c, "combat.foresight", true);
@@ -208,6 +213,9 @@ final class Settings {
         this.lure = flag(c, "combat.lure", true);
         this.sweepSpacing = flag(c, "combat.sweep-spacing", true);
         this.edgeKnockback = flag(c, "combat.edge-knockback", true);
+        this.firstBlow = flag(c, "combat.first-blow", true);
+        this.cornerLeap = flag(c, "combat.corner-leap", true);
+        this.breakStalemate = flag(c, "combat.break-stalemate", true);
         this.postFootwork = flag(c, "combat.post-footwork", false);
         this.arrowDodgeMode = parseArrowDodgeMode(choice(c, "combat.arrow-dodge-mode", "aware", "vanilla", "natural", "walk", "off", "none", "false"));
         this.vanillaUnreachableRangedExtraDistance = read(c, "combat.vanilla-unreachable-ranged-extra-distance", 6.0, 0.0, 16.0);

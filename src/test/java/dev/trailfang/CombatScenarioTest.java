@@ -625,7 +625,10 @@ public final class CombatScenarioTest {
             }
 
             double dx = next == null ? 0 : next.getX() - this.at.getX(), dz = next == null ? 0 : next.getZ() - this.at.getZ();
-            double speed = Math.hypot(dx, dz) < 0.02 ? 0 : 0.3 * pace;
+            double bonus = 1;
+            for (var m : this.attribute("movement_speed").getModifiers())
+                if (m.getOperation() != org.bukkit.attribute.AttributeModifier.Operation.ADD_NUMBER) bonus += m.getAmount();
+            double speed = Math.hypot(dx, dz) < 0.02 ? 0 : 0.3 * bonus * pace;
             if (speed > 0) {
                 double turn = Math.IEEEremainder(Math.toDegrees(Math.atan2(-dx, dz)) - this.at.getYaw(), 360);
                 this.at.setYaw((float) (this.at.getYaw() + Math.clamp(turn, -90, 90)));
