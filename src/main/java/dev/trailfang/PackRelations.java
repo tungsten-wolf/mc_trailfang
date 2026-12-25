@@ -252,8 +252,7 @@ final class PackRelations implements Listener {
                                 && !opponent.isAlliedTo(wolf)
                                 && PvpManeuvers.state(pet).restUntil <= this.app.time
                                 && (pet.fireResponse == null || !pet.fireResponse.seeking)) {
-                                double reach = Tactics.meleeReach(wolf.getWidth(), opponent.getWidth());
-                                if (PvpManeuvers.within(wolf.getLocation(), opponent.getLocation(), reach * reach) && wolf.hasLineOfSight(opponent)) {
+                                if (Tactics.touches(wolf, opponent) && wolf.hasLineOfSight(opponent)) {
                                     striking = pet;
                                     victim = opponent;
 

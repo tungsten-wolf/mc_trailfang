@@ -75,7 +75,7 @@ final class Perch {
             if(!Traversal.loaded(at) || !Stride.inside(c,p,at))return false;
             double rise=center.getY()-at.getY();
             if(rise<.48 || rise>1.10)return false;
-            double bite=Tactics.meleeReach(c.wolf.getWidth(),p.getWidth());
+            double bite=Tactics.meleeReach(c.wolf,p);
             double horizontal=Math.sqrt(OwnerIntent.horizontalSquared(at,center));
             // Even on the diagonal, a last step on the rim must bring the
             // actual upper position within reach. Never count the lower floor.
@@ -110,7 +110,7 @@ final class Perch {
             if(rim==null || !c.wolf.getUniqueId().equals(climber) || rim.getWorld()!=from.getWorld() ||
                     from.distanceSquared(rim)>1.15 || Math.abs(from.getY()-rim.getY())>.08 ||
                     Math.abs(center.getY()-rim.getY()-1)>.09 || !Stride.dry(c,p,rim,null))return false;
-            double bite=Tactics.meleeReach(c.wolf.getWidth(),p.getWidth());
+            double bite=Tactics.meleeReach(c.wolf,p);
             if(from.distanceSquared(center)<=bite*bite) {
                 s.stride.reset();s.next=0;Pack.hold(s,nav);return true;
             }
@@ -140,7 +140,7 @@ final class Perch {
                     s.stride.issue(c,s,p,here,nav,null,top,Kind.SUMMIT,10))return true;
             // A player's toes may still be supported when the central
             // block is air. Probe a real top within bite range, once.
-            double bite=Tactics.meleeReach(c.wolf.getWidth(),p.getWidth());
+            double bite=Tactics.meleeReach(c.wolf,p);
             if(top==null && Survey.supported(p,center)){
                 Location other=null;
                 double best=Double.POSITIVE_INFINITY;
@@ -161,7 +161,7 @@ final class Perch {
     // out of melee. Leave braking room inside the ordinary guard radius.
     static boolean guardRoom(Companion c,Location at) {
         if(c.sitHome==null)return true;
-        double r=PursuitPolicy.range(false,false,0)-1.25;
+        double r=PursuitPolicy.range(false)-1.25;
         return c.sitHome.getWorld()==at.getWorld() && c.sitHome.distanceSquared(at)<=r*r;
     }
 

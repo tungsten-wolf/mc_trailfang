@@ -118,7 +118,7 @@ final class Disengage {
                 a.getY()<b.getY()-.06 || a.getY()>b.getY()+1.14 || c.ownerSneaking() ||
                 c.nextAttack>t || w.getVelocity().getY()>.24 || c.reflex.leads(t) ||
                 w.getTarget()!=p || c.motion.airborne() || c.diving.active)return false;
-        double bite=Tactics.meleeReach(w.getWidth(),p.getWidth());
+        double bite=Tactics.meleeReach(w,p);
         double x=a.getX()-b.getX(),z=a.getZ()-b.getZ(),d=Math.hypot(x,z);
         if(d<=bite || d>bite+.82)return false;
         x/=d;z/=d;

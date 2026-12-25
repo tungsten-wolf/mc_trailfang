@@ -101,7 +101,6 @@ final class Companion {
     long pvpOrbitLockUntil;
     long pvpKnockbackTick = -10L;
     long pvpWeaveFlipAt;
-    long pvpDashUntil;
     double pvpOrbitSide = 1.0;
     double pvpWeaveDir = 1.0;
     double pvpWeaveMag = 1.25;

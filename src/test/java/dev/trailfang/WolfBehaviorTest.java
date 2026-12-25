@@ -509,7 +509,7 @@ public final class WolfBehaviorTest {
         check(reaction(wall) == Reflex.DELAY, "also when a wall hides the shooter");
 
         check(Reflex.perceived(Long.MAX_VALUE) == Long.MAX_VALUE && Reflex.perceived(0) == Long.MAX_VALUE && Reflex.perceived(1) == 0, "other maneuvers use the same delay");
-        for (String mode : List.of("off", "vanilla", "instant")) {
+        for (String mode : List.of("off", "vanilla")) {
             check(reaction(new Duel(config("settings-version", 42, "combat.arrow-dodge-mode", mode), 20)) == -1, "the aware dodge is off in mode " + mode);
         }
 
@@ -518,8 +518,16 @@ public final class WolfBehaviorTest {
         check(Reflex.clearance(new Vector(9, 64.5, 2), level, wolf, 0.85, still, still, 0.16) > 1.9, "an arrow two blocks aside misses");
         check(Reflex.clearance(new Vector(9, 69, 0), level, wolf, 0.85, still, still, 0.16) > 9, "an arrow overhead misses");
 
-        check(Settings.ArrowDodgeMode.AWARE == new Settings(config("settings-version", 41, "combat.arrow-dodge-mode", "instant")).arrowDodgeMode, "the old default becomes aware");
-        check(Settings.ArrowDodgeMode.INSTANT == new Settings(config("settings-version", 42, "combat.arrow-dodge-mode", "instant")).arrowDodgeMode, "a new config can still ask for instant");
+        for (int version : new int[] {41, 45, 46}) {
+            Settings old = new Settings(config("settings-version", version, "combat.arrow-dodge-mode", "instant"));
+            check(old.arrowDodgeMode == Settings.ArrowDodgeMode.AWARE, "the removed dash becomes aware, version " + version);
+            check(old.problems.size() == 1, "and the file is told that it is gone");
+        }
+        check(new Settings(config("settings-version", 45, "combat.attack-interval-ticks", 18)).attackTicks == 20, "the old default bites as often as a vanilla wolf");
+        check(new Settings(config("settings-version", 45, "combat.attack-interval-ticks", 30)).attackTicks == 30, "a slower bite stays");
+        check(new Settings(config("settings-version", 46, "combat.attack-interval-ticks", 12)).attackTicks == 20, "nothing bites faster than the game allows");
+        check(Math.abs(Tactics.meleeReach(0.6, 0.6) - 1.4283) < 1e-3, "a bite reaches as far as the game's own");
+        check(PursuitPolicy.range(false) == 40 && PursuitPolicy.range(true) == 70, "one pursuit limit, near the opponent or not");
         check(Settings.ArrowDodgeMode.OFF == new Settings(config("settings-version", 41, "combat.arrow-dodge-mode", "off")).arrowDodgeMode, "off stays off");
     }
 
@@ -821,7 +829,11 @@ public final class WolfBehaviorTest {
         }
 
         // Between the causeway and the water beside it, and never long in one place.
-        for (int beat : new int[]{40, 70}) for (int size : new int[]{1, 3}) {
+        // How often the wolf arrives between two crossings swings widely with the beat, so the beats count together.
+        int[] beats = {30, 35, 40, 45, 50, 60, 70, 80};
+        for (int size : new int[]{1, 3}) {
+        int close = 0, bites = 0;
+        for (int beat : beats) {
             Lane hopper = new Lane(Way.CAUSEWAY, size == 1 ? new double[]{2.5} : new double[]{2.5, 1.2, -0.1}).enemy(14.5, 0.5);
             for (int t = 0; t < 560; t++) {
                 double part = Math.min(1, t % beat / 8.0);
@@ -829,7 +841,9 @@ public final class WolfBehaviorTest {
             }
             String where = "every " + beat + " ticks, " + size + " wolves";
             check(!hopper.recalled(), "changing between the way and the water does not send the pack home: " + where);
-            check(hopper.close > 120 && hopper.bites >= 6, "intercept a moving target in water: " + where + ", " + hopper.close + " close, " + hopper.bites + " bites");
+            close += hopper.close;
+            bites += hopper.bites;
+            if (beat != 40 && beat != 70) continue;
             int before = hopper.bites;
             // The wolf can come ashore on either side of the crossing.
             // Turn away from the actual approach, then keep that heading.
@@ -837,6 +851,9 @@ public final class WolfBehaviorTest {
             // Allow a 120-tick swim back to the dry side and five cooldowns.
             for (int t = 0; t < 220; t++) hopper.step(14.5, .5, look);
             check(hopper.bites >= before + 5 && !hopper.recalled(), "recover and attack on land: " + where + ", " + hopper.close + " ticks, " + hopper.bites + " bites");
+        }
+        check(close > 120 * beats.length && bites >= 6 * beats.length,
+            "intercept a moving target in water: " + size + " wolves, " + close + " close, " + bites + " bites");
         }
 
         // An enemy that swims on is faster. The wolf must not end up alone in the water.

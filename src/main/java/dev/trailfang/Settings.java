@@ -15,7 +15,7 @@ import org.bukkit.configuration.file.FileConfiguration;
 final class Settings {
     enum SitBlockMode { USABLE_ITEMS, EMPTY_HAND, OFF }
     enum OffhandBlockMode { ALWAYS, COMBAT, NEVER }
-    enum ArrowDodgeMode { AWARE, INSTANT, VANILLA, OFF }
+    enum ArrowDodgeMode { AWARE, VANILLA, OFF }
     enum VoiceMode { LOW_FREQUENCY, QUIET, VANILLA }
 
     private static final List<String> FOODS = List.of(
@@ -170,6 +170,7 @@ final class Settings {
         this.followSpeed = migrate(c, before42, "movement.follow-speed", 1.22, 1.0, 0.5, 2.0);
         this.catchUpSpeed = Math.max(this.followSpeed, read(c, "movement.catch-up-speed", 1.22, 0.5, 2.0));
         this.chaseSpeed = Pace.WALK;
+        boolean before46 = c.getInt("settings-version", 0) < 46;
         boolean previous = c.getInt("settings-version", 0) < 38;
         this.fleeSpeed = Pace.WALK;
         this.followReturnSpeed = migrate(c, previous, ownerKey(c, "follow-return-speed", "flee-speed"), 1.65, 1.36, 1.0, 2.0);
@@ -186,7 +187,7 @@ final class Settings {
         this.guardAdjustment = read(c, "combat.guard-health-adjustment", 1.5, 0.0, 4.0);
         this.assistRatio = read(c, "combat.assist-health-ratio", 0.65, 0.1, 1.0);
         this.assistRadius = read(c, "combat.assist-radius", 10.0, 0.0, this.chaseLimit);
-        this.attackTicks = (int) read(c, "combat.attack-interval-ticks", 18.0, 10.0, 60.0);
+        this.attackTicks = (int) migrate(c, before46, "combat.attack-interval-ticks", 18.0, 20.0, 20.0, 60.0);
         this.retreat = read(c, "combat.retreat-ratio", 0.3, 0.05, 0.75);
         this.ownerProtection = flag(c, "combat.protect-from-owner", true);
         this.foresight = flag(c, "combat.foresight", true);
@@ -196,8 +197,7 @@ final class Settings {
         this.juke = flag(c, "combat.juke", true);
         this.cling = flag(c, "combat.cling", true);
         this.postFootwork = flag(c, "combat.post-footwork", false);
-        ArrowDodgeMode dodge = parseArrowDodgeMode(choice(c, "combat.arrow-dodge-mode", "aware", "instant", "dash", "vanilla", "natural", "walk", "off", "none", "false"));
-        this.arrowDodgeMode = before42 && dodge == ArrowDodgeMode.INSTANT ? ArrowDodgeMode.AWARE : dodge;
+        this.arrowDodgeMode = parseArrowDodgeMode(choice(c, "combat.arrow-dodge-mode", "aware", "vanilla", "natural", "walk", "off", "none", "false"));
         this.vanillaUnreachableRangedExtraDistance = read(c, "combat.vanilla-unreachable-ranged-extra-distance", 6.0, 0.0, 16.0);
         this.lowHealthSeekOwner = flag(c, "behavior.low-health-seek-owner", true);
         this.lowHealthWhineRatio = read(c, "behavior.low-health-whine-ratio", 0.35, 0.1, 0.8);
@@ -311,7 +311,6 @@ final class Settings {
     private static ArrowDodgeMode parseArrowDodgeMode(String raw) {
         if (raw == null) return ArrowDodgeMode.AWARE;
         return switch (raw.trim().toLowerCase(Locale.ROOT)) {
-            case "instant", "dash" -> ArrowDodgeMode.INSTANT;
             case "vanilla", "natural", "walk" -> ArrowDodgeMode.VANILLA;
             case "off", "none", "false" -> ArrowDodgeMode.OFF;
             default -> ArrowDodgeMode.AWARE;

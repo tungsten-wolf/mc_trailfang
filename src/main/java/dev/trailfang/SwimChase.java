@@ -306,7 +306,7 @@ final class SwimChase {
         var bed=b.clone();bed.setY(b.getBlockY());
         if(!Bank.shallow(c,bed,null) || !(bed.getBlock().getBlockData() instanceof Levelled l) ||
                 l.getLevel()<=0 || l.getLevel()>=8 || goal.getY()!=bed.getY())return false;
-        double bite=Tactics.meleeReach(c.wolf.getWidth(),p.getWidth());
+        double bite=Tactics.meleeReach(c.wolf,p);
         if(goal.distanceSquared(b)>bite*bite || a.distanceSquared(b)<=bite*bite)return false;
         var start=a.clone();start.setY(bed.getY());
         double dx=goal.getX()-a.getX(),dz=goal.getZ()-a.getZ(),len=Math.hypot(dx,dz);

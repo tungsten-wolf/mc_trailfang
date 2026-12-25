@@ -160,21 +160,4 @@ final class CombatRules {
     static Vector outward(Vector before, Vector away) {
         return away.clone().multiply(Math.hypot(before.getX(), before.getZ())).setY(before.getY());
     }
-
-    static Vector deflect(Vector before, Vector away) {
-        double mag = Math.hypot(before.getX(), before.getZ());
-        if (mag < 1.0E-6) {
-            return outward(before, away);
-        }
-
-        Vector flat = new Vector(before.getX() / mag, 0.0, before.getZ() / mag);
-        if (flat.dot(away) >= 0.25) {
-            return outward(before, away);
-        }
-
-        Vector left = new Vector(-away.getZ(), 0.0, away.getX());
-        Vector side = left.dot(flat) >= 0.0 ? left : left.multiply(-1);
-        Vector dir = side.multiply(0.92).add(away.clone().multiply(0.39)).normalize();
-        return dir.multiply(mag).setY(before.getY());
-    }
 }

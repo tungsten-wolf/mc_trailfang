@@ -201,7 +201,7 @@ final class GuardDuty implements Listener {
         Wolf w=c.wolf;
         if(!tangled(c,from,w.getWidth()*.5-.001) || !PursuitPolicy.chasing(c,p) ||
                 !Evasion.threat(c,p,from) || !Evasion.visible(c,p))return false;
-        double bite=Tactics.meleeReach(w.getWidth(),p.getWidth());
+        double bite=Tactics.meleeReach(w,p);
         return from.distanceSquared(p.getLocation())>bite*bite || !w.hasLineOfSight(p);
     }
 

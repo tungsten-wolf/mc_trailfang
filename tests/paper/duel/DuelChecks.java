@@ -59,6 +59,23 @@ public class DuelChecks extends JavaPlugin implements Listener {
         }, 40);
     }
 
+    // Every bite is held against the game's own rule for a mob without a weapon.
+    private int bitten;
+    private final int[] beyond = new int[2];
+    private int far(int kind) { return beyond[kind]; }
+
+    @EventHandler(priority=EventPriority.MONITOR, ignoreCancelled=true)
+    public void body(EntityDamageByEntityEvent e) throws Exception {
+        if (!(e.getDamager() instanceof Wolf w) || !(e.getEntity() instanceof LivingEntity target)) return;
+        var mob = (net.minecraft.world.entity.Mob) w.getClass().getMethod("getHandle").invoke(w);
+        var other = (net.minecraft.world.entity.LivingEntity) target.getClass().getMethod("getHandle").invoke(target);
+        bitten++;
+        if (mob.isWithinMeleeAttackRange(other)) return;
+        var a = w.getBoundingBox();
+        var b = target.getBoundingBox();
+        beyond[a.getMaxY() <= b.getMinY() || b.getMaxY() <= a.getMinY() ? 1 : 0]++;
+    }
+
     void fail(Throwable e) {
         e.printStackTrace(System.out);
         log("failed");
@@ -176,6 +193,7 @@ public class DuelChecks extends JavaPlugin implements Listener {
             if (scene == null) {
                 if (t++ < 25) return;
                 if (plans.isEmpty()) {
+                    log("body bites " + bitten + " far " + far(0) + " high " + far(1));
                     log("done");
                     Bukkit.shutdown();
                 } else prepare();

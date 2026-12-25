@@ -138,7 +138,7 @@ final class Ambush {
     boolean move(Companion c, Pack.State s, Player p, Location from, Location at, Vector front, Foresight reading, Pathfinder nav, long now) {
         if (this.hunter == null || !able(c, p) || !c.wolf.isOnGround() || Math.abs(from.getY() - at.getY()) > 2.2 ||
                 s.evasion.pressured(now) || s.enemy(p.getUniqueId()).disengage.beaten(now)) return false;
-        if (from.distance(at) <= Tactics.meleeReach(c.wolf.getWidth(), p.getWidth())) return false;
+        if (from.distance(at) <= Tactics.meleeReach(c.wolf,p)) return false;
         boolean chosen = c.wolf.getUniqueId().equals(this.hunter);
         if ((chosen || Hunt.inReach(c,p,from,.35)) && Footwork.watched(c,p,from,BiteWindow.reach(p))
                 && Evasion.visible(c,p)) return false;

@@ -21,6 +21,7 @@ RIM = ",".join(mode + field for field in
                for mode in ("base","rush","aiwk"))
 FINS = "steady,fin1,fin2,finOpen"
 DEFENSE = "ownerWalk1,ownerWalk3,ownerSprint1,ownerSprint3,chaseSprint1,chaseSprint3,post1,post3"
+BODY = "lure1,lure3,shove,plain,ledge,ledge3"
 SHAKE = ",".join(mode + field for field in "open face near bank turn pool soaked drop wall sit lip opposite away clash".split()
                  for mode in ("base","rush","aiwk"))
 SCENES = "bank,bank4,bankwall,bankturn,cut,cut4,abort,corner,blind,cart,carttrigger,crystal,crystallow,archer,archer4"
@@ -94,6 +95,9 @@ def run(args):
         elif getattr(args, "defense", False):
             probe = HERE / "DefenseChecks.java"
             sources.append(probe)
+        elif getattr(args, "body", False):
+            probe = HERE / "BodyChecks.java"
+            sources.append(probe)
         elif getattr(args, "post", False):
             probe = HERE / "PostChecks.java"
             sources.append(probe)
@@ -141,12 +145,12 @@ def run(args):
             cfg = plugins / "TrailFang" / "config.yml"
             cfg.parent.mkdir(exist_ok=True)
             with cfg.open("a", encoding="ascii") as f:
-                f.write(("" if f.tell() else "settings-version: 45\nmovement:\n") + f"  combat-speed-bonus: {args.bonus}\n")
+                f.write(("" if f.tell() else "settings-version: 46\nmovement:\n") + f"  combat-speed-bonus: {args.bonus}\n")
         if getattr(args, "mesh", False):
             cfg = plugins / "TrailFang" / "config.yml"
             cfg.parent.mkdir(exist_ok=True)
             with cfg.open("a", encoding="ascii") as f:
-                f.write(("" if f.tell() else "settings-version: 45\n") + "compatibility:\n  hitbox-mesh: true\n")
+                f.write(("" if f.tell() else "settings-version: 46\n") + "compatibility:\n  hitbox-mesh: true\n")
         subprocess.run(["javac", "-J-Dfile.encoding=UTF-8", "-encoding", "UTF-8", "--release", "25",
                         "-proc:none", "@compile.args", "-d", "classes",
                         pursuit / "probe/Fake.java", *sources], cwd=bench, check=True)
@@ -185,6 +189,8 @@ def run(args):
             header = "scene run ports".split()
         elif getattr(args, "defense", False):
             header = "scene run ownerHitAt firstBite hitsBeforeBite ownerHits wolfHits bites seated ports".split()
+        elif getattr(args, "body", False):
+            header = "scene run bites interval farthest awayTicks home pushes push bend ports".split()
         elif getattr(args, "post", False):
             header = "scene seed wolves pace meanDistance farthest insideTicks direct sweeps bites ports".split()
         elif getattr(args, "concert", False):
@@ -288,6 +294,7 @@ if __name__ == "__main__":
     extra.add_argument("--pace", action="store_true", help="Grass track with a native wild wolf control")
     extra.add_argument("--fins", action="store_true", help="Still water at every Depth Strider level")
     extra.add_argument("--defense", action="store_true", help="Reach an attacker before the owner is hurt, return to a post")
+    extra.add_argument("--body", action="store_true", help="Reach, interval and push of a bite, and how far a guard can be lured")
     parser.add_argument("--mesh", action="store_true", help="Turn on compatibility.hitbox-mesh for this run")
     parser.add_argument("--bonus", type=float, help="movement.combat-speed-bonus for this run")
     parser.add_argument("--bare", action="store_true", help="Measure unarmored guards with --pace")
@@ -334,6 +341,10 @@ if __name__ == "__main__":
         if options.plan or options.scenes != SCENES:
             parser.error("--defense uses its own scenes")
         options.scenes = DEFENSE
+    elif options.body:
+        if options.plan or options.scenes != SCENES:
+            parser.error("--body uses its own scenes")
+        options.scenes = BODY
     elif options.shake or options.rim or options.strand:
         scenes = SHAKE if options.shake else STRAND if options.strand else RIM
         if options.plan:

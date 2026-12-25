@@ -50,7 +50,7 @@ final class Exchange {
         if(view.lengthSquared()<.001)return false;
         view.normalize();
         double facing=line.dot(view);
-        double bite=Tactics.meleeReach(c.wolf.getWidth(),p.getWidth());
+        double bite=Tactics.meleeReach(c.wolf,p);
         // While a shield is up, allow only a closing step around a
         // nearby ally. Never displace a shield biter or its partner.
         if(p.isBlocking() && (d<=bite+.20 || id.equals(role.pincer.press) ||
@@ -294,7 +294,7 @@ final class Exchange {
                 Math.min(3.75,from.distanceSquared(gap.peer())+.52))return false;
         Location goal=Hunt.ground(c,p,from,wish,null);
         if(goal==null || goal.distanceSquared(from)>9 || Traversal.walk(c,from,goal,false)==null)return false;
-        if(kind==Kind.SPLIT && goal.distance(p.getLocation())>Tactics.meleeReach(c.wolf.getWidth(),p.getWidth()))return false;
+        if(kind==Kind.SPLIT && goal.distance(p.getLocation())>Tactics.meleeReach(c.wolf,p))return false;
         return s.stride.issue(c,s,p,from,nav,null,goal,kind,kind==Kind.FAN?4:3,gap);
     }
 }

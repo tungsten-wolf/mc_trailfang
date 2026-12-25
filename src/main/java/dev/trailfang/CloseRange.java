@@ -267,7 +267,7 @@ final class CloseRange {
         if(now!=issued+1 || aim==null || !p.getUniqueId().equals(enemy) ||
                 aim.getWorld()!=a.getWorld() || a.distanceSquared(aim)<.16 || !c.wolf.hasLineOfSight(p))return;
         Location b=p.getLocation();
-        double bite=Tactics.meleeReach(c.wolf.getWidth(),p.getWidth());
+        double bite=Tactics.meleeReach(c.wolf,p);
         if((c.nextAttack>now || Duel.waitHit(c,p,1,false)) && BiteWindow.weapon(c,s,p,a,b,now)
                 && Footwork.watched(c,p,a,BiteWindow.reach(p))
                 && (a.distanceSquared(b)>bite*bite || Footwork.watched(c,p,aim,bite)))return;

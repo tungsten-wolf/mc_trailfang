@@ -461,7 +461,7 @@ final class Pack implements Listener {
   double d=here.distance(center),reach=PvpManeuvers.reach(p);
   boolean wet=p.isInWater()||ShoreApproach.water(center);
   boolean bow=PursuitPolicy.ranged(p,c);
-  double bite=Tactics.meleeReach(w.getWidth(),p.getWidth());
+  double bite=Tactics.meleeReach(w,p);
   Vector front=center.getDirection().setY(0);
   if(front.lengthSquared()<1e-6)front.setX(1);
   front.normalize();

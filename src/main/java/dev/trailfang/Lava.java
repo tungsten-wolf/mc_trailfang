@@ -114,7 +114,7 @@ final class Lava {
         var b=p.getLocation();
         double x=a.getX()-b.getX(),z=a.getZ()-b.getZ(),d=Math.hypot(x,z);
         if(d<.05 || d>9 || Math.abs(b.getY()-a.getY())>1.1 ||
-                d<=Tactics.meleeReach(w.getWidth(),p.getWidth()) && t>=c.nextAttack)return false;
+                d<=Tactics.meleeReach(w,p) && t>=c.nextAttack)return false;
         boolean under=aim!=null && Math.abs(a.getY()-aim.getY())<=.8 && a.distanceSquared(aim)<2.56;
         double heading=Math.toRadians(b.getYaw());
         if(!under && (b.getPitch()<8 || z*Math.cos(heading)-x*Math.sin(heading)<.72*d))return false;

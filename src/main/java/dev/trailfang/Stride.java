@@ -131,16 +131,16 @@ final class Stride {
         Location center=p.getLocation();
         boolean wade=kind==Kind.WADE;
         boolean safe=wade ? Bank.wadable(c,p,from,goal,hazard) && wetRoute(c,p,from,nav,hazard) &&
-                (!ShoreApproach.water(goal) || goal.distance(center)<=Tactics.meleeReach(c.wolf.getWidth(),p.getWidth()) &&
+                (!ShoreApproach.water(goal) || goal.distance(center)<=Tactics.meleeReach(c.wolf,p) &&
                         Bank.exit(c,p,goal,hazard)) :
                 dry(c,p,goal,hazard) && (local ? Traversal.walk(c,from,goal,false)!=null :
                         Routes.continuePath(c,s,nav,c.app.time,hazard));
-        if(safe && kind==Kind.BANK && goal.distance(center)>Tactics.meleeReach(c.wolf.getWidth(),p.getWidth()))
+        if(safe && kind==Kind.BANK && goal.distance(center)>Tactics.meleeReach(c.wolf,p))
             safe=!Bank.exposed(c,p,goal,.10);
         if(safe && outside(kind))safe=!Hunt.inReach(c,p,goal,.14) &&
                 (local?clear(c,p,from,goal):clearRoute(c,p,from,nav));
         if(safe && (kind==Kind.SLIP || kind==Kind.SPLIT))
-            safe=goal.distance(center)<=Tactics.meleeReach(c.wolf.getWidth(),p.getWidth());
+            safe=goal.distance(center)<=Tactics.meleeReach(c.wolf,p);
         if(!safe) {
             if(wade || exchange(kind)) {cancelOwned(c,s,nav);return false;}
             if(nav.hasPath())nav.stopPathfinding();
@@ -207,7 +207,7 @@ final class Stride {
                 if(ok && gap!=null)ok=gap.clear(end);
                 if(ok && outside(action))ok=!Hunt.inReach(c,p,end,.16);
                 if(ok && (action==Kind.SPLIT || action==Kind.SLIP || action==Kind.RESCUE || action==Kind.PEEL || action==Kind.RELIEF || action==Kind.LAND || action==Kind.REAR || action==Kind.SHOULDER || action==Kind.BANK || wet)) {
-                    double bite=Tactics.meleeReach(c.wolf.getWidth(),p.getWidth());
+                    double bite=Tactics.meleeReach(c.wolf,p);
                     Location enemy=p.getLocation();
                     if(action==Kind.LAND)ok=OwnerIntent.horizontalSquared(end,enemy)<=bite*bite;
                     else if(wish.distanceSquared(enemy)<=bite*bite)ok=end.distanceSquared(enemy)<=bite*bite;
@@ -261,7 +261,7 @@ final class Stride {
         if(actual==null && wet && from.distanceSquared(wish)<=8.41 &&
                 Waterline.crossing(from,wish)!=Integer.MIN_VALUE &&
                 (c.wolf.isOnGround() || c.wolf.isInWater()) &&
-                (!ShoreApproach.water(wish) || wish.distance(p.getLocation())<=Tactics.meleeReach(c.wolf.getWidth(),p.getWidth())
+                (!ShoreApproach.water(wish) || wish.distance(p.getLocation())<=Tactics.meleeReach(c.wolf,p)
                         && Bank.exit(c,p,wish,hazard)) && Precision.steer(c.wolf,wish,swimSpeed(c))) {
             if(nav.hasPath())nav.stopPathfinding();
             direct=true;

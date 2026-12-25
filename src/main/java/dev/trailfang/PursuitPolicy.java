@@ -45,10 +45,12 @@ final class RecentShots extends AbstractSet<UUID> {
     public boolean isEmpty(){purge();return last.isEmpty();}
 }
 final class PursuitPolicy {
-    static int range(boolean shot,boolean current,double gapSq){
-        return (shot?70:40)+(current && gapSq<=64?40:0);
+    // One limit for the whole pack. A wolf close behind someone who runs used to add 40 blocks,
+    // which led guards up to 80 blocks away from what they guard.
+    static int range(boolean shot){
+        return shot?70:40;
     }
-    static int base(Entity e){return range(e instanceof Player && RangedThreat.shots.contains(e.getUniqueId()),false,0);}
+    static int base(Entity e){return range(e instanceof Player && RangedThreat.shots.contains(e.getUniqueId()));}
     static RecentShots shots(){return (RecentShots)RangedThreat.shots;}
     static void afterTick(TrailFang app){shots().observePacks(app);}
     static boolean chasing(Companion c,Player p){
@@ -59,21 +61,11 @@ final class PursuitPolicy {
     static boolean ranged(Player p,Companion c){
         return shots().active(p.getUniqueId(),c.ownerId) || PvpTactics.holdingRanged(p);
     }
-    static boolean close(Companion c,Player p){
-        Player owner=c.sitHome==null?c.owner():null;
-        if(owner!=null && owner.getWorld()==p.getWorld())
-            return Cohesion.close(c,owner,p);
-        Location at=p.getLocation();
-        for(Companion member:c.app.pets.values())
-            if((c.sitHome==null)==(member.sitHome==null) && c.ownerId.equals(member.ownerId) && chasing(member,p)
-                    && member.wolf.getLocation().distanceSquared(at)<=64)return true;
-        return false;
-    }
     static int limit(Companion c,LivingEntity e){
         if(c.sitHome!=null && PvpManeuvers.state(c).returning && Objects.equals(PvpManeuvers.state(c).home,c.sitHome))return 0;
         if(!(e instanceof Player))return 40;
         Player p=(Player)e;
-        return range(shots().active(p.getUniqueId(),c.ownerId),close(c,p),0);
+        return range(shots().active(p.getUniqueId(),c.ownerId));
     }
     static int allowed(int normal,LivingEntity e,Companion c){return e instanceof Player?limit(c,e):normal;}
     static double group(Player p,List<Companion> group){

@@ -49,7 +49,7 @@ final class LowStep {
         var v=w.getVelocity();
         if(!(Math.abs(v.getY())<.10 && v.getX()*v.getX()+v.getZ()*v.getZ()<.10*.10))return false;
         Location goal=p.getLocation();
-        double bite=Tactics.meleeReach(w.getWidth(),p.getWidth());
+        double bite=Tactics.meleeReach(w,p);
         if(at.distanceSquared(goal)>bite*bite || !Traversal.loaded(goal) || !Survey.supported(p,goal) ||
                 !Survey.line(c,p,at) || Landing.touchesSculk(at))return false;
         var box=Traversal.perch(c,at);

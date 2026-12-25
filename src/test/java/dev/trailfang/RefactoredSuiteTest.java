@@ -218,7 +218,7 @@ public final class RefactoredSuiteTest {
         Settings split = new Settings(loadYaml("compatibility:\n  hitbox-mesh-follow: true\n  hitbox-mesh-combat: false\n"));
         check(split.hitboxMeshFollow && !split.hitboxMeshCombat, "follow only without legacy key");
 
-        check(yaml.getInt("settings-version") == 45, "settings-version is 45");
+        check(yaml.getInt("settings-version") == 46, "settings-version is 46");
         check(s.pathBudget == 14, "default pathBudget=14");
         checkClose(s.followDistance, 8.0, 1e-9, "default followDistance");
         checkClose(s.followSpeed, 1.0, 1e-9, "default followSpeed");
@@ -1897,17 +1897,17 @@ public final class RefactoredSuiteTest {
             check(!comp.seekingOwnerForCare(owner), "Low HP wolf with food in bag heals itself instead of whining");
             bagList.clear();
 
-            // 2. Far archer standoff distance comparison: INSTANT (extra=0) vs VANILLA (extra=6.0)
-            Location spotInstant = PvpTactics.findFarArcherSpot(wolf, owner, new Location(world, 0.5, 64, 0.5), 32.0, 0, 1, 1.0, 0.0);
+            // 2. Far archer standoff distance comparison: AWARE (extra=0) vs VANILLA (extra=6.0)
+            Location spotAware = PvpTactics.findFarArcherSpot(wolf, owner, new Location(world, 0.5, 64, 0.5), 32.0, 0, 1, 1.0, 0.0);
             Location spotVanilla = PvpTactics.findFarArcherSpot(wolf, owner, new Location(world, 0.5, 64, 0.5), 32.0, 0, 1, 1.0, 6.0);
-            check(spotInstant != null && spotVanilla != null, "Both instant and vanilla far-archer spots found");
-            double dInstant = Math.sqrt(PvpTactics.horizDistSq(spotInstant, owner.getLocation()));
+            check(spotAware != null && spotVanilla != null, "Both aware and vanilla far-archer spots found");
+            double dAware = Math.sqrt(PvpTactics.horizDistSq(spotAware, owner.getLocation()));
             double dVanilla = Math.sqrt(PvpTactics.horizDistSq(spotVanilla, owner.getLocation()));
-            check(dInstant >= 11.5 && dInstant <= 16.5, "INSTANT far archer spot in 11.5..16.5m (" + dInstant + ")");
-            check(dVanilla >= 17.5 && dVanilla <= 22.5 && dVanilla > dInstant + 4.0,
+            check(dAware >= 11.5 && dAware <= 16.5, "AWARE far archer spot in 11.5..16.5m (" + dAware + ")");
+            check(dVanilla >= 17.5 && dVanilla <= 22.5 && dVanilla > dAware + 4.0,
                     "VANILLA far archer spot stays significantly farther (17.5..22.5m, got " + dVanilla + ")");
 
-            // 3. Direct tryDodgeIncomingArrow behavior across OFF / VANILLA / INSTANT
+            // 3. Direct tryDodgeIncomingArrow behavior across OFF / VANILLA
             incomingArrow[0] = proxy(org.bukkit.entity.AbstractArrow.class, (m, a) -> switch (m) {
                 case "isValid" -> true;
                 case "isDead", "isInBlock", "isOnGround" -> false;
@@ -1937,16 +1937,6 @@ public final class RefactoredSuiteTest {
             check(dodgedVanilla && velocityCalls.isEmpty() && moveSpeeds.size() == 1
                     && Math.abs(moveSpeeds.getFirst() - app.cfg.chaseSpeed) < 1e-6,
                     "VANILLA arrow-dodge uses zero setVelocity and trots aside at chaseSpeed");
-
-            // INSTANT mode: velocity side-dash (0.46, 0.14, 0.46) + fleeSpeed pathfind
-            app.cfg = new Settings(loadYaml("settings-version: 42\ncombat:\n  arrow-dodge-mode: instant\n"));
-            velocityCalls.clear(); moveSpeeds.clear();
-            comp.pvpDashUntil = 0L;
-            boolean dodgedInstant = (boolean) dodgeMethod.invoke(pvpGoal, owner, wolf.getLocation(), nav, 210L, null);
-            check(dodgedInstant && velocityCalls.size() == 1
-                    && Math.abs(velocityCalls.getFirst().getY() - 0.14) < 1e-6
-                    && moveSpeeds.size() == 1 && Math.abs(moveSpeeds.getFirst() - app.cfg.fleeSpeed) < 1e-6,
-                    "INSTANT arrow-dodge triggers side velocity dash (y=0.14) + fleeSpeed move");
         } finally {
             serverField.set(null, prevServer);
         }

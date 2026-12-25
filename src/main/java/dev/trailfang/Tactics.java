@@ -4,6 +4,9 @@ import java.util.Objects;
 import java.util.UUID;
 import org.bukkit.Material;
 import org.bukkit.entity.EntityType;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.Wolf;
 
 final class Tactics {
     private Tactics() {
@@ -139,8 +142,32 @@ final class Tactics {
         return distance <= 5.0 ? 7.0 - distance : 0.0;
     }
 
+    /** How far the game lets a mob without a weapon bite past its own body: Mob.DEFAULT_ATTACK_REACH. */
+    static final double BITE = Math.sqrt(2.04) - 0.6;
+
+    /** The distance between the centres from which a bite lands whatever the direction. The game compares
+     * boxes, so a wolf at a corner of the other body reaches a little farther. That is left to {@link #touches}. */
     static double meleeReach(double wolfWidth, double enemyWidth) {
-        return Math.clamp(1.05 + (wolfWidth + enemyWidth) * 0.5, 1.35, 2.5);
+        return Math.clamp(BITE + (wolfWidth + enemyWidth) * 0.5, 1.1, 2.5);
+    }
+
+    /** The game's own rule for a bite (Mob.isWithinMeleeAttackRange): the body, widened sideways and never upwards. */
+    static boolean touches(Wolf wolf, LivingEntity enemy) {
+        return wolf.getWorld() == enemy.getWorld()
+            && wolf.getBoundingBox().expand(BITE, 0.0, BITE).overlaps(enemy.getBoundingBox());
+    }
+
+    /** The same for a wolf and a player where they are now. A bite never reaches upwards, so under someone who
+     * stands on a block this is a little less than the height between them: no place down here is close enough. */
+    static double meleeReach(Wolf wolf, Player enemy) {
+        double reach = meleeReach(wolf.getWidth(), enemy.getWidth());
+        if (!enemy.isOnGround() || !wolf.isOnGround()) return reach;
+        var at = wolf.getLocation();
+        var to = enemy.getLocation();
+        // Farther away nobody takes this place for close enough, and the way there is planned as usual.
+        if (at.getWorld() != to.getWorld() || at.distanceSquared(to) > reach * reach) return reach;
+        double up = to.getY() - at.getY();
+        return up >= wolf.getHeight() ? Math.min(reach, up - 0.01) : reach;
     }
 
     static boolean ranged(EntityType type, Material held) {

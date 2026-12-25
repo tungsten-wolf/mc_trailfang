@@ -142,7 +142,7 @@ final class Pincer {
             if(gear.resistance==0 || !able(m,p) || !KitTactics.fit(m,Vitals.of(m),t))continue;
             Location at=m.wolf.getLocation();
             double d=at.distance(center), fore=Hunt.along(at,center,front);
-            if(d>Tactics.meleeReach(m.wolf.getWidth(),p.getWidth()) || fore<.45 || fore<d*.38)continue;
+            if(d>Tactics.meleeReach(m.wolf,p) || fore<.45 || fore<d*.38)continue;
             double score=gear.resistance+.4*fore+(m.wolf.getUniqueId().equals(last)?.65:0);
             if(score>best){best=score;close=m;}
         }
@@ -252,7 +252,7 @@ final class Pincer {
         if(!assigned(id,t))return false;
         Location center=p.getLocation();
         double d=from.distance(center),reach=PvpManeuvers.reach(p);
-        if(d>14 || d<=Tactics.meleeReach(c.wolf.getWidth(),p.getWidth()) || !able(c,p) ||
+        if(d>14 || d<=Tactics.meleeReach(c.wolf,p) || !able(c,p) ||
                 Math.abs(center.getY()-from.getY())>1.1 || ShoreApproach.near(center) ||
                 p.isBlocking() || reach>8)return false;
         if(!lanes.containsKey(id)) {

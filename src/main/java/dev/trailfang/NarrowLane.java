@@ -341,7 +341,7 @@ final class NarrowLane {
         boolean strip = lane.onStrip(a);
         boolean steps=lane.atSteps(a,t);
         double keep = lane.clearance(reach + (lead ? (steps?2:1.25) : back ? 4.75 : 2.3),lead);
-        if ((!steps && gap > Math.max(reach + (lead ? 2.8 : 5.0),keep+1.25)) || a.distance(b) <= Tactics.meleeReach(c.wolf.getWidth(),p.getWidth())
+        if ((!steps && gap > Math.max(reach + (lead ? 2.8 : 5.0),keep+1.25)) || a.distance(b) <= Tactics.meleeReach(c.wolf,p)
             || !Stride.inside(c,p,b) || role.watch.warning(c,p,b,role,t,false) != null) return false;
         boolean x = Math.abs(b.getX()-a.getX()) >= Math.abs(b.getZ()-a.getZ());
         double dir = Math.copySign(1,x ? a.getX()-b.getX() : a.getZ()-b.getZ());
@@ -510,7 +510,7 @@ final class NarrowLane {
                 Math.abs(a.getY()-b.getY())>1.36 ||
                 !Traversal.loaded(a) || !Traversal.loaded(b))return false;
         double f=OwnerIntent.horizontalSquared(a,b);
-        double bite=Tactics.meleeReach(c.wolf.getWidth(),p.getWidth());
+        double bite=Tactics.meleeReach(c.wolf,p);
         if(f>196 || a.distanceSquared(b)<=bite*bite || f<.81)return false;
         boolean x=Math.abs(b.getX()-a.getX())>=Math.abs(b.getZ()-a.getZ());
         double dir=Math.copySign(1,x?a.getX()-b.getX():a.getZ()-b.getZ());

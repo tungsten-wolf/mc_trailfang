@@ -444,7 +444,7 @@ compatibility:
 | **전투 중 주인 전용 체력 꼬리** (`behavior.owner-health-tail-in-combat`) | 주인에게는 늑대가 전투(분노) 중이어도 꼬리 각도가 항상 실제 체력을 반영하도록 표시 (타 플레이어에게는 분노 외형 유지) |
 | **저빈도 자연 짖음 & 조용한 모드 피격음** (`behavior.voice-mode`, `hurt-sound-in-quiet-mode`) | 기본값 `low-frequency`로 바닐라 음색을 유지한 채 평시 짖음 빈도를 자연스럽게 낮추며(`quiet`/`vanilla` 전환 가능), `quiet`/은신 음소거 중 피격 시에도 변종별 피격음·사망음을 정상 재생 |
 | **일반 추종 길찾기 강화** (`movement.enhanced-follow-pathfinding`) | PvP용 고급 이동 로직(40블록 확장 경로, 거미줄·비계 탈출, 용암 측면 우회, 수면 부력·강둑 상륙 보조)을 일반 주인 추종에도 적용 |
-| **화살 회피 모드** (`combat.arrow-dodge-mode`) | `aware`(기본, 발사 0.05초 뒤 뛰어서 회피하고 활을 당길 때 미리 옆으로 움직임) · `instant`(즉각 측면 대시) · `vanilla`(측면 대시 없이 바닐라 보행 회피 + 도달 불가 원거리 플레이어 상대 시 기본 +6블록 더 멀리 유지) · `off` |
+| **화살 회피 모드** (`combat.arrow-dodge-mode`) | `aware`(기본, 발사 0.05초 뒤 뛰어서 회피하고 활을 당길 때 미리 옆으로 움직임) · `vanilla`(측면 대시 없이 바닐라 보행 회피 + 도달 불가 원거리 플레이어 상대 시 기본 +6블록 더 멀리 유지) · `off` |
 
 #### 관리자 전용 명령어 (`trailfang.admin` 권한 또는 OP, 콘솔 사용 가능)
 

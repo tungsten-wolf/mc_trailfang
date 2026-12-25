@@ -310,7 +310,7 @@ final class Footwork {
             release(s);return false;
         }
         double f=flat(a,b);
-        double bite=Tactics.meleeReach(c.wolf.getWidth(),p.getWidth());
+        double bite=Tactics.meleeReach(c.wolf,p);
         if(f<=bite*bite || f>8.50*8.50 || !Traversal.loaded(a) || !Traversal.loaded(b)){
             release(s);return false;
         }

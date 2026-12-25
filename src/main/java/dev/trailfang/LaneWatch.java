@@ -215,7 +215,7 @@ final class LaneWatch {
                 s.evasion.pressured(now) || PvpTactics.aimedHazardBlock(p)!=null ||
                 Duel.waitHit(c,p,1,role.positions.size()==1))return false;
         var next=a.toBlockLocation().add(.5-(alongX?side:0),1,.5-(alongX?0:side));
-        double bite=Tactics.meleeReach(c.wolf.getWidth(),p.getWidth());
+        double bite=Tactics.meleeReach(c.wolf,p);
         if(next.distanceSquared(b)>bite*bite || !Traversal.loaded(next))return false;
         double reach=BiteWindow.reach(p);
         if(!role.habits.hitMate(c.wolf.getUniqueId(),now) && !role.habits.miss(now) &&

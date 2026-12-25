@@ -14,7 +14,7 @@ import org.bukkit.entity.Player;
 final class Cohesion {
     private Cohesion() {}
 
-    private record View(long tick, boolean close, boolean contact, double farthest, boolean hurt, long lastHit, int ready) {}
+    private record View(long tick, boolean contact, double farthest, boolean hurt, long lastHit, int ready) {}
     private static final Map<Player, Map<UUID,View>> views=new WeakHashMap<>();
 
     private static boolean escort(Companion c,Player owner,Player foe) {
@@ -30,7 +30,7 @@ final class Cohesion {
         if(saved!=null && saved.tick==t) return saved;
         if(map.size()>16) map.values().removeIf(v->v.tick<t-2 || v.tick>t);
         Location enemy=foe.getLocation(), origin=owner.getLocation();
-        boolean close=false,hurt=false,contact=false;
+        boolean hurt=false,contact=false;
         double farthest=0;
         long hit=-9999;
         int ready=0;
@@ -41,24 +41,15 @@ final class Cohesion {
             if(h!=null) hit=Math.max(hit,h.ownerHit);
             if(!escort(m,owner,foe))continue;
             Location at=m.wolf.getLocation();
-            if(PursuitPolicy.chasing(m,foe) && at.distanceSquared(enemy)<=64) {
-                close=true;
-                if(!contact) {
-                    double bite=Tactics.meleeReach(m.wolf.getWidth(),foe.getWidth());
-                    contact=at.distanceSquared(enemy)<=bite*bite && m.wolf.hasLineOfSight(foe);
-                }
-            }
+            if(!contact && PursuitPolicy.chasing(m,foe))
+                contact=Tactics.touches(m.wolf,foe) && m.wolf.hasLineOfSight(foe);
             farthest=Math.max(farthest,at.distanceSquared(origin));
             hurt|=m.wolf.getHealth()<m.maxHP()*.5;
             ready++;
         }
-        View result=new View(t,close,contact,farthest,hurt,hit,ready);
+        View result=new View(t,contact,farthest,hurt,hit,ready);
         map.put(c.ownerId,result);
         return result;
-    }
-
-    static boolean close(Companion c,Player owner,Player foe) {
-        return view(c,owner,foe).close;
     }
 
     static void changed(Player foe) {views.remove(foe);}
@@ -86,7 +77,7 @@ final class Cohesion {
         // retreats, blast escapes and recalls have already left this group.
         if(gap<=64 || v.ready<2)return true;
         if(Urgency.critical(owner,c.app.cfg.critical) && v.farthest>=100)return false;
-        int limit=PursuitPolicy.range(PursuitPolicy.shots().active(foe.getUniqueId(),c.ownerId),v.close,0);
+        int limit=PursuitPolicy.range(PursuitPolicy.shots().active(foe.getUniqueId(),c.ownerId));
         if(v.farthest>limit*limit)return false;
         // Mirror the original half-health / twelve-block gate in TargetAssignment.assign.
         // Apply it to the pursuit rather than leaving the injured escort alone.

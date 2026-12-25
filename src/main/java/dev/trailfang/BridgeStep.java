@@ -60,7 +60,7 @@ final class BridgeStep {
         if(own && foe.equals(p.getUniqueId()) && t>=began && t-began<=32 &&
                 a.getWorld()==exit.getWorld() && a.distanceSquared(exit)<16 && a.getY()>=exit.getY()-.02 &&
                 p.getWorld()==exit.getWorld() && Math.abs(p.getLocation().getY()-exit.getY())<1.5 &&
-                a.distance(p.getLocation())>Tactics.meleeReach(c.wolf.getWidth(),p.getWidth()) &&
+                a.distance(p.getLocation())>Tactics.meleeReach(c.wolf,p) &&
                 OwnerIntent.horizontalSquared(p.getLocation(),exit)>OwnerIntent.horizontalSquared(p.getLocation(),lip) &&
                 allowed(c,p,a) && safe(c,s,p,t) &&
                 !(c.wolf.isOnGround() && exit.distanceSquared(a)<.21))return true;
