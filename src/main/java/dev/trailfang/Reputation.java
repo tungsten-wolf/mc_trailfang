@@ -40,6 +40,7 @@ final class Reputation implements Listener {
     final BlastEvidence blast=new BlastEvidence(this);
     private final ButtonTnt buttons=new ButtonTnt(this);
     private final FootingWatch footing=new FootingWatch(this);
+    private final Cage cage=new Cage(this);
     private final Rebuke.Limit limit=new Rebuke.Limit();
 
     private Reputation(TrailFang a){
@@ -86,6 +87,7 @@ final class Reputation implements Listener {
         Reputation r=live=new Reputation(app);
         AiTimer.listen(app, r);
         AiTimer.listen(app, r.footing);
+        AiTimer.listen(app, r.cage);
         AiTimer.listen(app, r.watch);
         AiTimer.listen(app, r.launched);
         AiTimer.listen(app, r.blast);
@@ -140,6 +142,11 @@ final class Reputation implements Listener {
                 owner.getGameMode()!=GameMode.SPECTATOR && !owner.isSleeping() &&
                 owner.getWorld()==p.getWorld() && owner.canSee(p) &&
                 owner.getLocation().distanceSquared(p.getLocation())<=radius*radius && owner.hasLineOfSight(p);
+    }
+    /** Whether the owner stands by, or this is a visitor's own home. */
+    boolean welcome(Player p,Companion c){
+        Visit v=visits.computeIfAbsent(pair(p,c.ownerId),k->new Visit());
+        return permitted(p,c,v) || resident(p,station(c),v);
     }
     private boolean permitted(Player p,Companion c,Visit v){
         return app.time>=v.objectUntil && nearby(c.owner(),p);
@@ -261,7 +268,7 @@ final class Reputation implements Listener {
             if(e.getValue().nudge!=null)e.getValue().nudge.finish();
             return true;
         });
-        watch.forget(id);launched.forget(id);blast.forget(id);buttons.forget(id);footing.forget(id);
+        watch.forget(id);launched.forget(id);blast.forget(id);buttons.forget(id);footing.forget(id);cage.forget(id);
     }
     @EventHandler(priority=EventPriority.MONITOR)
     public void leave(PlayerQuitEvent e){clear(e.getPlayer());books.remove(e.getPlayer().getUniqueId());}
@@ -391,7 +398,7 @@ final class Reputation implements Listener {
             act(p,group,act);
         }
     }
-    private static void warn(Companion c,Player p,long t){
+    static void warn(Companion c,Player p,long t){
         if(!ready(c))return;
         c.wolf.lookAt(p,35,25);c.cueGrowl(t);Cue.warn(c.wolf);
         GuardLog.met(c,p,GuardLog.Kind.WARNED);
@@ -427,7 +434,7 @@ final class Reputation implements Listener {
             int count=0;
             for(var c:group){
                 boolean free=ready(c);
-                if((!free && !act.explosion()) || c.grudge.foes.contains(k.visitor))continue;
+                if((!free && !act.explosion() && act!=Act.TORMENT) || c.grudge.foes.contains(k.visitor))continue;
                 c.makeHostile(k.visitor);
                 if(free)c.wakeFromSit(t);
                 if(++count>=choice.count())break;
@@ -480,7 +487,7 @@ final class Reputation implements Listener {
     private void tick(){
         if(app.cfg!=null && app.cfg.initialized && !app.cfg.reputationEnabled)return;
         long t=app.time;
-        launched.tick(t);blast.tick(t);buttons.tick(t);footing.tick(t);
+        launched.tick(t);blast.tick(t);buttons.tick(t);footing.tick(t);cage.tick(t);
         // Damage callbacks may synchronously clear a visit.
         if(!visits.isEmpty())for(Visit v:List.copyOf(visits.values())){
             Rebuke n=v.nudge;

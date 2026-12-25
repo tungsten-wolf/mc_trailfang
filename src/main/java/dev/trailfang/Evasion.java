@@ -108,7 +108,7 @@ final class Evasion {
 
     static boolean safe(Companion c,Location from,Location to,Location hazard,Player focus) {
         if(to==null || to.getWorld()!=from.getWorld() || PvpTactics.nearAvoid(to,hazard) ||
-                !Traversal.loaded(to) || ShoreApproach.near(to) || !c.motion.safeCombatPath(from,to)) return false;
+                !Traversal.loaded(to) || ShoreApproach.near(c,to) || !c.motion.safeCombatPath(from,to)) return false;
         if(c.sitHome!=null) {
             double limit=PvpManeuvers.limit(c,focus);
             if(!PvpManeuvers.within(to,c.sitHome,limit*limit)) return false;
@@ -160,7 +160,7 @@ final class Evasion {
             Location p=points.get(i);
             if(p.distanceSquared(from)<.05)continue;
             length+=prev.distance(p);
-            if(length>3.6 || PvpTactics.nearAvoid(p,hazard) || ShoreApproach.near(p) ||
+            if(length>3.6 || PvpTactics.nearAvoid(p,hazard) || ShoreApproach.near(c,p) ||
                     p.toVector().subtract(from.toVector()).dot(lateral)*side<-.15) return false;
             prev=p;
         }
@@ -241,7 +241,7 @@ final class Evasion {
                   Location hazard,Pincer order,Disengage lost,boolean visible) {
         why=Motive.Why.DODGE;
         boolean pressing = lost!=null && c.resolve.presses(t) && !Pack.role(focus,c.ownerId).lane.covers(from,t)
-                && NarrowLane.unsafe(from);
+                && NarrowLane.unsafe(c,from);
         if(c.motion.airborne() || c.diving.active || !c.wolf.isOnGround() || c.wolf.getFireTicks()>0) {
             rush.release(c,s,nav);
             // Committing to a chase suppresses withdrawal, not the walking input

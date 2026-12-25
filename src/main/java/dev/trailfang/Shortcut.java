@@ -89,7 +89,7 @@ final class Shortcut {
             this.next = now + PROBE;
             return false;
         }
-        if (now < this.next || d < 3.2 || d > 24 || !AfterRetreat.onFoot(c, p, from, now, true, false) || p.isInWater()
+        if (now < this.next || d < 3.2 || d > 24 || !AfterRetreat.onFoot(c, p, from, now, true, false) || Puddle.deep(p)
             || GuardDuty.webbed(from, c.wolf.getWidth() * 0.5) || !c.app.reservePath()) return false;
         this.next = now + PROBE + Math.floorMod(c.wolf.getEntityId(), 5);
         if (open(c, NavRange.find(c, nav, at), from, at)) return false;

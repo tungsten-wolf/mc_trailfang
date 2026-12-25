@@ -226,7 +226,7 @@ final class Stride {
                         Location step=points.get(i);
                         len+=step.distance(prev);
                         if(climb && (step.getY()-prev.getY()>1.10 ||
-                                action==Kind.WAYPOINT && (prev.getY()-step.getY()>1.10 || NarrowLane.unsafe(step) ||
+                                action==Kind.WAYPOINT && (prev.getY()-step.getY()>1.10 || NarrowLane.unsafe(c,step) ||
                                         s.survey.rejected(prev,step) || s.survey.trap(prev,step) ||
                                         s.enemy(p.getUniqueId()).tactics.trapCost(step,c.app.time)>0) ||
                                 step.getY()-prev.getY()>.60 && !LowStep.overhead(c,prev,step,step.getY()) ||

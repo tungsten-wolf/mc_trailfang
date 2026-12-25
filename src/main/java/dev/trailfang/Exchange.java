@@ -30,7 +30,7 @@ final class Exchange {
     }
 
     static boolean move(Companion c,Pack.State s,Player p,Location from,Pathfinder nav,long t,Location hazard) {
-        if(hazard!=null || p.isInWater() || c.wolf.isInWater() || c.restricted ||
+        if(hazard!=null || Puddle.deep(p) || Puddle.deep(c.wolf) || c.restricted ||
                 c.escape!=null || c.retreating || !p.getUniqueId().equals(s.foe))return false;
         Location at=p.getLocation();
         double d=from.distance(at);
@@ -119,7 +119,7 @@ final class Exchange {
                 Location wish=Hunt.position(at,line,Math.max(reach+.85-.44*brace,d+.75-.54*brace),side*(weak?1.95:1.48));
                 Location out=Hunt.ground(c,p,from,wish,null);
                 if(out==null || !Perch.guardRoom(c,out) || !Bank.land(from,out) ||
-                        ShoreApproach.near(out) || h.tactics.trapCost(out,t)>0)continue;
+                        ShoreApproach.near(c,out) || h.tactics.trapCost(out,t)>0)continue;
                 if(s.stride.issue(c,s,p,from,nav,null,out,Kind.BREAK,weak?6:4)) {
                     h.turn=side;
                     return true;
@@ -238,7 +238,7 @@ final class Exchange {
     }
 
     static boolean spacing(Companion c,Player p,Location here) {
-        return !c.restricted && !c.retreating && c.escape==null && !c.wolf.isInWater() && !p.isInWater() &&
+        return !c.restricted && !c.retreating && c.escape==null && !Puddle.deep(c.wolf) && !Puddle.deep(p) &&
                 c.wolf.isOnGround() && !c.motion.airborne() && c.wolf.getFireTicks()<=0 &&
                 c.wolf.getTarget()==p && !Evasion.consuming(p) && Evasion.opponent(c,p,here) &&
                 p.getInventory().getItemInMainHand().getType().name().endsWith("_SWORD") &&

@@ -60,7 +60,7 @@ final class Stalemate {
         if (!c.wolf.isOnGround() || c.motion.airborne()) return running && nav.hasPath();
         if (running) return go(c, s, p, here, center, nav, bite, t);
         boolean first = due(t - role.clash, t - since);
-        if (t < rest || c.wolf.isInWater() || !first && (t - role.sally > TOGETHER || t - since < ALONG)) return false;
+        if (t < rest || Puddle.deep(c.wolf) || !first && (t - role.sally > TOGETHER || t - since < ALONG)) return false;
         rest = t + REST;
         next = 0;
         if (!go(c, s, p, here, center, nav, bite, t)) return false;
@@ -78,7 +78,7 @@ final class Stalemate {
     private static boolean fit(Companion c, Pack.History h, Location here, Location center, double d, long t) {
         var w = c.wolf;
         return d <= FAR && Math.abs(center.getY() - here.getY()) <= HIGH && w.getFireTicks() <= 0
-                && (!w.isInWater() || Puddle.at(c, here)) && !c.retreating && !c.returningHome && !c.returningToOwner
+                && (!Puddle.deep(w) || Puddle.at(c, here)) && !c.retreating && !c.returningHome && !c.returningToOwner
                 && !h.disengage.beaten(t) && Vitals.of(c).exposure < .77
                 && !Puddle.narrow(c, here) && !Puddle.narrow(c, center);
     }

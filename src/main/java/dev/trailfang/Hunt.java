@@ -23,7 +23,7 @@ final class Hunt {
         // Knockback recovery normally finishes on landing. A swimmer may
         // never touch bottom. Recover only at a stable surface, against
         // the actual attacker in bite range, after the impulse has eased.
-        if(c.wolf.isInWater()) {
+        if(Puddle.deep(c.wolf)) {
             if(m.restUntil>t && Surf.settled(c,p,from,t,m.restUntil-KNOCKBACK_LOCK))
                 m.restUntil=t;
             return;
@@ -31,7 +31,7 @@ final class Hunt {
         if(!c.canFight() || c.wolf.getTarget()!=p || !c.grudge.foes.contains(p.getUniqueId()) ||
                 c.wolf.getWorld()!=p.getWorld() || c.kite!=null || c.diving.active ||
                 c.motion.airborne() || c.wolf.getFireTicks()>0 || !c.wolf.isOnGround() ||
-                c.wolf.isInWater() || c.wolf.isInLava() || !c.wolf.hasLineOfSight(p) ||
+                Puddle.deep(c.wolf) || c.wolf.isInLava() || !c.wolf.hasLineOfSight(p) ||
                 !Stride.inside(c,p,from) || Traversal.pad(c,from)==null &&
                 !LowStep.settled(c,p,from,t,m.restUntil-KNOCKBACK_LOCK))return;
         boolean emptyPost=c.sitHome!=null && !c.bag.hasFood();
@@ -72,7 +72,7 @@ final class Hunt {
         var w=c.wolf;
         if(t-knock<5 || t-knock>=KNOCKBACK_LOCK || !c.diving.active || c.diving.needsRescue ||
                 c.rest.deepOwner || c.emergencyRescue || c.motion.airborne() || c.restricted || c.transferring ||
-                c.kite!=null || c.intercept!=null || t<c.recallUntil || !w.isInWater() || !w.isUnderWater() ||
+                c.kite!=null || c.intercept!=null || t<c.recallUntil || !Puddle.deep(w) || !w.isUnderWater() ||
                 w.isInLava() || w.getFireTicks()>0 || w.isInsideVehicle() || w.isSitting() || w.isLeashed() ||
                 !w.getPassengers().isEmpty() || w.getRemainingAir()<Math.max(100,w.getMaximumAir()*.5) ||
                 !p.isUnderWater() || !PursuitPolicy.chasing(c,p) || !c.canFight())return false;
@@ -246,9 +246,9 @@ final class Hunt {
     static boolean trail(Companion c,Pack.State s,Player p,Location here,Location center,
                          Pack.Role role,Pathfinder nav,long t,double bite) {
         double d=here.distance(center),yaw=Math.toRadians(center.getYaw());
-        if(d<=bite || along(here,center,new Vector(-Math.sin(yaw),0,Math.cos(yaw)))>=-.38*d || p.isBlocking() || p.isInWater() || !c.wolf.isOnGround() || c.motion.airborne() ||
+        if(d<=bite || along(here,center,new Vector(-Math.sin(yaw),0,Math.cos(yaw)))>=-.38*d || p.isBlocking() || Puddle.deep(p) || !c.wolf.isOnGround() || c.motion.airborne() ||
                 Math.abs(here.getY()-center.getY())>=1.1 || s.duel.openingRate(here,center,t)<.075 ||
-                NarrowLane.unsafe(here) || NarrowLane.unsafe(center))return false;
+                NarrowLane.unsafe(c,here) || NarrowLane.unsafe(c,center))return false;
         Location aim=center;
         int count=role.positions.size();
         if(count>1) {
@@ -300,7 +300,7 @@ final class Hunt {
         boolean follow=respond && role.ambush.join(c.wolf.getUniqueId(),t) && !contact &&
                 d<=6.6 && c.nextAttack<=t && !h.disengage.beaten(t) && !s.evasion.pressured(t) &&
                 along(here,center,front)<.22*d && Evasion.visible(c,p) &&
-                !Duel.waitHit(c,p,fore/d,false) && !NarrowLane.unsafe(here) && !NarrowLane.unsafe(center);
+                !Duel.waitHit(c,p,fore/d,false) && !NarrowLane.unsafe(c,here) && !NarrowLane.unsafe(c,center);
         boolean opening=h.tactics.opening(p,t) || missed || follow;
         boolean swap=respond && c.wolf.getUniqueId().equals(role.relay.inside);
         boolean peel=respond && c.wolf.getUniqueId().equals(role.relay.outside) && !rear;
@@ -314,7 +314,7 @@ final class Hunt {
         boolean adapt=respond && !contact && !back && !swap && !peel && !helper &&
                 !opening && obstacle==0 && landing==null && gear.special() &&
                 c.wolf.hasLineOfSight(p) && KitTactics.fit(c,Vitals.of(c),t);
-        boolean shieldPair=!urgent && hazard==null && p.isBlocking() && !p.isInWater() &&
+        boolean shieldPair=!urgent && hazard==null && p.isBlocking() && !Puddle.deep(p) &&
                 role.pincer.press!=null && c.wolf.hasLineOfSight(p);
         boolean press=shieldPair && c.wolf.getUniqueId().equals(role.pincer.press);
         boolean around=shieldPair && c.wolf.getUniqueId().equals(role.pincer.around);

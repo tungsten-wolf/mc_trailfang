@@ -92,12 +92,30 @@ public final class RaidProbe extends JavaPlugin implements Listener {
         home = owner.bukkit.getLocation();
         var own = world.getEntitiesByClass(Wolf.class).stream().filter(w -> owner.bukkit.equals(w.getOwner())).toList();
         check(own.size() == r.wolves && own.stream().noneMatch(Wolf::isSitting), "wolves stand by their owner: " + own.size());
+        river = r.owner.equals("river") ? river() : null;
         if (r.owner.equals("wall") || r.owner.equals("box")) {
             // A pen too high to strike over from the hill beside it. One way in, on the side away from most of the arena, or none at all.
             var middle = owner.bukkit.getLocation().getBlock();
             for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) for (int y = -1; y <= 5; y++)
                 if ((Math.abs(x) == 2 || Math.abs(z) == 2) && !(r.owner.equals("wall") && x == -2 && z == 0 && y >= 0)) middle.getRelative(x, y, z).setType(Material.STONE);
         }
+    }
+
+    /** Deep water four blocks from the nearest bank, where an owner treads water. */
+    private Location river;
+    private Location river() {
+        Location best = null;
+        double most = 1e9;
+        for (int x = (int) home.getX() - 30; x <= home.getX() + 30; x++) for (int z = (int) home.getZ() - 28; z <= home.getZ() + 28; z++) {
+            var top = world.getHighestBlockAt(x, z);
+            if (top.getType() != Material.WATER || top.getRelative(0, -1, 0).getType() != Material.WATER) continue;
+            int bank = 9;
+            for (int i = -5; i <= 5; i++) for (int k = -5; k <= 5; k++) if (world.getHighestBlockAt(x + i, z + k).getType() != Material.WATER) bank = Math.min(bank, Math.max(Math.abs(i), Math.abs(k)));
+            double cost = Math.abs(bank - 4) * 20 + Math.hypot(x - home.getX(), z - home.getZ());
+            if (cost < most) { most = cost; best = top.getLocation().add(.5, .3, .5); }
+        }
+        getLogger().info("PROBE river " + best + " cost " + most);
+        return best;
     }
 
     /** The other rounds share the arena. Each starts on a site that someone dug up and built on. */
@@ -236,7 +254,7 @@ public final class RaidProbe extends JavaPlugin implements Listener {
                 if (t == lastStruck + 4) { pushed += at.distance(owner.bukkit.getLocation()) - struckAt; shoved++; }
                 before = at;
                 last = foe;
-                if (r.owner.equals("fight") && !foe.isDead()) {
+                if ((r.owner.equals("fight") || river != null) && !foe.isDead()) {
                     owner.look(foe.getLocation().add(0, 1.1, 0));
                     if (t % 13 == 0 && d < 3 && owner.bukkit.hasLineOfSight(foe)) {
                         lastStruck = t;
@@ -247,6 +265,16 @@ public final class RaidProbe extends JavaPlugin implements Listener {
                 if (Boolean.getBoolean("trace") && t % 4 == 0) getLogger().info(String.format(Locale.ROOT, "track %d %.2f %.2f %.2f yaw %.0f hp %.1f sprint %b | %.1f", t, at.getX(), at.getY(), at.getZ(), at.getYaw(), foe.getHealth(), foe.isSprinting(), d));
             }
             if (r.owner.equals("run")) run(foes);
+            // Swims there in a few seconds and treads water.
+            if (river != null && seen > 0 && !owner.bukkit.isDead()) {
+                var at = owner.bukkit.getLocation();
+                double left = Math.hypot(river.getX() - at.getX(), river.getZ() - at.getZ()), go = Math.min(left, .28) / Math.max(left, .01);
+                double x = at.getX() + (river.getX() - at.getX()) * go, z = at.getZ() + (river.getZ() - at.getZ()) * go;
+                var top = world.getHighestBlockAt((int) Math.floor(x), (int) Math.floor(z));
+                float yaw = owner.bukkit.getYaw();
+                owner.place(x, top.getY() + (top.isLiquid() ? .3 : 1), z, !top.isLiquid());
+                if (left < 1) owner.nms.setYRot(yaw);
+            }
             owner.tick();
             boolean over = owner.read.stream().map(PlainTextComponentSerializer.plainText()::serialize).anyMatch(s -> s.contains("내가 맞음"));
             if (r.owner.equals("stop") && seen > 0 && t == seen + 100 || r.owner.equals("box") && seen > 0 && t == seen + 500) Bukkit.dispatchCommand(owner.bukkit, "guard stop");

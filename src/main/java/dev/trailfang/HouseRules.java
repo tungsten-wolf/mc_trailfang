@@ -4,7 +4,7 @@ package dev.trailfang;
 final class HouseRules {
     enum Act {
         LINGER(4), OPEN(4), TAKE(8), SLEEP(4), EQUIP(8), FRAME(8), BREAK(12), UNDERMINE(12),
-        FLOOD(12), TNT(18), LURE(12), PRIME(30), FIRE(24), LAVA(24), CUBE(30), CREEPER(30), WITHER(36), LAUNCH(30), BLAST(30), CRYSTAL(30);
+        FLOOD(12), TNT(18), LURE(12), PRIME(30), FIRE(24), LAVA(24), CAGE(24), TORMENT(30), CUBE(30), CREEPER(30), WITHER(36), LAUNCH(30), BLAST(30), CRYSTAL(30);
         final int cost;
         Act(int cost){this.cost=cost;}
         boolean grave(){return cost>=24;}

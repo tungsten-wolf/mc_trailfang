@@ -158,7 +158,7 @@ final class Pack implements Listener {
  }
  static void seated(Companion c){data.remove(c);}
  static boolean safe(Companion c,Location l){
-  return ShoreApproach.loaded(l)&&Landing.platform(l)&&!ShoreApproach.water(l)&&!c.hazardAt(l);
+  return ShoreApproach.loaded(l)&&Landing.platform(l)&&!ShoreApproach.water(l)&&!c.hazardAt(l)||c.wades()&&Puddle.at(c,l);
  }
  static Location replacement(Companion c,Location home){
   Location best=null;double min=999;
@@ -369,7 +369,7 @@ final class Pack implements Listener {
    List<Companion> group=new ArrayList<>();
    positions.clear();
    for(Companion m:c.app.pets.values()){
-    if(!c.ownerId.equals(m.ownerId)||!PursuitPolicy.chasing(m,p)||!m.canFight()||m.wolf.isInWater())continue;
+    if(!c.ownerId.equals(m.ownerId)||!PursuitPolicy.chasing(m,p)||!m.canFight()||Puddle.deep(m.wolf))continue;
     Location at=m.wolf.getLocation();
     if(at.distanceSquared(center)>196)continue;
     group.add(m);positions.add(new Member(m.wolf.getUniqueId(),at));
@@ -399,7 +399,7 @@ final class Pack implements Listener {
     for(Companion m:group){
      State s=state(m);
      boolean had=s.cling.had();
-     s.cling.observe(s.enemy(p.getUniqueId()),m.wolf.getLocation(),center,m.wolf.getTarget()==p&&!p.isInWater(),before-(had?1:0),concert.ready(p,t),m.nextAttack,t);
+     s.cling.observe(s.enemy(p.getUniqueId()),m.wolf.getLocation(),center,m.wolf.getTarget()==p&&!Puddle.deep(p),before-(had?1:0),concert.ready(p,t),m.nextAttack,t);
      if(s.cling.had())holds++;
      var h=s.enemy(p.getUniqueId());
      if(Relief.beaten(h,t) && h.direct>beaten){beaten=h.direct;victim=m.wolf.getUniqueId();}
@@ -475,6 +475,11 @@ final class Pack implements Listener {
     &&owner.getLocation().distanceSquared(center)<(move==Campaign.Move.SCREEN?25:12.25)
     &&(owner.getHealth()<=8||t-h.ownerHit<=30||move==Campaign.Move.SCREEN);
  }
+ /** The owner is being cut down in the water right now. Nobody waits on the bank for a better moment then. */
+ private static boolean beset(Companion c,History h,Player owner,Location center,long t){
+  return owner!=null && c.sitHome==null && !owner.isDead() && owner.getWorld()==center.getWorld() && t-h.ownerHit<=100
+    && owner.getLocation().distanceSquared(center)<=36;
+ }
  private static boolean planCombat(Companion c,State s,Player p,Location here,Pathfinder pf,long t,Location hazard){
   Wolf w=c.wolf;UUID id=p.getUniqueId();History h=s.enemy(id);
   if(!id.equals(s.foe)||t-s.last>20)s.reset(id,t,w.getEntityId());
@@ -482,6 +487,13 @@ final class Pack implements Listener {
   Location center=p.getLocation();
   double d=here.distance(center),reach=PvpManeuvers.reach(p);
   boolean wet=p.isInWater()||ShoreApproach.water(center);
+  // A puddle is ground: the rules for banks and swimmers do not hold there, those for land do. Only the joint
+  // rush of Shoal stays, because it also works for wolves that are slow.
+  boolean ford=d<=16 && Puddle.ground(c,p,here,center);
+  if(ford){
+   if(wet || w.isInWater() || t>=c.wadeUntil)c.wadeUntil=t+40;
+   wet=false;
+  }else c.wadeUntil=-1;
   boolean bow=PursuitPolicy.ranged(p,c);
   double bite=Tactics.meleeReach(w,p);
   Vector front=center.getDirection().setY(0);
@@ -523,7 +535,11 @@ final class Pack implements Listener {
       s.rushTrial.move(c,s,p,here,center,pf,t,bite))return s.motive.set(Motive.Why.RUSH,t);
   if(!urgent && hazard==null && d>bite && role.split.leave(c,s,p,here,t))return s.motive.set(Motive.Why.STEP,t);
   if(!urgent && hazard==null && d>bite && s.crossing.avoid(c,s,p,here,center,t))return s.motive.set(Motive.Why.HAZARD,t);
-  if(!urgent && !bow && hazard==null && visible && wet &&
+  if(wet && hazard==null && d>bite && beset(c,h,owner,center,t) && d<=Shoal.RANGE && w.hasLineOfSight(p)) {
+   s.swimmer.dare(t);
+   if(s.swimmer.pursue(c,s,p,here,center,front,pf,t,bite,true))return s.motive.set(Motive.Why.SWIM,t);
+  }
+  if(!urgent && !bow && hazard==null && visible && (wet || ford && ShoreApproach.water(center)) &&
       role.shoal.close(c,s,h,p,here,center,front,pf,t,d,bite,dot))return s.motive.set(Motive.Why.SHOAL,t);
   if(!urgent && !bow && hazard==null && !wet && c.app.cfg.cornerLeap && Breakout.leap(c,s,h,p,here,center,t)){hold(s,pf);return s.motive.set(Motive.Why.LEAP,t);}
   if(!urgent && !bow && hazard==null && !wet && c.app.cfg.breakStalemate && !RushTrial.active(c) &&
@@ -532,7 +548,7 @@ final class Pack implements Listener {
       s.wallExit.move(c,s,h,p,here,center,pf,t,visible && dot>.62 && d>bite+.22 && (!wet || w.isInWater())))return s.motive.set(Motive.Why.WALL_EXIT,t);
   if(!urgent && hazard==null && d<=24 && (visible || WallExit.recent(h,t) || w.hasLineOfSight(p)) &&
       s.wayDown.move(c,s,h,p,here,center,pf,t,visible || w.hasLineOfSight(p),bow))return s.motive.set(Motive.Why.WAY_DOWN,t);
-  if(!urgent && !bow && hazard==null && visible &&
+  if(!urgent && !bow && hazard==null && visible && !ford &&
       role.shore.hold(c,s,h,p,here,center,radial,pf,t,d,bite))return s.motive.set(Motive.Why.SHORE_WAIT,t);
   if(!urgent && hazard==null && (d>bite || c.nextAttack>t) && c.app.hazards.carts.circle(c,s,p,here,center,t))return s.motive.set(Motive.Why.HAZARD,t);
   if(!urgent && !wet && visible && hazard==null && role.split.rejoined(c,s,p,here,center,d,bite,t))return s.motive.set(Motive.Why.JOIN,t);
@@ -567,7 +583,7 @@ final class Pack implements Listener {
   if(!wet && !bow && !urgent && hazard==null && d>7 && d<=22 && !s.evasion.pressured(t) &&
           Bank.skirt(c,s,p,here,center,role,pf,t,d))return s.motive.set(Motive.Why.BANK,t);
   s.stride.cancelShore(c,s,pf);
-  if(w.isInWater()) {
+  if(ford?Puddle.deep(w):w.isInWater()) {
    if(s.evasion.swim(c,s,p,here,pf,t,hazard))return s.motive.set(Motive.Why.DODGE,t);
    if(!urgent && hazard==null && h.disengage.move(c,s,p,here,pf,t,visible))return s.motive.set(Motive.Why.WITHDRAW,t);
   }else if(s.evasion.react(c,s,p,here,pf,t,hazard,visible&&!wet&&!urgent&&hazard==null?role.pincer:null,
@@ -577,7 +593,7 @@ final class Pack implements Listener {
   if(!wet && !urgent && hazard==null && d>bite && Routes.landing(c,s,pf,t))return s.motive.set(Motive.Why.STEP,t);
   // A short escape or lateral split must not run through a new opening.
   s.stride.cancelExchange(c,s,pf);
-  if(!wet && !w.isInWater())s.stride.cancelWade(c,s,pf);
+  if(!wet && (ford || !w.isInWater()))s.stride.cancelWade(c,s,pf);
   if(hazard==null && GuardDuty.untangle(c,p,here,center,d,bite)){
    s.stride.reset();s.goal=null;s.next=0;s.controlling=false;return s.motive.set(Motive.Why.FREE,t);
   }
@@ -599,7 +615,7 @@ final class Pack implements Listener {
       s.swimmer.pursue(c,s,p,here,center,front,pf,t,bite,wet))return s.motive.set(Motive.Why.SWIM,t);
   if(!urgent && hazard==null && d>reach+.35 && s.surf.ashore(c,s,p,here,t))return s.motive.set(Motive.Why.BANK,t);
   // Before the finer walks below. They stop and start, and never close on someone who keeps running.
-  if(visible && !wet && !urgent && hazard==null && !(ShoreApproach.near(center) && h.tactics.bait(wet,t,d,reach,urgent)) &&
+  if(visible && !wet && !urgent && hazard==null && !(ShoreApproach.near(c,center) && h.tactics.bait(wet,t,d,reach,urgent)) &&
       NarrowLane.runDown(c,s,p,here,center,pf,dot*d,bite,t))return s.motive.set(Motive.Why.RUN_DOWN,t);
   if(!wet && !urgent && hazard==null &&
       s.survey.move(c,s,p,here,center,role,t,bite,visible))return s.motive.set(Motive.Why.DETOUR,t);
@@ -610,8 +626,8 @@ final class Pack implements Listener {
       s.perch.move(c,s,p,here,center,radial,role,pf,t,visible))return s.motive.set(Motive.Why.PERCH,t);
   s.stride.cancelPerch(c,s,pf);
   boolean lure=h.tactics.bait(wet,t,d,reach,urgent);
-  boolean shore=wet||ShoreApproach.near(center);
-  if(wet||w.isInWater()||shore&&lure) {
+  boolean shore=wet||ShoreApproach.near(c,center);
+  if(wet||(ford?Puddle.deep(w):w.isInWater())||shore&&lure) {
    if(Bank.move(c,s,h,p,here,center,front,radial,role,pf,hazard,urgent,lure,bite))return s.motive.set(Motive.Why.BANK,t);
    if(w.isInWater())return false;
   }
@@ -641,7 +657,7 @@ final class Pack implements Listener {
       s.survey.window.bridge(c,s,p,here,center,pf,t,bite))return s.motive.set(Motive.Why.STEP,t);
   boolean focused=s.evasion.pressured(t);
   if(s.goal!=null&&s.controlling&&(s.goal.getWorld()!=here.getWorld()||Traversal.pad(c,s.goal)==null||
-          ShoreApproach.near(s.goal)||PvpTactics.nearAvoid(s.goal,hazard)||!Routes.continuePath(c,s,pf,t,hazard))){
+          ShoreApproach.near(c,s.goal)||PvpTactics.nearAvoid(s.goal,hazard)||!Routes.continuePath(c,s,pf,t,hazard))){
    if(pf.hasPath())pf.stopPathfinding();
    s.next=0;s.goal=null;s.controlling=false;
   }
@@ -649,7 +665,7 @@ final class Pack implements Listener {
   if(t<s.next&&(!s.controlling||s.goal==null||pf.hasPath())){s.motive.keep(t);return s.controlling;}
   // In open ground, move first. Spread the redundant centre probes across
   // subsequent ticks. A blocked sight line or a bank still gets an early check.
-  if(t==s.started&&visible&&!ShoreApproach.near(center)&&h.fails==0&&t>=h.check)
+  if(t==s.started&&visible&&!ShoreApproach.near(c,center)&&h.fails==0&&t>=h.check)
    h.check=t+5+Math.floorMod(w.getEntityId(),9);
   // No budget is a scheduling event, not a route failure. Try in the
   // next tick without abandoning an already usable path or spinning up fallback goals.
@@ -662,7 +678,7 @@ final class Pack implements Listener {
   // A wolf in the air after a hit has no route. That says nothing about the way.
   if(t>=h.check&&d>2&&w.isOnGround()&&c.app.paths+1<c.app.cfg.pathBudget&&c.app.reservePath()){
    h.check=t+15;var route=c.far.insist(c,NavRange.find(c,pf,center),center);
-   if(route==null||!route.canReachFinalPoint()||!PvpManeuvers.dry(route)){
+   if(route==null||!route.canReachFinalPoint()||!PvpManeuvers.dry(route,c)){
     if(++h.fails>=2)h.blockedUntil=t+45;
    }else{h.fails=0;h.blockedUntil=0;}
    avoid=wet||lure&&shore||t<h.blockedUntil;
@@ -736,7 +752,7 @@ final class Pack implements Listener {
     Location a=Traversal.pad(c,goal.clone().add(0,y,0));
     if(a==null)continue;
     if(c.sitHome!=null&&!PvpManeuvers.within(a,c.sitHome,homeLimit*homeLimit))continue;
-    if(ShoreApproach.near(a)||hazard!=null&&PvpTactics.nearAvoid(a,hazard))continue;
+    if(ShoreApproach.near(c,a)||hazard!=null&&PvpTactics.nearAvoid(a,hazard))continue;
     double cost=Math.abs(offset)+.2*Math.abs(y)+h.tactics.trapCost(a,t);
     cost+=Routes.terrain(condition,a,a.getY()-here.getY(),Routes.eta(condition,a.distance(here)));
     if(bow&&d>reach&&Traversal.sheltered(a))cost-=.85+condition.exposure*.4;
@@ -755,14 +771,14 @@ final class Pack implements Listener {
    }
   }
   if(best!=null&&s.controlling&&s.goal!=null&&s.goal.getWorld()==best.getWorld()&&s.goal.distanceSquared(best)<(skirt?.25:1.44)&&pf.hasPath()&&Traversal.pad(c,s.goal)!=null
-    &&!ShoreApproach.near(s.goal)&&(hazard==null||!PvpTactics.nearAvoid(s.goal,hazard)))return s.motive.set(plain,t);
+    &&!ShoreApproach.near(c,s.goal)&&(hazard==null||!PvpTactics.nearAvoid(s.goal,hazard)))return s.motive.set(plain,t);
   if(best!=null&&path(c,s,pf,best,hazard,center,clearance)||second!=null&&path(c,s,pf,second,hazard,center,clearance))return s.motive.set(plain,t);
   if(s.failed==0)s.failed=t;
   s.next=t+3;
   // Every place on a narrow way over water is near water. With a dry way to
   // the enemy the ordinary chase goes on instead of waiting for a better one.
-  boolean causeway=h.fails==0&&NarrowLane.unsafe(center);
-  if(avoid||ShoreApproach.near(center)&&!causeway){hold(s,pf);return s.motive.set(Motive.Why.SHORE_WAIT,t);}
+  boolean causeway=h.fails==0&&NarrowLane.unsafe(c,center);
+  if(avoid||ShoreApproach.near(c,center)&&!causeway){hold(s,pf);return s.motive.set(Motive.Why.SHORE_WAIT,t);}
   if(t-s.failed>12){s.approachUntil=t+18;s.flank=false;}
   s.goal=null;s.controlling=false;return false;
  }

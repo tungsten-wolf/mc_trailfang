@@ -84,7 +84,7 @@ final class Ward {
         if (owner == null || c.sitHome != null || owner.getWorld() != at.getWorld() || owner.isDead()
             || Campaign.move(owner, now) == Campaign.Move.ADVANCE
             || from.distanceSquared(at) > JOIN * JOIN || Math.abs(from.getY() - at.getY()) > 1.3
-            || !AfterRetreat.onFoot(c, p, from, now, true, false) || p.isInWater() || p.isBlocking()
+            || !AfterRetreat.onFoot(c, p, from, now, true, false) || Puddle.deep(p) || p.isBlocking()
             || GuardDuty.webbed(from, c.wolf.getWidth() * 0.5)) return false;
         Pack.Role role = Pack.role(p, c.ownerId);
         Location home = owner.getLocation();

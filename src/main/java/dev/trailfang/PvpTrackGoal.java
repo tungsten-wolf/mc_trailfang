@@ -298,6 +298,12 @@ final class PvpTrackGoal extends WolfGoal {
                     this.pet.pvpFrontHoldTicks = 0;
                 }
 
+                if (this.standstill(foe, from, end, nav, motive, now, avoidAim)) {
+                    motive.set(Motive.Why.CHASE, now);
+                    this.nextPath = now + 1L;
+                    return;
+                }
+
                 if (ShoreApproach.active(this.pet) | this.handleUnreachablePvp(foe, from, nav, now, avoidAim)) {
                     if (motive.at != now) motive.set(this.pet.pvpPost == null ? Motive.Why.SHORE_WAIT : this.pet.pvpCover ? Motive.Why.COVER : Motive.Why.STANDOFF, now);
                     return;
@@ -401,7 +407,7 @@ final class PvpTrackGoal extends WolfGoal {
                         && cantReach
                         && foe.getY() - from.getY() < 1.6
                         && !endIsChoke
-                        && !PvpTactics.isWaterCamping(end)
+                        && (this.pet.wades() || !PvpTactics.isWaterCamping(end))
                         && !this.w.isInWater()) {
                         for (Location detour : PvpTactics.findLavaDetourCandidates(this.w, foe, this.pet.pvpWeaveDir, avoidAim)) {
                             if (!this.app.reservePath()) {
@@ -426,7 +432,7 @@ final class PvpTrackGoal extends WolfGoal {
                     if (!entersTrap
                         && (
                             !cantReach
-                                || !(foe.getY() - from.getY() >= 1.6) && !endIsChoke && !endInHeat && !PvpTactics.isWaterCamping(end) && stall < 16L
+                                || !(foe.getY() - from.getY() >= 1.6) && !endIsChoke && !endInHeat && (this.pet.wades() || !PvpTactics.isWaterCamping(end)) && stall < 16L
                         )) {
                         boolean blocked = stall >= 20L;
                         if (direct && (!blocked || path.canReachFinalPoint()) && PvpManeuvers.move(nav, path, speed, this.pet)) {
@@ -474,6 +480,43 @@ final class PvpTrackGoal extends WolfGoal {
                 return;
             }
         }
+    }
+
+    /** A wolf that waits for longer than this behind a hill or high above waits for nothing. */
+    private static final int WAITED = 60, STRIDE = 80;
+    private Location stood;
+    private long stoodSince, strideUntil, strideAt;
+
+    /**
+     * Each rule for standing still has its reason: a blade at the end of a narrow way, a bank, a bad place to
+     * jump. None of them holds for minutes, behind a hill or on a ledge high above the opponent. Then the
+     * plain way there comes first for a few seconds, or as far as it leads.
+     */
+    private boolean standstill(Player foe, Location from, Location end, Pathfinder nav, Motive motive, long now, Location avoidAim) {
+        boolean below = from.getY() - end.getY() > 2.5;
+        boolean unseen = below || !this.w.hasLineOfSight(foe);
+        boolean waits = unseen && avoidAim == null && !PvpTactics.holdingRanged(foe) && !this.pet.pvpCover
+            && motive.why != Motive.Why.STALK && motive.why != Motive.Why.DECOY && motive.why != Motive.Why.ARROW;
+        if (!waits) this.strideUntil = 0;
+        if (!waits || this.stood == null || this.stood.getWorld() != from.getWorld() || this.stood.distanceSquared(from) > 0.36) {
+            this.stood = from;
+            this.stoodSince = now;
+        } else if (now - this.stoodSince >= WAITED && now >= this.strideUntil) {
+            this.strideUntil = now + STRIDE;
+            this.stoodSince = now;
+        }
+        if (now >= this.strideUntil) return false;
+        if (now < this.strideAt) return true;
+        if (!this.app.reservePath()) return true;
+        this.strideAt = now + 10;
+        PathResult path = nav.findPath(end);
+        double drop = 3.05 + Math.clamp((this.w.getHealth() - 14) * 0.2, 0, 4);
+        if (path == null || path.getFinalPoint() == null || !this.usable(path, drop, true) || !nav.moveTo(path, Pace.WALK)) {
+            this.strideUntil = 0;
+            return false;
+        }
+        this.pet.dropsUntil = now + 12;
+        return true;
     }
 
     /** Steps out of a hazard the foe is aiming at. True when this tick is spent dodging. */
@@ -669,7 +712,7 @@ final class PvpTrackGoal extends WolfGoal {
 
         Location fl = foe.getLocation();
         boolean pillarHeight = fl.getY() - from.getY() >= 1.6;
-        boolean chokeTrap = (PvpTactics.isChokepoint(fl) || !this.w.isInWater() && PvpTactics.isWaterCamping(fl))
+        boolean chokeTrap = (PvpTactics.isChokepoint(fl) || !this.w.isInWater() && !this.pet.wades() && PvpTactics.isWaterCamping(fl))
             && this.pet.resolve.holds(this.pet, now);
         boolean groundBlocked = now < this.pet.pvpUnreachableUntil;
         long shotAge = this.app.hazards.shotAge(foe.getUniqueId(), now);
@@ -1007,6 +1050,11 @@ final class PvpTrackGoal extends WolfGoal {
     }
 
     private boolean usable(PathResult path) {
+        return this.usable(path, 3.05, false);
+    }
+
+    /** pressed: against a corner, where the first short step only slides along the wall. */
+    private boolean usable(PathResult path, double drop, boolean pressed) {
         if (path != null && path.getFinalPoint() != null) {
             List<Location> points = PathNodes.steps(this.pet, path);
             int start = Math.max(0, path.getNextPointIndex());
@@ -1019,7 +1067,8 @@ final class PvpTrackGoal extends WolfGoal {
             for (int i = start; i < points.size(); i++) {
                 Location point = points.get(i);
                 if (i != start || !(point.distanceSquared(last) < 0.04)) {
-                    if (!Traversal.edge(last, point, this.pet)) {
+                    boolean slides = pressed && i == start && OwnerIntent.horizontalSquared(last, point) < 1.44 && Math.abs(last.getY() - point.getY()) < 0.1;
+                    if (!slides && !Traversal.edge(last, point, this.pet)) {
                         return false;
                     }
 
@@ -1027,7 +1076,7 @@ final class PvpTrackGoal extends WolfGoal {
                         return false;
                     }
 
-                    if (last.getY() - point.getY() > 3.05 && !point.getBlock().isLiquid()) {
+                    if (last.getY() - point.getY() > drop && !point.getBlock().isLiquid()) {
                         return false;
                     }
 

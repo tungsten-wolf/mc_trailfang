@@ -54,6 +54,10 @@ final class Companion {
     Mob riposte;
     long nextMeal;
     long nextAttack;
+    /** Until when the feet of the opponent are in a puddle, so that shallow water counts as ground. */
+    long wadeUntil = -1L;
+    /** Until when a checked way may lead over an edge that costs a little health. */
+    long dropsUntil = -1L;
     long recallUntil;
     long nextPickup;
     long fetchUntil;
@@ -592,6 +596,8 @@ final class Companion {
             && !this.wolf.isInsideVehicle()
             && this.wolf.getPassengers().isEmpty();
     }
+
+    boolean wades() { return this.app.time < this.wadeUntil; }
 
     boolean canFight() {
         boolean lastStand = this.sitHome != null && !this.bag.hasFood();

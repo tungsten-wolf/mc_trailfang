@@ -179,7 +179,7 @@ final class Concert {
 
     static boolean blade(Player p) {
         Material main = p.getInventory().getItemInMainHand().getType();
-        return !p.isBlocking() && !p.isGliding() && !p.isRiptiding() && !p.isInWater() && !p.isInsideVehicle()
+        return !p.isBlocking() && !p.isGliding() && !p.isRiptiding() && !Puddle.deep(p) && !p.isInsideVehicle()
             && main != Material.MACE && !Rush.spear(main) && !PvpTactics.isFireTool(main);
     }
 
@@ -208,7 +208,7 @@ final class Concert {
         this.front = front;
         if (now < this.offUntil || now - this.met < LOOK) return;
         List<Companion> wolves = new ArrayList<>();
-        if (blade(p) && !ShoreApproach.water(at) && !this.threatens(group, at)) for (Companion c : group) if (able(c, p, at, now)) wolves.add(c);
+        if (blade(p) && (!ShoreApproach.water(at) || group.stream().anyMatch(Companion::wades)) && !this.threatens(group, at)) for (Companion c : group) if (able(c, p, at, now)) wolves.add(c);
         if (wolves.size() < LEAST) {
             if (!this.units.isEmpty()) this.end(now + 10);
             return;

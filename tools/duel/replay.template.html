@@ -179,7 +179,7 @@ function actName(m){
  return m.split(' ').map(ko).join(' ')
 }
 const baseGrid=new Map(),delta=new Map(),boxes=new Map();
-const houseAct={LINGER:'실내 체류',ENTRY:'입장',OPEN:'상자 열기',TAKE:'물건 꺼내기',SLEEP:'침대 사용',EQUIP:'장비 꺼내기',FRAME:'액자·그림',BREAK:'블록 파괴',UNDERMINE:'발밑 블록 파괴',FLOOD:'물·가루눈 사용',TNT:'TNT 설치',LURE:'크리퍼 유인',PRIME:'TNT 점화',LAUNCH:'TNT 반입',BLAST:'TNT 폭발 피해',CRYSTAL:'엔드 수정 폭발',HARM:'직접 공격',FIRE:'방화',LAVA:'용암',CUBE:'유황 큐브 점화',CREEPER:'크리퍼 점화',WITHER:'위더 소환'};
+const houseAct={LINGER:'실내 체류',ENTRY:'입장',OPEN:'상자 열기',TAKE:'물건 꺼내기',SLEEP:'침대 사용',EQUIP:'장비 꺼내기',FRAME:'액자·그림',BREAK:'블록 파괴',UNDERMINE:'발밑 블록 파괴',FLOOD:'물·가루눈 사용',TNT:'TNT 설치',LURE:'크리퍼 유인',PRIME:'TNT 점화',LAUNCH:'TNT 반입',BLAST:'TNT 폭발 피해',CRYSTAL:'엔드 수정 폭발',HARM:'직접 공격',CAGE:'늑대 가두기',TORMENT:'용암·물·질식 피해',FIRE:'방화',LAVA:'용암',CUBE:'유황 큐브 점화',CREEPER:'크리퍼 점화',WITHER:'위더 소환'};
 const housePhase={CALM:'평온',NEARBY:'평화로운 동행',WITH_OWNER:'주인과 함께',OBJECT:'주인 제지',WELCOME:'주인 동반',TRUST:'신뢰로 허용',ALLOW:'주인 묵인',WARN:'경고',APPROACH:'한 번 제지하러 접근',NUDGE:'한 번 제지',RETURN:'접근 종료',DEFEND:'적대 대응'};
 const standingName=n=>n>=24?'신뢰':n>=8?'친숙':n> -10?'낯섦':n> -30?'경계':'위험';
 function houseText(label){

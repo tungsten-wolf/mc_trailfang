@@ -39,6 +39,8 @@ final class Motion {
     static final NamespacedKey STROKE = new NamespacedKey("trailfang", "swimming");
     static final NamespacedKey STRIDE = new NamespacedKey("trailfang", "combat_speed");
     private double efficiency;
+    private static final float FORD_COST = 1;
+    private float[] dearWater;
     /** The ground bonus on the wolf now, 0 while it follows, swims, sits or idles. */
     double stride;
     private Location landing;
@@ -152,8 +154,19 @@ final class Motion {
     // attack resistance. Let the game accelerate, turn and brake the wolf.
     // This transient key coexists with equipment and is removed on detach.
     void water() {
+        this.ford(this.pet.wades());
         water(this.w.isInWater() && !this.w.isInsideVehicle() && !this.w.isInLava()
                 ? this.wading() ? Pace.wading(this.worn()) : Pace.efficiency(this.w.isOnGround(), this.worn()) : 0);
+    }
+
+    /** While the pack fights in a puddle, a step into it is only a slow step for the pathfinder. */
+    private void ford(boolean on) {
+        if (on == (this.dearWater != null)) return;
+        if (on) this.dearWater = PlatformBridge.waterMalus(this.w, FORD_COST, 0);
+        else {
+            PlatformBridge.waterMalus(this.w, this.dearWater[0], this.dearWater[1]);
+            this.dearWater = null;
+        }
     }
 
     /** In a fight on the bottom of water that is one block deep. */
@@ -194,6 +207,7 @@ final class Motion {
     }
 
     void reset() {
+        ford(false);
         water(0);
         stride(0);
         this.fall.reset();

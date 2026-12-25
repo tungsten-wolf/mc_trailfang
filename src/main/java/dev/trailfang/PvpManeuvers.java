@@ -257,12 +257,17 @@ final class PvpManeuvers {
     }
 
     static boolean dry(PathResult path) {
+        return dry(path, null);
+    }
+
+    /** No water on the way, except a puddle for a wolf that fights in one. */
+    static boolean dry(PathResult path, Companion pet) {
         if (path == null) {
             return false;
         }
 
         for (Location point : path.getPoints()) {
-            if (!ShoreApproach.loaded(point) || ShoreApproach.water(point) || ShoreApproach.lava(point)) {
+            if (!ShoreApproach.loaded(point) || ShoreApproach.water(point) && !(pet != null && pet.wades() && Puddle.at(pet, point)) || ShoreApproach.lava(point)) {
                 return false;
             }
         }
@@ -296,7 +301,7 @@ final class PvpManeuvers {
 
     static boolean move(Pathfinder nav, PathResult path, double speed, Companion pet) {
         if (!pet.wolf.isInWater() && pet.wolf.getTarget() instanceof Player foe) {
-            if (within(pet.wolf.getLocation(), foe.getLocation(), 225.0) && (pet.wolf.isInLava() ? !escapePath(path) : !dry(path))) {
+            if (within(pet.wolf.getLocation(), foe.getLocation(), 225.0) && (pet.wolf.isInLava() ? !escapePath(path) : !dry(path, pet))) {
                 return false;
             }
         }

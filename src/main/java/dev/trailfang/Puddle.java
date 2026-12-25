@@ -6,6 +6,7 @@ import java.util.List;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.block.data.Levelled;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 
 /**
@@ -51,6 +52,44 @@ final class Puddle {
     /** Whether the feet touch the bottom here with the head in the air. */
     static boolean at(Companion c, Location feet) {
         return Traversal.loaded(feet) && ShoreApproach.water(feet) && Evasion.shallow(c,feet,null);
+    }
+
+    /** Water near this fight, and all of it one block deep where the two stand and right beside the opponent. */
+    static boolean ground(Companion c, Player p, Location here, Location center) {
+        boolean wet=c.wades() || p.isInWater() || c.wolf.isInWater() || ShoreApproach.water(center);
+        if(deep(p) || deep(c.wolf) || ShoreApproach.water(center) && !floor(c,center))return false;
+        for(int i=0;i<4;i++) {
+            Location side=center.clone().add(i==0?1:i==1?-1:0,0,i==2?1:i==3?-1:0);
+            if(!ShoreApproach.water(side))continue;
+            if(!floor(c,side))return false;
+            wet=true;
+        }
+        return wet;
+    }
+
+    private static boolean floor(Companion c, Location at) {
+        return at(c,at) || !ShoreApproach.waterBlock(at.getBlock()) && at(c,at.clone().subtract(0,1,0));
+    }
+
+    /** On its feet, also while the water lifts it a little. */
+    static boolean footed(LivingEntity e) {
+        return e.isOnGround() || e.isInWater() && !deep(e) && e.getLocation().getY()-e.getLocation().getBlockY()<.5;
+    }
+
+    /** In water that carries the body. In a puddle the feet are on the ground, and everything that works on land works. */
+    static boolean deep(LivingEntity e) {
+        if(!e.isInWater())return false;
+        Location at=e.getLocation();
+        var feet=at.getBlock();
+        var floor=feet.getRelative(0,-1,0);
+        // Only the edge of the body is in the water, or it has just hopped out of it.
+        if(!ShoreApproach.waterBlock(feet)) {
+            if(!floor.isLiquid())return floor.isPassable();
+            feet=floor;
+            floor=feet.getRelative(0,-1,0);
+        }
+        var head=feet.getRelative(0,1,0);
+        return floor.isLiquid() || floor.isPassable() || head.isLiquid();
     }
 
     /** Running water, as it spreads from a bucket. */

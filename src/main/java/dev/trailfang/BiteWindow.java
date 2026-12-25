@@ -101,7 +101,7 @@ final class BiteWindow {
     // Reuse the full path-to-bite check, including all intermediate nodes.
     boolean bridge(Companion c,Pack.State s,Player p,Location a,Location b,Pathfinder nav,long t,double bite){
         var w=c.wolf;
-        if(!w.isOnGround() || w.isInWater() || w.isInLava() || w.isSitting() || w.isLeashed() ||
+        if(!w.isOnGround() || Puddle.deep(w) || w.isInLava() || w.isSitting() || w.isLeashed() ||
                 w.isInsideVehicle() || w.getFireTicks()>0 || c.emergencyRescue || c.restricted ||
                 c.transferring || c.diving.active || c.motion.airborne() || !PursuitPolicy.chasing(c,p) ||
                 c.nextAttack>t || Math.abs(a.getY()-b.getY())>.60 || !Stride.inside(c,p,b) ||
@@ -241,7 +241,7 @@ final class BiteWindow {
         // step. Keep the last observation only while the sword stays up.
         boolean recent=s.duel.recentRetreat(t);
         if(rate<.075 && (!recent || rate<-.05))return false;
-        if(!Footwork.watched(c,p,a,reach) && !follows(c,p,a,reach) || p.isBlocking() || p.isInWater() ||
+        if(!Footwork.watched(c,p,a,reach) && !follows(c,p,a,reach) || p.isBlocking() || Puddle.deep(p) ||
                 !armed(c,s,p,a,t) || !Evasion.visible(c,p) ||
                 s.evasion.pressured(t) || c.ownerSneaking() || c.reflex.leads(t))return false;
         // Backpedalling through a jump does not open a blade crossing.
@@ -330,12 +330,12 @@ final class BiteWindow {
     boolean obstacle(Companion c,Pack.State s,Player p,Location a,Pathfinder nav,long t,
                      Disengage lost,boolean visible){
         if(over(c,s,p,a,nav,t))return true;
-        if(!visible || p.getWorld()!=a.getWorld() || p.isInWater())return false;
+        if(!visible || p.getWorld()!=a.getWorld() || Puddle.deep(p))return false;
         var b=p.getLocation();
         double f=flat(a,b);
         if(f>64 || Math.abs(a.getY()-b.getY())>.05 || !BridgeApproach.narrow(a,b))return false;
         double bite=Tactics.meleeReach(c.wolf,p);
-        if(f<=bite*bite || !bridgeWeapon(c,s,p,a,b,t) || ShoreApproach.water(b))return false;
+        if(f<=bite*bite || !bridgeWeapon(c,s,p,a,b,t) || !c.wades() && ShoreApproach.water(b))return false;
         boolean x=Math.abs(a.getX()-b.getX())>=Math.abs(a.getZ()-b.getZ());
         double dir=Math.copySign(1,x?a.getX()-b.getX():a.getZ()-b.getZ());
         if(!BridgeStep.blockedAt(a,x,dir))return false;
@@ -596,7 +596,7 @@ final class BiteWindow {
             return;
         }
         if(!s.controlling || s.goal!=null ||
-                w.getPathfinder().hasPath() || w.isInWater() || w.isInLava() ||
+                w.getPathfinder().hasPath() || Puddle.deep(w) || w.isInLava() ||
                 w.getFireTicks()>0 || w.isLeashed() || w.isInsideVehicle() || w.isSitting() ||
                 c.escape!=null || c.kite!=null || c.transferring || c.restricted || c.motion.airborne() ||
                 c.diving.active || c.retreating || c.returningHome || c.emergencyRescue || c.intercept!=null ||
@@ -608,13 +608,13 @@ final class BiteWindow {
         // Recovery and the first possible bite stay with PvpTrackGoal.
         if(h!=null && h.airborne==now-1 && h.pushed==h.direct && last<now &&
                 h.ownBite<h.direct && !s.avoiding && !s.evasion.pressured(now) &&
-                PvpManeuvers.state(c).restUntil>now && !p.isInWater() && w.hasLineOfSight(p) &&
+                PvpManeuvers.state(c).restUntil>now && !Puddle.deep(p) && w.hasLineOfSight(p) &&
                 Precision.controlled(w) && PursuitPolicy.chasing(c,p) && Stride.inside(c,p,a) &&
                 Traversal.pad(c,a)!=null && PvpTactics.aimedHazardBlock(p)==null){
             var role=Pack.role(p,c.ownerId);
             var b=p.getLocation();
             double bite=Tactics.meleeReach(w,p);
-            if(role.positions.size()==1 && !ShoreApproach.water(b) && Stride.inside(c,p,b) &&
+            if(role.positions.size()==1 && (c.wades() || !ShoreApproach.water(b)) && Stride.inside(c,p,b) &&
                     a.distanceSquared(b)>(bite+.12)*(bite+.12) &&
                     (c.sitHome!=null && !c.bag.hasFood() || w.getHealth()>c.maxHP()*c.app.cfg.retreat)){
                 radius=reach(p);
@@ -627,7 +627,7 @@ final class BiteWindow {
         if(exit==bridgeStep){
             Location target=p.getLocation();
             double bite=Tactics.meleeReach(w,p);
-            if(p.isInWater() || ShoreApproach.water(target) || !w.hasLineOfSight(p) ||
+            if(Puddle.deep(p) || !c.wades() && ShoreApproach.water(target) || !w.hasLineOfSight(p) ||
                     !bridgeWeapon(c,s,p,a,target,now) || s.evasion.pressured(now) || flat(a,target)<=bite*bite ||
                     PvpTactics.aimedHazardBlock(p)!=null || !Stride.inside(c,p,a) || !Stride.inside(c,p,target))return;
             var role=Pack.role(p,c.ownerId);
@@ -689,7 +689,7 @@ final class BiteWindow {
     boolean guard(Companion c,Pack.State s,Player p,Location a,Pathfinder nav,long t){
         var wolf=c.wolf;
         if(!Precision.controlled(wolf) || wolf.getTarget()!=p || !c.free() || !c.canFight() ||
-                wolf.isInWater() || wolf.isInLava() || c.restricted || c.transferring ||
+                Puddle.deep(wolf) || wolf.isInLava() || c.restricted || c.transferring ||
                 c.escape!=null || c.kite!=null || c.retreating || c.returningHome ||
                 wolf.isSitting() || wolf.isLeashed() || wolf.isInsideVehicle() ||
                 c.diving.active || c.motion.airborne() || !wolf.isOnGround() || wolf.getFireTicks()>0 ||
@@ -715,7 +715,7 @@ final class BiteWindow {
         // the queue. Never cut off a ready bite or an owner rescue.
         // At the edge of a swim, finish getting ashore before changing direction.
         if(t-s.wetLast>12 && narrow && visible && f<(radius+.72)*(radius+.72) && (f>bite*bite || !ready) &&
-                !p.isInWater() && !ShoreApproach.water(b) && Footwork.watched(c,p,a,radius) &&
+                !Puddle.deep(p) && (c.wades() || !ShoreApproach.water(b)) && Footwork.watched(c,p,a,radius) &&
                 bridgeWeapon(c,s,p,a,b,t)){
             var clear=BridgeApproach.withdraw(c,s,p,a,b,t,radius);
             if(clear!=null){
@@ -731,7 +731,7 @@ final class BiteWindow {
             return separate(c,s,a,nav,t);
         }
         if(!held && visible && f>bite*bite && f<=(radius+3)*(radius+3) &&
-                !p.isInWater() && !s.evasion.pressured(t)){
+                !Puddle.deep(p) && !s.evasion.pressured(t)){
             var wait=StepAcross.waitOut(c,s,p,a,b,t,bite,radius,this);
             if(wait!=null){
                 watchedAt=slip=cut=-100;
@@ -739,7 +739,7 @@ final class BiteWindow {
                 return separate(c,s,a,nav,t);
             }
         }
-        if(narrow && !held && visible && f>bite*bite && !p.isInWater() && !ShoreApproach.water(b) &&
+        if(narrow && !held && visible && f>bite*bite && !Puddle.deep(p) && (c.wades() || !ShoreApproach.water(b)) &&
                 bridgeWeapon(c,s,p,a,b,t) && !s.evasion.pressured(t)){
             Location file=BridgeApproach.choose(c,s,p,a,b,role,t,bite,radius,this,ready);
             if(file==null && BridgeStep.facing(c,s,p,a,b,role,t,bite,radius,this))file=a;
@@ -755,7 +755,7 @@ final class BiteWindow {
             }
         }
         if(!near)return false;
-        boolean water=p.isInWater() || ShoreApproach.water(b);
+        boolean water=Puddle.deep(p) || !c.wades() && ShoreApproach.water(b);
         // Bank already preserves a bite from solid ground and validates a
         // wading exit. Never leave that spot merely because a hit landed.
         if(held && water){blocked=false;return false;}
@@ -786,7 +786,7 @@ final class BiteWindow {
         if(!water && !held && visible && breakLine(c,s,p,a,b,role,nav,t,bite,ready))return true;
         // Between two bites the wolf keeps out of the weapon's reach. In a
         // narrow way that lets a fleeing enemy go and blocks the wolves behind.
-        if(!held && c.resolve.presses(t) && NarrowLane.unsafe(a)){blocked=false;return false;}
+        if(!held && c.resolve.presses(t) && NarrowLane.unsafe(c,a)){blocked=false;return false;}
         if(!ready)return retreat(c,s,p,a,b,nav,t);
         if(water){
             blocked=false;

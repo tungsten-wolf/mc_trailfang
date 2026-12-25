@@ -37,12 +37,12 @@ final class AfterRetreat {
 
     // Fire invokes the ordinary PvP goal only while it has no safe water route.
     static boolean ready(Companion c,Pack.State s,Player p,Location a,long t,boolean guarding,boolean fireFallback){
-        return !p.isInWater() && onFoot(c,p,a,t,guarding,fireFallback);
+        return !Puddle.deep(p) && onFoot(c,p,a,t,guarding,fireFallback);
     }
 
     static boolean onFoot(Companion c,Player p,Location a,long t,boolean guarding,boolean fireFallback){
         var w=c.wolf;
-        return w.getTarget()==p && w.isOnGround() && !w.isInWater() && !w.isInLava() &&
+        return w.getTarget()==p && Puddle.footed(w) && !Puddle.deep(w) && !w.isInLava() &&
                 !w.isSitting() && w.isValid() && !w.isDead() && w.isAware() && w.hasAI() &&
                 !w.isInsideVehicle() && w.getPassengers().isEmpty() && !w.isLeashed() &&
                 w.getWidth()<=1 && w.getHeight()<=1 && (w.getFireTicks()<=0 || fireFallback) &&
@@ -67,7 +67,7 @@ final class AfterRetreat {
         var m=c.app.pets.get(id);
         if(m==null || !m.ownerId.equals(c.ownerId) || m.wolf.getWorld()!=p.getWorld() ||
                 m.wolf.getTarget()!=p || !m.wolf.isValid() || m.wolf.isDead() ||
-                m.wolf.isInWater() || m.wolf.isSitting() || m.wolf.isInsideVehicle() ||
+                Puddle.deep(m.wolf) || m.wolf.isSitting() || m.wolf.isInsideVehicle() ||
                 m.wolf.isLeashed() || !m.wolf.isAware() || !m.wolf.hasAI() || m.restricted ||
                 m.emergencyRescue || m.transferring || m.retreating || m.returningHome ||
                 m.returningToOwner || m.escape!=null || m.kite!=null || m.intercept!=null ||
@@ -84,7 +84,7 @@ final class AfterRetreat {
                                    Location b,long t,double keep){
         if(!pad(c,s,p,a,q,t) || !BiteWindow.outward(a.getX()-b.getX(),a.getZ()-b.getZ(),
                 q.getX()-a.getX(),q.getZ()-a.getZ(),keep) || flat(q,b)<keep*keep ||
-                Math.abs(q.getY()-a.getY())>.60 || NarrowLane.unsafe(q) ||
+                Math.abs(q.getY()-a.getY())>.60 || NarrowLane.unsafe(c,q) ||
                 Evasion.crowd(c,q,t)>.75 || GuardDuty.webbed(a,c.wolf.getWidth()*.5) ||
                 Traversal.walk(c,a,q,true)==null)return false;
         double dx=q.getX()-a.getX(),dz=q.getZ()-a.getZ(),len=Math.hypot(dx,dz);
@@ -94,7 +94,7 @@ final class AfterRetreat {
             var point=a.clone().add(dx*i/samples,0,dz*i/samples);
             if(point.getBlockX()==x && point.getBlockZ()==z)continue;
             x=point.getBlockX();z=point.getBlockZ();
-            if(NarrowLane.unsafe(point) || GuardDuty.webbed(point,c.wolf.getWidth()*.5))return false;
+            if(NarrowLane.unsafe(c,point) || GuardDuty.webbed(point,c.wolf.getWidth()*.5))return false;
         }
         for(var m:Pack.role(p,c.ownerId).positions){
             if(m.id().equals(c.wolf.getUniqueId()) || m.at().getWorld()!=a.getWorld() ||
@@ -139,7 +139,7 @@ final class AfterRetreat {
                 PvpTactics.aimedHazardBlock(p)!=null || s.evasion.pressured(t) ||
                 !Traversal.loaded(a) || !Traversal.loaded(b) || !Stride.inside(c,p,b) ||
                 GuardDuty.needsExit(c,p,a) || GuardDuty.webbed(a,c.wolf.getWidth()*.5) ||
-                NarrowLane.unsafe(a) || !clean(c,a) || Landing.touchesSculk(a) ||
+                NarrowLane.unsafe(c,a) || !clean(c,a) || Landing.touchesSculk(a) ||
                 s.survey.trap(a,a))return false;
         double rise=b.getY()-a.getY();
         // Only the enemy is higher. Keep the same horizontal route and
@@ -310,7 +310,7 @@ final class AfterRetreat {
                 var target=Traversal.surface(c,q,.52,.52);
                 if(target==null || flat(origin,target)>Math.min(32,d*d*.92) ||
                         flat(target,b)<min*min || !pad(c,s,p,a,target,t) ||
-                        NarrowLane.unsafe(target) || Evasion.crowd(c,target,t)>.45 ||
+                        NarrowLane.unsafe(c,target) || Evasion.crowd(c,target,t)>.45 ||
                         target.distanceSquared(ally)<2.25)continue;
                 if(around){
                     if(t<probe || !c.app.reservePath())break;

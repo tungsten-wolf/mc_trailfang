@@ -59,7 +59,7 @@ final class Juke {
     }
 
     private boolean steer(Companion c, Pack.State s, Player p, Location from, Location at, long now) {
-        if (!AfterRetreat.onFoot(c, p, from, now, true, false) || p.isInWater()) return false;
+        if (!AfterRetreat.onFoot(c, p, from, now, true, false) || Puddle.deep(p)) return false;
         Pack.Role role = Pack.role(p, c.ownerId);
         Drift drift = role.drift;
         double x = from.getX() - at.getX(), z = from.getZ() - at.getZ(), d = Math.max(0.05, Math.hypot(x, z)), v = Math.max(0.05, Math.hypot(drift.vx, drift.vz));
@@ -88,7 +88,7 @@ final class Juke {
             return false;
         }
         // On a wall top there is no way past. Giving ground until the run is over is all there is.
-        boolean narrow = NarrowLane.unsafe(from);
+        boolean narrow = NarrowLane.unsafe(c,from);
         if (!this.cutting) {
             if (narrow || d > TURN && now - this.since < AWAY) {
                 Location stand = Cling.way(c, s, p, from, from.clone().add(x / d * 1.6, 0, z / d * 1.6), now);
