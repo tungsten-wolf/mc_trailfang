@@ -25,6 +25,7 @@ WARD = "push1,push3,turn1,turn3,step1,step3,dodge1,dodge3"
 MOBS = "zombie1,zombie3,mortal1,mortal3"
 MOBS_HEADER = "scene,run,ownerHits,wolfHits,bites,away,push,ports".split(",")
 WARD_HEADER = "scene,run,firstOwnerHit,firstBite,ownerHits,blocked,wolfHits,bites,gap,away,ports".split(",")
+RANGE = "seen1,wall1,near1,near3,far1,far3,gone1,gone3,back1,back3,walkNear1,walkNear3,walkFar1,walkFar3"
 BODY = "lure1,lure3,decoy1,decoy3,shove,plain,ledge,ledge3"
 SHAKE = ",".join(mode + field for field in "open face near bank turn pool soaked drop wall sit lip opposite away clash".split()
                  for mode in ("base","rush","aiwk"))
@@ -88,6 +89,9 @@ def run(args):
             shutil.copyfile(kit, plugins / "GuardLab.jar")
         properties = PROPERTIES if kit else PROPERTIES.replace("max-players=1", "max-players=4")
         (bench / "server.properties").write_text(properties + "online-mode=false\nenforce-secure-profile=false\n", encoding="utf8")
+        # The check for a newer Paper logs errors without a network, which would count as a failed run.
+        (bench / "config").mkdir()
+        (bench / "config/paper-global.yml").write_text("update-checker:\n  enabled: false\n", encoding="ascii")
         libs = [*bench.glob("versions/26.4/*.jar"), *bench.glob("libraries/**/*.jar")]
         (bench / "compile.args").write_text('-cp "' + os.pathsep.join(p.as_posix() for p in libs) + '"', encoding="utf8")
         pursuit = HERE.parent / "pursuit"
@@ -107,6 +111,9 @@ def run(args):
             sources.append(probe)
         elif getattr(args, "body", False):
             probe = HERE / "BodyChecks.java"
+            sources.append(probe)
+        elif getattr(args, "range", False):
+            probe = HERE / "RangeChecks.java"
             sources.append(probe)
         elif getattr(args, "post", False):
             probe = HERE / "PostChecks.java"
@@ -205,6 +212,8 @@ def run(args):
             header = MOBS_HEADER
         elif getattr(args, "body", False):
             header = "scene run bites interval farthest awayTicks home pushes push bend ports empty".split()
+        elif getattr(args, "range", False):
+            header = "scene run bites firstBite lateBites held farthest awayTicks empty home ports".split()
         elif getattr(args, "post", False):
             header = "scene seed wolves pace meanDistance farthest insideTicks direct sweeps bites ports".split()
         elif getattr(args, "concert", False):
@@ -311,6 +320,7 @@ if __name__ == "__main__":
     extra.add_argument("--mobs", action="store_true", help="Keep real zombies off the owner, and which way a bite pushes them")
     extra.add_argument("--ward", action="store_true", help="Keep an attacker that is pushed by bites off the owner")
     extra.add_argument("--body", action="store_true", help="Reach, interval and push of a bite, and how far a guard can be lured")
+    extra.add_argument("--range", action="store_true", help="How far from the post or the owner an opponent is still pursued")
     parser.add_argument("--mesh", action="store_true", help="Turn on compatibility.hitbox-mesh for this run")
     parser.add_argument("--bonus", type=float, help="movement.combat-speed-bonus for this run")
     parser.add_argument("--bare", action="store_true", help="Measure unarmored guards with --pace")
@@ -369,6 +379,10 @@ if __name__ == "__main__":
         if options.plan or options.scenes != SCENES:
             parser.error("--body uses its own scenes")
         options.scenes = BODY
+    elif options.range:
+        if options.plan or options.scenes != SCENES:
+            parser.error("--range uses its own scenes")
+        options.scenes = RANGE
     elif options.shake or options.rim or options.strand:
         scenes = SHAKE if options.shake else STRAND if options.strand else RIM
         if options.plan:

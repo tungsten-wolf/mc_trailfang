@@ -85,8 +85,12 @@ final class Companion {
     final Reflex reflex = new Reflex();
     final Resolve resolve = new Resolve();
     final Pressure.Ride ride = new Pressure.Ride();
-    static final double WARY_NEAR_RADIUS = 16.0;
+    /** A sitting guard notices a known enemy this close even behind a wall. */
     static final double SENTRY_DETECT_RADIUS = 12.0;
+    /** And this far away if it sees the enemy. */
+    static final double SENTRY_SIGHT_RADIUS = 24.0;
+    /** And this far away if a neighbour is already after the enemy. */
+    static final double SENTRY_ALERT_RADIUS = 32.0;
     Location sitHome;
     long sitAlertUntil;
     private long unsteadyUntil;
@@ -1044,8 +1048,13 @@ final class Companion {
 
     Player sentryThreat() {
         Location here = this.wolf.getLocation();
-        Player foe = this.findSentryFoe(here, WARY_NEAR_RADIUS);
-        if (foe == null || here.distanceSquared(foe.getLocation()) <= SENTRY_DETECT_RADIUS * SENTRY_DETECT_RADIUS) {
+        Player foe = this.findSentryFoe(here, SENTRY_ALERT_RADIUS);
+        if (foe == null) {
+            return null;
+        }
+        double gap = here.distanceSquared(foe.getLocation());
+        if (gap <= SENTRY_DETECT_RADIUS * SENTRY_DETECT_RADIUS
+            || gap <= SENTRY_SIGHT_RADIUS * SENTRY_SIGHT_RADIUS && !foe.isInvisible() && this.wolf.hasLineOfSight(foe)) {
             return foe;
         }
         return Cohesion.sentryAlert(this, foe, here) ? foe : null;

@@ -138,7 +138,7 @@ final class TargetAssignment {
 
         private boolean ownerRetreating() {
             boolean pvpActive = pack.stream()
-                .anyMatch(pet -> pet.wolf.getTarget() instanceof Player || !pet.grudge.foes.isEmpty() && pet.hasNearbyHostilePlayer(70));
+                .anyMatch(pet -> pet.wolf.getTarget() instanceof Player || !pet.grudge.foes.isEmpty() && pet.hasNearbyHostilePlayer(PursuitPolicy.range(true)));
             boolean scheduled = now % 5L == 0L;
             boolean fleeing = false;
             boolean stillRunning = false;

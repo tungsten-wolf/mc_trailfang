@@ -64,6 +64,7 @@ final class Settings {
     // Combat
     final int guardRadius;
     final int chaseLimit;
+    final int playerChase;
     final int attackTicks;
     final double retreat;
     final boolean ownerProtection;
@@ -187,7 +188,9 @@ final class Settings {
         this.current = flag(c, "movement.resist-current", true);
         boolean prevCombat = c.getInt("settings-version", 0) < 40;
         this.guardRadius = (int) migrate(c, prevCombat, "combat.guard-radius", 8.0, 10.0, 3.0, 16.0);
-        this.chaseLimit = (int) read(c, "combat.max-chase-distance", 22.0, this.guardRadius, 40.0);
+        boolean before47 = c.getInt("settings-version", 0) < 47;
+        this.chaseLimit = (int) migrate(c, before47, "combat.max-chase-distance", 22.0, 32.0, this.guardRadius, 64.0);
+        this.playerChase = (int) read(c, "combat.player-chase-distance", PursuitPolicy.DEFAULT, 24.0, 96.0);
         this.engageDistance = migrate(c, prevCombat, "combat.engage-distance", 4.0, 7.0, 2.0, this.guardRadius);
         this.guardAdjustment = read(c, "combat.guard-health-adjustment", 1.5, 0.0, 4.0);
         this.assistRatio = read(c, "combat.assist-health-ratio", 0.65, 0.1, 1.0);
