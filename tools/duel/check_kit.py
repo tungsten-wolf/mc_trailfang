@@ -29,7 +29,7 @@ class Install(unittest.TestCase):
             with zipfile.ZipFile(path) as jar:
                 self.assertIsNone(jar.testzip())
                 if name != duel.TF:
-                    for resource in ("plugin.yml", "wild-ground.dat.gz"):
+                    for resource in ("plugin.yml", "wild-ground.dat.gz", "nature.dat.gz"):
                         self.assertEqual(jar.read(resource), (duel.HERE / "guardlab" / resource).read_bytes())
 
     def test_setup(self):

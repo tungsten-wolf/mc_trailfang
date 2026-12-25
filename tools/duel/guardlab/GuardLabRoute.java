@@ -46,6 +46,45 @@ final class GuardLabRoute {
         }
         return true;
     }
+    // The same over open country: up and down single steps, but not through water.
+    static boolean line(Location a,Location b){
+        var route=new GuardLabRoute(a.getWorld());
+        double dx=b.getX()-a.getX(),dz=b.getZ()-a.getZ(),d=Math.hypot(dx,dz);
+        if(d<.01)return true;
+        for(int side=-1;side<=1;side+=2){
+            int y=(int)Math.floor(a.getY()+.1),px=0,pz=0;
+            for(double s=0;s<=d;s+=.4){
+                int x=(int)Math.floor(a.getX()+dx*s/d-side*.3*dz/d),z=(int)Math.floor(a.getZ()+dz*s/d+side*.3*dx/d);
+                if(s>0 && x==px && z==pz)continue;
+                if(!route.stands(x,y,z)){
+                    if(route.stands(x,y+1,z) && (s==0 || route.open(px,y+2,pz)))y++;
+                    else{
+                        int down=1;
+                        while(down<=3 && !route.stands(x,y-down,z) && route.open(x,y-down+1,z))down++;
+                        if(down>3 || !route.stands(x,y-down,z) || !route.open(x,y+1,z))return false;
+                        y-=down;
+                    }
+                }
+                if(route.type(x,y,z)==Material.WATER)return false;
+                px=x;pz=z;
+            }
+            if(Math.abs(y-b.getY())>1.1)return false;
+        }
+        return true;
+    }
+    // Room for a leap at a run: ground to land on all along, a head's height above it, no water.
+    static boolean leap(Location at,double dx,double dz){
+        var route=new GuardLabRoute(at.getWorld());
+        double d=Math.hypot(dx,dz);
+        int y=(int)Math.floor(at.getY()+.1);
+        for(double s=1;s<=4;s+=.75){
+            int x=(int)Math.floor(at.getX()+dx*s/d),z=(int)Math.floor(at.getZ()+dz*s/d),top=y+1;
+            if(!route.open(x,y+2,z) || !route.open(x,y+1,z))return false;
+            while(top>=y-2 && !route.stands(x,top,z))top--;
+            if(top<y-2 || route.type(x,top,z)==Material.WATER)return false;
+        }
+        return true;
+    }
     // Ends as close to the goal as feet can get. Empty when already there.
     static List<Location> find(Location from,Location goal){
         var route=new GuardLabRoute(from.getWorld());

@@ -62,8 +62,9 @@ class Round:
         self.events, self.hazards, self.blocks, self.actions = [], [], [], []
         self.primed = []
         self.outs = {}
-        self.raiders, self.raids = {}, []
+        self.raiders, self.raids, self.gems = {}, [], set()
         self.cubes = []
+        self.site = None
         self.result = self.version = self.mode = self.footwork = ""
         self.stamp = path.stem.removeprefix("round-")
         self.time = recording_label(self.stamp)
@@ -74,6 +75,8 @@ class Round:
             self.result = row["cause"]
             return
         if row["event"] == "raider":
+            if row.get("loadout")=="diamond":
+                self.gems.add(row["actor"])
             self.raiders.setdefault(row["actor"],[]).append(
                 [int(row["tick"]),*vector(row,("x","z","y","hp")),number(row,"yaw")])
             return
@@ -111,7 +114,7 @@ class Round:
             self.mode = row["mode"]
         if not actor and row.get("trialStart") in ("RESET","WATCH"):
             self.trial_start=row["trialStart"]
-        if not actor and row.get("instrument") in ("1.9.3","1.9.4","1.9.5","1.9.6","1.9.7","1.9.8","1.9.9","1.10.0","1.11.0","1.12.0"):
+        if not actor and row.get("instrument") in ("1.9.3","1.9.4","1.9.5","1.9.6","1.9.7","1.9.8","1.9.9","1.10.0","1.11.0","1.12.0","1.13.0"):
             self.lab = "GuardLab "+row["instrument"]
         if actor and (row.get("loadout") or "").startswith("rush_"):
             self.footwork = "learn" if row["loadout"].startswith("rush_learn_") else "rush"
@@ -185,6 +188,10 @@ class Round:
         if terrain.is_file():
             offset, rows = self._chunk(terrain,self.map_offset)
             for t,k,x,y,z,what in rows:
+                if k=="site":
+                    # A piece of the wilderness instead of the flat arena: its middle and half its width.
+                    self.site=[int(x),int(z),int(what.partition("@")[2])]
+                    continue
                 if k=="cube":
                     cid,source,item,fuse,width,height=what.split("|")
                     self.cubes.append([int(t),float(x),float(z),float(y),int(cid),source,item,int(fuse),float(width),float(height)])
@@ -218,7 +225,7 @@ class Round:
         for k,t in self.outs.items():
             highlights.append([max(0,t-20),t,LABELS[k]+" 링아웃 · "+str(t)+"틱"])
         for k,seen in self.raiders.items():
-            highlights.append([seen[0][0],seen[0][0]+60,"습격자 "+k[1:]+" 등장"])
+            highlights.append([seen[0][0],seen[0][0]+60,"습격자 "+k[1:]+(" 등장 · 다이아" if k in self.gems else " 등장")])
             if self.result or seen[-1][0]<len(tracks[0])-2:
                 highlights.append([max(0,seen[-1][0]-60),seen[-1][0],"습격자 "+k[1:]+" 마지막 모습"])
         if self.outs or self.raiders:highlights.sort(key=lambda h:h[0])
@@ -229,7 +236,7 @@ class Round:
         return dict(raid,T={k:v[start:] for k,v in tracks.items()},E=tail(self.events),C=clips,
                     H=tail(self.hazards),A=highlights,outs=dict(self.outs),R=self.result,version=self.version,
                     B=tail(self.blocks),U=tail(self.actions),Q=tail(self.primed),S=tail(self.cubes),stamp=self.stamp,time=self.time,
-                    lab=self.lab,mode=self.mode,footwork=self.footwork,trialStart=getattr(self,"trial_start",None),start=start,ground="ground" in self.header)
+                    lab=self.lab,mode=self.mode,site=self.site,footwork=self.footwork,trialStart=getattr(self,"trial_start",None),start=start,ground="ground" in self.header)
 
 
 def scenes(tracks,events,hazards):

@@ -143,9 +143,10 @@ function houseText(label){
  let [kind,act]=label.split('_');
  return [houseAct[act]||act,housePhase[kind]||kind].filter(Boolean).join(' · ')
 }
+Object.assign(mat,{SAND:'모래',GRANITE:'화강암',DIORITE:'섬록암',ANDESITE:'안산암',CLAY:'점토',LEAF_LITTER:'낙엽',BIRCH_LOG:'자작나무 원목',OAK_LEAVES:'참나무 잎',BIRCH_LEAVES:'자작나무 잎',TALL_GRASS:'큰 풀',SEAGRASS:'해초',TALL_SEAGRASS:'큰 해초',SUGAR_CANE:'사탕수수',DANDELION:'민들레',POPPY:'양귀비',CORNFLOWER:'수레국화',BUSH:'덤불',FIREFLY_BUSH:'반딧불이 덤불',COAL_ORE:'석탄 광석',IRON_ORE:'철 광석',COPPER_ORE:'구리 광석',LAPIS_ORE:'청금석 광석'});
 Object.assign(mat,{SPRUCE_DOOR:'가문비나무 문',CHEST:'상자',BARREL:'통',CRAFTING_TABLE:'제작대',LANTERN:'랜턴',GRASS_BLOCK:'잔디 블록',GRASS:'풀',SHORT_GRASS:'짧은 풀',OAK_PLANKS:'참나무 판자',SPRUCE_PLANKS:'가문비나무 판자',OAK_LOG:'참나무 원목',STRIPPED_OAK_LOG:'껍질 벗긴 참나무 원목',SPRUCE_LOG:'가문비나무 원목',GLASS_PANE:'유리판',DEEPSLATE_TILE_STAIRS:'심층암 타일 계단',BIRCH_PLANKS:'자작나무 판자',SMOKER:'훈연기',STONE_BRICKS:'석재 벽돌',DIRT_PATH:'흙 길',RED_WOOL:'빨강 양털',GREEN_WOOL:'초록 양털',BLUE_WOOL:'파랑 양털',YELLOW_WOOL:'노랑 양털'});
 function woodland(m,y){
- let tone={GRASS_BLOCK:'#345943',SHORT_GRASS:'#466747',TALL_GRASS:'#57714b',DIRT:'#6b5743',DIRT_PATH:'#917753',OAK_PLANKS:'#7d6348',SPRUCE_PLANKS:'#624834',BIRCH_PLANKS:'#bc9f70',SPRUCE_DOOR:'#ca8857',CHEST:'#d89c44',BARREL:'#a77744',OAK_LOG:'#68432f',SPRUCE_LOG:'#50392b',STRIPPED_OAK_LOG:'#a17a4a',GLASS_PANE:'#94baba',LANTERN:'#ffd678',STONE_BRICKS:'#5b6162',DEEPSLATE_TILE_STAIRS:'#454d65',RED_WOOL:'#ad544d',BLUE_WOOL:'#4869a8',GREEN_WOOL:'#487a4a',YELLOW_WOOL:'#c8a154'}[m];
+ let tone={GRASS_BLOCK:'#345943',SAND:'#a99a70',CLAY:'#7d8792',LEAF_LITTER:'#5d5138',BIRCH_LOG:'#b9b4a0',SHORT_GRASS:'#466747',TALL_GRASS:'#57714b',DIRT:'#6b5743',DIRT_PATH:'#917753',OAK_PLANKS:'#7d6348',SPRUCE_PLANKS:'#624834',BIRCH_PLANKS:'#bc9f70',SPRUCE_DOOR:'#ca8857',CHEST:'#d89c44',BARREL:'#a77744',OAK_LOG:'#68432f',SPRUCE_LOG:'#50392b',STRIPPED_OAK_LOG:'#a17a4a',GLASS_PANE:'#94baba',LANTERN:'#ffd678',STONE_BRICKS:'#5b6162',DEEPSLATE_TILE_STAIRS:'#454d65',RED_WOOL:'#ad544d',BLUE_WOOL:'#4869a8',GREEN_WOOL:'#487a4a',YELLOW_WOOL:'#c8a154'}[m];
  return tone||fills[m]||(m.endsWith('_LEAVES')?'#244436':m.includes('WOOD')||m.startsWith('SPRUCE_')||m.startsWith('DARK_OAK_')?'#624733':m.endsWith('_BED')?'#658b94':y<67?'#4d564a':'#686969')
 }
 const modeLabel={WILD:'야생집',OWNER:'주인 관찰',NEUTRAL:'중립 관찰',DUEL:'경비 대련',RAID:'습격 막기'};
@@ -166,7 +167,7 @@ function reseat(track,i){
 function key(x,z){return x+','+z}
 function initGrid(){
  baseGrid.clear();delta.clear();boxes.clear();levels.clear();
- if(rec.mode==='WILD')return;
+ if(rec.mode==='WILD'||rec.site)return;
  for(let x=-22;x<=22;x++)for(let z=-22;z<=22;z++){
   const edge=Math.max(Math.abs(x),Math.abs(z)),depth=z>=10?2:z>=7?1:0;
   let h=z<=-8&&z>=-12&&Math.abs(x)<=4?Math.min(3,5-Math.abs(x)):0;
@@ -175,7 +176,7 @@ function initGrid(){
   let stack=new Map();
   for(let y=76;y<=83;y++){
    let k=y===76&&rec.ground?'BEDROCK':edge===22?'GLASS':
-    ['GuardLab 1.9.6','GuardLab 1.9.7','GuardLab 1.9.8','GuardLab 1.9.9','GuardLab 1.10.0','GuardLab 1.11.0','GuardLab 1.12.0'].includes(rec.lab)&&!depth&&y===79+h?'GRASS_BLOCK':
+    ['GuardLab 1.9.6','GuardLab 1.9.7','GuardLab 1.9.8','GuardLab 1.9.9','GuardLab 1.10.0','GuardLab 1.11.0','GuardLab 1.12.0','GuardLab 1.13.0'].includes(rec.lab)&&!depth&&y===79+h?'GRASS_BLOCK':
     y<80-depth+h?(z>=6?'GRAVEL':'STONE'):y<80?'WATER':null;
    if(k)stack.set(y,k)
   }
@@ -198,7 +199,7 @@ function column(x,z){let k=key(Math.floor(x),Math.floor(z));return delta.get(k)|
 function topOf(col){
  if(!col||!col.size)return null;
  let y=-Infinity;
- for(let h of col.keys())if(h<=mapData.ceiling&&h>y)y=h;
+ for(let [h,m] of col)if(h<=mapData.ceiling&&h>y&&!(mapData.bare&&m.endsWith('_LEAVES')))y=h;
  return Number.isFinite(y)?[y,col.get(y)]:null
 }
 const reachAt=(p,w)=>Math.sqrt(Math.max(0,1.65**2-(p[2]-w[2])**2));
@@ -325,20 +326,31 @@ function mapDraw(u,p,w){
  const cv=$('#map'),g=cv.getContext('2d'),wid=cv.width,h=cv.height;
  const group=Object.keys(T).map(k=>T[k][u]).filter(Boolean),v=w||p;
  terrain(u);
- const wild=rec.mode==='WILD';
+ const site=rec.site,wild=rec.mode==='WILD'||!!site;
  if(!zoom&&!wild)for(let [k,col] of delta)if(col.size&&!baseGrid.has(k))group.push(k.split(',').map(Number));
- let xmin=Math.min(wild?16:-22,...group.map(a=>a[0])),xmax=Math.max(wild?40:23,...group.map(a=>a[0])),zmin=Math.min(wild?1:-22,...group.map(a=>a[1])),zmax=Math.max(wild?21:23,...group.map(a=>a[1]));
+ const [x0,x1,z0,z1]=site?[site[0]-site[2],site[0]+site[2]+1,site[1]-site[2],site[1]+site[2]+1]:wild?[16,40,1,21]:[-22,23,-22,23];
+ let xmin=Math.min(x0,...group.map(a=>a[0])),xmax=Math.max(x1,...group.map(a=>a[0])),zmin=Math.min(z0,...group.map(a=>a[1])),zmax=Math.max(z1,...group.map(a=>a[1]));
  let o=$('#center').value,mid=zoom?(o==='p'?p:o==='w'?v:[(p[0]+v[0])/2,(p[1]+v[1])/2]):[(xmin+xmax)/2,(zmin+zmax)/2];
  let scale=zoom?15.3*zoom:Math.min((wid-90)/(xmax-xmin),(h-77)/(zmax-zmin));
  const X=x=>wid/2+(x-mid[0])*scale,Z=z=>h/2+(z-mid[1])*scale,xy=a=>[X(a[0]),Z(a[1])];
- const layer=$('#layer').value,ceiling=layer==='top'?Infinity:Math.floor(layer==='wolf'?v[2]:layer==='player'?p[2]:Math.max(v[2],p[2])+1);
- mapData={scale,mid,wid,h,ceiling,gauge:zoom>=4&&$('#gauge').checked?nearbyPassage(w):null};drawn=[];
+ const layer=$('#layer').value,bare=!!site&&!['top','wolf','player'].includes(layer),ceiling=layer==='top'||bare?Infinity:Math.floor(layer==='wolf'?v[2]:layer==='player'?p[2]:Math.max(v[2],p[2])+1);
+ mapData={scale,mid,wid,h,ceiling,bare,gauge:zoom>=4&&$('#gauge').checked?nearbyPassage(w):null};drawn=[];
  g.fillStyle='#111a20';g.fillRect(0,0,wid,h);
  function tile(col,k){
   let [x,z]=k.split(',').map(Number),i=X(x),j=Z(z);if(i>wid||i+scale<0||j>h||j+scale<0)return;
   let top=topOf(col);if(!top)return;let [y,m]=top;
   g.fillStyle=m==='WATER'&&col.get(y-1)==='WATER'?'#1e465f':wild?woodland(m,y):fills[m]||(['#262e33','#333e44','#46535a','#535f66','#646f72'][clamp(y-78,0,4)]);
   g.fillRect(i,j,scale+.6,scale+.6);
+  // Hills: lighter with height, and a dark rim where the ground drops.
+  if(site&&m!=='WATER'){
+   const high=clamp((y-63)*.035,-.3,.3);
+   g.fillStyle=high<0?'rgba(0,0,0,'+-high+')':'rgba(255,255,255,'+high+')';g.fillRect(i,j,scale+.6,scale+.6);
+   g.fillStyle='#0b131b66';
+   const land=(x,z)=>{const n=topOf(column(x,z));return n?n[0]-(boxes.get(key(x,z)+','+n[0])?.length===0?1:0):Infinity},here=land(x,z),drop=(dx,dz)=>land(x+dx,z+dz)<here;
+   const e=Math.max(1,scale*.09);
+   if(drop(1,0))g.fillRect(i+scale-e,j,e,scale);if(drop(-1,0))g.fillRect(i,j,e,scale);
+   if(drop(0,1))g.fillRect(i,j+scale-e,scale,e);if(drop(0,-1))g.fillRect(i,j,scale,e);
+  }
   if(!wild&&delta.has(k)){g.strokeStyle='#e9d8a786';g.lineWidth=1.5;g.strokeRect(i+1,j+1,scale-2,scale-2)}
   const parts=zoom>=4?boxes.get(k+','+y):null;
   if(parts&&(!wild||parts.length)){
@@ -466,7 +478,7 @@ function mapDraw(u,p,w){
  }
  if(mapData.gauge)drawGauge(g,mapData.gauge,X,Z);
  let unit=zoom>=4?1:5,len=scale*unit;line(g,[wid-30-len,h-27],[wid-30,h-27],'#d7e3e8',3);caption(g,unit+' 블록',wid-30-len/2,h-38,'#cedde2','center',17);
- caption(g,(labAtLeast(4)?'기본 지형 + 기록된 변경':'초기 지형')+(Number.isFinite(ceiling)?'    Y '+ceiling+' 이하':'    맨 위'),16,h-18,'#cedde2','left',18);
+ caption(g,(labAtLeast(4)?'기본 지형 + 기록된 변경':'초기 지형')+(Number.isFinite(ceiling)?'    Y '+ceiling+' 이하':bare?'    땅 위 (나뭇잎 제외)':'    맨 위'),16,h-18,'#cedde2','left',18);
 }
 function sideDraw(p,w){
  const cv=$('#side'),g=cv.getContext('2d');g.clearRect(0,0,cv.width,cv.height);
