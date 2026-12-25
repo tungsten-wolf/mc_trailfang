@@ -1,6 +1,7 @@
 package dev.trailfang;
 
 import org.bukkit.Location;
+import org.bukkit.util.Vector;
 
 /** Standing on the owner's side, and not running after someone who only runs away. */
 public final class WardTest {
@@ -39,6 +40,14 @@ public final class WardTest {
         check(!Ward.after(leaving, owner, away, 60), "that is forgotten after a while");
         check(!Ward.after(new Location(null, 12, 64, 0, 90, 0), owner, to, 0), "far away the pack fights as usual");
         check(!Ward.after(new Location(null, 5, 70, 0, 90, 0), owner, to, 0), "and on another floor");
+
+        Vector out = new Vector(1, 0, 0);
+        for (int turn = 0; turn < 360; turn += 15) {
+            double a = Math.toRadians(turn);
+            Vector push = CombatRules.deflect(new Vector(0.4 * Math.cos(a), 0.3, 0.4 * Math.sin(a)), out);
+            check(push.getX() > 0.1, "a monster is never pushed at the owner, bitten from " + turn);
+            check(Math.abs(Math.hypot(push.getX(), push.getZ()) - 0.4) < 1e-9 && push.getY() == 0.3, "and no harder than by the game");
+        }
 
         check(Lure.leaving(gaps(12, 1.5), 7), "someone who walks away from the post");
         check(!Lure.leaving(gaps(12, 1.5), 6), "is watched for three seconds first");

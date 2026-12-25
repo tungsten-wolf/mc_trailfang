@@ -13,10 +13,12 @@ import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.Enemy;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Wolf;
+import org.bukkit.util.Vector;
 
 /** Shared combat state plus the legality, eligibility and strike rules for every wolf. */
 final class Combat {
@@ -325,6 +327,16 @@ final class Combat {
                 }
             }
         }
+    }
+
+    /** Where a bitten monster is pushed: away from the post of a guard, else from the owner. Null for anyone else:
+     * players, their wolves and animals are pushed as the game does it. */
+    Vector shove(Companion c, LivingEntity victim) {
+        if (!(victim instanceof Enemy)) return null;
+        Player owner = c.owner();
+        Location anchor = c.sitHome != null ? c.sitHome
+            : owner != null ? owner.getLocation() : this.app.dummies.anchor(c.ownerId, c.wolf.getWorld());
+        return anchor == null || anchor.getWorld() != victim.getWorld() ? null : CombatRules.away(anchor, victim);
     }
 
     void forget(UUID ownerId) {

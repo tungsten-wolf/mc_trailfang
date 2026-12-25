@@ -22,6 +22,8 @@ RIM = ",".join(mode + field for field in
 FINS = "steady,fin1,fin2,finOpen"
 DEFENSE = "ownerWalk1,ownerWalk3,ownerSprint1,ownerSprint3,chaseSprint1,chaseSprint3,post1,post3"
 WARD = "push1,push3,turn1,turn3,step1,step3,dodge1,dodge3"
+MOBS = "zombie1,zombie3,mortal1,mortal3"
+MOBS_HEADER = "scene,run,ownerHits,wolfHits,bites,away,push,ports".split(",")
 WARD_HEADER = "scene,run,firstOwnerHit,firstBite,ownerHits,blocked,wolfHits,bites,gap,away,ports".split(",")
 BODY = "lure1,lure3,decoy1,decoy3,shove,plain,ledge,ledge3"
 SHAKE = ",".join(mode + field for field in "open face near bank turn pool soaked drop wall sit lip opposite away clash".split()
@@ -99,6 +101,9 @@ def run(args):
             sources.append(probe)
         elif getattr(args, "ward", False):
             probe = HERE / "WardChecks.java"
+            sources.append(probe)
+        elif getattr(args, "mobs", False):
+            probe = HERE / "MobChecks.java"
             sources.append(probe)
         elif getattr(args, "body", False):
             probe = HERE / "BodyChecks.java"
@@ -196,6 +201,8 @@ def run(args):
             header = "scene run ownerHitAt firstBite hitsBeforeBite ownerHits wolfHits bites seated ports".split()
         elif getattr(args, "ward", False):
             header = WARD_HEADER
+        elif getattr(args, "mobs", False):
+            header = MOBS_HEADER
         elif getattr(args, "body", False):
             header = "scene run bites interval farthest awayTicks home pushes push bend ports empty".split()
         elif getattr(args, "post", False):
@@ -301,6 +308,7 @@ if __name__ == "__main__":
     extra.add_argument("--pace", action="store_true", help="Grass track with a native wild wolf control")
     extra.add_argument("--fins", action="store_true", help="Still water at every Depth Strider level")
     extra.add_argument("--defense", action="store_true", help="Reach an attacker before the owner is hurt, return to a post")
+    extra.add_argument("--mobs", action="store_true", help="Keep real zombies off the owner, and which way a bite pushes them")
     extra.add_argument("--ward", action="store_true", help="Keep an attacker that is pushed by bites off the owner")
     extra.add_argument("--body", action="store_true", help="Reach, interval and push of a bite, and how far a guard can be lured")
     parser.add_argument("--mesh", action="store_true", help="Turn on compatibility.hitbox-mesh for this run")
@@ -353,6 +361,10 @@ if __name__ == "__main__":
         if options.plan or options.scenes != SCENES:
             parser.error("--ward uses its own scenes")
         options.scenes = WARD
+    elif options.mobs:
+        if options.plan or options.scenes != SCENES:
+            parser.error("--mobs uses its own scenes")
+        options.scenes = MOBS
     elif options.body:
         if options.plan or options.scenes != SCENES:
             parser.error("--body uses its own scenes")

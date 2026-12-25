@@ -327,8 +327,9 @@ final class CombatEvents implements Listener {
                                     AiTimer.later(this.app, PvpIntent.bonus(
                                                 () -> {
                                                     if (victim.isValid() && !victim.isDead() && this.combat.legal(cxxx, cxxx.owner(), victim)) {
-                                                        // Like the game's own enchantment: straight away from the wolf that bit.
-                                                        Vector away = PvpIntent.bonusAxis(CombatRules.away(cxxx.wolf.getLocation(), victim));
+                                                        // Like the game's own enchantment: straight away from the wolf that bit. A monster goes the way of the bite.
+                                                        Vector shove = this.combat.shove(cxxx, victim);
+                                                        Vector away = shove != null ? shove : PvpIntent.bonusAxis(CombatRules.away(cxxx.wolf.getLocation(), victim));
                                                         victim.knockback(0.35 * push, -away.getX(), -away.getZ());
                                                     }
                                                 },
@@ -482,6 +483,14 @@ final class CombatEvents implements Listener {
                     if (c != null && !w.isSitting() && c.grudge.foes.contains(foe.getUniqueId()) && event.getKnockback().lengthSquared() > 0.04) {
                         c.onPvpKnockback(this.app.time);
                         PvpManeuvers.knocked(c, this.app.time);
+                    }
+                }
+
+                if (event instanceof EntityPushedByEntityAttackEvent by && by.getPushedBy() instanceof Wolf biter) {
+                    Companion c = this.app.pet(biter);
+                    Vector away = c == null ? null : this.combat.shove(c, victim);
+                    if (away != null && (this.combat.biting.contains(victim.getUniqueId()) || this.combat.eligible(c, c.owner(), victim))) {
+                        event.setKnockback(CombatRules.deflect(event.getKnockback(), away));
                     }
                 }
             }

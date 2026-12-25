@@ -526,7 +526,7 @@ public final class WolfBehaviorTest {
         check(new Settings(config("settings-version", 45, "combat.attack-interval-ticks", 18)).attackTicks == 20, "the old default bites as often as a vanilla wolf");
         check(new Settings(config("settings-version", 45, "combat.attack-interval-ticks", 30)).attackTicks == 30, "a slower bite stays");
         check(new Settings(config("settings-version", 46, "combat.attack-interval-ticks", 12)).attackTicks == 20, "nothing bites faster than the game allows");
-        check(Math.abs(Tactics.meleeReach(0.6, 0.6) - 1.4283) < 1e-3, "a bite reaches as far as the game's own");
+        check(Math.abs(Tactics.meleeReach(0.6, 0.6) - 1.65) < 1e-9, "a bite reaches a player from 1.65 blocks");
         check(PursuitPolicy.range(false) == 40 && PursuitPolicy.range(true) == 70, "one pursuit limit, near the opponent or not");
         check(Settings.ArrowDodgeMode.OFF == new Settings(config("settings-version", 41, "combat.arrow-dodge-mode", "off")).arrowDodgeMode, "off stays off");
     }
