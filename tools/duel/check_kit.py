@@ -5,6 +5,7 @@ import hashlib
 import io
 import json
 from pathlib import Path
+import shutil
 import socket
 import subprocess
 import sys
@@ -121,6 +122,27 @@ class Update(unittest.TestCase):
         duel.rollback(self.home)
         self.assertEqual(self.names(), ["TrailFang-1.1.0.jar"])
         self.assertTrue((self.home / "backups/1.0.0-2/TrailFang-1.0.0.jar").is_file())
+
+    def test_practice_plugin(self):
+        kit = Path(self.temp.name) / "kit"
+        (kit / "plugins").mkdir(parents=True)
+        (kit / "plugins/GuardLab-9.0.0.jar").write_bytes(b"new")
+        new = Path(self.temp.name) / "TrailFang-1.0.0.jar"
+        shutil.copyfile(self.plugins / "TrailFang-1.0.0.jar", new)
+        pins = {duel.TF: duel.JARS[duel.TF], "GuardLab-9.0.0.jar": hashlib.sha256(b"new").hexdigest()}
+        with patch.object(duel, "HERE", kit), patch.object(duel, "JARS", pins):
+            duel.update(self.home, str(new))
+            self.assertFalse((self.plugins / "GuardLab.jar").exists())
+            (self.plugins / "GuardLab.jar").write_bytes(b"old")
+            duel.update(self.home, str(new))
+            duel.update(self.home, str(new))
+            self.assertEqual((self.plugins / "GuardLab.jar").read_bytes(), b"new")
+            self.assertEqual([p.read_bytes() for p in (self.home / "backups").glob("GuardLab-*.jar")], [b"old"])
+            (kit / "plugins/GuardLab-9.0.0.jar").write_bytes(b"broken")
+            (self.plugins / "GuardLab.jar").write_bytes(b"old")
+            with self.assertRaises(ValueError):
+                duel.update(self.home, str(new))
+            self.assertEqual((self.plugins / "GuardLab.jar").read_bytes(), b"old")
 
     def test_download(self):
         new = Path(self.temp.name) / "download.jar"

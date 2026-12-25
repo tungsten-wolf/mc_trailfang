@@ -155,6 +155,7 @@ Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와
 
 - 게임에서 `127.0.0.1:25565`로 접속하고 `/guard 1`, `/guard diamond` 또는 `/guard wild`를 입력합니다. `/guard stop`은 대련을 끝냅니다.
 - `/guard rush`는 한 마리, `/guard rush 4`는 네 마리입니다. `/guard rush diamond`로 다이아 갑옷까지 함께 시험할 수 있습니다.
+- `/guard raid`는 역할을 바꿉니다. 내가 늑대 세 마리의 주인이고, 봇 플레이어가 나를 공격하러 옵니다. `/guard raid 2 4`처럼 습격자와 늑대의 수를 고를 수 있습니다. 위 ZIP에는 아직 없으므로 저장소의 `tools/duel`에서 실행하세요.
 - `/guard learn 3`은 학습한 세 마리, `/guard learn diamond 2 sprint`는 질주 다이아 두 마리입니다. 같은 수와 장비로 `rush`와 `learn`을 번갈아 비교하세요.
 - [실시간 관측실](http://127.0.0.1:18765/?pov=1)에서 조준선, 늑대 히트박스와 주변 지형을 확인합니다. `analyze.cmd`는 누가 거리를 좁혔는지와 물기 없이 맞은 횟수를 보여 줍니다.
 - [설정, 분석과 기록 관리](tools/duel/README.md) · [GuardLab 소스](tools/duel/guardlab) · [대련 ZIP 검증값](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-duel.zip.sha256)

@@ -421,12 +421,38 @@ def details(folder):
                                                      travel=1.4,longest=0)
     assert "formation" not in pressure.analyse(group,lo=4)
     assert pressure.analyse(group,hi=1)["formation"]["ticks"]==2
+    raid=folder/"round-1700000007000.csv"
+    fields=["tick","event","actor","x","y","z","hp","damage","cause","yaw","mode","instrument","version"]
+    def rows(ticks,at=0):
+        for tick in range(at,ticks):
+            for name in ("P","RED"):
+                yield dict(tick=tick,event="sample",actor=name,x=0,y=80,z=0,hp=20,mode="RAID" if name=="P" else "",
+                           instrument="1.12.0" if name=="P" else "",version="3.61.0")
+            if 2<=tick<6:
+                yield dict(tick=tick,event="raider",actor="R1",x=9-tick,y=80,z=1,hp=20-tick,yaw=90,version="3.61.0")
+            if tick==4:
+                for actor,cause in (("R1","ENTITY_ATTACK-RED"),("P","ENTITY_ATTACK-R1"),("R1","FALL-other"),("R1","ENTITY_ATTACK-P")):
+                    yield dict(tick=tick,event="damage",actor=actor,damage=2,cause=cause)
+    with raid.open("w",encoding="utf8",newline="") as f:
+        w=csv.DictWriter(f,fields)
+        w.writeheader()
+        w.writerows(rows(5))
+    seen=lib.load("live",0,"")
+    live=seen["view"]
+    assert live["mode"]=="RAID" and live["lab"]=="GuardLab 1.12.0" and not live["E"] and not live["H"]
+    assert live["X"]["R1"][0]==[2,7,1,80,18,90] and len(live["X"]["R1"])==3
+    assert live["Y"]==[[4,1,"R1",False,2,None],[4,"R1",0,False,2,None],[4,None,"R1",False,2,"낙하"],[4,0,"R1",False,2,None]]
+    with raid.open("a",encoding="utf8",newline="") as f:
+        csv.DictWriter(f,fields).writerows(rows(20,5))
+    later=lib.load("live",5,seen["size"],seen["key"])["view"]
+    assert later["start"]==5 and later["X"]=={"R1":[[5,4,1,80,15,90]]} and not later["Y"]
+    assert any(h[2]=="습격자 1 등장" for h in later["A"]) and any(h[2]=="습격자 1 마지막 모습" for h in later["A"])
     page=Path(__file__).with_name("replay.template.html").read_text(encoding="utf8")
-    assert "'GuardLab 1.11.0'].includes(rec.lab)" in page and "rec.footwork==='learn'" in page
+    assert "'GuardLab 1.12.0'].includes(rec.lab)" in page and "rec.footwork==='learn'" in page
 
 
 if __name__=="__main__":
     with TemporaryDirectory() as tmp:
         legacy(Path(tmp))
         details(Path(tmp))
-    print("GuardLab PASS: legacy, partial frames, gear, flags, terrain, action, damage, movement, fluid, primed TNT, healing, owner order and pose, house reputation, house link, TNT comparison, missing residents, reset mode, cube tracking, playback, late terrain, round switch, diamond, thorns, submersion")
+    print("GuardLab PASS: legacy, partial frames, gear, flags, terrain, action, damage, movement, fluid, primed TNT, healing, owner order and pose, house reputation, house link, TNT comparison, missing residents, reset mode, raiders, cube tracking, playback, late terrain, round switch, diamond, thorns, submersion")

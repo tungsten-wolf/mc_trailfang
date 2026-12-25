@@ -38,7 +38,7 @@ def report(rows):
     bites = sum(r["actor"] == "P" and r["cause"] in
                 ("ENTITY_ATTACK-RED","ENTITY_ATTACK-BLUE","ENTITY_ATTACK-YELLOW","ENTITY_ATTACK-GREEN")
                 for r in damage)
-    role={"WILD":"야생집","OWNER":"주인 관찰","NEUTRAL":"중립 관찰","DUEL":"경비 대련"}.get(p.get("mode"))
+    role={"WILD":"야생집","OWNER":"주인 관찰","NEUTRAL":"중립 관찰","DUEL":"경비 대련","RAID":"습격 막기"}.get(p.get("mode"))
     status = [p.get("version") or "", role, "물속" if p.get("water")=="true" else "",
               "방어 중" if p.get("blocking")=="true" else "",
               p.get("active") if p.get("active")!="-" else "", p.get("hand") or "", fluid(p)]

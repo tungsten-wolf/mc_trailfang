@@ -61,3 +61,4 @@
 
 - 갇힘은 실제 몸의 이동으로 판단합니다. 제자리 반동과 다른 발판 위의 착지를 구분하고, 이동 지시가 바뀌어도 진척이 없는 시간은 유지하세요.
 - [GuardLab과 대련 도구](tools/duel/README.md)를 배포할 때는 `python -B tools/duel/check_kit.py`로 검사합니다. JAR이 바뀌면 `duel.py`의 파일명과 검증값도 갱신하고 `scripts/package_duel.py`의 허용 목록으로 새 ZIP을 만드세요. 운영 폴더를 압축하지 않습니다.
+- `/guard raid`의 습격자(`GuardLabPuppet`)는 클라이언트 없는 진짜 서버 플레이어입니다. 서버는 실제 플레이어처럼 위치만 알고, 속도와 밀려남은 클라이언트가 받을 패킷으로 습격자 쪽에서 계산합니다. 서버 내부는 리플렉션으로만 부르고, 판단은 `GuardLabRaider`에서 사람이 볼 수 있는 것만 쓰게 하세요. 바꾼 뒤에는 `tests/paper/raid/run.sh`로 확인합니다.
