@@ -107,6 +107,8 @@ public final class TrailFang extends JavaPlugin implements Listener {
     private long widePathAt = -5L;
     TerrainMaps terrain = new TerrainMaps();
     final HitboxMeshes meshes = new HitboxMeshes();
+    /** The same ground, with magma blocks, campfires and berry bushes on it. */
+    final HitboxMeshes boldMeshes = new HitboxMeshes(true);
     int surfacePlans;
 
     record CleanupResult(int wolves, int modifiers, int standingCleared) {}
@@ -468,14 +470,18 @@ public final class TrailFang extends JavaPlugin implements Listener {
                         boolean burn = c.escape == null
                             && !Footing.sameBox(from.getX(), from.getY(), from.getZ(), to.getX(), to.getY(), to.getZ(), half)
                             && Footing.heat(world, to.getX(), to.getY(), to.getZ(), half)
-                            && !Footing.heat(world, from.getX(), from.getY(), from.getZ(), half);
+                            && !Footing.heat(world, from.getX(), from.getY(), from.getZ(), half)
+                            && !WeakGround.settled(c, to)
+                            && !WeakGround.falls(c, from, to);
                         boolean edge = !c.motion.airborne()
                             && !w.isInWater()
                             && w.getFallDistance() < 0.8
                             && (from.getBlockX() != to.getBlockX() || from.getBlockZ() != to.getBlockZ())
                             && SwimChase.edge(Footing.deep(world, to.getX(), from.getY(), to.getZ()), c, from, to)
                             && !Footing.deep(world, from.getX(), from.getY(), from.getZ())
-                            && !WayDown.planned(c, to);
+                            && !WayDown.planned(c, to)
+                            && !Shortcut.over(c)
+                            && !(WeakGround.under(to) && (WeakGround.settled(c, to) || WeakGround.falls(c, from, to)));
                         boolean sculk = c.ownerSneaking() && Landing.touchesSculk(to) && !Landing.touchesSculk(from);
                         boolean intoShaft = false;
                         Player owner = c.owner();
@@ -549,6 +555,7 @@ public final class TrailFang extends JavaPlugin implements Listener {
 
         this.faults.run("terrain maps", () -> this.terrain.tick(this.time));
         this.faults.run("hitbox mesh", () -> this.meshes.tick(this.time));
+        this.faults.run("bold hitbox mesh", () -> this.boldMeshes.tick(this.time));
         Set<UUID> changed = this.combat.takeRequests();
         for (Entry<UUID, List<Companion>> entry : this.packs().entrySet()) {
             this.faults.run("pack orders", () -> this.tickPack(entry.getKey(), entry.getValue(), changed.contains(entry.getKey())));

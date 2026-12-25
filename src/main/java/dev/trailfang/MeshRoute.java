@@ -29,6 +29,8 @@ final class MeshRoute {
 
     /** Set for the short crossings of Vault. Those need no setting and no distance. */
     private final boolean vault;
+    /** Set for a way in over ground that hurts a little. */
+    private final boolean bold;
     private HitboxMesh.Search search;
     private Object revision;
     private UUID target;
@@ -51,7 +53,16 @@ final class MeshRoute {
     }
 
     MeshRoute(boolean vault) {
+        this(vault, false);
+    }
+
+    MeshRoute(boolean vault, boolean bold) {
         this.vault = vault;
+        this.bold = bold;
+    }
+
+    private HitboxMeshes meshes(Companion c) {
+        return this.bold && WeakGround.fit(c) ? c.app.boldMeshes : c.app.meshes;
     }
 
     /** Whether the wolf has been steered along the mesh just now. */
@@ -80,7 +91,7 @@ final class MeshRoute {
         }
         if (now < this.pausedUntil) return false;
 
-        HitboxMesh mesh = c.app.meshes.of(from.getWorld(), now);
+        HitboxMesh mesh = this.meshes(c).of(from.getWorld(), now);
         this.adopt(c, mesh);
         if (this.revision != mesh.revision() || now - this.askedAt > 5 || this.displaced(from)) {
             this.stop();
@@ -106,18 +117,18 @@ final class MeshRoute {
             this.movedAt = now;
         } else if (now - this.movedAt > STUCK && !this.marks.isEmpty()) {
             // The ground may not be what the mesh says, as commands change blocks without an event.
-            c.app.meshes.doubt(from.getWorld(), now);
+            this.meshes(c).doubt(from.getWorld(), now);
             return this.pause(now);
         }
 
         if (!midway) {
             long start = System.nanoTime();
             // Defer an unfinished search without triggering the no-route cooldown.
-            if (!c.app.meshes.available(start)) return false;
+            if (!this.meshes(c).available(start)) return false;
             try {
-                if (!this.plan(c.app.meshes, mesh, from, end, distance, now, start)) return this.pause(now);
+                if (!this.plan(this.meshes(c), mesh, from, end, distance, now, start)) return this.pause(now);
             } finally {
-                c.app.meshes.charge(start);
+                this.meshes(c).charge(start);
             }
         }
 
@@ -136,8 +147,8 @@ final class MeshRoute {
 
     /** A goal runs on every other tick, but the movement control needs its input on each. */
     void carry(Companion c, long now) {
-        if (this.vault) this.adopt(c, c.app.meshes.of(c.wolf.getWorld(), now));
-        if (this.revision != null && (now - this.askedAt > 5 || !c.app.meshes.current(c.wolf.getWorld(), this.revision))) {
+        if (this.vault) this.adopt(c, this.meshes(c).of(c.wolf.getWorld(), now));
+        if (this.revision != null && (now - this.askedAt > 5 || !this.meshes(c).current(c.wolf.getWorld(), this.revision))) {
             this.stop();
             return;
         }
@@ -159,7 +170,7 @@ final class MeshRoute {
     /** Vanilla hops whenever a block holds any collision box. On the mesh, only a leap needs one. */
     boolean walking(Companion c) {
         return this.steering(c.app.time) && !this.marks.isEmpty() && !this.leaping()
-            && this.enabled(c, this.combat) && c.app.meshes.current(c.wolf.getWorld(), this.revision)
+            && this.enabled(c, this.combat) && this.meshes(c).current(c.wolf.getWorld(), this.revision)
             && this.combat == (c.wolf.getTarget() != null);
     }
 
@@ -174,11 +185,25 @@ final class MeshRoute {
         this.marks = marks;
         this.goal = end.clone();
         this.lastPosition = from.clone();
-        this.revision = c.app.meshes.of(from.getWorld(), c.app.time).revision();
+        this.revision = this.meshes(c).of(from.getWorld(), c.app.time).revision();
         this.plannedAt = this.askedAt = c.app.time;
         this.pausedUntil = 0;
         this.combat = true;
         this.target = c.wolf.getTarget().getUniqueId();
+    }
+
+    /** Whether the rest of the way has a jump up close to this place. */
+    boolean leapsNear(Location at, double near) {
+        for (int i = Math.max(1, this.next); i < this.marks.size(); i++) {
+            HitboxMesh.Mark mark = this.marks.get(i);
+            if (mark.leap() && mark.at().y() > this.marks.get(i - 1).at().y() + HitboxMesh.STEP && mark.at().flat(point(at)) < near) return true;
+        }
+        return false;
+    }
+
+    /** Whether a route is still being looked for. */
+    boolean waiting(long now) {
+        return now >= this.pausedUntil && (this.search != null || !this.marks.isEmpty());
     }
 
     private boolean leaping() {
@@ -266,7 +291,7 @@ final class MeshRoute {
             List<HitboxMesh.Mark> found = this.search.route();
             double drift = this.search.start.flat(point(from));
             this.search = null;
-            if (found.isEmpty()) return false;
+            if (found.isEmpty() || this.bold && mesh.weak(point(from), found) > WeakGround.WIDEST) return false;
             // Ordinary navigation can move the wolf while a search is queued.
             if (drift > .35 && !mesh.walk(point(from), found.getFirst().at())) {
                 this.marks = List.of();
@@ -284,7 +309,7 @@ final class MeshRoute {
         try {
             return this.advance(c, now, start);
         } finally {
-            c.app.meshes.charge(start);
+            this.meshes(c).charge(start);
         }
     }
 
@@ -292,7 +317,7 @@ final class MeshRoute {
         Wolf w = c.wolf;
         Location here = w.getLocation();
         HitboxMesh.Point at = point(here);
-        HitboxMesh mesh = c.app.meshes.of(here.getWorld(), now);
+        HitboxMesh mesh = this.meshes(c).of(here.getWorld(), now);
         this.adopt(c, mesh);
         if (mesh.revision() != this.revision) {
             this.stop();
@@ -318,7 +343,7 @@ final class MeshRoute {
             }
             HitboxMesh.Mark after = this.next + 1 < this.marks.size() ? this.marks.get(this.next + 1) : null;
             double left = at.flat(to);
-            if (left < REACHED || after != null && (after.leap() ? left < 0.4 : c.app.meshes.available(start) && mesh.walk(at, after.at()))) {
+            if (left < REACHED || after != null && (after.leap() ? left < 0.4 : this.meshes(c).available(start) && mesh.walk(at, after.at()))) {
                 this.next++;
             } else {
                 aim = new Location(here.getWorld(), to.x(), to.y(), to.z());

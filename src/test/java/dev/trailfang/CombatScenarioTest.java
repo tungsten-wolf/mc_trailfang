@@ -827,6 +827,8 @@ public final class CombatScenarioTest {
         set(app, "failed", new HashSet<UUID>());
         set(app, "hazards", new Hazards(app));
         set(app, "contact", new OwnerContact(app));
+        set(app, "meshes", new Patient(false));
+        set(app, "boldMeshes", new Patient(true));
         set(app, "lookout", new WolfCare.Lookout());
         for (String key : List.of("swordKey", "foodKey", "bagKey", "grudgeKey", "waryKey", "sitHomeKey", "dummyKey", "lockKey", "quietKey", "burnKey")) {
             set(app, key, new NamespacedKey("trailfang", key.toLowerCase(Locale.ROOT)));
@@ -857,6 +859,18 @@ public final class CombatScenarioTest {
         CollisionPlane.applySettings(app.cfg);
         CollisionPlane.clearAll();
         return app;
+    }
+
+    /** Finishes every search at once. How far a real one gets depends on the clock. */
+    private static final class Patient extends HitboxMeshes {
+        Patient(boolean bold) {
+            super(bold);
+        }
+
+        @Override
+        boolean available(long start) {
+            return true;
+        }
     }
 
     Companion recruit(TrailFang app, Actor wolf) throws Exception {

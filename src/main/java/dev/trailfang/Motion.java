@@ -291,7 +291,8 @@ final class Motion {
         this.blastOpponent = hazard.kind() == Hazards.Kind.TNT ? BlastRisk.assessedOpponent(this.pet,this.app.time) : null;
         this.blastRescue = imminent(hazard.kind(), hazard.clearance(body), hazard.eta(body), this.pet.escape == null);
         this.persistentDanger = true;
-        if (hazard.kind() == Hazards.Kind.HEAT && this.walkLedge(at)) return;
+        // The panic of a burnt animal keeps the goals of this plugin from running, so this cannot wait for them.
+        if (hazard.kind() == Hazards.Kind.HEAT && (this.walkLedge(at) || WeakGround.leave(this.pet, at))) return;
         if (this.w.isInLava()) {
             this.w.setJumping(true);
         }
@@ -465,7 +466,7 @@ final class Motion {
                     || Footing.heat(at.getWorld(), at.getX(), at.getY(), at.getZ(), this.w.getWidth() * 0.5 + 0.05)
                     || GuardDuty.escape(at.getBlock().getType())
                     || GuardDuty.escape(at.clone().subtract(0.0, 1.0, 0.0).getBlock().getType())
-            )) {
+            ) && !WeakGround.settled(this.pet, at)) {
             immediate = Hazards.localHeatZone(at);
             if (immediate != null) {
                 ArrayList<Hazards.Zone> combined = new ArrayList<>(this.zones.size() + 1);
@@ -1061,7 +1062,7 @@ final class Motion {
                     }
 
                     this.ledgeHop();
-                    if (!this.w.isInWater() && !this.w.isInLava()) {
+                    if (!this.w.isInWater() && !this.w.isInLava() && !Shortcut.over(this.pet)) {
                         if (this.w.getNoDamageTicks() > 0 && this.w.getFallDistance() < 1.6) {
                             Location here = this.w.getLocation();
                             Vector push = this.w.getVelocity();

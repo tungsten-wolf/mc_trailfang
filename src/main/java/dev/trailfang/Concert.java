@@ -69,6 +69,11 @@ final class Concert {
     /** A bite does no damage for this long after another one. */
     private static final int GRACE = 10;
 
+    /** Ticks by which an attack may be late while another wolf has a hold on the opponent. */
+    private static final double PRESS = 5;
+    /** The same for a wolf that would run straight into its face. */
+    private static final double FACE = -1.5;
+
     /** Two wolves gain nothing from it: they bite less often and are hit about as much for every bite. */
     private static final int LEAST = 3;
 
@@ -89,11 +94,12 @@ final class Concert {
     private final Map<UUID, Unit> units = new HashMap<>();
     private final Random random = new Random();
     private final Chooser chooser = new Chooser(this.random);
-    private Location last;
+    /** How the opponent has been moving. */
+    private final Drift drift;
     private Vector front = new Vector(1, 0, 0);
     private long planned = -1000, met, fed, roomAt = -100, since, rest, began, length, shown, offUntil;
-    private double vx, vz, spin = 0.012;
-    private boolean striking, holding, room;
+    private double spin = 0.012;
+    private boolean striking, holding, room, press;
     private long swung = -1000;
     private Play play;
 
@@ -134,6 +140,10 @@ final class Concert {
         }
     }
 
+    Concert(Drift drift) {
+        this.drift = drift;
+    }
+
     void end(long until) {
         this.units.clear();
         this.striking = this.holding = false;
@@ -163,7 +173,7 @@ final class Concert {
         return places;
     }
 
-    private static boolean blade(Player p) {
+    static boolean blade(Player p) {
         Material main = p.getInventory().getItemInMainHand().getType();
         return !p.isBlocking() && !p.isGliding() && !p.isRiptiding() && !p.isInWater() && !p.isInsideVehicle()
             && main != Material.MACE && !Rush.spear(main) && !PvpTactics.isFireTool(main);
@@ -175,7 +185,7 @@ final class Concert {
         if (owner == null || owner.getWorld() != at.getWorld()) return false;
         Location home = owner.getLocation();
         double d = at.distance(home);
-        return d < OWNER || d < APPROACH && this.vx * (home.getX() - at.getX()) + this.vz * (home.getZ() - at.getZ()) > 0.05 * d;
+        return d < OWNER || d < APPROACH && this.drift.x * (home.getX() - at.getX()) + this.drift.z * (home.getZ() - at.getZ()) > 0.05 * d;
     }
 
     private static boolean able(Companion c, Player p, Location at, long now) {
@@ -190,7 +200,7 @@ final class Concert {
         if (now == this.planned) return;
         long gap = now - this.planned;
         this.planned = now;
-        this.follow(at, now, gap);
+        this.follow(now, gap);
         this.front = front;
         if (now < this.offUntil || now - this.met < LOOK) return;
         List<Companion> wolves = new ArrayList<>();
@@ -239,6 +249,10 @@ final class Concert {
             }
         }
         this.holding = near >= 2 && open == 0;
+        // Someone got through. Now the opponent has to deal with that one, so nobody waits.
+        this.press = false;
+        for (Companion c : wolves) if (Pack.state(c).cling.had()) this.press = true;
+        if (this.press && !this.striking) this.start(now);
         if (this.striking) {
             this.strike(wolves, p, at, front, now);
             return;
@@ -254,18 +268,12 @@ final class Concert {
         }
     }
 
-    private void follow(Location at, long now, long gap) {
-        if (this.last == null || this.last.getWorld() != at.getWorld() || gap > 10) {
+    private void follow(long now, long gap) {
+        if (!this.drift.known || gap > 10) {
             this.end(0);
             this.met = now;
             this.roomAt = -100;
-            this.vx = this.vz = 0;
-        } else {
-            double keep = Math.pow(0.7, gap);
-            this.vx = this.vx * keep + (at.getX() - this.last.getX()) / gap * (1 - keep);
-            this.vz = this.vz * keep + (at.getZ() - this.last.getZ()) / gap * (1 - keep);
         }
-        this.last = at.clone();
     }
 
     /** Whether there is ground on most sides to stand around the opponent. A bridge or a passage has its own tactics. */
@@ -281,12 +289,12 @@ final class Concert {
 
     /** Running, or walking off with every wolf behind. Going round would only cost ground then. */
     private boolean leaving(List<Companion> wolves, Location at) {
-        double pace = Math.hypot(this.vx, this.vz);
+        double pace = Math.hypot(this.drift.x, this.drift.z);
         if (pace <= WALKING) return false;
         if (pace > RUNNING) return true;
         for (Companion c : wolves) {
             Location from = c.wolf.getLocation();
-            if (this.vx * (from.getX() - at.getX()) + this.vz * (from.getZ() - at.getZ()) > 0) return false;
+            if (this.drift.x * (from.getX() - at.getX()) + this.drift.z * (from.getZ() - at.getZ()) > 0) return false;
         }
         return true;
     }
@@ -329,7 +337,7 @@ final class Concert {
 
     /** Ticks until a wolf at this place can bite. Someone who walks towards it comes to meet it. */
     private double eta(Location from, Location at) {
-        double d = flat(from, at), away = d < 0.1 ? 0 : (this.vx * (at.getX() - from.getX()) + this.vz * (at.getZ() - from.getZ())) / d;
+        double d = flat(from, at), away = d < 0.1 ? 0 : (this.drift.x * (at.getX() - from.getX()) + this.drift.z * (at.getZ() - from.getZ())) / d;
         return Math.max(0, d - 1.6) / Math.max(0.03, 0.25 - away);
     }
 
@@ -339,11 +347,18 @@ final class Concert {
         double eta = this.eta(from, at), seen = facing(from, at, front);
         double ready = this.swung + p.getCooldownPeriod() - now;
         double open = Math.max(p.getNoDamageTicks() - GRACE, c.nextAttack - now);
+        // Straight at its face, somebody else's hold is no excuse.
+        if (this.press && seen > 0.4) slack = Math.min(slack, FACE);
         if (open > eta + 2.5 + Math.min(slack, 1.5)) return false;
         double most = WINDOW[seen < -0.3 ? 0 : seen < 0.3 ? 1 : seen < 0.7 ? 2 : 3];
         // Nothing is guarded by waiting for ever: without a bite the pack slowly takes more risks.
         double urge = Math.clamp((now - this.fed - CALM) / 6.0, 0, 6);
         return eta <= Math.max(most, ready) + slack + urge;
+    }
+
+    /** Ticks until the weapon has its full strength again. */
+    double ready(Player p, long now) {
+        return Math.max(0, this.swung + p.getCooldownPeriod() - now);
     }
 
     /** The opponent has swung, whether it hit or not. */
@@ -356,10 +371,11 @@ final class Concert {
         Location lead = null;
         for (Companion c : wolves) {
             Unit unit = this.units.get(c.wolf.getUniqueId());
+            if (Pack.state(c).cling.had()) unit.go = -1;
             if (unit.go < 0) continue;
             Pack.History h = Pack.state(c).enemy(p.getUniqueId());
             boolean done = h.ownBite >= unit.go || h.direct >= unit.go || now - unit.go > (unit.show ? 9 : LONGEST)
-                || !unit.show && flat(c.wolf.getLocation(), at) > 2.2 && !this.chance(c, p, at, front, now, 2);
+                || !unit.show && flat(c.wolf.getLocation(), at) > 2.2 && !this.chance(c, p, at, front, now, this.press ? PRESS + 2 : 2);
             if (done) {
                 unit.go = -1;
                 unit.show = false;
@@ -368,21 +384,21 @@ final class Concert {
                 lead = c.wolf.getLocation();
             }
         }
-        boolean over = now - this.began > this.length;
+        boolean over = !this.press && now - this.began > this.length;
         if (over) {
             if (busy == 0) this.stop(now);
             return;
         }
-        while (busy < this.play.most) {
+        while (busy < (this.press ? wolves.size() : this.play.most)) {
             Companion best = null;
             double least = 99;
             for (Companion c : wolves) {
                 Unit unit = this.units.get(c.wolf.getUniqueId());
                 Location from = c.wolf.getLocation();
-                if (unit.go >= 0 || !unit.clear || this.play == Play.PINCER && lead != null
+                if (unit.go >= 0 || !unit.clear || Pack.state(c).cling.had() || !this.press && this.play == Play.PINCER && lead != null
                     && PvpTactics.angleDiff(angle(from, at), angle(lead, at)) < 1.2) continue;
                 // With company the opponent can only turn to one of them.
-                if (!this.chance(c, p, at, front, now, this.play == Play.SURGE && lead != null ? 5 : -1.5)) continue;
+                if (!this.chance(c, p, at, front, now, this.press ? PRESS : this.play == Play.SURGE && lead != null ? 5 : -1.5)) continue;
                 double eta = this.eta(from, at);
                 if (eta < least) {
                     least = eta;
@@ -394,7 +410,7 @@ final class Concert {
             lead = best.wolf.getLocation();
             busy++;
         }
-        if (this.play == Play.FEINT && now >= this.shown) {
+        if (!this.press && this.play == Play.FEINT && now >= this.shown) {
             this.shown = now + 14 + this.random.nextInt(16);
             Companion bait = null;
             double most = 0.5;
@@ -440,14 +456,14 @@ final class Concert {
         if (unit.go >= 0 && now >= unit.go) {
             double stop = unit.show ? reach + 0.35 : 0.75;
             double lead = Math.min(6, Math.max(0, d - 1.5) / 0.26);
-            return new Location(from.getWorld(), at.getX() + ux * stop + this.vx * lead, from.getY(), at.getZ() + uz * stop + this.vz * lead);
+            return new Location(from.getWorld(), at.getX() + ux * stop + this.drift.x * lead, from.getY(), at.getZ() + uz * stop + this.drift.z * lead);
         }
         // On the way round, stay on the circle instead of cutting through the opponent's reach.
         double ring = reach + MARGIN + BULGE * Math.max(0, facing(from, at, this.front));
         double turn = Math.clamp(unit.turn + 6 * this.spin, -0.5, 0.5);
         if (d < reach + 0.6) turn *= 0.35;
         double a = Math.atan2(uz, ux) + turn;
-        return new Location(from.getWorld(), at.getX() + Math.cos(a) * ring + this.vx * 8, from.getY(), at.getZ() + Math.sin(a) * ring + this.vz * 8);
+        return new Location(from.getWorld(), at.getX() + Math.cos(a) * ring + this.drift.x * 8, from.getY(), at.getZ() + Math.sin(a) * ring + this.drift.z * 8);
     }
 
     private static boolean send(Companion c, Pack.State s, Unit unit, Location from, Location aim, Pathfinder nav, long now) {

@@ -8,7 +8,7 @@ import statistics
 
 import run
 
-MEASURES = "hits1 sweeps1 bites1 hits2 sweeps2 bites2 rear entries soloFront stuck nearest away ports".split()
+MEASURES = "hits1 sweeps1 bites1 hits2 sweeps2 bites2 rear entries soloFront stuck nearest away ports first burns falls".split()
 
 
 def pairs(rows):

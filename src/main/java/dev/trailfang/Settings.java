@@ -37,6 +37,10 @@ final class Settings {
     final boolean foresight;
     /** Whether a pack surrounds an opponent and attacks together. */
     final boolean concert;
+    final boolean cling;
+    final boolean weakGround;
+    final boolean juke;
+    final boolean shortcuts;
     final double fleeSpeed;
     final boolean jump;
     final boolean current;
@@ -187,6 +191,10 @@ final class Settings {
         this.ownerProtection = flag(c, "combat.protect-from-owner", true);
         this.foresight = flag(c, "combat.foresight", true);
         this.concert = flag(c, "combat.concert", true);
+        this.weakGround = flag(c, "combat.weak-ground", true);
+        this.shortcuts = flag(c, "combat.shortcuts", true);
+        this.juke = flag(c, "combat.juke", true);
+        this.cling = flag(c, "combat.cling", true);
         this.postFootwork = flag(c, "combat.post-footwork", false);
         ArrowDodgeMode dodge = parseArrowDodgeMode(choice(c, "combat.arrow-dodge-mode", "aware", "instant", "dash", "vanilla", "natural", "walk", "off", "none", "false"));
         this.arrowDodgeMode = before42 && dodge == ArrowDodgeMode.INSTANT ? ArrowDodgeMode.AWARE : dodge;

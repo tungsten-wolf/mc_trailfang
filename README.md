@@ -1,8 +1,8 @@
-# TrailFang 3.55.0
+# TrailFang 3.56.0
 
 Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와 평판을 다루는 플러그인입니다. 3.44.0의 공유 지형 지도를 바탕으로 늑대가 지나갈 수 있는 길과 싸우기 좋은 자리를 구분합니다. 이동에는 바닐라 길찾기와 보행을 사용합니다.
 
-[설치용 JAR](releases/TrailFang-3.55.0.jar) · [SHA-256](releases/TrailFang-3.55.0.jar.sha256) · [대련 서버와 분석 도구](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-duel.zip) · [3.50.0 전체 ZIP](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-full.zip) · [변경 내역과 확인 결과](docs/RELEASE-3.55.0.md) · [검사 방법](tests/paper/README.md)
+[설치용 JAR](releases/TrailFang-3.56.0.jar) · [SHA-256](releases/TrailFang-3.56.0.jar.sha256) · [대련 서버와 분석 도구](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-duel.zip) · [3.50.0 전체 ZIP](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-full.zip) · [변경 내역과 확인 결과](docs/RELEASE-3.56.0.md) · [검사 방법](tests/paper/README.md)
 
 [대련 기록 1~488회와 재생 방법](data/duels/README.md) · [회차별 색인](data/duels/index.csv) · [대련 데이터 ZIP](https://raw.githubusercontent.com/tungsten-wolf/mc_trailfang/main/data/duels/TrailFang-duels-0001-0488.zip)
 
@@ -10,7 +10,8 @@ Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와
 
 **물 수 있다는 확신이 없으면 먼저 플레이어의 무기 사거리 안으로 들어가지 않는다.** TrailFang의 근접전 원칙입니다. 플레이어의 검만 닿는 거리에서 연속으로 밀려나지 않도록, 플레이어의 눈과 늑대 몸 사이의 거리도 살핍니다.
 
-- **공격할 때** 물기 대기 시간, 상대의 시선, 발판과 착지 공간을 확인합니다. 빈틈이 열리면 짧게 파고들어 옆이나 뒤에 붙습니다.
+- **공격할 때** 물기 대기 시간, 상대의 시선, 발판과 착지 공간을 확인합니다. 빈틈이 열리면 파고들어 옆이나 뒤에 붙고, 상대가 돌아보고 칼이 먼저 올 때까지 등 뒤를 지킵니다.
+- **함께할 때** 동료가 붙는 데 성공하면 기다리지 않고 함께 들어갑니다. 동료가 맞고만 있으면 평소 피하던 땅도 지나 도우러 갑니다.
 - **피할 때** 외길이나 계단에서 검을 맞아야만 닿는다면 사거리 밖으로 빠집니다. 앞선 늑대의 퇴로를 비우고 몸을 숨기거나 옆길을 찾습니다. 상대가 등을 보이거나 넓은 땅으로 내려오면 다시 진입을 판단합니다.
 - 주인의 명령, 평판에 따른 대응, 구조와 위험 회피가 우선입니다. 실제 물기에는 기존 사거리와 대기 시간이 적용됩니다. 상대가 거리를 좁히거나 밀쳐서 늑대가 맞을 수도 있습니다.
 
@@ -19,10 +20,20 @@ Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와
 ## 설치
 
 1. 서버를 저장하고 종료합니다. 월드와 `plugins/TrailFang/`을 백업합니다.
-2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.55.0.jar` 한 개를 넣습니다.
-3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.55.0`가 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
+2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.56.0.jar` 한 개를 넣습니다.
+3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.56.0`가 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
 
 3.43.0 이하에서 올릴 때는 아래의 광물 갑옷 전환 안내를 먼저 읽어 주세요. 예전 버전으로 되돌릴 때는 월드와 플러그인 데이터도 함께 복원해야 합니다. `/guard`는 대련 도구 GuardLab의 명령입니다. TrailFang 자체를 설치할 때 GuardLab은 필요하지 않습니다.
+
+## 3.56.0 변경 사항
+
+- **한 번 붙은 늑대**가 상대의 등 뒤에 바짝 붙어 다음 물기까지 버팁니다. 동료가 붙으면 다른 늑대들도 바로 들어가 등 뒤를 나눠 맡습니다.
+- **맞고만 있는 동료**가 있으면 좁은 입구나 구덩이가 있는 땅도 지나 도우러 갑니다.
+- 다른 길이 없으면 **마그마 블록, 모닥불, 달콤한 열매 덤불**을 지나가고, 상대에게서 멀리 떨어진 곳에서는 **폭 2칸까지의 틈**을 뛰어넘습니다.
+- **갑자기 달려드는 상대**에게서 물러나다 어깨 옆으로 파고들어 뒤에 붙습니다.
+- 네 마리가 평지에서 무는 횟수와 맞는 횟수가 모두 약 36% 늘었습니다. `combat.cling`, `weak-ground`, `shortcuts`, `juke`로 하나씩 끌 수 있습니다.
+
+[3.56.0 변경 내역과 남은 문제](docs/RELEASE-3.56.0.md) · [전후 측정값](tests/results/3.56.0/README.md)
 
 ## 3.55.0 변경 사항
 
@@ -487,6 +498,7 @@ python scripts/test.py
 | `PackRouteTest` | 외길 입구, 외길에서 달아나는 상대 쫓기, 연속 계단과 가려진 시야, 느린 바닥, 사격 엄폐와 추격 전환, 무리 경고, 실제 경로 탐색 횟수와 목표 발판 검사 |
 | `ForesightTest` | 치고 빠지는 습관과 뒷걸음질 알아보기, 암살자 늑대가 칼 사거리를 피하고 벽 뒤로 도는지, 외길에서는 보내지 않는지 |
 | `ConcertTest` | 무리가 상대를 고르게 둘러싸는지, 같은 공격을 세 번 연속 쓰지 않는지 |
+| `ClingTest` | 붙은 늑대가 상대를 뚫지 않고 등 뒤로 도는지, 언제 놓는지, 달려드는 상대와 맞고만 있는 동료를 알아보는지 |
 
 모의 전투는 그 120판에서 실제로 일어난 판단만 비교하므로, 드문 상황의 변화는 놓칠 수 있습니다. 실제 Paper에서 실행하는 검사는 별도입니다. [격리 서버 실행법](tests/paper/README.md)과 [3.44.4 비교 결과](docs/RELEASE-3.44.4.md)를 참고하세요.
 
@@ -507,6 +519,8 @@ python scripts/test.py
 | `CombatContext` | 주인별 전투 기억 |
 | `TrackGoal`, `PvpTrackGoal` | 이동 목표. 앞은 추종·몹 전투·도주, 뒤는 플레이어 전투 |
 | `FollowPace` | 언제 출발하고 얼마나 빨리 따라갈지 |
+| `Cling`, `Relief`, `Juke` | 붙은 상대 놓치지 않기, 맞고 있는 동료 돕기, 달려드는 상대 비켜 들어가기 |
+| `Shortcut`, `WeakGround` | 틈 넘기와 약한 위험물 지나가기 |
 | `Leap`, `Odds`, `Reflex` | 도약 조건, 여러 몹에게서 물러날지, 화살 회피와 활 당길 때의 움직임 |
 | `Resolve`, `SwimChase` | 굴·다리·물로 적을 따라 들어갈지, 물속 추격 |
 | `Heading` | 플레이어가 걷는 방향 |
