@@ -8,6 +8,7 @@ from pathlib import Path
 
 NAMES = ("P","RED","BLUE","YELLOW","GREEN")
 LABELS = ("나","빨강","파랑","노랑","초록")
+RAIDER = re.compile("R[1-9]")
 REASONS = {"ENTITY_EXPLOSION":"폭발", "BLOCK_EXPLOSION":"블록 폭발", "FALL":"낙하",
            "FIRE_TICK":"화상", "FIRE":"불", "LAVA":"용암", "DROWNING":"익사",
            "THORNS":"가시 반사","CONTACT":"접촉","PROJECTILE":"투사체", "SUFFOCATION":"질식", "VOID":"공허"}
@@ -61,6 +62,7 @@ class Round:
         self.events, self.hazards, self.blocks, self.actions = [], [], [], []
         self.primed = []
         self.outs = {}
+        self.raiders, self.raids = {}, []
         self.cubes = []
         self.result = self.version = self.mode = self.footwork = ""
         self.stamp = path.stem.removeprefix("round-")
@@ -71,6 +73,20 @@ class Round:
         if row["event"] == "end":
             self.result = row["cause"]
             return
+        if row["event"] == "raider":
+            self.raiders.setdefault(row["actor"],[]).append(
+                [int(row["tick"]),*vector(row,("x","z","y","hp")),number(row,"yaw")])
+            return
+        if row["event"] == "damage":
+            # Blows from or on an attacker of the owner stay apart from the duel score.
+            cause, attacker = row["cause"].rsplit("-",1)
+            if RAIDER.fullmatch(row["actor"]) or RAIDER.fullmatch(attacker):
+                side=[NAMES.index(k) if k in NAMES else k if RAIDER.fullmatch(k) else None for k in (attacker,row["actor"])]
+                val=float(row["damage"])
+                if val>0 and side[1] is not None:
+                    self.raids.append([int(row["tick"]),*side,cause=="ENTITY_SWEEP_ATTACK",round(val,2),
+                                       None if side[0] is not None else REASONS.get(cause,cause)])
+                return
         t, actor = int(row["tick"]), NAMES.index(row["actor"])
         if row["event"] == "ringout":
             if actor and row.get("cause")=="BELOW_ARENA":
@@ -91,18 +107,18 @@ class Round:
             return
         if row["event"] != "sample":
             return
-        if not actor and row.get("mode") in ("DUEL","NEUTRAL","OWNER","WILD"):
+        if not actor and row.get("mode") in ("DUEL","NEUTRAL","OWNER","WILD","RAID"):
             self.mode = row["mode"]
         if not actor and row.get("trialStart") in ("RESET","WATCH"):
             self.trial_start=row["trialStart"]
-        if not actor and row.get("instrument") in ("1.9.3","1.9.4","1.9.5","1.9.6","1.9.7","1.9.8","1.9.9","1.10.0","1.11.0"):
+        if not actor and row.get("instrument") in ("1.9.3","1.9.4","1.9.5","1.9.6","1.9.7","1.9.8","1.9.9","1.10.0","1.11.0","1.12.0"):
             self.lab = "GuardLab "+row["instrument"]
         if actor and (row.get("loadout") or "").startswith("rush_"):
             self.footwork = "learn" if row["loadout"].startswith("rush_learn_") else "rush"
         if not actor and row.get("version"):
             self.version = row["version"]
         track = self.tracks.setdefault(actor, [])
-        if actor and self.mode == "WILD" and len(track) < t < len(self.tracks.get(0,())):
+        if actor and self.mode in ("WILD","RAID") and len(track) < t < len(self.tracks.get(0,())):
             # Reloads and late arrivals have no measured pose in the gap.
             track.extend([None] * (t-len(track)))
         if t != len(track):
@@ -201,11 +217,16 @@ class Round:
         clips,highlights = scenes(tracks,self.events,self.hazards)
         for k,t in self.outs.items():
             highlights.append([max(0,t-20),t,LABELS[k]+" 링아웃 · "+str(t)+"틱"])
-        if self.outs:highlights.sort(key=lambda h:h[0])
+        for k,seen in self.raiders.items():
+            highlights.append([seen[0][0],seen[0][0]+60,"습격자 "+k[1:]+" 등장"])
+            if self.result or seen[-1][0]<len(tracks[0])-2:
+                highlights.append([max(0,seen[-1][0]-60),seen[-1][0],"습격자 "+k[1:]+" 마지막 모습"])
+        if self.outs or self.raiders:highlights.sort(key=lambda h:h[0])
         # Replace the recent overlap on each refresh to include a late terrain flush.
         def tail(items):
             return [v for v in items if v[0]>=start] if start else items
-        return dict(T={k:v[start:] for k,v in tracks.items()},E=tail(self.events),C=clips,
+        raid=dict(X={k:tail(v) for k,v in self.raiders.items()},Y=tail(self.raids)) if self.mode=="RAID" else {}
+        return dict(raid,T={k:v[start:] for k,v in tracks.items()},E=tail(self.events),C=clips,
                     H=tail(self.hazards),A=highlights,outs=dict(self.outs),R=self.result,version=self.version,
                     B=tail(self.blocks),U=tail(self.actions),Q=tail(self.primed),S=tail(self.cubes),stamp=self.stamp,time=self.time,
                     lab=self.lab,mode=self.mode,footwork=self.footwork,trialStart=getattr(self,"trial_start",None),start=start,ground="ground" in self.header)

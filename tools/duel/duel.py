@@ -32,7 +32,7 @@ LIMIT = 32 * 1024 * 1024
 TF = "TrailFang-3.61.0.jar"
 JARS = {
     TF: "24cf4ff40b31d11be4c363e527d98f10f4d7a3759fbffc87f4774fc3e91f935a",
-    "GuardLab-1.11.0.jar": "5bdbc3aef6783288c6dbdf2d66be7dc4c59274822820cd3d7fd33225fc4c35fc",
+    "GuardLab-1.12.0.jar": "b863b93f44f7308355905cbbfd64930d8a784a8315a850ebb74e19a8478da849",
 }
 FIXED = {
     "server-ip": HOST, "max-players": "1", "level-name": "practice",
@@ -283,9 +283,28 @@ def switch(home, info, old, new, pin):
     return version, backup
 
 
+def refresh(home):
+    """GuardLab comes with this kit, not from a download. Bring a server from an older kit up to it."""
+    for name, sha in JARS.items():
+        source, dest = HERE / "plugins" / name, home / "plugins" / installed(name)
+        if name == TF or not source.is_file() or not dest.is_file():
+            continue
+        old = hashlib.sha256(dest.read_bytes()).hexdigest()
+        if old == sha:
+            continue
+        check(source, sha)
+        (home / "backups").mkdir(exist_ok=True)
+        shutil.copyfile(dest, home / "backups" / f"GuardLab-{old[:12]}.jar")
+        part = dest.with_name(dest.name + ".new")
+        shutil.copyfile(source, part)
+        part.replace(dest)
+        print(f"대련 도구를 {name.removesuffix('.jar')} (으)로 바꿨습니다.")
+
+
 def update(home, wanted):
     info = settings(home)
     stopped(info)
+    refresh(home)
     old = present(home, info)
     with tempfile.TemporaryDirectory(prefix=".update-", dir=home) as temp:
         new, pin = obtain(wanted, Path(temp))

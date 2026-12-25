@@ -67,7 +67,7 @@ main:has(#layout.pov){max-width:1110px;padding-top:12px}
 <div id="duelReport" hidden><button id="hitChain" type="button"></button><button id="returnTime" type="button" hidden></button></div>
 </div>
 <div id="numbers"></div><div id="coords"></div></section>
-<section class="panel"><div class="line2"><h2>최근 기록</h2><select id="filter" aria-label="기록 필터"><option value="all">전체</option><option value="wolf">선택 늑대</option><option value="bite">물림</option><option value="hit">타격</option><option value="hazard">환경 피해</option><option value="action">행동</option></select></div><div id="feed"></div></section>
+<section class="panel"><div class="line2"><h2>최근 기록</h2><select id="filter" aria-label="기록 필터"><option value="all">전체</option><option value="wolf">선택 늑대</option><option value="bite">물림</option><option value="hit">타격</option><option value="raid">습격자 공격</option><option value="hazard">환경 피해</option><option value="action">행동</option></select></div><div id="feed"></div></section>
 <section class="panel"><div class="line2"><h2>주요 장면</h2><span class="dim">누르면 해당 장면으로 이동</span></div><div id="clips"></div></section>
 </div></div>
 <footer><details><summary>기록 읽는 법과 단축키</summary>
@@ -83,7 +83,7 @@ main:has(#layout.pov){max-width:1110px;padding-top:12px}
 'use strict';
 const initial=__DATA__;
 const $=s=>document.querySelector(s), all=s=>document.querySelectorAll(s);
-const names=['나','빨강','파랑','노랑','초록'], colors=['#f8f7eb','#ff8d80','#83bfff','#ffdb78','#66e2b4'], qs=new URLSearchParams(location.search);
+const names=['나','빨강','파랑','노랑','초록','습격자 1','습격자 2','습격자 3'], colors=['#f8f7eb','#ff8d80','#83bfff','#ffdb78','#66e2b4','#e58cff','#e58cff','#e58cff'], qs=new URLSearchParams(location.search);
 const number=(n,d=1)=>n==null?'—':Number(n).toFixed(d), clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 const fmt=t=>String(Math.floor(t/1200)).padStart(2,'0')+':'+String(Math.floor(t%1200/20)).padStart(2,'0')+'.'+String(t%20*5).padStart(2,'0');
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]), flat=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
@@ -148,7 +148,8 @@ function woodland(m,y){
  let tone={GRASS_BLOCK:'#345943',SHORT_GRASS:'#466747',TALL_GRASS:'#57714b',DIRT:'#6b5743',DIRT_PATH:'#917753',OAK_PLANKS:'#7d6348',SPRUCE_PLANKS:'#624834',BIRCH_PLANKS:'#bc9f70',SPRUCE_DOOR:'#ca8857',CHEST:'#d89c44',BARREL:'#a77744',OAK_LOG:'#68432f',SPRUCE_LOG:'#50392b',STRIPPED_OAK_LOG:'#a17a4a',GLASS_PANE:'#94baba',LANTERN:'#ffd678',STONE_BRICKS:'#5b6162',DEEPSLATE_TILE_STAIRS:'#454d65',RED_WOOL:'#ad544d',BLUE_WOOL:'#4869a8',GREEN_WOOL:'#487a4a',YELLOW_WOOL:'#c8a154'}[m];
  return tone||fills[m]||(m.endsWith('_LEAVES')?'#244436':m.includes('WOOD')||m.startsWith('SPRUCE_')||m.startsWith('DARK_OAK_')?'#624733':m.endsWith('_BED')?'#658b94':y<67?'#4d564a':'#686969')
 }
-const modeLabel={WILD:'야생집',OWNER:'주인 관찰',NEUTRAL:'중립 관찰',DUEL:'경비 대련'};
+const modeLabel={WILD:'야생집',OWNER:'주인 관찰',NEUTRAL:'중립 관찰',DUEL:'경비 대련',RAID:'습격 막기'};
+const side=k=>typeof k==='string'?4+Number(k.slice(1)):k,mine=()=>rec.mode==='OWNER'||rec.mode==='RAID';
 const orderName=a=>a?.[37]==null?'—':a[37]?'켜짐':'꺼짐';
 const movement={SPACE:'가두기 회피',AIR:'숨 쉴 곳',BANK:'복귀 발판',BEND:'수면 우회',SHELF:'얕은 물 탈출',GAP:'좁은 틈 통과',EDGE:'턱 안쪽 복귀',HEAT:'용암 옆 이탈'};
 // The last steering goal can still be present on the tick the wolf sits.
@@ -174,7 +175,7 @@ function initGrid(){
   let stack=new Map();
   for(let y=76;y<=83;y++){
    let k=y===76&&rec.ground?'BEDROCK':edge===22?'GLASS':
-    ['GuardLab 1.9.6','GuardLab 1.9.7','GuardLab 1.9.8','GuardLab 1.9.9','GuardLab 1.10.0','GuardLab 1.11.0'].includes(rec.lab)&&!depth&&y===79+h?'GRASS_BLOCK':
+    ['GuardLab 1.9.6','GuardLab 1.9.7','GuardLab 1.9.8','GuardLab 1.9.9','GuardLab 1.10.0','GuardLab 1.11.0','GuardLab 1.12.0'].includes(rec.lab)&&!depth&&y===79+h?'GRASS_BLOCK':
     y<80-depth+h?(z>=6?'GRAVEL':'STONE'):y<80?'WATER':null;
    if(k)stack.set(y,k)
   }
@@ -363,7 +364,7 @@ function mapDraw(u,p,w){
    if(n%5===0&&at>30&&at<limit-40)caption(g,(i?'Z ':'X ')+n,i?10:at,i?at:24,'#93a7b4',i?'left':'center',16)
   }
  }
- if(rec.mode!=='OWNER'&&$('#range').checked){
+ if(!mine()&&$('#range').checked){
   if(w&&reachAt(p,w)>0)dot(g,...xy(p),reachAt(p,w)*scale,'#80efbf1c','#8ae5c2',3);
   g.setLineDash([7,5]);dot(g,...xy(p),1.65*scale,'transparent','#ffe1a1',2);g.setLineDash([])
  }
@@ -455,6 +456,14 @@ function mapDraw(u,p,w){
    labels.push([lx,ly]);line(g,[x,z],[lx,ly-7],c+'85',1.5);caption(g,names[k],lx,ly,c,'center',22);
   }
  }
+ for(let [k,a] of raiders(u)){
+  const c=colors[side(k)];
+  const [x,z]=xy(a.slice(1)),r=clamp(.37*scale,13,28),label=names[side(k)]+' · '+number(a[4],0);
+  if(x<0||x>wid||z<0||z>h){caption(g,label,clamp(x,70,wid-70),clamp(z,51,h-23),c,'center',20);continue}
+  if(a[5]!=null){const b=a[5]*Math.PI/180;line(g,[x,z],[x-Math.sin(b)*(r+13),z+Math.cos(b)*(r+13)],c,5)}
+  dot(g,x,z,r,c);dot(g,x,z,r*.43,'#17232a',c,1);caption(g,label,x,clamp(z+r+24,51,h-23),c,'center',22);
+  if(logs.some(e=>e.raid===k&&t>=e.u&&t-e.u<=6))dot(g,x,z,r+11,'transparent','#ffab6b',3);
+ }
  if(mapData.gauge)drawGauge(g,mapData.gauge,X,Z);
  let unit=zoom>=4?1:5,len=scale*unit;line(g,[wid-30-len,h-27],[wid-30,h-27],'#d7e3e8',3);caption(g,unit+' 블록',wid-30-len/2,h-38,'#cedde2','center',17);
  caption(g,(labAtLeast(4)?'기본 지형 + 기록된 변경':'초기 지형')+(Number.isFinite(ceiling)?'    Y '+ceiling+' 이하':'    맨 위'),16,h-18,'#cedde2','left',18);
@@ -491,7 +500,7 @@ function sideDraw(p,w){
 
 function tags(a,k){
  let f=a[4];
- if(k&&rec.mode==='OWNER')return (f&8?'앉음':'일어섬')+' · 지시 '+orderName(a)+(f&1?' · 물속':'')+(f&8192?' · 용암':'')+(a[15]>0?' · 발화':'');
+ if(k&&mine())return (f&2?'습격자 추격 · ':'')+(f&16?'후퇴 · ':'')+(f&8?'앉음':'일어섬')+' · 지시 '+orderName(a)+(f&1?' · 물속':'')+(f&8192?' · 용암':'')+(a[15]>0?' · 발화':'');
  return [!k&&f&4096?'방패 방어':'',f&8192?'용암':a[15]>0?'발화':'',f&1?f&2048?'잠수':'물속':'',f&256?'회피':'',
  f&8?k&&!(f&64)?'착석 · 대기':'앉음':'',f&16?'후퇴':'',f&32?'복귀':'',k&&f&2?'표적 유지':k&&!(f&8)?'표적 없음':'',
  k&&!(f&4)?'시야 단절':'',!k&&a[9]?ko(a[9])+' 사용':!k&&a[13]?held(a[13]):''].filter(Boolean).join(' · ')||'—'
@@ -565,7 +574,7 @@ function exchangeStrip(u,p,w){
  const bar=$('#meleeHistory'),now=exchangePosition(p,w);
  const finalHit=!w && rec.mode==='DUEL' && u>0 && !!exchangePosition(T[0][u-1],T[focus]?.[u-1]) &&
   E.some(([when,src,dst])=>when===u && !src && dst===focus);
- bar.hidden=(!now&&!finalHit)||rec.mode==='NEUTRAL'||rec.mode==='OWNER'||(rec.mode==='WILD'&&!(w?.[4]&2));
+ bar.hidden=(!now&&!finalHit)||rec.mode==='NEUTRAL'||mine()||(rec.mode==='WILD'&&!(w?.[4]&2));
  if(bar.hidden)return;
  exchangeReport(u);
  const names=['거리 밖','내 사거리만','정면 접촉','후방 접촉'],colors=['#394955','#ed986c','#74b6f8','#62e4be'];
@@ -626,8 +635,9 @@ function actors(u,p,w){
  else{
   const seat=reseat(T[focus],u);
   if(seat)msg.push('일어난 지 '+seat.ticks+'틱 만에 다시 앉았습니다. 원래 자리에서 수평으로 '+seat.offset+'블록 떨어져 있습니다.');
-  else if(rec.mode==='OWNER'){
-   if(w[37]===true&&!(f&8))msg.push('앉기 지시가 켜졌고 아직 일어선 자세입니다.');
+  else if(mine()){
+   if(f&2)msg.push('습격자를 쫓고 있습니다.');
+   else if(w[37]===true&&!(f&8))msg.push('앉기 지시가 켜졌고 아직 일어선 자세입니다.');
    else if(w[37]===false&&f&8)msg.push('앉기 지시가 꺼졌고 아직 앉아 있습니다.');
    else if(f&8)msg.push('앉아서 기다립니다.');
    else if(w[33]!=='SPACE')msg.push('일어선 자세입니다.');
@@ -643,8 +653,8 @@ function actors(u,p,w){
   if(w[33]==='SHELF')msg.push('얕은 물살 속에서 바닥과 높이가 같은 마른 자리로 향합니다.');
   if(w[33]==='BANK')msg.push(f&1?'물에서 나올 발판을 향해 헤엄칩니다.':'수면을 벗어나 발판 위로 이동 중입니다.');
   if(w[33]==='BEND')msg.push('수면에서 옆으로 돌아 마른 발판으로 향합니다. 민트색 점선은 우회 지점과 복귀 발판을 잇습니다.');
-  if(rec.mode!=='OWNER'&&!(f&2)&&!(f&8))msg.push('현재 플레이어를 공격 표적으로 두지 않습니다.');
-  if(f&2){
+  if(!mine()&&!(f&2)&&!(f&8))msg.push('현재 플레이어를 공격 표적으로 두지 않습니다.');
+  if(f&2&&!mine()){
    if(gap>1.65)msg.push(flat(p,w)<=1.65?'수평으로는 가깝지만 높이 차를 더하면 물기 거리 밖입니다.':'물기 기준 거리보다 '+number(gap-1.65,2)+'블록 멉니다.');
    else if(!(f&4))msg.push('거리 안이지만 시야가 막혔습니다.');
    else if(w[5]>0)msg.push('거리 안이고 다음 물기까지 '+w[5]+'틱 남았습니다.');
@@ -656,7 +666,7 @@ function actors(u,p,w){
  let facts=$('#facts');facts.replaceChildren();
  const metrics=rec.mode==='WILD'&&w?
   [['집주인 평판',p[38]??'—'],['관계',standingName(p[38])],['실제 거리',number(gap,2)],['상태',f&2?'교전':f&8?'앉음':'일어섬']]:
-  rec.mode==='OWNER'&&w?
+  mine()&&w?
   [['나와의 거리',number(gap,2)],['이동 거리',number(flat(T[focus][0],w),2)],['앉기 지시',orderName(w)],['실제 자세',f&8?'앉음':'일어섬']]:
   [['실제 거리',number(gap,2)],['나의 높이 차',(dy>0?'+':'')+number(dy,2)],['물기 대기',w?.[5]!=null?w[5]+'틱':'—'],['밀림 회복',w?.[6]!=null?w[6]+'틱':'—']];
  for(let [label,value] of metrics){
@@ -678,7 +688,7 @@ function actors(u,p,w){
    add(nums,[w[42]?'나를 적으로 기억':'나에 대한 적대 기록 없음',w[43]?'다른 표적 '+ko(w[43]):'',w[41]>0?'경계 남은 시간 '+w[41]+'틱':'']);
    if(w[40])add(coords,['경비 위치 '+xyz(w[40]),'자리까지 '+number(dist(w,w[40]),1)+'블록'])
   }
-  if(rec.mode==='OWNER')add(nums,['처음 자리에서 수평으로 잰 거리','처음 목줄 '+names[focus]]);
+  if(mine())add(nums,['처음 자리에서 수평으로 잰 거리','처음 목줄 '+names[focus]]);
   else add(nums,['수평 거리 '+number(flat(p,w),2)+'블록',Math.abs(dy)>1.65?'높이 차만으로 물기 거리 초과':'이 높이에서 수평 한계 '+number(reachAt(p,w),2)+'블록']);
   add(nums,[f&128?'바닐라 경로 있음':motionName(w)?'직접 이동 중':'바닐라 경로 없음',rec.ground?(f&1024?'접지':'미접지'):'',f&64?(w[33]==='SPACE'?'임시 복귀 위치':'경비 좌표 있음'):'임시 좌표 없음',w[14]?'이동 '+ko(w[14]):'']);
   add(nums,[w[8]?'발밑 '+ko(w[8]):'',w[22]?'발 위치 '+ko(w[22]):'',w[16]!=null?'갑옷 내구도 '+w[16]:'',w[19]!=null?'피격 타이머 '+w[19]+'틱':'',w[25]!=null?'서버 속도값(상하 포함) '+number(w[25],2)+' 블록/틱':'']);
@@ -763,6 +773,7 @@ function eyeFrame(p){
  }
  return {eye,camera,hit};
 }
+const raiders=u=>Object.entries(rec.X||{}).map(([k,seen])=>[k,seen[u-seen[0]?.[0]]]).filter(e=>e[1]);
 function wolfBounds(a){
  if(!a || !(a[31]>0) || !(a[32]>0))return null;
  const [x,z,y]=a,r=a[31]/2;
@@ -847,6 +858,11 @@ function eyeDraw(u,p){
    chosen=names[k]+' · '+(v?'조준선 밖':back?'후방':'화면 밖');
   }
  }
+ for(const [k,[,x,z,y]] of raiders(u)){
+  const b=[x-.3,z-.3,y,x+.3,z+.3,y+1.8],d=hit(b);
+  box(b,'',side(k));
+  if(d<nearest){nearest=d;aim=side(k)}
+ }
  faces.sort((a,b)=>a.layer-b.layer || b.dist2-a.dist2);
  g.lineJoin='round';g.setLineDash([]);
  for(let {poly,paint,id,shade,thin} of faces){
@@ -879,6 +895,7 @@ function draw(n){
  t=clamp(Math.round(n),0,last);let u=Math.min(t,T[0].length-1),p=T[0][u],w=T[focus]?.[u];
  $('#seek').value=t;text('#clock',fmt(t));text('#tick',t+' / '+last+'틱'+(t>u?' · 직전 위치':''));
  let bites=0,hits=0;for(let e of E)if(e[0]<=t){if(!e[1])hits++;if(!e[2])bites++}
+ for(let [u,s,,,,why] of rec.Y||[])if(u<=t&&!why&&typeof s==='number'){if(s)bites++;else hits++}
  text('#hits',hits);text('#bites',bites);text('#result',rec.R?'결과 '+rec.R:'');
  let link=new URL(location.href);
  link.hash='';link.search=new URLSearchParams({tick:t,wolf:focus,zoom,layer:$('#layer').value,center:$('#center').value});
@@ -907,6 +924,10 @@ function show(view,isNew){
    view.T[k]=before.concat(view.T[k])
   }
   for(let k of ['H','E','B','U','Q','S'])view[k]=old[k].filter(e=>e[0]<start).concat(view[k])
+  if(view.X){
+   for(let k of Object.keys(view.X))view.X[k]=(old.X?.[k]||[]).filter(e=>e[0]<start).concat(view.X[k]);
+   view.Y=(old.Y||[]).filter(e=>e[0]<start).concat(view.Y)
+  }
  }
  cubes.clear();
  for(let body of view.S){let frame=cubes.get(body[0]);if(frame)frame.push(body);else cubes.set(body[0],[body])}
@@ -916,7 +937,7 @@ function show(view,isNew){
  if(isNew){
   const seated=rec.mode==='OWNER';
   hide('#rangeLabel',seated);hide('#rangeKey',seated);
-  text('#timeKey',seated?'위쪽 보라 · 앉기 지시　 아래쪽 민트 · 실제 착석':'위쪽 타격　·　아래쪽 물림　·　주황 환경 피해');
+  text('#timeKey',seated?'위쪽 보라 · 앉기 지시　 아래쪽 민트 · 실제 착석':rec.mode==='RAID'?'위쪽 내 타격　·　아래쪽 늑대 물기　·　보라 습격자 공격　·　주황 환경 피해':'위쪽 타격　·　아래쪽 물림　·　주황 환경 피해');
   $('#timeline').setAttribute('aria-label',seated?'선택한 늑대의 앉기 지시와 실제 자세':'피해 시간표');
   text('#prev',seated?'이전 변화':'이전 피해');text('#next',seated?'다음 변화':'다음 피해');
   $('#actors').replaceChildren();$('#feed').dataset.sig='';$('#cursor').textContent=labAtLeast(6)?'4배 이상에서 주황은 몸에 닿는 높이, 청록은 그 밖의 충돌면입니다. 마우스를 올려 높이를 확인하세요.':'지도에서 늑대를 선택하거나 마우스를 올려 좌표를 확인하세요.';
@@ -929,6 +950,8 @@ function show(view,isNew){
  const list=$('#clips');list.replaceChildren();
  logs=E.map(([u,s,d,sweep,val])=>({u,s,d,val,copy:names[s]+' → '+names[d]+(sweep?' · 휩쓸기':''),color:colors[d||s],kind:s?'bite':'hit'}));
  for(let [u,d,r,val] of H)logs.push({u,d,val,copy:ko(r)+' → '+names[d],color:'#ffc57f',kind:'hazard'});
+ for(let [u,s,d,sweep,val,why] of rec.Y||[])logs.push({u,s:typeof s==='number'?s:0,d:typeof d==='number'?d:0,raid:d,val,
+  copy:(why?ko(why):names[side(s)])+' → '+names[side(d)]+(sweep?' · 휩쓸기':''),color:why?'#ffc57f':colors[side(s)],kind:why?'hazard':typeof s==='string'?'raid':s?'bite':'hit'});
  const seenShape=new Map();
  for(let [u,x,z,y,m,shape] of B){
   const place=[x,y,z].join(', '),old=seenShape.get(place);

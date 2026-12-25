@@ -1,0 +1,10 @@
+name: RaidProbe
+main: probe.RaidProbe
+version: '1'
+api-version: '26.4'
+dependencies:
+  server:
+    GuardLab:
+      load: BEFORE
+      required: true
+      join-classpath: false
