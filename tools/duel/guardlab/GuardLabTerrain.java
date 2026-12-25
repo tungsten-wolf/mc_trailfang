@@ -15,6 +15,8 @@ final class GuardLabTerrain implements Listener {
     private final World arena;
     private World world;
     private int cx,cz,reach;
+    // The flat arena, whose untouched blocks the viewer knows by itself.
+    private boolean generated;
     private final Set<Block> changed = new LinkedHashSet<>();
     private final Map<Block,String> shapes=new HashMap<>();
     private final Map<Block,Integer> watch=new LinkedHashMap<>();
@@ -76,10 +78,12 @@ final class GuardLabTerrain implements Listener {
 
     GuardLabTerrain(World world) { this.arena=this.world=world; }
 
-    void start(Player p,File file,World active) throws IOException {
+    void start(Player p,File file,World active,GuardLabNature nature) throws IOException {
         close();
         world=active;
-        cx=active==arena?0:28;cz=active==arena?0:10;reach=active==arena?40:96;
+        boolean cut=active==arena && nature!=null;
+        generated=active==arena && nature==null;
+        cx=cut?GuardLabNature.X:generated?0:28;cz=cut?GuardLabNature.Z:generated?0:10;reach=cut?45:generated?40:96;
         tick=0;
         writer=new PrintWriter(file,"UTF-8");
         duelist=p;
@@ -87,6 +91,20 @@ final class GuardLabTerrain implements Listener {
                 e->e instanceof SulfurCube)){
             if(cubes.size()>=64)break;
             cubes.put((SulfurCube)e,"EXISTING");
+        }
+        if(cut){
+            // Tell the viewer not to draw the flat floor. Below the surface
+            // only changes matter, and those are recorded as they happen.
+            writer.println("0,site,"+cx+","+GuardLabNature.BASE+","+cz+",NATURE@"+GuardLabNature.RIM);
+            for(int x=-GuardLabNature.RIM;x<=GuardLabNature.RIM;x++)for(int z=-GuardLabNature.RIM;z<=GuardLabNature.RIM;z++){
+                boolean rim=Math.max(Math.abs(x),Math.abs(z))==GuardLabNature.RIM;
+                int top=Math.min(132,world.getHighestBlockYAt(cx+x,cz+z));
+                for(int y=rim?GuardLabNature.GLASS-3:nature.ground(x,z)-3;y<=top;y++){
+                    var b=world.getBlockAt(cx+x,y,cz+z);
+                    if(!b.getType().isAir())record(b);
+                }
+            }
+            return;
         }
         if(world!=arena){
             // The roof, walls and walkable surface are actual loaded blocks.
@@ -178,7 +196,7 @@ final class GuardLabTerrain implements Listener {
     // Mirror the generated arena, so a first observation of unmodified stone,
     // air or water doesn't get highlighted as a newly placed block.
     private Material original(Block b) {
-        if(world!=arena)return Material.AIR;
+        if(!generated)return Material.AIR;
         int x=b.getX(),y=b.getY(),z=b.getZ(),edge=Math.max(Math.abs(x),Math.abs(z));
         if(edge>22 || y<76 || y>84)return Material.AIR;
         return GuardLab.initialBlock(x,y,z);

@@ -1,4 +1,4 @@
-# Only code, templates and the two distributable GuardLab resources belong here.
+# Only code, templates and the distributable GuardLab resources belong here.
 runtime/
 .duel-*/
 plugins/*
@@ -13,3 +13,4 @@ plugins/*
 *.nbt
 *.gz
 !guardlab/wild-ground.dat.gz
+!guardlab/nature.dat.gz

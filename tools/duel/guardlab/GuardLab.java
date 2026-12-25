@@ -30,6 +30,8 @@ public final class GuardLab extends JavaPlugin implements Listener {
     private final Map<Wolf,String> kits=new HashMap<>();
     private GuardLabDiamond diamond;
     private GuardLabRaid raid;
+    // The piece of wilderness. Null while the old flat arena is in use.
+    private GuardLabNature nature;
     private Field diving,diveActive;
     private Object roster;
     private Method forget;
@@ -43,6 +45,7 @@ public final class GuardLab extends JavaPlugin implements Listener {
     private Field retreat, post, returning, alertUntil, grudge, foes;
     private Field time, nextAttack, restUntil, goal, motion, evading, escape;
     private static final String EXTRA="yaw,pitch,hand,intent,fireTicks,armor,escapePos,navPos,immune,offhand,oxygen,feet,draw,hook,speed,hooked,lava,sprint,sneak,blast,blastEnemy,blastSelf,blastAt,bodyWidth,bodyHeight,observed,observedAt,bankExit,fluid,mode,seatOrder,reputation,response,postAt,alertLeft,foe,otherTarget,trialStart,instrument,loadout,diveActive,coatWet,shaking";
+    private static final int LOADOUT=List.of(EXTRA.split(",")).indexOf("loadout");
     private static final String EMPTY=",".repeat(EXTRA.split(",").length);
     private GuardLabTerrain terrain;
     private Field stride,strideGoal,strideKind;
@@ -190,12 +193,13 @@ public final class GuardLab extends JavaPlugin implements Listener {
             // The rest of the local lab is still usable on an older release.
             getLogger().log(java.util.logging.Level.WARNING,"Diamond practice unavailable",e);
         }
+        getDataFolder().mkdirs();
         // Update exposed original ground in a previously built practice world.
         // The full reset stays on /guard. This touches no placed cover, water or inventory.
         if(!bootstrapArena())refreshGrass();
+        if(!flat().isFile())useNature();
         terrain=new GuardLabTerrain(world);
         Bukkit.getPluginManager().registerEvents(terrain,this);
-        getDataFolder().mkdirs();
         Bukkit.getPluginManager().registerEvents(this,this);
         if(new File(getDataFolder(),"wild.enabled").isFile() && reputation!=null){
             wild=new GuardLabWild(this);
@@ -207,7 +211,35 @@ public final class GuardLab extends JavaPlugin implements Listener {
         if(wild!=null)e.getPlayer().sendMessage("집·주변 36칸·경비·평판 초기화 (야외 보관함 유지) /guard wild  |  현 상태 유지 /guard watch  |  대련장 /guard arena");
         e.getPlayer().sendMessage("경비 대련 /guard 1 ~ /guard 4  |  습격 막기 /guard raid  |  중립 /guard neutral  |  주인 /guard owner  |  종료 /guard stop  |  소지품 유지");
     }
-    private Location at(int x,int z){return new Location(world,x+.5,80,z+.5,-90,0);}
+    private Location at(int x,int z){return nature!=null?nature.stand(x,z):new Location(world,x+.5,80,z+.5,-90,0);}
+    private File flat(){return new File(getDataFolder(),"arena.flat");}
+    private int base(){return nature!=null?GuardLabNature.BASE:BASE_Y;}
+    private void useNature(){
+        try{
+            long started=System.nanoTime();
+            nature=new GuardLabNature(world,getDataFolder().toPath());
+            world.setSpawnLocation(at(-6,0));
+            getLogger().info("Nature arena ready at "+GuardLabNature.X+" "+GuardLabNature.Z+" in "+(System.nanoTime()-started)/1_000_000+" ms");
+        }catch(IOException e){
+            nature=null;
+            getLogger().log(java.util.logging.Level.WARNING,"Nature arena unavailable. The flat arena stays in use.",e);
+        }
+    }
+    // /guard arena flat and back. The choice stays after a restart.
+    private void choose(Player p,boolean level) throws IOException {
+        if(level){
+            flat().createNewFile();
+            nature=null;
+            world.setSpawnLocation(at(-6,0));
+        }else{
+            java.nio.file.Files.deleteIfExists(flat().toPath());
+            if(nature==null)useNature();
+        }
+        arena();
+        p.teleport(at(-6,0));
+        p.sendMessage(nature==null?level?"평지 대련장으로 바꿨습니다. 야생 대련장은 /guard arena nature":"야생 대련장을 만들지 못했습니다. 서버 로그를 확인하세요.":
+                "야생 대련장으로 바꿨습니다. 평지 대련장은 /guard arena flat");
+    }
     // Only reset temporary, ordinary blocks placed by this duelist above the
     // regular arena during the last round. Never clear containers or old builds.
     private final Map<Location,Material> placed=new HashMap<>();
@@ -215,8 +247,8 @@ public final class GuardLab extends JavaPlugin implements Listener {
     public void place(org.bukkit.event.block.BlockPlaceEvent e) {
         if(e.getPlayer()!=player || !e.getBlockReplacedState().getType().isAir())return;
         var b=e.getBlockPlaced();
-        if(b.getWorld()!=world || Math.abs(b.getX())>=22 || Math.abs(b.getZ())>=22 ||
-                b.getY()<=84 || !b.getType().isSolid() || b.getState() instanceof org.bukkit.block.TileState)return;
+        if(b.getWorld()!=world || (nature!=null?!GuardLabNature.contains(b.getLocation()) || b.getY()<=GuardLabNature.LID:
+                Math.abs(b.getX())>=22 || Math.abs(b.getZ())>=22 || b.getY()<=84) || !b.getType().isSolid() || b.getState() instanceof org.bukkit.block.TileState)return;
         placed.put(b.getLocation(),b.getType());
     }
     @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
@@ -301,7 +333,11 @@ public final class GuardLab extends JavaPlugin implements Listener {
         world.setGameRule(GameRules.SPAWN_MOBS,false);
         world.setTime(1000);
         world.setStorm(false);
-        for(int x=-22;x<=22;x++) for(int z=-22;z<=22;z++){
+        if(nature!=null){
+            long started=System.nanoTime();
+            int changed=nature.build();
+            getLogger().info("Nature arena restored, "+changed+" blocks in "+(System.nanoTime()-started)/1_000_000+" ms");
+        }else for(int x=-22;x<=22;x++) for(int z=-22;z<=22;z++){
             for(int y=BASE_Y;y<=84;y++){
                 Material m=initialBlock(x,y,z);
                 var b=world.getBlockAt(x,y,z);
@@ -312,7 +348,9 @@ public final class GuardLab extends JavaPlugin implements Listener {
         // Only remove entities whose bases are inside the rebuilt volume.
         crystals.clear();
         int removed=0;
-        for(var entity:world.getNearbyEntities(new org.bukkit.util.BoundingBox(-22,77,-22,23,87,23))){
+        if(nature!=null)for(var crystal:world.getEntitiesByClass(EnderCrystal.class)){
+            if(GuardLabNature.contains(crystal.getLocation())){crystal.remove();removed++;}
+        }else for(var entity:world.getNearbyEntities(new org.bukkit.util.BoundingBox(-22,77,-22,23,87,23))){
             if(!(entity instanceof EnderCrystal crystal))continue;
             Location at=crystal.getLocation();
             int y=at.getBlockY();
@@ -366,7 +404,7 @@ public final class GuardLab extends JavaPlugin implements Listener {
         String name="round-"+System.currentTimeMillis();
         log=new PrintWriter(new File(getDataFolder(),name+".csv"),"UTF-8");
         log.println("tick,event,actor,x,y,z,hp,target,los,water,sitting,retreat,returning,post,path,damage,cause,active,blocking,ground,submerged,fire,biteWait,rest,goalX,goalY,goalZ,evading,escape,support,crystals,version,"+EXTRA);
-        terrain.start(player,new File(getDataFolder(),name+".terrain"),active);
+        terrain.start(player,new File(getDataFolder(),name+".terrain"),active,nature);
     }
     private String standing(LivingEntity e) throws ReflectiveOperationException {
         if(!"WILD".equals(mode) || reputation==null)return ",".repeat(7);
@@ -397,17 +435,18 @@ public final class GuardLab extends JavaPlugin implements Listener {
             slots.put(w,GuardLabHouse.COLLARS[entry.getValue()].name());
         }
     }
+    private static boolean clear(org.bukkit.block.Block b){return b.isEmpty() || b.getType()==Material.SHORT_GRASS || b.getType()==Material.TALL_GRASS;}
     private static boolean safeArenaFloor(Material m){
         return m==Material.GRASS_BLOCK || m==Material.STONE;
     }
     private boolean travel(Player p,String arg) throws Exception {
-        if(wild==null){p.sendMessage("야생집이 비활성화되어 있습니다.");return true;}
+        if(wild==null && !arg.equals("arena")){p.sendMessage("야생집이 비활성화되어 있습니다.");return true;}
         if(arg.equals("arena")){
-            if(p.getWorld()!=wild.world()){p.sendMessage("이미 대련장에 있습니다.");return true;}
+            if(p.getWorld()==world && (nature==null || GuardLabNature.contains(p.getLocation()))){p.sendMessage("이미 대련장에 있습니다.");return true;}
             for(int radius=0;radius<=10;radius++)for(int i=-radius;i<=radius;i++)for(int j=-radius;j<=radius;j++){
                 if(Math.max(Math.abs(i),Math.abs(j))!=radius)continue;
                 Location a=at(-6+i,j);
-                if(a.getBlock().isEmpty() && a.clone().add(0,1,0).getBlock().isEmpty() &&
+                if(clear(a.getBlock()) && clear(a.clone().add(0,1,0).getBlock()) &&
                         safeArenaFloor(a.clone().add(0,-1,0).getBlock().getType()) && p.teleport(a)){
                     finish("야생 관찰 종료");p.sendMessage("대련장으로 돌아왔습니다.");return true;
                 }
@@ -467,8 +506,11 @@ public final class GuardLab extends JavaPlugin implements Listener {
         if(rush)args=java.util.Arrays.copyOfRange(args,1,args.length);
         if(args.length==1 && rush)choices=List.of("1","2","3","4","diamond");
         else if(args.length==1)choices=List.of("1","2","3","4","diamond","rush","learn","raid","neutral","owner","wild","watch","arena","stop");
-        else if(args[0].equalsIgnoreCase("raid") && !rush)choices=args.length==2?List.of("1","2","3"):
-                args.length==3?List.of("1","2","3","4"):List.of();
+        else if(args[0].equalsIgnoreCase("arena") && !rush)choices=args.length==2?List.of("nature","flat"):List.of();
+        else if(args[0].equalsIgnoreCase("raid") && !rush){
+            int n=args.length-(args.length>2 && GuardLabDiamond.command(args[1])?1:0);
+            choices=n==2?args.length==2?List.of("diamond","1","2","3"):List.of("1","2","3"):n==3?List.of("1","2","3","4"):List.of();
+        }
         else if(args.length==2 && GuardLabDiamond.command(args[0]))choices=List.of("1","2","3","4","random","bite","sprint","resistance");
         else if(args.length==3 && GuardLabDiamond.command(args[0]) && args[1].matches("[1-4]"))
             choices=List.of("random","bite","sprint","resistance");
@@ -493,14 +535,25 @@ public final class GuardLab extends JavaPlugin implements Listener {
         if(arg.equals("stop")){finish("종료");return true;}
         if(awaiting!=null){sender.sendMessage("경비 배치를 준비하고 있습니다. 취소는 /guard stop");return true;}
         if(sender instanceof Player p && (arg.equals("wild") || arg.equals("watch") || arg.equals("arena"))){
-            try{return travel(p,arg);}
+            try{
+                if(arg.equals("arena") && args.length>1){
+                    if(args.length>2 || !args[1].matches("nature|flat"))p.sendMessage("/guard arena [nature|flat]");
+                    else if(player!=null)p.sendMessage("먼저 /guard stop");
+                    else choose(p,args[1].equals("flat"));
+                    return true;
+                }
+                return travel(p,arg);
+            }
             catch(Exception e){finish("이동 실패");getLogger().log(java.util.logging.Level.SEVERE,"travel",e);return true;}
         }
         boolean test=sender instanceof ConsoleCommandSender && arg.equals("test");
         boolean neutral=arg.equals("neutral"),owned=arg.equals("owner"),raided=arg.equals("raid");
+        // The attackers in iron, or all of them in diamond.
+        boolean gems=raided && args.length>1 && GuardLabDiamond.command(args[1]);
+        if(gems)args=java.util.Arrays.copyOfRange(args,1,args.length);
         if(raided && (!(sender instanceof Player) || args.length>3 || args.length>1 && !args[1].matches("[1-3]") ||
                 args.length>2 && !args[2].matches("[1-4]"))){
-            sender.sendMessage("/guard raid [습격자 1-3] [내 늑대 1-4]");return true;
+            sender.sendMessage("/guard raid [diamond] [습격자 1-3] [내 늑대 1-4]");return true;
         }
         boolean wantsDiamond=GuardLabDiamond.command(arg);
         var order=wantsDiamond?GuardLabDiamond.parse(args):null;
@@ -523,8 +576,8 @@ public final class GuardLab extends JavaPlugin implements Listener {
             if(raided){
                 int count=args.length>1?Integer.parseInt(args[1]):1,wolves=args.length>2?Integer.parseInt(args[2]):3;
                 for(int i=0;i<wolves;i++)spawn(i,null);
-                raid=new GuardLabRaid(player,count);
-                player.sendMessage("습격 막기 시작 | 곧 "+(count==1?"누군가":count+"명이")+" 당신을 노리고 옵니다. 늑대 "+wolves+
+                raid=new GuardLabRaid(player,count,gems,nature);
+                player.sendMessage("습격 막기 시작 | 곧 "+(gems?"다이아로 무장한 ":"")+(count==1?"누군가":count+"명이")+" 당신을 노리고 옵니다. 늑대 "+wolves+
                         "마리가 당신 편입니다. 직접 싸워도 됩니다. | /guard stop");
             }else if(owned){
                 spawn(0,null);
@@ -560,7 +613,8 @@ public final class GuardLab extends JavaPlugin implements Listener {
                             "학습 돌진 | 훈련한 움직임을 사용합니다. 기존 돌진은 /guard rush"):
                             "돌진 실험 | 좌우로 파고들고 등 뒤 0.5칸을 노립니다. 일반 대련은 /guard 1");
                 }
-                player.sendMessage("대련 시작 | 오른쪽은 물가, 왼쪽은 계단 | 늑대가 Y="+BASE_Y+" 아래로 떨어지면 링아웃 | /guard stop");
+                player.sendMessage(nature!=null?"대련 시작 | 왼쪽은 숲 언덕, 뒤쪽은 강, 오른쪽은 풀밭 | 평지 대련장은 /guard arena flat | /guard stop":
+                        "대련 시작 | 오른쪽은 물가, 왼쪽은 계단 | 늑대가 Y="+BASE_Y+" 아래로 떨어지면 링아웃 | /guard stop");
             }
         }catch(Exception e){finish("준비 실패");getLogger().log(java.util.logging.Level.SEVERE,"round",e);}
         return true;
@@ -784,7 +838,7 @@ public final class GuardLab extends JavaPlugin implements Listener {
                 boolean target=raid!=null?raid.of(w.getTarget())!=null:w.getTarget()==player, fleeing=retreat.getBoolean(c);
                 // Score only temporary duel participants. Keep the final
                 // measured position even for the last wolf of the round.
-                boolean out="DUEL".equals(mode) && w.getLocation().getY()<BASE_Y;
+                boolean out="DUEL".equals(mode) && w.getLocation().getY()<base();
                 if(!out)alive++;
                 if(!out && target)chasing++;
                 if(!out && w.isInWater())wet++;
@@ -817,7 +871,7 @@ public final class GuardLab extends JavaPlugin implements Listener {
         var at=p.getLocation();
         return ticks+",raider,"+id(p)+","+at.getX()+","+at.getY()+","+at.getZ()+","+p.getHealth()+",,,"+p.isInWater()+",".repeat(7)+
                 r.style+"-"+r.state()+",,,"+p.isOnGround()+",".repeat(12)+version+","+at.getYaw()+","+at.getPitch()+","+
-                p.getInventory().getItemInMainHand().getType()+",".repeat(EXTRA.split(",").length-3);
+                p.getInventory().getItemInMainHand().getType()+",".repeat(LOADOUT-2)+(r.gems?"diamond":"iron")+",".repeat(EXTRA.split(",").length-1-LOADOUT);
     }
     @EventHandler public void death(PlayerDeathEvent e){
         if(raid!=null && raid.of(e.getEntity())!=null){

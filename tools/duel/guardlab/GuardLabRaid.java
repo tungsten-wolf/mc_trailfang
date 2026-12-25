@@ -11,38 +11,49 @@ final class GuardLabRaid {
     private static final List<String> NAMES=List.of("Raider","Raider2","Raider3");
     private final Player owner;
     private final Random rng=new Random();
+    private final boolean gems;
+    private final GuardLabNature nature;
     private final int[] arrivals;
     private final List<GuardLabRaider> raiders=new ArrayList<>();
     int struck,bites,hits;
-    GuardLabRaid(Player owner,int count){
+    GuardLabRaid(Player owner,int count,boolean gems,GuardLabNature nature){
         this.owner=owner;
+        this.gems=gems;
+        this.nature=nature;
         arrivals=new int[count];
         // Long enough to look around, not long enough to know when.
         for(int i=0,at=60+rng.nextInt(120);i<count;i++,at+=10+rng.nextInt(50))arrivals[i]=at;
     }
     void tick(int now,Collection<Wolf> pack) throws ReflectiveOperationException {
         if(raiders.size()<arrivals.length && now>=arrivals[raiders.size()])
-            raiders.add(new GuardLabRaider(NAMES.get(raiders.size()),entrance(),owner,rng));
+            raiders.add(new GuardLabRaider(NAMES.get(raiders.size()),entrance(),owner,rng,gems,this::anywhere));
         for(var r:raiders){
             if(r.gone>0 && --r.gone==0)r.body.leave();
             if(r.gone>=0)continue;
             // Nobody comes back from below the arena.
-            if(!r.player.isDead() && r.player.getY()<GuardLab.BASE_Y)r.player.setHealth(0);
+            if(!r.player.isDead() && r.player.getY()<(nature!=null?GuardLabNature.BASE:GuardLab.BASE_Y))r.player.setHealth(0);
             if(r.player.isDead())r.gone=20;
             else r.tick(pack);
         }
     }
+    // Dry ground somewhere in the arena, or null for a poor pick.
+    private Location anywhere(){
+        var world=owner.getWorld();
+        if(nature!=null){
+            int far=GuardLabNature.R-2,x=rng.nextInt(2*far+1)-far,z=rng.nextInt(2*far+1)-far;
+            var at=nature.stand(x,z);
+            return nature.dry(x,z) && GuardLabRoute.stands(world,at.getBlockX(),at.getBlockY(),at.getBlockZ())?at:null;
+        }
+        int x=rng.nextInt(39)-19,z=rng.nextInt(25)-19;
+        for(int y=83;y>=80;y--)if(GuardLabRoute.stands(world,x,y,z))return new Location(world,x+.5,y,z+.5);
+        return null;
+    }
     private Location entrance(){
         var from=owner.getLocation();
         Location best=null;
-        for(int i=0;i<60;i++){
-            int x=rng.nextInt(39)-19,z=rng.nextInt(25)-19;
-            for(int y=83;y>=80;y--)if(GuardLabRoute.stands(from.getWorld(),x,y,z)){
-                var at=new Location(from.getWorld(),x+.5,y,z+.5);
-                if(best==null || at.distance(from)>best.distance(from))best=at;
-                break;
-            }
-            if(best!=null && best.distance(from)>=16)break;
+        for(int i=0;i<200 && (best==null || best.distance(from)<16);i++){
+            var at=anywhere();
+            if(at!=null && (best==null || at.distance(from)>best.distance(from)))best=at;
         }
         if(best==null)throw new IllegalStateException("No dry ground for a raider");
         return best.setDirection(from.toVector().subtract(best.toVector()).setY(0));

@@ -20,7 +20,7 @@ def main():
         subprocess.run(['javac','--release','25','-encoding','UTF-8','-proc:none','-cp',cp,'-d',classes,
                         *sorted(src.glob('GuardLab*.java'))],check=True)
         files={'plugin.yml':desc}
-        if (src/'wild-ground.dat.gz').is_file():files['wild-ground.dat.gz']=(src/'wild-ground.dat.gz').read_bytes()
+        for data in sorted(src.glob('*.dat.gz')):files[data.name]=data.read_bytes()
         for c in sorted((classes/'lab').glob('GuardLab*.class')):
             files[c.relative_to(classes).as_posix()]=c.read_bytes()
         assert 'lab/GuardLab.class' in files
