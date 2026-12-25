@@ -1,14 +1,14 @@
 #!/bin/bash
-# run.sh PAPER_DIR TRAILFANG_JAR GUARDLAB_JAR LOG_FILE    PAPER_DIR is a local Paper folder that has already run once. JAVA_OPTS can hold -Drounds=1:3:fight -Dtimes=5 -Drate=200 -Dtrace=true.
+# run.sh PAPER_DIR TRAILFANG_JAR GUARDLAB_JAR LOG_FILE [PROBE]    PAPER_DIR is a local Paper folder that has already run once. PROBE is RaidProbe or StandProbe. JAVA_OPTS can hold -Drounds=1:3:fight -Dtimes=5 -Drate=200 -Dtrace=true.
 set -e
-paper=$(realpath "$1"); jar=$(realpath "$2"); lab=$(realpath "$3"); log=$(realpath "$4")
+paper=$(realpath "$1"); jar=$(realpath "$2"); lab=$(realpath "$3"); log=$(realpath "$4"); probe=${5:-RaidProbe}
 here=$(cd "$(dirname "$0")" && pwd)
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/classes" "$work/server/plugins/GuardLab"
 server=$paper/server.jar; [ -f "$server" ] || server=$paper/paper.jar
 cp=$(find "$paper/versions" "$paper/libraries" -name '*.jar' | tr '\n' ':')
 javac -nowarn --release 25 -proc:none -encoding UTF-8 -d "$work/classes" -cp "$cp" "$here"/probe/*.java
-cp "$here/paper-plugin.yml" "$work/classes/"
+sed "s/RaidProbe/$probe/" "$here/paper-plugin.yml" > "$work/classes/paper-plugin.yml"
 cp "$server" "$work/server/paper.jar"; cp "$paper/eula.txt" "$work/server/"; cp "$jar" "$lab" "$work/server/plugins/"
 jar cf "$work/server/plugins/Probe.jar" -C "$work/classes" .
 touch "$work/server/plugins/GuardLab/arena.new"

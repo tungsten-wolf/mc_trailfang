@@ -102,6 +102,92 @@ final class Lava {
         return s.support.guard(c,s,p,a,exit,nav,t);
     }
 
+    /** Lava in one of the squares around the paws, or one step up, reaches them next. */
+    private static double flow(Location at){
+        double least=9;
+        var world=at.getWorld();
+        int x=at.getBlockX(),y=at.getBlockY(),z=at.getBlockZ();
+        for(int i=x-3;i<=x+3;i++)for(int j=z-3;j<=z+3;j++)for(int k=y;k<=y+1;k++){
+            if(!world.isChunkLoaded(i>>4,j>>4) || world.getBlockAt(i,k,j).getType()!=Material.LAVA)continue;
+            double dx=Math.max(0,Math.abs(i+.5-at.getX())-.5),dz=Math.max(0,Math.abs(j+.5-at.getZ())-.5);
+            least=Math.min(least,Math.hypot(dx,dz));
+        }
+        return least;
+    }
+
+    /** How near a spreading flow may come, how far to go, and the shortest gain worth a move. */
+    private static final double NEAR=1.35,GAIN=.6;
+    private static final double[] AWAY={3,2};
+    private static final int WAYS=12,TRIES=3,HURRY=14;
+
+    // A wolf that waited beside an opponent used to watch the lava come
+    // down the hill for three seconds and moved only once it burned. Go
+    // out of its way, towards the opponent where both are possible.
+    static boolean creeping(Companion c,Player p,Location a,Pathfinder nav,long t){
+        var w=c.wolf;
+        if(w.isInLava() || w.getFireTicks()>0 || w.isInWater() || !Precision.controlled(w))return false;
+        var s=Pack.state(c);
+        if(s.refuge!=null){
+            if(t<s.refugeUntil && nav.hasPath() && s.refuge.getWorld()==a.getWorld() && flow(s.refuge)>NEAR)return true;
+            s.refuge=null;
+        }
+        if(!w.isOnGround() || c.motion.airborne() || !c.app.hazards.lavaMoves(a))return false;
+        double now=flow(a);
+        var b=p.getLocation();
+        return now<=NEAR && leave(c,s,a,b,nav,t,q->Math.min(flow(q),3)-now-GAIN-.08*q.distance(b)+.08*a.distance(b));
+    }
+
+    /** Walks to the spot nearby that is worth the most, if one is worth more than nothing. */
+    private static boolean leave(Companion c,Pack.State s,Location a,Location b,Pathfinder nav,long t,
+                                 java.util.function.ToDoubleFunction<Location> worth){
+        record Spot(Location at,double value){}
+        var spots=new java.util.ArrayList<Spot>();
+        double heading=Math.atan2(b.getZ()-a.getZ(),b.getX()-a.getX());
+        for(double size:AWAY)for(int i=0;i<WAYS;i++){
+            double turn=heading+2*Math.PI*i/WAYS;
+            var q=stand(c,a.clone().add(size*Math.cos(turn),0,size*Math.sin(turn)));
+            if(q==null)continue;
+            double value=worth.applyAsDouble(q)-.35*Evasion.crowd(c,q,t);
+            if(value>0)spots.add(new Spot(q,value));
+        }
+        spots.sort(java.util.Comparator.comparingDouble(q->-q.value));
+        for(var spot:spots.subList(0,Math.min(TRIES,spots.size()))){
+            if(!c.app.reservePath())return false;
+            var route=nav.findPath(spot.at);
+            if(route==null || !route.canReachFinalPoint() || !cool(c,a,route) || !nav.moveTo(route,Pace.WALK))continue;
+            s.stride.reset();s.precision.fine.clearGuide();
+            s.goal=null;s.controlling=s.avoiding=true;s.flank=false;s.next=0;
+            s.refuge=spot.at;s.refugeUntil=t+HURRY;
+            return true;
+        }
+        return false;
+    }
+
+    /** The floor at this place, up to one block higher or two lower, without lava beside it. */
+    private static Location stand(Companion c,Location q){
+        if(!Traversal.loaded(q))return null;
+        for(int up=1;up>=-2;up--){
+            var at=q.clone().add(0,up,0);
+            at.setY(at.getBlockY());
+            if(!floor(at))continue;
+            var top=at.getBlock().getRelative(BlockFace.DOWN).getBoundingBox();
+            at.setY(top.getMaxY());
+            var body=at.getBlock();
+            return !c.wolf.collidesAt(at) && !body.isLiquid() && !body.getRelative(BlockFace.UP).isLiquid() &&
+                    !Landing.danger(body.getType()) &&
+                    !Footing.heat(at.getWorld(),at.getX(),at.getY(),at.getZ(),c.wolf.getWidth()*.5+.02)?at:null;
+        }
+        return null;
+    }
+
+    /** Whether no step of this way comes nearer to lava than the wolf stands now. */
+    private static boolean cool(Companion c,Location a,com.destroystokyo.paper.entity.Pathfinder.PathResult route){
+        double now=Math.min(flow(a),.9)-.35;
+        for(var step:PathNodes.steps(c,route))
+            if(step.getBlock().getType()==Material.LAVA || step.distanceSquared(a)>.5 && flow(step)<now)return false;
+        return true;
+    }
+
     // Leave the square while the opponent aims. Walking directly away
     // down the line of sight makes the next pour just as easy.
     static boolean sidestepPour(Companion c,Player p,Location a,Location aim,Pathfinder nav,long t){
@@ -122,7 +208,7 @@ final class Lava {
         if(!AfterRetreat.ready(c,s,p,a,t,true,true) || !Evasion.visible(c,p) || Reputation.intervening(c) ||
                 Pack.protectOwner(c,s.enemy(p.getUniqueId()),c.owner(),b,s.intent,t))return false;
         if(scorched(c,s,p,a,b,nav,t))return true;
-        if(!loaded || d>5.1 || !c.app.hazards.pouredNearby(p.getUniqueId(),a,t,64))return false;
+        if(!loaded || d>5.1)return false;
         double best=Double.NEGATIVE_INFINITY;
         Location chosen=null;
         int sign=s.side<0?-1:1;
@@ -140,6 +226,10 @@ final class Lava {
                     Traversal.across(c,exit,exit.clone().add(dx*.3,0,dz*.3))==null)continue;
             chosen=exit;best=value;
         }
-        return chosen!=null && s.support.guard(c,s,p,a,chosen,nav,t);
+        if(chosen!=null)return s.support.guard(c,s,p,a,chosen,nav,t);
+        // On a hillside no such step is level enough. Walk to the side of where the bucket points.
+        double lx=-Math.sin(heading),lz=Math.cos(heading);
+        return leave(c,s,a,b,nav,t,q->Math.abs((q.getX()-b.getX())*lz-(q.getZ()-b.getZ())*lx)-
+                Math.abs((a.getX()-b.getX())*lz-(a.getZ()-b.getZ())*lx)-.9);
     }
 }

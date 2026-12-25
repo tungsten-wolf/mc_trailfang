@@ -77,6 +77,8 @@ public final class RaidProbe extends JavaPlugin implements Listener {
         if (owner.bukkit.isDead()) owner.bukkit.spigot().respawn();
         t = seen = shoved = 0;
         lastStruck = -99;
+        hp = 20;
+        runs = 0;
         first = -1;
         fastest = pushed = start = 0;
         closest = 99;
@@ -87,6 +89,7 @@ public final class RaidProbe extends JavaPlugin implements Listener {
         kit.setItem(0, ItemStack.of(Material.IRON_SWORD));
         kit.setArmorContents(new ItemStack[] {ItemStack.of(Material.IRON_BOOTS), ItemStack.of(Material.IRON_LEGGINGS), ItemStack.of(Material.IRON_CHESTPLATE), ItemStack.of(Material.IRON_HELMET)});
         check(Bukkit.dispatchCommand(owner.bukkit, "guard raid " + (r.diamond ? "diamond " : "") + r.raiders + " " + r.wolves), "command " + r);
+        home = owner.bukkit.getLocation();
         var own = world.getEntitiesByClass(Wolf.class).stream().filter(w -> owner.bukkit.equals(w.getOwner())).toList();
         check(own.size() == r.wolves && own.stream().noneMatch(Wolf::isSitting), "wolves stand by their owner: " + own.size());
         if (r.owner.equals("wall") || r.owner.equals("box")) {
@@ -100,6 +103,8 @@ public final class RaidProbe extends JavaPlugin implements Listener {
     /** The other rounds share the arena. Each starts on a site that someone dug up and built on. */
     private static final String[] OTHERS = {"arena nature", "2", "owner", "neutral", "diamond 4", "arena flat", "1", "raid 1 1", "arena nature", "4"};
     private void others(int i) {
+        // An owner who ran may stand at the rim, where the test would dig outside the arena.
+        if (i == 0) owner.place(home.getX(), home.getY(), home.getZ(), true);
         if (i == OTHERS.length) {
             getLogger().info("PROBE done");
             Bukkit.shutdown();
@@ -107,17 +112,21 @@ public final class RaidProbe extends JavaPlugin implements Listener {
         }
         if (OTHERS[i].startsWith("arena")) {
             Bukkit.dispatchCommand(owner.bukkit, "guard " + OTHERS[i]);
+            wild = OTHERS[i].endsWith("nature");
             others(i + 1);
             return;
         }
         var under = owner.bukkit.getLocation().getBlock().getRelative(3, -1, 2);
         var kept = new ArrayList<org.bukkit.block.BlockState>();
         boolean nature = under.getX() > 200;
-        for (var b : List.of(under, under.getRelative(0, -2, 0), under.getRelative(1, 4, 0), under.getRelative(5, nature ? 20 : 4, 5))) kept.add(b.getState());
-        under.setType(Material.LAVA, false);
-        under.getRelative(0, -2, 0).setType(Material.AIR, false);
-        under.getRelative(1, 4, 0).setType(Material.CHEST);
-        under.getRelative(5, nature ? 20 : 4, 5).setType(Material.OBSIDIAN);
+        // Right after a change of arena the owner still stands in the other one, which nobody puts back now.
+        if (nature == wild) for (var b : List.of(under, under.getRelative(0, -2, 0), under.getRelative(1, 4, 0), under.getRelative(5, nature ? 20 : 4, 5))) kept.add(b.getState());
+        if (nature == wild) {
+            under.setType(Material.LAVA, false);
+            under.getRelative(0, -2, 0).setType(Material.AIR, false);
+            under.getRelative(1, 4, 0).setType(Material.CHEST);
+            under.getRelative(5, nature ? 20 : 4, 5).setType(Material.OBSIDIAN);
+        }
         check(Bukkit.dispatchCommand(owner.bukkit, "guard " + OTHERS[i]), "command guard " + OTHERS[i]);
         check(kept.stream().allMatch(k -> k.getBlock().getBlockData().equals(k.getBlockData())), "the land is whole again");
         var pack = world.getEntitiesByClass(Wolf.class);
@@ -146,6 +155,48 @@ public final class RaidProbe extends JavaPlugin implements Listener {
         getLogger().info(String.format(Locale.ROOT, "PROBE result server tick: mean %.2f ms, longest %.1f ms", spent / Math.max(1, ticks), worst));
         spent = worst = ticks = 0;
         begin();
+    }
+
+    private org.bukkit.Location home;
+    private boolean wild = !FLAT;
+    private double hp = 20;
+    private int runs;
+    private double heading;
+    /** Hit once, the owner sprints away from the nearest raider for eight seconds, the way a real player did, then catches his breath. */
+    private void run(List<Player> foes) {
+        if (owner.bukkit.getHealth() < hp && runs == 0) runs = 220;
+        hp = owner.bukkit.getHealth();
+        if (runs > 0) runs--;
+        boolean go = runs > 60 && !foes.isEmpty() && !owner.bukkit.isDead();
+        owner.bukkit.setSprinting(go);
+        if (!go) return;
+        var at = owner.bukkit.getLocation();
+        var foe = foes.stream().min(java.util.Comparator.comparingDouble(f -> f.getLocation().distanceSquared(at))).get().getLocation();
+        double best = -1e9, bx = 0, by = 0, bz = 0, turn = heading;
+        for (int i = 0; i < 32; i++) {
+            double a = i * Math.PI / 16, x = at.getX() + Math.cos(a) * .28, z = at.getZ() + Math.sin(a) * .28, y = ground(x, at.getY(), z);
+            if (Double.isNaN(y)) continue;
+            double score = Math.cos(a - heading) * .8;
+            // Room ahead counts most, then the raider behind.
+            for (int k = 1; k <= 8; k++) {
+                double fx = at.getX() + Math.cos(a) * k, fz = at.getZ() + Math.sin(a) * k;
+                if (Double.isNaN(ground(fx, y, fz))) break;
+                score += .3;
+                if (k == 6) score += .25 * Math.hypot(fx - foe.getX(), fz - foe.getZ());
+            }
+            if (score > best) { best = score; bx = x; by = y; bz = z; turn = a; }
+        }
+        if (best < -1e8) return;
+        heading = turn;
+        owner.place(bx, by, bz, true);
+    }
+    /** Height to stand at in this column, one step up or two down from here, or NaN. */
+    private double ground(double x, double from, double z) {
+        for (int y = (int) Math.floor(from) + 1; y >= from - 2; y--) {
+            var b = world.getBlockAt((int) Math.floor(x), y, (int) Math.floor(z));
+            if (b.isPassable() && !b.isLiquid() && b.getRelative(0, 1, 0).isPassable() && b.getRelative(0, -1, 0).getType().isOccluding()) return y;
+        }
+        return Double.NaN;
     }
 
     private void tick() {
@@ -195,6 +246,7 @@ public final class RaidProbe extends JavaPlugin implements Listener {
                 }
                 if (Boolean.getBoolean("trace") && t % 4 == 0) getLogger().info(String.format(Locale.ROOT, "track %d %.2f %.2f %.2f yaw %.0f hp %.1f sprint %b | %.1f", t, at.getX(), at.getY(), at.getZ(), at.getYaw(), foe.getHealth(), foe.isSprinting(), d));
             }
+            if (r.owner.equals("run")) run(foes);
             owner.tick();
             boolean over = owner.read.stream().map(PlainTextComponentSerializer.plainText()::serialize).anyMatch(s -> s.contains("내가 맞음"));
             if (r.owner.equals("stop") && seen > 0 && t == seen + 100 || r.owner.equals("box") && seen > 0 && t == seen + 500) Bukkit.dispatchCommand(owner.bukkit, "guard stop");

@@ -141,10 +141,10 @@ final class Tactics {
         return distance <= 5.0 ? 7.0 - distance : 0.0;
     }
 
-    /** How close the feet of a wolf and its target must be for a bite: 1.65 blocks for a player. A
-     * deliberate exception to the game's own reach (about 1.43 face to face), so it also counts one block higher. */
+    /** How close the feet of a wolf and its target must be for a bite: 1.9 blocks for a player. The game's own
+     * reach is about 1.43 face to face and 2 from corner to corner, so this does not look long. It counts upwards too. */
     static double meleeReach(double wolfWidth, double enemyWidth) {
-        return Math.clamp(1.05 + (wolfWidth + enemyWidth) * 0.5, 1.35, 2.5);
+        return Math.clamp(1.30 + (wolfWidth + enemyWidth) * 0.5, 1.6, 2.75);
     }
 
     static double meleeReach(Wolf wolf, LivingEntity enemy) {

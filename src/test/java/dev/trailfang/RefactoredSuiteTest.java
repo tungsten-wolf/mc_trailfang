@@ -218,7 +218,7 @@ public final class RefactoredSuiteTest {
         Settings split = new Settings(loadYaml("compatibility:\n  hitbox-mesh-follow: true\n  hitbox-mesh-combat: false\n"));
         check(split.hitboxMeshFollow && !split.hitboxMeshCombat, "follow only without legacy key");
 
-        check(yaml.getInt("settings-version") == 47, "settings-version is 47");
+        check(yaml.getInt("settings-version") == 48, "settings-version is 48");
         check(s.pathBudget == 14, "default pathBudget=14");
         checkClose(s.followDistance, 8.0, 1e-9, "default followDistance");
         checkClose(s.followSpeed, 1.0, 1e-9, "default followSpeed");
@@ -226,7 +226,7 @@ public final class RefactoredSuiteTest {
         checkClose(s.chaseSpeed, 1.0, 1e-9, "default chaseSpeed");
         checkClose(s.fleeSpeed, 1.0, 1e-9, "default fleeSpeed");
         checkClose(s.swimSpeed, 1.0, 1e-9, "default swimSpeed");
-        checkClose(s.combatSpeed, 0.15, 1e-9, "default ground bonus");
+        checkClose(s.combatSpeed, 0.22, 1e-9, "default ground bonus");
         check(new Settings(loadYaml("movement:\n  combat-speed-bonus: 0\n")).combatSpeed == 0, "vanilla speed can be restored");
         check(!s.postFootwork && !new Settings(loadYaml("")).postFootwork, "learned post footwork stays opt-in");
         check(new Settings(loadYaml("combat:\n  post-footwork: true\n")).postFootwork, "learned post footwork can be enabled");

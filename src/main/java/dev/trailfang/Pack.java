@@ -87,6 +87,8 @@ final class Pack implements Listener {
   Campaign.Move intent=Campaign.Move.NEUTRAL;
   int side; double arcDistance;
   Location goal,chased;
+  /** Where this wolf goes to get out of the way of lava. */
+  Location refuge;long refugeUntil;
   boolean avoiding;
   final Random random=new Random();
   final Duel duel=new Duel();
@@ -109,6 +111,8 @@ final class Pack implements Listener {
   final Juke juke=new Juke();
   final Verge.Way verge=new Verge.Way();
   final Shortcut shortcut=new Shortcut();
+  final Puddle puddle=new Puddle();
+  final Stalemate stalemate=new Stalemate();
   // The last step taken on purpose over ground that hurts a little.
   long daring=-100;
   Rally rally;
@@ -131,7 +135,7 @@ final class Pack implements Listener {
    duel.reset();perch.reset();surf.reset();brink.reset();waypoint.reset();support.reset();footwork.reset();footstep.crossing.clear();evasion.reset();stride.reset();intent=Campaign.Move.NEUTRAL;
    crossing.reset();
    bankArcher.reset();drying.reset();
-   wallExit.reset();wayDown.reset();vault.reset();rushTrial.reset();cling.reset();ward.reset();relief.reset();juke.reset();verge.reset();shortcut.reset();rally=null;
+   wallExit.reset();wayDown.reset();vault.reset();rushTrial.reset();cling.reset();ward.reset();relief.reset();juke.reset();verge.reset();shortcut.reset();puddle.reset();stalemate.reset();refuge=null;rally=null;
    foe=id;started=t;next=failed=approachUntil=arcUntil=retryJoin=0;
    controlling=flank=avoiding=false;goal=null;
    random.setSeed(31L*seed+t);side=random.nextBoolean()?1:-1;
@@ -302,6 +306,10 @@ final class Pack implements Listener {
   final Drift drift=new Drift();
   /** When one of this pack last bit this opponent, and when a bite was last seen to throw it off the owner. */
   long bitten=-100,flung=-100;
+  /** The last blow either way, and when the pack last ended a stand-off. */
+  long clash=-100,sally=-100;
+  final Puddle.Price wading=new Puddle.Price();
+  void bite(long t){bitten=t;wading.bitten();}
   final Verge verge=new Verge();
   final Berth berth=new Berth();
   final Concert concert=new Concert(drift,verge,berth);
@@ -516,6 +524,9 @@ final class Pack implements Listener {
   if(!urgent && hazard==null && d>bite && s.crossing.avoid(c,s,p,here,center,t))return true;
   if(!urgent && !bow && hazard==null && visible && wet &&
       role.shoal.close(c,s,h,p,here,center,front,pf,t,d,bite,dot))return true;
+  if(!urgent && !bow && hazard==null && !wet && c.app.cfg.cornerLeap && Breakout.leap(c,s,h,p,here,center,t)){hold(s,pf);return true;}
+  if(!urgent && !bow && hazard==null && !wet && c.app.cfg.breakStalemate && !RushTrial.active(c) &&
+      s.stalemate.move(c,s,h,role,p,here,center,pf,bite,d,t))return true;
   if(!urgent && !bow && hazard==null && (visible || WallExit.recent(h,t)) &&
       s.wallExit.move(c,s,h,p,here,center,pf,t,visible && dot>.62 && d>bite+.22 && (!wet || w.isInWater())))return true;
   if(!urgent && hazard==null && d<=24 && (visible || WallExit.recent(h,t) || w.hasLineOfSight(p)) &&
@@ -549,6 +560,7 @@ final class Pack implements Listener {
       s.cling.join(c,s,p,here,center,pf,role.holds,t))return true;
   if(!wet && !urgent && hazard==null && !w.isInWater() && c.app.cfg.foresight && role.ambush.active()
       && role.ambush.move(c,s,p,here,center,front,role.foresight,pf,t))return true;
+  if(hazard==null && s.puddle.move(c,s,p,here,center,pf,bite,d,t<h.blockedUntil,t))return true;
   if(!wet && !bow && !urgent && hazard==null && d>7 && d<=22 && !s.evasion.pressured(t) &&
           Bank.skirt(c,s,p,here,center,role,pf,t,d))return true;
   s.stride.cancelShore(c,s,pf);
@@ -784,7 +796,9 @@ final class Pack implements Listener {
      role(p,c.ownerId).habits.hurt(w.getUniqueId(),c.app.time);
      role(p,c.ownerId).shore.struck(p,w,c.app.time);
      role(p,c.ownerId).shoal.struck(c.app.time);
-     if(h.ownBite<=h.direct && WayDown.notch(w.getLocation()))Counterplay.pit(c,p,w.getLocation(),c.app.time);
+     if(!p.isInWater() && c.app.time-entry.getValue().wetLast<=20)role(p,c.ownerId).wading.struck(c.app.time);
+     // Out of a puddle the wolf jumps, see Puddle.hop.
+     if(h.ownBite<=h.direct && WayDown.notch(w.getLocation()) && !Puddle.at(c,w.getLocation()))Counterplay.pit(c,p,w.getLocation(),c.app.time);
      role(p,c.ownerId).ambush.hurt(w.getUniqueId(),c.app.time);
      role(p,c.ownerId).concert.hurt(w.getUniqueId(),c.app.time);
      role(p,c.ownerId).concert.swing(c.app.time);

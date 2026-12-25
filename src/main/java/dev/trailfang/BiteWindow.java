@@ -295,10 +295,8 @@ final class BiteWindow {
         if(Evasion.consuming(p) || !Evasion.opponent(c,p,a) || !p.hasLineOfSight(c.wolf))return false;
         var item=p.getInventory().getItemInMainHand();
         if(item==null)return false;
-        String kind=item.getType().name();
         long age=t-s.enemy(p.getUniqueId()).direct;
-        return kind.endsWith("_SWORD") || kind.endsWith("_AXE") || kind.equals("MACE") ||
-                kind.endsWith("_SPEAR") || kind.equals("TRIDENT") ||
+        return CombatRules.isMeleeWeapon(item.getType()) ||
                 age>=0 && age<=36 && !PvpTactics.isRangedWeapon(item.getType());
     }
 

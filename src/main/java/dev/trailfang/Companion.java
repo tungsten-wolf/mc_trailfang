@@ -413,6 +413,26 @@ final class Companion {
         }
     }
 
+    /**
+     * Water lifts a sitting wolf to its feet and fire chases it off, without a word from anyone. It is still
+     * on duty: it keeps its place, fights from there and sits down again when the floor is dry.
+     */
+    void floated() {
+        this.setSitHome(this.wolf.getLocation());
+        this.sitAlertUntil = Math.max(this.sitAlertUntil, this.app.time + 20L);
+        // The game would seat it again wherever it stands, and that looks like a new order from the owner.
+        AiTimer.later(this.app, () -> {
+            if (this.wolf.isValid() && this.sitHome != null && !this.wolf.isSitting()) {
+                this.app.syncingPack = true;
+                try {
+                    this.wolf.setSitting(false);
+                } finally {
+                    this.app.syncingPack = false;
+                }
+            }
+        });
+    }
+
     /** Knockback would carry a wolf that sat down right away off its place, so it waits a second after a hit. */
     void hurtOnDuty(long now) {
         this.unsteadyUntil = now + 20L;
@@ -426,6 +446,7 @@ final class Companion {
             return;
         }
 
+        Location post = this.sitHome;
         this.clearSitHome();
         this.wolf.getPathfinder().stopPathfinding();
         this.sitIdle();
@@ -436,6 +457,13 @@ final class Companion {
                 this.wolf.setSitting(true);
             } finally {
                 this.returningHome = false;
+            }
+
+            // Getting up and sitting down in one tick is refused, and another plugin may refuse too.
+            // A guard left standing without a post would never look at an enemy again.
+            if (!this.wolf.isSitting() && this.sitHome == null) {
+                this.setSitHome(post);
+                return;
             }
 
             AiTimer.later(this.app, () -> {

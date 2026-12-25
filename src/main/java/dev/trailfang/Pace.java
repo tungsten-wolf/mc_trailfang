@@ -7,8 +7,9 @@ package dev.trailfang;
 final class Pace {
     static final double WALK = 1.0;
     /** Default of movement.combat-speed-bonus. The distance covered grows with the square of the
-     * movement speed: 1.15 gives about 5.2 blocks a second, still slower than a sprinting player (5.6). */
-    static final double BONUS = .15;
+     * movement speed: 1.22 gives about 5.9 blocks a second, a little faster than a sprinting player (5.6)
+     * and slower than one who jumps while sprinting (7.1). */
+    static final double BONUS = .22;
     // Paper 26.4, 0.30 movement on grass. Allow for acceleration on
     // the first tick separately. This is an ETA, never applied as velocity.
     static final double GRASS = .198;
@@ -16,11 +17,18 @@ final class Pace {
     // .24 grip gives (.02 + .28*.24)*.30 / (1-.8+.254*.24)
     // = .10026 blocks per tick. Vanilla halves the effect off the bed.
     static final double WATER_GRIP = .24;
+    /** The same with the paws on the bottom and the head in the air, in a fight. Still water then lets a wolf trot at
+     * about 3 blocks a second, and it gets through the stream from a bucket instead of being held in it. */
+    static final double WADE_GRIP = .60;
     // Depth Strider already supplies part of the grip. Fill the same share of
     // what is left at every level. Adding the full value would reach the
     // attribute's limit at level II and make it exactly as fast as level III.
     static double efficiency(boolean grounded, double worn) {
         return (grounded ? WATER_GRIP : 2 * WATER_GRIP) * (1 - Math.clamp(worn, 0, 1));
+    }
+
+    static double wading(double worn) {
+        return WADE_GRIP * (1 - Math.clamp(worn, 0, 1));
     }
 
     /** Whether this wolf is on guard or in a fight on land, and may use the small ground bonus.

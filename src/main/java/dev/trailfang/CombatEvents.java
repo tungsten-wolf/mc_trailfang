@@ -329,7 +329,8 @@ final class CombatEvents implements Listener {
                                                     if (victim.isValid() && !victim.isDead() && this.combat.legal(cxxx, cxxx.owner(), victim)) {
                                                         // Like the game's own enchantment: straight away from the wolf that bit. A monster goes the way of the bite.
                                                         Vector shove = this.combat.shove(cxxx, victim);
-                                                        Vector away = shove != null ? shove : PvpIntent.bonusAxis(CombatRules.away(cxxx.wolf.getLocation(), victim));
+                                                        Vector straight = PvpIntent.bonusAxis(CombatRules.away(cxxx.wolf.getLocation(), victim));
+                                                        Vector away = shove == null ? straight : victim instanceof Player ? CombatRules.lean(straight, shove) : shove;
                                                         victim.knockback(0.35 * push, -away.getX(), -away.getZ());
                                                     }
                                                 },
@@ -490,7 +491,7 @@ final class CombatEvents implements Listener {
                     Companion c = this.app.pet(biter);
                     Vector away = c == null ? null : this.combat.shove(c, victim);
                     if (away != null && (this.combat.biting.contains(victim.getUniqueId()) || this.combat.eligible(c, c.owner(), victim))) {
-                        event.setKnockback(CombatRules.deflect(event.getKnockback(), away));
+                        event.setKnockback(victim instanceof Player ? CombatRules.lean(event.getKnockback(), away) : CombatRules.deflect(event.getKnockback(), away));
                     }
                 }
             }

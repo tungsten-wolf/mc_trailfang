@@ -153,7 +153,13 @@ final class Motion {
     // This transient key coexists with equipment and is removed on detach.
     void water() {
         water(this.w.isInWater() && !this.w.isInsideVehicle() && !this.w.isInLava()
-                ? Pace.efficiency(this.w.isOnGround(), this.worn()) : 0);
+                ? this.wading() ? Pace.wading(this.worn()) : Pace.efficiency(this.w.isOnGround(), this.worn()) : 0);
+    }
+
+    /** In a fight on the bottom of water that is one block deep. */
+    private boolean wading() {
+        return this.w.isOnGround() && this.w.getTarget() != null && this.app.cfg.swimSpeed > 0
+                && !ShoreApproach.water(this.w.getLocation().add(0, 1, 0));
     }
 
     /** Water movement efficiency from equipment and other plugins, without our own stroke. */

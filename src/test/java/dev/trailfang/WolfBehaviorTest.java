@@ -523,10 +523,13 @@ public final class WolfBehaviorTest {
             check(old.arrowDodgeMode == Settings.ArrowDodgeMode.AWARE, "the removed dash becomes aware, version " + version);
             check(old.problems.size() == 1, "and the file is told that it is gone");
         }
-        check(new Settings(config("settings-version", 45, "combat.attack-interval-ticks", 18)).attackTicks == 20, "the old default bites as often as a vanilla wolf");
+        check(new Settings(config("settings-version", 47, "combat.attack-interval-ticks", 20)).attackTicks == 18, "the old default bites a little more often");
+        check(new Settings(config("settings-version", 48, "combat.attack-interval-ticks", 20)).attackTicks == 20, "somebody may still choose the vanilla interval");
         check(new Settings(config("settings-version", 45, "combat.attack-interval-ticks", 30)).attackTicks == 30, "a slower bite stays");
-        check(new Settings(config("settings-version", 46, "combat.attack-interval-ticks", 12)).attackTicks == 20, "nothing bites faster than the game allows");
-        check(Math.abs(Tactics.meleeReach(0.6, 0.6) - 1.65) < 1e-9, "a bite reaches a player from 1.65 blocks");
+        check(new Settings(config("settings-version", 46, "combat.attack-interval-ticks", 3)).attackTicks == 10, "nothing bites faster than a player can be hurt");
+        check(new Settings(config("settings-version", 47, "movement.combat-speed-bonus", 0.15)).combatSpeed == 0.22, "the old default speed grows");
+        check(new Settings(config("settings-version", 47, "movement.combat-speed-bonus", 0.1)).combatSpeed == 0.1, "a speed somebody chose stays");
+        check(Math.abs(Tactics.meleeReach(0.6, 0.6) - 1.9) < 1e-9, "a bite reaches a player from 1.9 blocks");
         check(new Settings(config("settings-version", 46, "combat.max-chase-distance", 22)).chaseLimit == 32, "the old default limit for monsters grows");
         check(new Settings(config("settings-version", 46, "combat.max-chase-distance", 18)).chaseLimit == 18, "a limit somebody chose stays");
         check(new Settings(CombatScenarioTest.emptyConfig()).playerChase == 64, "players are pursued for 64 blocks");
@@ -635,7 +638,8 @@ public final class WolfBehaviorTest {
             for (int t = 0; t < 4; t++) stage.game.tick(stage.owner, stage.pack, stage.wolves, () -> { });
             check(Pack.state(stage.pet()).swimmer.swimming(stage.game.app.time), "the wolf follows again when the swimmer gets away");
         }
-        check(strokes > 0 == depthStrider > 0, "only Depth Strider allows a chase through open water");
+        // Without it a wolf still lunges at an enemy who swims past within a block of its reach.
+        check(depthStrider > 0 ? strokes > 200 : strokes <= 40, "only Depth Strider allows a chase through open water: " + strokes);
         check(depthStrider == 0 || !stage.game.trace.toString().contains(" teleport "), "a swimming wolf is not called back to its owner");
         return least;
     }
@@ -778,11 +782,12 @@ public final class WolfBehaviorTest {
             String where = way + " with " + size + " wolves";
 
             Lane flight = new Lane(way, start).enemy(8.5, 0.5);
-            for (int t = 0; t < 140; t++) flight.step(8.5 + 0.21 * t, 0.5, EAST);
+            // Faster than a sprinting player and slower than one who jumps while sprinting.
+            for (int t = 0; t < 90; t++) flight.step(8.5 + 0.32 * t, 0.5, EAST);
             double pursuitGap = flight.nearest().at.distance(flight.walker.at);
-            check(flight.bites==0 && pursuitGap>6 && pursuitGap<8.45,
-                    "a vanilla wolf cannot overtake a faster walker on a straight path: " + where + ", gap " + pursuitGap);
-            for (int t = 0; t < 125; t++) flight.step(8.5+0.21*139, 0.5, EAST);
+            check(flight.bites==0 && pursuitGap>6 && pursuitGap<10.5,
+                    "a wolf cannot overtake a faster runner on a straight path: " + where + ", gap " + pursuitGap);
+            for (int t = 0; t < 125; t++) flight.step(8.5+0.32*89, 0.5, EAST);
             check(!flight.recalled(), "no wolf is called back while it chases: " + where);
             check(flight.close > 60 && flight.bites >= 3, "catch up promptly once the faster walker stops: " + where + ", " + flight.close + " ticks, " + flight.bites + " bites");
 
@@ -795,7 +800,8 @@ public final class WolfBehaviorTest {
             boolean singleFile = way != Way.OPEN;
             if (singleFile) {
                 double d = guard.nearest().at.distance(guard.walker.at);
-                check(first < 0 && d >= 3.3 && d < 6, "watch the sword from outside reach: " + where + ", gap " + d);
+                // A pack may test a sword that never swings with one quick bite.
+                check(guard.bites <= (size > 1 ? 1 : 0) && d >= 3.3 && d < 6, "watch the sword from outside reach: " + where + ", gap " + d + ", " + guard.bites + " bites");
             } else {
                 check(first >= 0 && first < 110, "close on open ground: " + where + ", first bite " + first);
             }
@@ -805,7 +811,9 @@ public final class WolfBehaviorTest {
             duel.fights = true;
             for (int t = 0; t < 400; t++) duel.step(14.5, 0.5, WEST);
             if (singleFile) {
-                check(duel.hits == 0 && duel.close == 0, "do not feed a sword in a single file: " + where);
+                // One dash of a pack may trade a bite for a hit. It must not go on.
+                check(duel.hits == 0 && duel.close == 0 || size > 1 && duel.hits <= 1 && duel.bites >= duel.hits,
+                        "do not feed a sword in a single file: " + where + ", " + duel.bites + " bites, " + duel.hits + " hits");
                 duel.fights = false;
                 for (int t = 0; t < 110; t++) duel.step(Math.min(18, 14.5 + .18*t), .5, EAST);
                 check(duel.bites >= 1, "take the opening when the guard turns away: " + where);
@@ -926,7 +934,8 @@ public final class WolfBehaviorTest {
             lane.fights = true;
             int together = 0;
             for (int t = 0; t < 120; t++) lane.step(14.5, 0.5, WEST);
-            check(lane.hits == 0 && lane.close == 0, "the waiting pack stays safe: " + way);
+            int traded = lane.hits;
+            check(traded <= 1 && lane.bites >= traded, "the waiting pack stays safe but for one dash: " + way + ", " + lane.bites + " bites, " + traded + " hits");
             lane.fights = false;
             for (int t = 0; t < 400; t++) {
                 lane.step(14.5, 0.5, EAST);
@@ -938,7 +947,7 @@ public final class WolfBehaviorTest {
             lane.fights = true;
             for (int t = 0; t < 60; t++) lane.step(14.5, .5, WEST);
             int hits = lane.hits, close = lane.close;
-            check(hits <= 2, "leave the file before three consecutive hits: " + way);
+            check(hits - traded <= 2, "leave the file before three consecutive hits: " + way + ", " + (hits - traded));
             for (int t = 0; t < 120; t++) lane.step(14.5, .5, WEST);
             double gap = lane.nearest().at.distance(lane.walker.at);
             check(lane.hits == hits && lane.close == close && gap >= 3.3 && gap < 6,
