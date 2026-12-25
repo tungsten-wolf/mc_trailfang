@@ -1,8 +1,8 @@
-# TrailFang 3.64.0
+# TrailFang 3.65.0
 
 Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와 평판을 다루는 플러그인입니다. 3.44.0의 공유 지형 지도를 바탕으로 늑대가 지나갈 수 있는 길과 싸우기 좋은 자리를 구분합니다. 이동에는 바닐라 길찾기와 보행을 사용합니다.
 
-[설치용 JAR](releases/TrailFang-3.64.0.jar) · [SHA-256](releases/TrailFang-3.64.0.jar.sha256) · [대련 서버와 분석 도구](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-duel.zip) · [3.50.0 전체 ZIP](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-full.zip) · [변경 내역과 확인 결과](docs/RELEASE-3.64.0.md) · [검사 방법](tests/paper/README.md)
+[설치용 JAR](releases/TrailFang-3.65.0.jar) · [SHA-256](releases/TrailFang-3.65.0.jar.sha256) · [대련 서버와 분석 도구](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-duel.zip) · [3.50.0 전체 ZIP](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-full.zip) · [변경 내역과 확인 결과](docs/RELEASE-3.65.0.md) · [검사 방법](tests/paper/README.md)
 
 [대련 기록 1~488회와 재생 방법](data/duels/README.md) · [회차별 색인](data/duels/index.csv) · [대련 데이터 ZIP](https://raw.githubusercontent.com/tungsten-wolf/mc_trailfang/main/data/duels/TrailFang-duels-0001-0488.zip)
 
@@ -20,10 +20,17 @@ Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와
 ## 설치
 
 1. 서버를 저장하고 종료합니다. 월드와 `plugins/TrailFang/`을 백업합니다.
-2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.64.0.jar` 한 개를 넣습니다.
-3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.64.0`가 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
+2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.65.0.jar` 한 개를 넣습니다.
+3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.65.0`가 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
 
 3.43.0 이하에서 올릴 때는 아래의 광물 갑옷 전환 안내를 먼저 읽어 주세요. 예전 버전으로 되돌릴 때는 월드와 플러그인 데이터도 함께 복원해야 합니다. `/guard`는 대련 도구 GuardLab의 명령입니다. TrailFang 자체를 설치할 때 GuardLab은 필요하지 않습니다.
+
+## 3.65.0 변경 사항
+
+- **앉은 늑대를 때려서 옮길 수 있습니다.** 주인이 때리면 옆으로 비키는 대신 뒤로 밀리고, 멈춘 곳이 새 자리가 됩니다. 저항 인챈트가 있어도 똑같이 밀리고, 웅크리지 않으면 다치지 않습니다.
+- 블록을 놓거나 캐던 도구로 때리면 전처럼 옆 칸으로 비켜섭니다.
+
+[3.65.0 변경 내역](docs/RELEASE-3.65.0.md)
 
 ## 3.64.0 변경 사항
 

@@ -7,12 +7,14 @@ import org.bukkit.entity.Wolf;
 import org.bukkit.util.BoundingBox;
 
 /** The spot at which an idle pet sat down. A passive shove does not move
- * the order. An owner command, a lead, transport or another job can end it. */
+ * the order, a push from the owner does. An owner command, a lead, transport
+ * or another job can end it. */
 final class RestingPost {
     private Location seat,destination,order;
     private Block avoid;
     private long retry,until,refresh,unsafeUntil;
     private boolean sidestep;
+    private long pushed=-1;
 
     void discard(){
         seat=destination=order=null;avoid=null;
@@ -91,6 +93,41 @@ final class RestingPost {
         if(destination==null){seat=null;return false;}
         return true;
     }
+    /** The owner hit this wolf or reeled it in. Its place will be wherever it comes to rest. */
+    void pushed(Companion c,long now){
+        Wolf w=c.wolf;
+        Location home=c.sitHome;
+        if(w.isSitting() || home!=null && w.getTarget()==null && home.getWorld()==w.getWorld() &&
+                home.distanceSquared(w.getLocation())<=9)pushed=now;
+    }
+    /** Whether the push still carries the wolf. */
+    private boolean sliding(Companion c,long t){
+        Wolf w=c.wolf;
+        long past=t-pushed;
+        if(w.isLeashed() || w.isInsideVehicle() || w.getTarget()!=null || c.transferring || w.isInWater() || w.isInLava()){
+            pushed=-1;return false;
+        }
+        var v=w.getVelocity();
+        // A standing wolf walks as soon as it lands, so its speed no longer tells when the push ends.
+        if(past<60 && (past<3 || !w.isOnGround() || w.isSitting() && Math.hypot(v.getX(),v.getZ())>.03)){
+            if(destination!=null){
+                until=Math.max(until,t+18);
+                c.sitAlertUntil=Math.max(c.sitAlertUntil,t+3);
+            }
+            return true;
+        }
+        pushed=-1;
+        Location here=w.getLocation();
+        // Magma and the like do not become its place.
+        if(!w.isOnGround() || c.hazardAt(here))return false;
+        if(w.isSitting()){
+            seat=here;destination=order=null;
+        }else if(c.sitHome!=null){
+            seat=destination=order=null;sidestep=false;
+            c.setSitHome(here);
+        }
+        return false;
+    }
     void delay(Block b,long until){if(b.equals(avoid))unsafeUntil=until;}
     void end(Block b,long t){if(b.equals(avoid))unsafeUntil=t+5;}
 
@@ -135,6 +172,7 @@ final class RestingPost {
     void tick(Companion c,long t){
         Wolf w=c.wolf;
         if(t>unsafeUntil)avoid=null;
+        if(pushed>=0 && sliding(c,t))return;
         if(seat==null && destination==null && !w.isSitting())return;
         if(c.sitHome!=order || w.isLeashed() || w.isInsideVehicle() || !w.getPassengers().isEmpty() ||
                 w.getTarget()!=null || c.escape!=null || c.retreating || c.returningToOwner ||

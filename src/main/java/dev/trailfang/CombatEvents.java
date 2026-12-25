@@ -139,7 +139,9 @@ final class CombatEvents implements Listener {
             e.setCancelled(true);
             if (e.getDamager() == p && e.getCause() == DamageCause.ENTITY_ATTACK) {
                 Vector direction = CombatRules.away(p, w);
-                w.knockback(0.38, -direction.getX(), -direction.getZ());
+                w.knockback(CombatRules.ownerPush(w), -direction.getX(), -direction.getZ());
+                Companion c = this.app.pet(w);
+                if (c != null) Pack.state(c).seat.pushed(c, this.app.time);
             }
         } else if (e.getDamager() instanceof Wolf w) {
             if (w.isTamed() && e.getEntity() instanceof LivingEntity target && PackRelations.protectedPet(CombatRules.protectedMob(target), target, w)) {
@@ -501,18 +503,24 @@ final class CombatEvents implements Listener {
     /** The final word on a push, after every other plugin. */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void shoved(EntityKnockbackEvent event) {
-        if (this.app.cfg.edgeKnockback && event.getEntity() instanceof Wolf w) {
+        if (event.getEntity() instanceof Wolf w) {
             Companion c = this.app.pet(w);
-            if (c != null) c.shoved.push(event.getKnockback(), this.app.time);
+            if (c == null) return;
+            if (this.app.cfg.edgeKnockback) c.shoved.push(event.getKnockback(), this.app.time);
+            if (event instanceof EntityPushedByEntityAttackEvent by && CombatRules.source(by.getPushedBy()) instanceof Player p && c.ownedBy(p)) {
+                Pack.state(c).seat.pushed(c, this.app.time);
+            }
         }
     }
 
     /** A fishing rod pulls after this event, and there is none for the pull itself. */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void reeled(PlayerFishEvent event) {
-        if (this.app.cfg.edgeKnockback && event.getState() == PlayerFishEvent.State.CAUGHT_ENTITY && event.getCaught() instanceof Wolf w) {
+        if (event.getState() == PlayerFishEvent.State.CAUGHT_ENTITY && event.getCaught() instanceof Wolf w) {
             Companion c = this.app.pet(w);
-            if (c != null) c.shoved.push(event.getPlayer().getLocation().toVector().subtract(w.getLocation().toVector()).multiply(0.1), this.app.time);
+            if (c == null) return;
+            if (c.ownedBy(event.getPlayer())) Pack.state(c).seat.pushed(c, this.app.time);
+            if (this.app.cfg.edgeKnockback) c.shoved.push(event.getPlayer().getLocation().toVector().subtract(w.getLocation().toVector()).multiply(0.1), this.app.time);
         }
     }
 }

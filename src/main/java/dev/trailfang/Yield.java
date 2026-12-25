@@ -186,9 +186,15 @@ final class Yield implements Listener {
         if (foe != null) {
             event.setCancelled(true);
             p.attack(foe);
-        } else if (this.makeWay(c, p)) {
+        } else if ((this.atWork(p, c.wolf) || c.inCombat() || c.wolf.getTarget() != null) && this.makeWay(c, p)) {
             event.setCancelled(true);
         }
+    }
+
+    /** Just built or mined something and still holds a block or a tool. Any other swing at a calm wolf is meant to push it. */
+    private boolean atWork(Player p, Wolf w) {
+        return this.wasBuilding(p) && this.holdsWork(p, w)
+            && !p.getInventory().getItemInMainHand().getType().getKey().getKey().endsWith("_sword");
     }
 
     /** The first thing the swing would have reached without the owner's wolves, if it is an enemy. */

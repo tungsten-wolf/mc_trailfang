@@ -162,6 +162,12 @@ final class CombatRules {
         return away(owner.getLocation(), victim);
     }
 
+    /** An owner's harmless hit moves every wolf equally far. Armor and enchantments resist enemies, not the owner. */
+    static double ownerPush(Wolf wolf) {
+        AttributeInstance held = wolf.getAttribute(Attribute.KNOCKBACK_RESISTANCE);
+        return 0.38 / (1.0 - (held == null ? 0.0 : Math.clamp(held.getValue(), 0.0, 0.95)));
+    }
+
     static Vector outward(Vector before, Vector away) {
         return away.clone().multiply(Math.hypot(before.getX(), before.getZ())).setY(before.getY());
     }
