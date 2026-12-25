@@ -227,6 +227,7 @@ final class DummyCommand implements BasicCommand {
             player.sendMessage(Component.text(
                 LocaleText.msg("등록된 늑대가 없습니다.", "You do not have any tracked wolves."),
                 NamedTextColor.YELLOW));
+            this.reportGuards(player);
             return;
         }
 
@@ -301,7 +302,14 @@ final class DummyCommand implements BasicCommand {
                 name + " [" + state + "] " + worldName + " (~" + approxX + ", " + approxY + ", ~" + approxZ + ")",
                 NamedTextColor.GRAY));
         }
+        this.reportGuards(player);
+    }
 
+    private void reportGuards(Player player) {
+        List<Component> lines = this.app.guardLog == null ? List.of() : this.app.guardLog.read(player.getUniqueId());
+        if (lines.isEmpty()) return;
+        player.sendMessage(Component.text(LocaleText.msg("=== 자리를 비운 사이 있었던 일 ===", "=== While you were away ==="), NamedTextColor.GOLD));
+        for (Component line : lines) player.sendMessage(line);
     }
 
     private void executeTrust(CommandSender sender, String[] args) {

@@ -60,6 +60,22 @@ python duel.py stop --home practice-two
 
 계정 인증이 불가능할 때만 빈 경로에 `python duel.py setup --home private-test --offline`으로 설치하고 `python duel.py start --home private-test`로 실행합니다. **이 모드에서는 같은 PC의 다른 프로그램도 임의의 닉네임으로 접속할 수 있습니다.** 공유 PC나 포트 전달 환경에서는 사용하지 마세요.
 
+## TrailFang 버전 바꾸기
+
+서버를 끈 뒤 `update.cmd`를 실행하면 저장소의 최신 TrailFang을 받아 바꿉니다. `rollback.cmd`는 바로 전 버전으로 되돌립니다. 월드와 대련 기록은 그대로입니다. 3.50.0 ZIP에는 이 명령이 없으므로 저장소의 `tools/duel`에서 실행하고, 다른 곳에 설치한 서버는 `--home`으로 폴더를 알려 주세요.
+
+```text
+python duel.py update                                 저장소의 최신 버전
+python duel.py update 3.56.0                          버전 지정
+python duel.py update C:\받은파일\TrailFang-3.57.0.jar   내려받아 둔 파일
+python duel.py rollback
+```
+
+- 받은 파일의 SHA-256과 파일 안의 버전을 확인한 뒤에 바꿉니다. 맞지 않거나 도중에 실패하면 원래 파일을 그대로 둡니다.
+- 서버가 켜져 있거나 `plugins`에 TrailFang이 두 개 있으면 바꾸지 않습니다.
+- 이전 JAR과 그때의 `plugins/TrailFang` 폴더(설정, 늑대 목록, 평판)는 `runtime/backups/버전`에 남습니다. `rollback`은 JAR만 되돌리고 지금 설정과 기록은 건드리지 않습니다. 예전 설정이 필요하면 이 폴더에서 직접 옮기세요.
+- 백업은 자동으로 지우지 않습니다.
+
 ## 대련 분석
 
 `watch.cmd`는 최근 회차의 실시간 요약을, `analyze.cmd`는 직격, 물기, 연속 피격과 마지막 교전의 상세 정보를 보여 줍니다. 웹 관측실에서 늑대를 고르고 재생 위치를 옮기면 해당 틱의 조준선, 지형과 늑대 히트박스를 볼 수 있습니다. 분석 링크는 관측실이 실행 중일 때 열립니다.

@@ -85,6 +85,10 @@ final class AiTimer {
         Bukkit.getScheduler().runTask(app, () -> run(Part.TASKS, work));
     }
 
+    static void later(TrailFang app, long delay, Runnable work) {
+        Bukkit.getScheduler().runTaskLater(app, () -> run(Part.TASKS, work), delay);
+    }
+
     static void every(TrailFang app, long delay, long period, Runnable work) {
         Bukkit.getScheduler().runTaskTimer(app, () -> run(Part.TASKS, work), delay, period);
     }

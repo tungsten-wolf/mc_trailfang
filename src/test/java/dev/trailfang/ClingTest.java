@@ -40,7 +40,7 @@ public final class ClingTest {
             double x = r * Math.cos(start), z = r * Math.sin(start), fx = Math.cos(yaw), fz = Math.sin(yaw);
             int side = Cling.round(x, z, fx, fz) < 0 ? 1 : -1, ticks = 0;
             for (; ticks < 40 && (off(Cling.round(x, z, fx, fz), 0) > 0.35 || Math.hypot(x, z) > 1.0); ticks++) {
-                double[] to = Cling.step(x, z, fx, fz, 0, side);
+                double[] to = Cling.step(x, z, fx, fz, 0, side, 0.6);
                 double dx = to[0] - x, dz = to[1] - z, d = Math.hypot(dx, dz), part = d < SPEED ? 1 : SPEED / d;
                 check(!CloseRange.crosses(x, z, dx * part, dz * part, 0.44), "round the opponent and not through it");
                 x += dx * part;

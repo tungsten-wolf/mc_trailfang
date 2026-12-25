@@ -106,6 +106,7 @@ final class Pack implements Listener {
   final Cling cling=new Cling();
   final Relief relief=new Relief();
   final Juke juke=new Juke();
+  final Verge.Way verge=new Verge.Way();
   final Shortcut shortcut=new Shortcut();
   // The last step taken on purpose over ground that hurts a little.
   long daring=-100;
@@ -129,7 +130,7 @@ final class Pack implements Listener {
    duel.reset();perch.reset();surf.reset();brink.reset();waypoint.reset();support.reset();footwork.reset();footstep.crossing.clear();evasion.reset();stride.reset();intent=Campaign.Move.NEUTRAL;
    crossing.reset();
    bankArcher.reset();drying.reset();
-   wallExit.reset();wayDown.reset();vault.reset();rushTrial.reset();cling.reset();relief.reset();juke.reset();shortcut.reset();rally=null;
+   wallExit.reset();wayDown.reset();vault.reset();rushTrial.reset();cling.reset();relief.reset();juke.reset();verge.reset();shortcut.reset();rally=null;
    foe=id;started=t;next=failed=approachUntil=arcUntil=retryJoin=0;
    controlling=flank=avoiding=false;goal=null;
    random.setSeed(31L*seed+t);side=random.nextBoolean()?1:-1;
@@ -194,6 +195,7 @@ final class Pack implements Listener {
    if(c.app.cfg.concert)role(opponent,c.ownerId).concert.carry(c,s,opponent,t);
    s.cling.carry(c,s,opponent,t);
    s.juke.carry(c,s,opponent,t);
+   s.verge.carry(c,s,opponent,t);
    s.relief.carry(c,s,opponent,t);
    s.shortcut.carry(c,s,opponent,t);
   }
@@ -296,7 +298,9 @@ final class Pack implements Listener {
   final Foresight foresight=new Foresight();
   final Ambush ambush=new Ambush();
   final Drift drift=new Drift();
-  final Concert concert=new Concert(drift);
+  final Verge verge=new Verge();
+  final Berth berth=new Berth();
+  final Concert concert=new Concert(drift,verge,berth);
   // Wolves that have a hold on the opponent, and the last tick at which one of them was being beaten.
   int holds,count;
   UUID victim;
@@ -330,7 +334,7 @@ final class Pack implements Listener {
   record Member(UUID id,Location at){}
   final List<Member> positions=new ArrayList<>();
   // Everyone with a hold gets a place round the back of the opponent, in the order in which they stand.
-  private static void spread(List<Companion> group,Location center,Vector front){
+  private void spread(List<Companion> group,Location center,Vector front,long t){
    List<double[]> order=new ArrayList<>();
    for(int i=0;i<group.size();i++){
     if(!state(group.get(i)).cling.had())continue;
@@ -338,11 +342,15 @@ final class Pack implements Listener {
     order.add(new double[]{Cling.round(at.getX()-center.getX(),at.getZ()-center.getZ(),front.getX(),front.getZ()),i});
    }
    order.sort(Comparator.comparingDouble(o->o[0]));
-   for(int i=0;i<order.size();i++)state(group.get((int)order.get(i)[1])).cling.place=Cling.place(i,order.size());
+   double[] places=Cling.places(order.size(),Math.atan2(-front.getZ(),-front.getX()),verge,berth.on(t));
+   for(int i=0;i<order.size();i++)state(group.get((int)order.get(i)[1])).cling.stand(places[i],berth.on(t)&&order.size()>1);
   }
+  /** Enough wolves are close to the opponent. More would only be cut by the same swings. */
+  boolean full(long t){return holds>=Berth.MOST && berth.on(t);}
   void plan(Companion c,Player p,Location center,Vector front,long t){
    if(checked==t)return;
    drift.follow(center,t-checked);
+   if(c.app.cfg.edgeKnockback)verge.look(p,center,t);else verge.clear();
    // Reuse the census for every movement decision in this server tick.
    // Cache only IDs and positions, never the living entities or their plugin.
    List<Companion> group=new ArrayList<>();
@@ -383,7 +391,8 @@ final class Pack implements Listener {
      var h=s.enemy(p.getUniqueId());
      if(Relief.beaten(h,t) && h.direct>beaten){beaten=h.direct;victim=m.wolf.getUniqueId();}
     }
-    if(holds>0)spread(group,center,front);
+    if(holds>Berth.MOST && berth.on(t))holds=Berth.clear(group,t);
+    if(holds>0)spread(group,center,front,t);
    }
    if(c.app.cfg.concert)concert.plan(group,p,center,front,t);
    relay.select(group,p,center,front,habits,t);
@@ -526,6 +535,8 @@ final class Pack implements Listener {
   if(!wet && !urgent && hazard==null && c.app.cfg.cling && !RushTrial.active(c) &&
       (s.cling.move(c,s,p,here,center,pf,t) || c.app.cfg.juke && s.juke.move(c,s,p,here,center,pf,t) || s.relief.move(c,s,role,p,here,center,pf,bite,t)))return true;
   if(!wet && !urgent && !bow && hazard==null && c.app.cfg.shortcuts && s.shortcut.move(c,s,p,here,center,pf,bite,d,t))return true;
+  if(!wet && !urgent && !bow && hazard==null && c.app.cfg.edgeKnockback && !RushTrial.active(c) &&
+      s.verge.move(c,s,p,here,center,pf,t))return true;
   if(!wet && WeakGround.leave(c,here)){hold(s,pf);s.next=0;s.daring=t;return true;}
   if(!wet && !urgent && hazard==null && c.app.cfg.concert && !w.getScoreboardTags().contains(RushTrial.TAG)
       && role.concert.move(c,s,p,here,center,pf,t))return true;
@@ -645,7 +656,7 @@ final class Pack implements Listener {
   if(!avoid&&t-Math.max(s.started,Math.max(h.ownBite,h.success-25))>patience)h.rushUntil=t+42+s.random.nextInt(30);
   boolean helper=w.getUniqueId().equals(role.helper)&&!focused;
   boolean opening=visible&&(h.tactics.opening(p,t)||role.habits.miss(t))&&!p.isBlocking()&&condition.exposure<.74;
-  boolean press=helper||opening||move==Campaign.Move.ADVANCE||role.holds>0;
+  boolean press=helper||opening||move==Campaign.Move.ADVANCE||role.holds>0&&!role.full(t);
   boolean skirt=shield&&!avoid&&!urgent;
   boolean direct=urgent||press||skirt||n<3||t<h.rushUntil||dot<-.35||d<2.65||t<s.approachUntil;
   boolean sword=h.tactics.wide(p,t);
@@ -742,6 +753,7 @@ final class Pack implements Listener {
    for(var entry:data.entrySet())if(entry.getKey().wolf==w){
     Companion c=entry.getKey();
     if(c.ownerId.equals(p.getUniqueId())||w.isAlliedTo(p))return;
+    GuardLog.met(c,p,GuardLog.Kind.FOUGHT);
     History h=entry.getValue().enemy(p.getUniqueId());
     if(c.grudge.foes.contains(p.getUniqueId()) && switch(e.getCause()){
      // Eight blocks away from an archer is no safer than in front of it.
@@ -756,6 +768,8 @@ final class Pack implements Listener {
        group.lipThreatUntil=c.app.time+36;
       }
     }
+    if(e.getCause()==EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK && c.app.cfg.sweepSpacing && c.grudge.foes.contains(p.getUniqueId()))
+     role(p,c.ownerId).berth.cut(e.getDamage(),c.app.time);
     if(e.getCause()==EntityDamageEvent.DamageCause.PROJECTILE){
      c.reflex.struck(c.app.time);
      if(e.getDamager() instanceof org.bukkit.entity.AbstractArrow && c.grudge.foes.contains(p.getUniqueId()))
@@ -780,6 +794,7 @@ final class Pack implements Listener {
    for(var entry:data.entrySet())if(entry.getKey().wolf==w){
     Companion c=entry.getKey();
     History h=entry.getValue().enemy(p.getUniqueId());
+    GuardLog.met(c,p,GuardLog.Kind.BITTEN);
     if(e.getCause()==EntityDamageEvent.DamageCause.ENTITY_ATTACK){
      h.disengage.bite(c.app.time);
      role(p,c.ownerId).lane.bite(c.app.time);
