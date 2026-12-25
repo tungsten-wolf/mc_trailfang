@@ -45,10 +45,15 @@ final class RecentShots extends AbstractSet<UUID> {
     public boolean isEmpty(){purge();return last.isEmpty();}
 }
 final class PursuitPolicy {
-    // One limit for the whole pack. A wolf close behind someone who runs used to add 40 blocks,
-    // which led guards up to 80 blocks away from what they guard.
+    static final int DEFAULT=64;
+    /** combat.player-chase-distance. */
+    static volatile int reach=DEFAULT;
+    /** Someone who comes this much closer than the limit is worth turning round for on the way home. */
+    static final int SLACK=8;
+    // One limit for the whole pack, whoever is close behind the opponent. Whether all guards use
+    // it to the full is up to Lure.
     static int range(boolean shot){
-        return shot?70:40;
+        return shot?reach*3/2:reach;
     }
     static int base(Entity e){return range(e instanceof Player && RangedThreat.shots.contains(e.getUniqueId()));}
     static RecentShots shots(){return (RecentShots)RangedThreat.shots;}
@@ -63,9 +68,13 @@ final class PursuitPolicy {
     }
     static int limit(Companion c,LivingEntity e){
         if(c.sitHome!=null && PvpManeuvers.state(c).returning && Objects.equals(PvpManeuvers.state(c).home,c.sitHome))return 0;
+        return full(c,e);
+    }
+    /** The limit of a wolf that is not on its way home. */
+    private static int full(Companion c,LivingEntity e){
         if(!(e instanceof Player))return 40;
         Player p=(Player)e;
-        if(Lure.stays(c,p))return Lure.STAY;
+        if(Lure.stays(c,p))return Math.min(Lure.STAY,reach);
         return range(shots().active(p.getUniqueId(),c.ownerId));
     }
     static int allowed(int normal,LivingEntity e,Companion c){return e instanceof Player?limit(c,e):normal;}
@@ -82,6 +91,21 @@ final class PursuitPolicy {
             if(origin.distanceSquared(p.getLocation())<=r*r)out.add(p);
         }
     }
+    private static boolean opponent(Companion c,Player p,Location home){
+        return p!=null && p.isOnline() && !p.isDead() && p.getWorld()==home.getWorld() && !p.getUniqueId().equals(c.ownerId)
+            && p.getGameMode()!=GameMode.CREATIVE && p.getGameMode()!=GameMode.SPECTATOR
+            && !c.wolf.isAlliedTo(p) && CombatRules.pvpAllowed(p.getWorld());
+    }
+    // A guard that had gone too far used to ignore everybody until it sat again, even someone at its heels.
+    private static boolean comesBack(Companion c,Location home,double dist){
+        for(UUID id:c.grudge.foes){
+            Player p=Bukkit.getPlayer(id);
+            if(!opponent(c,p,home))continue;
+            double r=full(c,p)-SLACK;
+            if(dist<=r*r && home.distanceSquared(p.getLocation())<=r*r)return true;
+        }
+        return false;
+    }
     static Player sentry(Companion c,Location home){
         PvpManeuvers s=PvpManeuvers.state(c);
         if(!Objects.equals(s.home,home)){s.home=home.clone();s.returning=false;}
@@ -89,15 +113,13 @@ final class PursuitPolicy {
         if(here.getWorld()!=home.getWorld())return null;
         double dist=here.distanceSquared(home);
         if(s.returning){
-            if(dist<=.7225)s.returning=false;
-            c.sitAlertUntil=0;return null;
+            if(dist<=.7225 || comesBack(c,home,dist))s.returning=false;
+            if(s.returning || dist<=.7225){c.sitAlertUntil=0;return null;}
         }
         Player best=null;double bestGap=Double.NEGATIVE_INFINITY;
         for(UUID id:c.grudge.foes){
             Player p=Bukkit.getPlayer(id);
-            if(p==null||!p.isOnline()||p.isDead()||p.getWorld()!=home.getWorld()||id.equals(c.ownerId)
-                    ||p.getGameMode()==GameMode.CREATIVE||p.getGameMode()==GameMode.SPECTATOR
-                    ||c.wolf.isAlliedTo(p)||!CombatRules.pvpAllowed(p.getWorld()))continue;
+            if(!opponent(c,p,home))continue;
             double r=limit(c,p);
             if(dist>r*r || home.distanceSquared(p.getLocation())>r*r || !Cohesion.posts(c,p,home))continue;
             double gap=here.distanceSquared(p.getLocation());
@@ -106,7 +128,8 @@ final class PursuitPolicy {
         }
         if(best==null && !Reputation.intervening(c) && !RestingPost.walking(c)){
             c.sitAlertUntil=0;
-            if(dist>1600){s.returning=true;c.wolf.getPathfinder().stopPathfinding();}
+            int far=range(false);
+            if(dist>far*far){s.returning=true;c.wolf.getPathfinder().stopPathfinding();}
         }
         return best;
     }

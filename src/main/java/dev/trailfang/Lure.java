@@ -10,19 +10,22 @@ import org.bukkit.Location;
 import org.bukkit.entity.Player;
 
 /**
- * Someone who only runs from a guarded post is no danger to it any more, but the guards that run
- * after it leave the post open to the next one. So one of them sees it off, and the others go back.
- * A guard that is alone stays with its post. Someone who strikes on the way back is fighting, not
+ * Everybody goes after an opponent for the first forty blocks. Someone who only keeps running from
+ * there is no danger to the post any more, but the guards that run after it leave the post open to
+ * the next one. So one of them sees it off, and the others go back.
+ * A guard that is alone goes no farther either. Someone who strikes on the way back is fighting, not
  * running: then they stay together, and nobody is left alone with the weapon.
  */
 final class Lure {
     /** Guards that stay fight no farther from their post than this. */
-    static final int STAY = 16;
+    static final int STAY = 40;
+    /** Posts this close together guard the same place. */
+    private static final int NEAR = 16;
     /** From here on, and with this much ground gained over a while, somebody is leaving. */
-    private static final double OUT = 13, GAINED = 5;
+    private static final double OUT = 36, GAINED = 5;
     private static final int SPAN = 60, STEP = 10;
     /** It comes back, or the owner is hit: everybody fights again. */
-    private static final double BACK = 11;
+    private static final double BACK = 32;
     private static final int FORGET = 1200;
 
     private static final Map<Player, Map<UUID, Lure>> known = new WeakHashMap<>();
@@ -113,7 +116,7 @@ final class Lure {
             if (first == null || c.wolf.getLocation().distanceSquared(at) < first.wolf.getLocation().distanceSquared(at)) first = c;
         for (Companion c : app.pets.values())
             if (c != first && c.sitHome != null && c.ownerId.equals(first.ownerId) && c.sitHome.getWorld() == first.sitHome.getWorld()
-                && c.sitHome.distanceSquared(first.sitHome) <= STAY * STAY && c.canFight()) {
+                && c.sitHome.distanceSquared(first.sitHome) <= NEAR * NEAR && c.canFight()) {
                 this.follower = first.wolf.getUniqueId();
                 break;
             }

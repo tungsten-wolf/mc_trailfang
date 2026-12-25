@@ -218,7 +218,7 @@ public final class RefactoredSuiteTest {
         Settings split = new Settings(loadYaml("compatibility:\n  hitbox-mesh-follow: true\n  hitbox-mesh-combat: false\n"));
         check(split.hitboxMeshFollow && !split.hitboxMeshCombat, "follow only without legacy key");
 
-        check(yaml.getInt("settings-version") == 46, "settings-version is 46");
+        check(yaml.getInt("settings-version") == 47, "settings-version is 47");
         check(s.pathBudget == 14, "default pathBudget=14");
         checkClose(s.followDistance, 8.0, 1e-9, "default followDistance");
         checkClose(s.followSpeed, 1.0, 1e-9, "default followSpeed");

@@ -527,7 +527,11 @@ public final class WolfBehaviorTest {
         check(new Settings(config("settings-version", 45, "combat.attack-interval-ticks", 30)).attackTicks == 30, "a slower bite stays");
         check(new Settings(config("settings-version", 46, "combat.attack-interval-ticks", 12)).attackTicks == 20, "nothing bites faster than the game allows");
         check(Math.abs(Tactics.meleeReach(0.6, 0.6) - 1.65) < 1e-9, "a bite reaches a player from 1.65 blocks");
-        check(PursuitPolicy.range(false) == 40 && PursuitPolicy.range(true) == 70, "one pursuit limit, near the opponent or not");
+        check(new Settings(config("settings-version", 46, "combat.max-chase-distance", 22)).chaseLimit == 32, "the old default limit for monsters grows");
+        check(new Settings(config("settings-version", 46, "combat.max-chase-distance", 18)).chaseLimit == 18, "a limit somebody chose stays");
+        check(new Settings(CombatScenarioTest.emptyConfig()).playerChase == 64, "players are pursued for 64 blocks");
+        check(new Settings(config("settings-version", 47, "combat.player-chase-distance", 500)).playerChase == 96, "and never without end");
+        check(PursuitPolicy.range(false) == 64 && PursuitPolicy.range(true) == 96, "one pursuit limit, near the opponent or not");
         check(Settings.ArrowDodgeMode.OFF == new Settings(config("settings-version", 41, "combat.arrow-dodge-mode", "off")).arrowDodgeMode, "off stays off");
     }
 
@@ -734,12 +738,12 @@ public final class WolfBehaviorTest {
     static final double EAST = -90, WEST = 90;
 
     private static void testSentryAlarm() throws Exception {
-        Lane lane = new Lane(Way.BRIDGE, 2.5, 1.2, -.1).enemy(14.5, .5);
+        Lane lane = new Lane(Way.BRIDGE, 2.5, 1.2, -.1).enemy(26.5, .5);
         Companion front = lane.stage.pet();
         Companion rear = lane.stage.pack.getLast();
         var player = (Player) lane.walker.entity;
         for (Companion member : lane.stage.pack) member.sitHome = member.wolf.getLocation();
-        check(front.sentryThreat() == player, "the first guard sees its own enemy at twelve blocks");
+        check(front.sentryThreat() == player, "the first guard sees its own enemy at twenty-four blocks");
         check(rear.sentryThreat() == null, "a lone distant grudge does not wake the rear guard");
         lane.stage.wolf().target = player;
         check(rear.sentryThreat() == player, "a neighbouring sentry need not get hit to raise the alarm");

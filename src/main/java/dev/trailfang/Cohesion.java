@@ -123,7 +123,7 @@ final class Cohesion {
         Location home = c.sitHome;
         if (home == null || home.getWorld() != here.getWorld() || here.distanceSquared(home) > 64
                 || !c.grudge.foes.contains(foe.getUniqueId()) || !c.wolf.hasLineOfSight(foe)) return false;
-        double radius = Companion.SENTRY_DETECT_RADIUS;
+        double radius = Companion.SENTRY_SIGHT_RADIUS;
         Location at = foe.getLocation();
         for (Companion mate : c.app.pets.values()) {
             if (mate == c || mate.sitHome == null || !c.ownerId.equals(mate.ownerId)
@@ -152,7 +152,9 @@ final class Cohesion {
                     !m.ownerId.equals(c.ownerId) || m.wolf.getWorld()!=home.getWorld() ||
                     !m.grudge.foes.contains(p.getUniqueId()) || !m.canFight() || m.wolf.isAlliedTo(p))continue;
             PvpManeuvers state=PvpManeuvers.state(m);
-            if(state.returning && post.equals(state.home) || post.distanceSquared(enemy)>r*r ||
+            // One that is on its way home has left the fight. The others go on without it.
+            if(state.returning && post.equals(state.home))continue;
+            if(post.distanceSquared(enemy)>r*r ||
                     post.distanceSquared(m.wolf.getLocation())>r*r)return false;
         }
         return true;
