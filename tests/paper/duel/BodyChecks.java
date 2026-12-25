@@ -15,6 +15,7 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 
 /** Whether a wolf fights with the body the game gives it, and stays near what it guards.
  * "lure": a player walks away from a guarded post for 110 blocks and never fights back.
+ * "decoy": the same, but it stops after 24 blocks, waits and comes back.
  * "shove" and "plain": a player with and without lava beside it. Records the push of each bite.
  * "ledge": a player at the edge of a platform one block high, looking away.
  * The player is never moved by a bite; the push is read from the event. */
@@ -23,10 +24,10 @@ public final class BodyChecks extends DuelChecks {
     private static final int END = 1100;
     private int run, count, hurt, last, gap, home;
     private double farthest, push, bend;
-    private int pushes, away;
+    private int pushes, away, empty;
 
     @Override boolean guarding() { return true; }
-    private boolean lure() { return scene.startsWith("lure"); }
+    private boolean lure() { return scene.startsWith("lure") || scene.startsWith("decoy"); }
 
     @Override void prepare() {
         resetScene();
@@ -36,7 +37,7 @@ public final class BodyChecks extends DuelChecks {
         fill(-12, 130, FLOOR - 2, FLOOR - 1, -7, 7, Material.GRASS_BLOCK);
         if (scene.startsWith("shove")) fill(4, 8, FLOOR - 1, FLOOR - 1, 3, 4, Material.LAVA);
         if (scene.startsWith("ledge")) fill(5, 8, FLOOR, FLOOR, -1, 2, Material.STONE);
-        hurt = pushes = away = 0;
+        hurt = pushes = away = empty = 0;
         farthest = push = bend = 0;
         last = gap = home = -1;
         count = scene.endsWith("3") ? 3 : 1;
@@ -54,6 +55,7 @@ public final class BodyChecks extends DuelChecks {
 
     @Override void play() throws Exception {
         double x = lure() ? Math.min(118, 6.5 + LURE * Math.max(0, t - 10)) : 5.4 + (scene.startsWith("ledge") ? 0 : 1);
+        if (scene.startsWith("decoy") && t > 10) x = t < 420 ? Math.min(30.5, x) : Math.max(4.5, 30.5 - LURE * (t - 420));
         enemy.place(x, FLOOR + (scene.startsWith("ledge") ? 1 : 0), .5, true);
         enemy.look(enemy.bukkit.getEyeLocation().add(6, 0, 0));
         if (t == 5) for (Wolf w : pack) {
@@ -69,10 +71,11 @@ public final class BodyChecks extends DuelChecks {
         for (Wolf w : pack) most = Math.max(most, w.getX() - .5);
         farthest = Math.max(farthest, most);
         if (most > 16) away++;
+        if (pack.stream().allMatch(w -> w.getX() > 12)) empty++;
         if (lure() && t > 100 && home < 0 && pack.stream().allMatch(Wolf::isSitting)) home = t;
         if (t >= (lure() ? END : 300)) {
             log("result " + String.join(",", scene, "" + run, "" + hurt, "" + gap, f(farthest), "" + away, "" + home,
-                    "" + pushes, f(pushes == 0 ? 0 : push / pushes), f(pushes == 0 ? 0 : bend / pushes), "" + ports));
+                    "" + pushes, f(pushes == 0 ? 0 : push / pushes), f(pushes == 0 ? 0 : bend / pushes), "" + ports, "" + empty));
             cleanUp();
         }
     }

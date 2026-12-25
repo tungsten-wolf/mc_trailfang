@@ -1,8 +1,8 @@
-# TrailFang 3.58.0
+# TrailFang 3.59.0
 
 Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와 평판을 다루는 플러그인입니다. 3.44.0의 공유 지형 지도를 바탕으로 늑대가 지나갈 수 있는 길과 싸우기 좋은 자리를 구분합니다. 이동에는 바닐라 길찾기와 보행을 사용합니다.
 
-[설치용 JAR](releases/TrailFang-3.58.0.jar) · [SHA-256](releases/TrailFang-3.58.0.jar.sha256) · [대련 서버와 분석 도구](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-duel.zip) · [3.50.0 전체 ZIP](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-full.zip) · [변경 내역과 확인 결과](docs/RELEASE-3.58.0.md) · [검사 방법](tests/paper/README.md)
+[설치용 JAR](releases/TrailFang-3.59.0.jar) · [SHA-256](releases/TrailFang-3.59.0.jar.sha256) · [대련 서버와 분석 도구](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-duel.zip) · [3.50.0 전체 ZIP](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-full.zip) · [변경 내역과 확인 결과](docs/RELEASE-3.59.0.md) · [검사 방법](tests/paper/README.md)
 
 [대련 기록 1~488회와 재생 방법](data/duels/README.md) · [회차별 색인](data/duels/index.csv) · [대련 데이터 ZIP](https://raw.githubusercontent.com/tungsten-wolf/mc_trailfang/main/data/duels/TrailFang-duels-0001-0488.zip)
 
@@ -20,10 +20,18 @@ Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와
 ## 설치
 
 1. 서버를 저장하고 종료합니다. 월드와 `plugins/TrailFang/`을 백업합니다.
-2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.58.0.jar` 한 개를 넣습니다.
-3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.58.0`가 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
+2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.59.0.jar` 한 개를 넣습니다.
+3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.59.0`가 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
 
 3.43.0 이하에서 올릴 때는 아래의 광물 갑옷 전환 안내를 먼저 읽어 주세요. 예전 버전으로 되돌릴 때는 월드와 플러그인 데이터도 함께 복원해야 합니다. `/guard`는 대련 도구 GuardLab의 명령입니다. TrailFang 자체를 설치할 때 GuardLab은 필요하지 않습니다.
+
+## 3.59.0 변경 사항
+
+- **주인을 노리는 상대는 주인 쪽에 서서 뭅니다.** 물린 상대가 주인에게서 먼 쪽으로 밀립니다. 모의 상대로 재니 세 마리가 지키는 주인이 맞은 횟수가 24.5번에서 2.9번으로 줄었습니다. 대신 늑대가 더 맞습니다.
+- **달아나기만 하는 상대에게 경비 자리를 비우지 않습니다.** 한 마리만 쫓고 나머지는 16칸 안에 남습니다.
+- `combat.ward`, `combat.lure`로 하나씩 끌 수 있습니다.
+
+[3.59.0 변경 내역과 남은 문제](docs/RELEASE-3.59.0.md) · [전후 측정값](tests/results/3.59.0/README.md)
 
 ## 3.58.0 변경 사항
 
@@ -520,6 +528,7 @@ python scripts/test.py
 | `ClingTest` | 붙은 늑대가 상대를 뚫지 않고 등 뒤로 도는지, 언제 놓는지, 달려드는 상대와 맞고만 있는 동료를 알아보는지 |
 | `VergeTest` | 낭떠러지와 용암이 어느 쪽에 있는지 알아보고 안전한 쪽을 고르는지, 휩쓸기 한 번에 두 마리가 함께 닿지 않게 벌어지는지, 밀려나는 동안을 언제까지로 보는지 |
 | `GuardLogTest` | 경비 기록의 저장과 읽기, 같은 방문을 하나로 합치는지, 한 번만 알리는지 |
+| `WardTest` | 주인을 노리는 상대의 판정, 주인 쪽에 서는 자리, 달아나기만 하는 상대의 판정 |
 
 모의 전투는 그 120판에서 실제로 일어난 판단만 비교하므로, 드문 상황의 변화는 놓칠 수 있습니다. 실제 Paper에서 실행하는 검사는 별도입니다. [격리 서버 실행법](tests/paper/README.md)과 [3.44.4 비교 결과](docs/RELEASE-3.44.4.md)를 참고하세요.
 

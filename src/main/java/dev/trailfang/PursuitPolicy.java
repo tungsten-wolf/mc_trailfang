@@ -52,7 +52,7 @@ final class PursuitPolicy {
     }
     static int base(Entity e){return range(e instanceof Player && RangedThreat.shots.contains(e.getUniqueId()));}
     static RecentShots shots(){return (RecentShots)RangedThreat.shots;}
-    static void afterTick(TrailFang app){shots().observePacks(app);}
+    static void afterTick(TrailFang app){shots().observePacks(app);Lure.afterTick(app);}
     static boolean chasing(Companion c,Player p){
         return c.wolf.getTarget()==p && c.wolf.getWorld()==p.getWorld() && c.free()
             && !c.returningHome && !c.returningToOwner && !c.retreating && c.escape==null
@@ -65,6 +65,7 @@ final class PursuitPolicy {
         if(c.sitHome!=null && PvpManeuvers.state(c).returning && Objects.equals(PvpManeuvers.state(c).home,c.sitHome))return 0;
         if(!(e instanceof Player))return 40;
         Player p=(Player)e;
+        if(Lure.stays(c,p))return Lure.STAY;
         return range(shots().active(p.getUniqueId(),c.ownerId));
     }
     static int allowed(int normal,LivingEntity e,Companion c){return e instanceof Player?limit(c,e):normal;}

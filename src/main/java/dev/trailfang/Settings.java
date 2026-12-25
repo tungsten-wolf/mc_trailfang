@@ -38,6 +38,8 @@ final class Settings {
     /** Whether a pack surrounds an opponent and attacks together. */
     final boolean concert;
     final boolean cling;
+    final boolean ward;
+    final boolean lure;
     final boolean edgeKnockback;
     final boolean sweepSpacing;
     final boolean weakGround;
@@ -199,6 +201,8 @@ final class Settings {
         this.shortcuts = flag(c, "combat.shortcuts", true);
         this.juke = flag(c, "combat.juke", true);
         this.cling = flag(c, "combat.cling", true);
+        this.ward = flag(c, "combat.ward", true);
+        this.lure = flag(c, "combat.lure", true);
         this.sweepSpacing = flag(c, "combat.sweep-spacing", true);
         this.edgeKnockback = flag(c, "combat.edge-knockback", true);
         this.postFootwork = flag(c, "combat.post-footwork", false);

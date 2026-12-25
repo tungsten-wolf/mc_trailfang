@@ -104,6 +104,7 @@ final class Pack implements Listener {
   final Vault vault=new Vault();
   final RushTrial rushTrial=new RushTrial();
   final Cling cling=new Cling();
+  final Ward ward=new Ward();
   final Relief relief=new Relief();
   final Juke juke=new Juke();
   final Verge.Way verge=new Verge.Way();
@@ -130,7 +131,7 @@ final class Pack implements Listener {
    duel.reset();perch.reset();surf.reset();brink.reset();waypoint.reset();support.reset();footwork.reset();footstep.crossing.clear();evasion.reset();stride.reset();intent=Campaign.Move.NEUTRAL;
    crossing.reset();
    bankArcher.reset();drying.reset();
-   wallExit.reset();wayDown.reset();vault.reset();rushTrial.reset();cling.reset();relief.reset();juke.reset();verge.reset();shortcut.reset();rally=null;
+   wallExit.reset();wayDown.reset();vault.reset();rushTrial.reset();cling.reset();ward.reset();relief.reset();juke.reset();verge.reset();shortcut.reset();rally=null;
    foe=id;started=t;next=failed=approachUntil=arcUntil=retryJoin=0;
    controlling=flank=avoiding=false;goal=null;
    random.setSeed(31L*seed+t);side=random.nextBoolean()?1:-1;
@@ -194,6 +195,7 @@ final class Pack implements Listener {
    s.rushTrial.carry(c,s,opponent,t);
    if(c.app.cfg.concert)role(opponent,c.ownerId).concert.carry(c,s,opponent,t);
    s.cling.carry(c,s,opponent,t);
+   s.ward.carry(c,s,opponent,t);
    s.juke.carry(c,s,opponent,t);
    s.verge.carry(c,s,opponent,t);
    s.relief.carry(c,s,opponent,t);
@@ -532,6 +534,7 @@ final class Pack implements Listener {
    s.controlling=s.avoiding=true;s.flank=false;s.next=0;s.goal=null;
    return true;
   }
+  if(!wet && !bow && hazard==null && c.app.cfg.ward && !RushTrial.active(c) && s.ward.move(c,s,p,here,center,pf,t))return true;
   if(!wet && !urgent && hazard==null && c.app.cfg.cling && !RushTrial.active(c) &&
       (s.cling.move(c,s,p,here,center,pf,t) || c.app.cfg.juke && s.juke.move(c,s,p,here,center,pf,t) || s.relief.move(c,s,role,p,here,center,pf,bite,t)))return true;
   if(!wet && !urgent && !bow && hazard==null && c.app.cfg.shortcuts && s.shortcut.move(c,s,p,here,center,pf,bite,d,t))return true;
