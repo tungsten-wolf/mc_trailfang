@@ -20,6 +20,8 @@ public final class HitboxMeshTest {
     private static final Shape COMPOSTER = new Shape(new double[][]{{0, 0, 0, 1, 0.125, 1}, {0, 0.125, 0, 0.125, 1, 1},
             {0.875, 0.125, 0, 1, 1, 1}, {0.125, 0.125, 0, 0.875, 1, 0.125}, {0.125, 0.125, 0.875, 0.875, 1, 1}}, true, false, false);
     private static final Shape TIP = new Shape(new double[][]{{0.3125, 0, 0.3125, 0.6875, 0.6875, 0.6875}}, true, false, false, true);
+    /** Magma as a wolf sees it that has something to gain on the other side. */
+    private static final Shape MAGMA = new Shape(Shape.CUBE.boxes(), true, false, false, false, true);
     private static int checks;
 
     private static Shape box(double... b) {
@@ -259,6 +261,15 @@ public final class HitboxMeshTest {
         List<Mark> aside = route(lava, west, east);
         check(!aside.isEmpty(), "around lava");
         for (Mark m : aside) check(m.at().x() < 3.7 || m.at().x() > 7.3 || Math.abs(m.at().z() - 0.5) > 6.8, "keeps off lava: " + m);
+
+        Ground ring = new Ground().fill(4, 5, -1, -1, -25, 25, MAGMA);
+        List<Mark> across = route(ring, west, east);
+        check(!across.isEmpty(), "over a belt of magma when there is no way round");
+        double hot = new HitboxMesh(ring).weak(west, across);
+        check(hot > 1.7 && hot < 2.5, "straight across it: " + hot);
+        ring.fill(4, 5, -1, -1, 3, 4, Shape.CUBE);
+        across = route(ring, west, east);
+        check(!across.isEmpty() && new HitboxMesh(ring).weak(west, across) < 0.1, "a few blocks round it are better");
 
         gap.fill(5, 5, 0, 1, 2, 2, Shape.EMPTY);
         HitboxMesh shared = new HitboxMesh(gap);

@@ -271,12 +271,14 @@ final class CollisionPlane implements Listener {
     private void changed(Block block) {
         invalidate(block.getWorld());
         if (app != null) app.meshes.changed(block);
+        if (app != null) app.boldMeshes.changed(block);
     }
 
     /** Many blocks at once. */
     private void rebuilt(World world) {
         invalidate(world);
         if (app != null) app.meshes.forget(world);
+        if (app != null) app.boldMeshes.forget(world);
     }
 
     static void invalidate(World world) {
@@ -327,6 +329,7 @@ final class CollisionPlane implements Listener {
     private void chunkChanged(org.bukkit.Chunk chunk) {
         invalidate(chunk.getWorld());
         if (app != null) app.meshes.chunkChanged(chunk.getWorld(), chunk.getX(), chunk.getZ());
+        if (app != null) app.boldMeshes.chunkChanged(chunk.getWorld(), chunk.getX(), chunk.getZ());
     }
 
     @EventHandler(priority = EventPriority.MONITOR)

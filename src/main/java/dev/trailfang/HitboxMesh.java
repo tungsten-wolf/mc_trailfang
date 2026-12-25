@@ -35,10 +35,16 @@ final class HitboxMesh {
     private static final double LIP = 0.1;
     private static final double LEDGE = 1.5;
     private static final double HEAT = 4.0;
+    /** Only a bold mesh has ground that hurts a little. A few blocks round it are always better. */
+    private static final double PAIN = 3.0;
     private static final int LOWEST = -3;
 
     /** What is in one block position. Boxes are {x0, y0, z0, x1, y1, z1} within the block. */
-    record Shape(double[][] boxes, boolean floor, boolean harmful, boolean closed, boolean sharp) {
+    record Shape(double[][] boxes, boolean floor, boolean harmful, boolean closed, boolean sharp, boolean weak) {
+        Shape(double[][] boxes, boolean floor, boolean harmful, boolean closed, boolean sharp) {
+            this(boxes, floor, harmful, closed, sharp, false);
+        }
+
         Shape(double[][] boxes, boolean floor, boolean harmful, boolean closed) {
             this(boxes, floor, harmful, closed, false);
         }
@@ -179,7 +185,7 @@ final class HitboxMesh {
                     if (known == null) continue;
                     Shape live = this.blocks.at(i, j, k);
                     if (live == known) continue;
-                    if (live.floor != known.floor || live.closed != known.closed || live.harmful != known.harmful || live.sharp != known.sharp
+                    if (live.floor != known.floor || live.closed != known.closed || live.harmful != known.harmful || live.sharp != known.sharp || live.weak != known.weak
                             || !Arrays.deepEquals(live.boxes, known.boxes)) {
                         this.forget(i, j, k);
                         return false;
@@ -316,6 +322,7 @@ final class HitboxMesh {
     /** The price of walking in this block: beside a deep drop, or beside something that hurts. */
     private double rate(int i, int j, int k) {
         if (this.shape(i, j, k).sharp) return 1 + HEAT;
+        if (this.shape(i, j, k).weak || this.shape(i, j - 1, k).weak) return 1 + PAIN;
         boolean ledge = false;
         for (int x = i - 1; x <= i + 1; x++) {
             for (int z = k - 1; z <= k + 1; z++) {
@@ -550,6 +557,23 @@ final class HitboxMesh {
 
     private static Point pull(Rect r, Point p) {
         return new Point(Math.clamp(p.x, r.x0, r.x1), r.y, Math.clamp(p.z, r.z0, r.z1));
+    }
+
+    /** How much of a route leads over ground that hurts a little. */
+    double weak(Point start, List<Mark> marks) {
+        double sum = 0;
+        Point from = start;
+        for (Mark mark : marks) {
+            Point to = mark.at;
+            int parts = Math.max(1, (int) Math.ceil(from.flat(to) / 0.2));
+            for (int n = 0; n < parts; n++) {
+                double part = (n + 0.5) / parts;
+                int i = floor(from.x + (to.x - from.x) * part), j = floor(from.y + (to.y - from.y) * part + EPS), k = floor(from.z + (to.z - from.z) * part);
+                if (this.shape(i, j, k).weak || this.shape(i, j - 1, k).weak) sum += from.flat(to) / parts;
+            }
+            from = to;
+        }
+        return sum;
     }
 
     /** Pulls a string tight through all borders. Hops and drops stay as marks of their own. */

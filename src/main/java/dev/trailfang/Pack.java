@@ -103,6 +103,12 @@ final class Pack implements Listener {
   final WayDown wayDown=new WayDown();
   final Vault vault=new Vault();
   final RushTrial rushTrial=new RushTrial();
+  final Cling cling=new Cling();
+  final Relief relief=new Relief();
+  final Juke juke=new Juke();
+  final Shortcut shortcut=new Shortcut();
+  // The last step taken on purpose over ground that hurts a little.
+  long daring=-100;
   Rally rally;
   final MoveProgress progress=new MoveProgress();
   FallingAnvil falling;
@@ -123,7 +129,7 @@ final class Pack implements Listener {
    duel.reset();perch.reset();surf.reset();brink.reset();waypoint.reset();support.reset();footwork.reset();footstep.crossing.clear();evasion.reset();stride.reset();intent=Campaign.Move.NEUTRAL;
    crossing.reset();
    bankArcher.reset();drying.reset();
-   wallExit.reset();wayDown.reset();vault.reset();rushTrial.reset();rally=null;
+   wallExit.reset();wayDown.reset();vault.reset();rushTrial.reset();cling.reset();relief.reset();juke.reset();shortcut.reset();rally=null;
    foe=id;started=t;next=failed=approachUntil=arcUntil=retryJoin=0;
    controlling=flank=avoiding=false;goal=null;
    random.setSeed(31L*seed+t);side=random.nextBoolean()?1:-1;
@@ -186,6 +192,10 @@ final class Pack implements Listener {
    if(recent!=null)recent.disengage.carryContact(c,s,opponent,t);
    s.rushTrial.carry(c,s,opponent,t);
    if(c.app.cfg.concert)role(opponent,c.ownerId).concert.carry(c,s,opponent,t);
+   s.cling.carry(c,s,opponent,t);
+   s.juke.carry(c,s,opponent,t);
+   s.relief.carry(c,s,opponent,t);
+   s.shortcut.carry(c,s,opponent,t);
   }
   if(w.getTarget() instanceof Player opponent && s.avoiding){
    History recent=s.enemies.get(opponent.getUniqueId());
@@ -285,7 +295,12 @@ final class Pack implements Listener {
   final Habits habits=new Habits();
   final Foresight foresight=new Foresight();
   final Ambush ambush=new Ambush();
-  final Concert concert=new Concert();
+  final Drift drift=new Drift();
+  final Concert concert=new Concert(drift);
+  // Wolves that have a hold on the opponent, and the last tick at which one of them was being beaten.
+  int holds,count;
+  UUID victim;
+  long beaten=-9999;
   final Perch.Watch watch=new Perch.Watch();
   final Relay relay=new Relay();
   final Pincer pincer=new Pincer();
@@ -314,8 +329,20 @@ final class Pack implements Listener {
   }
   record Member(UUID id,Location at){}
   final List<Member> positions=new ArrayList<>();
+  // Everyone with a hold gets a place round the back of the opponent, in the order in which they stand.
+  private static void spread(List<Companion> group,Location center,Vector front){
+   List<double[]> order=new ArrayList<>();
+   for(int i=0;i<group.size();i++){
+    if(!state(group.get(i)).cling.had())continue;
+    Location at=group.get(i).wolf.getLocation();
+    order.add(new double[]{Cling.round(at.getX()-center.getX(),at.getZ()-center.getZ(),front.getX(),front.getZ()),i});
+   }
+   order.sort(Comparator.comparingDouble(o->o[0]));
+   for(int i=0;i<order.size();i++)state(group.get((int)order.get(i)[1])).cling.place=Cling.place(i,order.size());
+  }
   void plan(Companion c,Player p,Location center,Vector front,long t){
    if(checked==t)return;
+   drift.follow(center,t-checked);
    // Reuse the census for every movement decision in this server tick.
    // Cache only IDs and positions, never the living entities or their plugin.
    List<Companion> group=new ArrayList<>();
@@ -343,6 +370,20 @@ final class Pack implements Listener {
      foresight.loseSight();
      ambush.end(t,5);
     }
+   }
+   holds=0;count=group.size();
+   if(c.app.cfg.cling){
+    int before=0;
+    for(Companion m:group)if(state(m).cling.had())before++;
+    for(Companion m:group){
+     State s=state(m);
+     boolean had=s.cling.had();
+     s.cling.observe(s.enemy(p.getUniqueId()),m.wolf.getLocation(),center,m.wolf.getTarget()==p&&!p.isInWater(),before-(had?1:0),concert.ready(p,t),m.nextAttack,t);
+     if(s.cling.had())holds++;
+     var h=s.enemy(p.getUniqueId());
+     if(Relief.beaten(h,t) && h.direct>beaten){beaten=h.direct;victim=m.wolf.getUniqueId();}
+    }
+    if(holds>0)spread(group,center,front);
    }
    if(c.app.cfg.concert)concert.plan(group,p,center,front,t);
    relay.select(group,p,center,front,habits,t);
@@ -482,8 +523,14 @@ final class Pack implements Listener {
    s.controlling=s.avoiding=true;s.flank=false;s.next=0;s.goal=null;
    return true;
   }
+  if(!wet && !urgent && hazard==null && c.app.cfg.cling && !RushTrial.active(c) &&
+      (s.cling.move(c,s,p,here,center,pf,t) || c.app.cfg.juke && s.juke.move(c,s,p,here,center,pf,t) || s.relief.move(c,s,role,p,here,center,pf,bite,t)))return true;
+  if(!wet && !urgent && !bow && hazard==null && c.app.cfg.shortcuts && s.shortcut.move(c,s,p,here,center,pf,bite,d,t))return true;
+  if(!wet && WeakGround.leave(c,here)){hold(s,pf);s.next=0;s.daring=t;return true;}
   if(!wet && !urgent && hazard==null && c.app.cfg.concert && !w.getScoreboardTags().contains(RushTrial.TAG)
       && role.concert.move(c,s,p,here,center,pf,t))return true;
+  if(!wet && !urgent && !bow && hazard==null && c.app.cfg.cling && !RushTrial.active(c) &&
+      s.cling.join(c,s,p,here,center,pf,role.holds,t))return true;
   if(!wet && !urgent && hazard==null && !w.isInWater() && c.app.cfg.foresight && role.ambush.active()
       && role.ambush.move(c,s,p,here,center,front,role.foresight,pf,t))return true;
   if(!wet && !bow && !urgent && hazard==null && d>7 && d<=22 && !s.evasion.pressured(t) &&
@@ -598,7 +645,7 @@ final class Pack implements Listener {
   if(!avoid&&t-Math.max(s.started,Math.max(h.ownBite,h.success-25))>patience)h.rushUntil=t+42+s.random.nextInt(30);
   boolean helper=w.getUniqueId().equals(role.helper)&&!focused;
   boolean opening=visible&&(h.tactics.opening(p,t)||role.habits.miss(t))&&!p.isBlocking()&&condition.exposure<.74;
-  boolean press=helper||opening||move==Campaign.Move.ADVANCE;
+  boolean press=helper||opening||move==Campaign.Move.ADVANCE||role.holds>0;
   boolean skirt=shield&&!avoid&&!urgent;
   boolean direct=urgent||press||skirt||n<3||t<h.rushUntil||dot<-.35||d<2.65||t<s.approachUntil;
   boolean sword=h.tactics.wide(p,t);

@@ -4,6 +4,10 @@ TrailFang의 [기본 대련](duel/README.md), [폭발물·붕괴·연속 피격�
 
 TrailFang 자체의 빌드와 오프라인 검사는 저장소 루트에서 `python scripts/test.py`로 실행합니다. 처음에는 [빌드 안내](../../README.md#빌드)를 따라 의존성을 준비하세요. 이 폴더는 실제 Paper의 충돌과 경로, 피해 이벤트를 보는 별도 실험입니다.
 
+## 3.56.0 붙으면 놓치지 않는 늑대
+
+[측정값과 실행 명령](../results/3.56.0/README.md) · `duel/concert.py`에 장면을 더했습니다. `human`과 `dash`는 실제 대련에서 잰 회전 속도와 조준 오차를 쓰는 상대, `rescue`는 구덩이에 빠진 동료, `fort`와 `rim`은 대련에 나온 퇴비통 구석과 좁은 벽 위, `magma`와 `gap`은 위험물 띠와 도랑입니다. `--arms new`로 두 JAR을 따로 재면 같은 번호끼리 짝지을 수 있습니다. `burns`와 `falls`는 덴 횟수와 낙하 피해입니다.
+
 ## 3.55.0 함께 덮치는 무리
 
 [측정값과 실행 명령](../results/3.55.0/README.md) · `duel/concert.py`는 `combat.concert`를 끄고 켜서 같은 번호의 상대와 짝지어 맞은 횟수와 문 횟수를 비교합니다. 평지, 물, 함정 장면이 있습니다.
