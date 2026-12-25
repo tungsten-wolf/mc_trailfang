@@ -53,11 +53,11 @@ public final class WardTest {
             check(Math.abs(Math.hypot(push.getX(), push.getZ()) - 0.4) < 1e-9 && push.getY() == 0.3, "and no harder than by the game");
         }
 
-        check(Lure.leaving(gaps(12, 1.5), 7), "someone who walks away from the post");
-        check(!Lure.leaving(gaps(12, 1.5), 6), "is watched for three seconds first");
-        check(!Lure.leaving(gaps(2, 1.5), 7), "near the post everybody fights");
-        check(!Lure.leaving(gaps(20, 0.2), 7), "someone who fights out there is not running");
-        check(!Lure.leaving(gaps(24, -1.5), 7), "nor is someone who comes");
+        check(Lure.leaving(gaps(32, 1.5), 7), "someone who walks away from the post");
+        check(!Lure.leaving(gaps(32, 1.5), 6), "is watched for three seconds first");
+        check(!Lure.leaving(gaps(24, 1.5), 7), "within forty blocks everybody fights");
+        check(!Lure.leaving(gaps(40, 0.2), 7), "someone who fights out there is not running");
+        check(!Lure.leaving(gaps(50, -1.5), 7), "nor is someone who comes");
         System.out.println("WardTest PASSED (" + checks + " checks)");
     }
 }

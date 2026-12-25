@@ -1,8 +1,8 @@
-# TrailFang 3.61.0
+# TrailFang 3.62.0
 
 Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와 평판을 다루는 플러그인입니다. 3.44.0의 공유 지형 지도를 바탕으로 늑대가 지나갈 수 있는 길과 싸우기 좋은 자리를 구분합니다. 이동에는 바닐라 길찾기와 보행을 사용합니다.
 
-[설치용 JAR](releases/TrailFang-3.61.0.jar) · [SHA-256](releases/TrailFang-3.61.0.jar.sha256) · [대련 서버와 분석 도구](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-duel.zip) · [3.50.0 전체 ZIP](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-full.zip) · [변경 내역과 확인 결과](docs/RELEASE-3.61.0.md) · [검사 방법](tests/paper/README.md)
+[설치용 JAR](releases/TrailFang-3.62.0.jar) · [SHA-256](releases/TrailFang-3.62.0.jar.sha256) · [대련 서버와 분석 도구](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-duel.zip) · [3.50.0 전체 ZIP](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-full.zip) · [변경 내역과 확인 결과](docs/RELEASE-3.62.0.md) · [검사 방법](tests/paper/README.md)
 
 [대련 기록 1~488회와 재생 방법](data/duels/README.md) · [회차별 색인](data/duels/index.csv) · [대련 데이터 ZIP](https://raw.githubusercontent.com/tungsten-wolf/mc_trailfang/main/data/duels/TrailFang-duels-0001-0488.zip)
 
@@ -20,10 +20,20 @@ Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와
 ## 설치
 
 1. 서버를 저장하고 종료합니다. 월드와 `plugins/TrailFang/`을 백업합니다.
-2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.61.0.jar` 한 개를 넣습니다.
-3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.61.0`가 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
+2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.62.0.jar` 한 개를 넣습니다.
+3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.62.0`가 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
 
 3.43.0 이하에서 올릴 때는 아래의 광물 갑옷 전환 안내를 먼저 읽어 주세요. 예전 버전으로 되돌릴 때는 월드와 플러그인 데이터도 함께 복원해야 합니다. `/guard`는 대련 도구 GuardLab의 명령입니다. TrailFang 자체를 설치할 때 GuardLab은 필요하지 않습니다.
+
+## 3.62.0 변경 사항
+
+- **훨씬 넓은 범위를 지킵니다.** 플레이어를 40칸 대신 64칸까지, 화살을 쏜 상대는 70칸 대신 96칸까지 쫓습니다. 경비 늑대도 자리에서 40칸까지는 모두 쫓습니다. 전에는 16칸만 벗어나도 돌아섰습니다.
+- **앉아 있는 경비 늑대**가 눈에 보이는 적을 12칸 대신 24칸에서 알아챕니다. 동료가 쫓고 있으면 32칸입니다.
+- **돌아가는 길에도** 적이 다시 다가오면 바로 돌아섭니다.
+- 몬스터를 쫓는 거리는 22칸에서 32칸으로 늘었습니다. 플레이어를 쫓는 거리는 새 설정 `combat.player-chase-distance`로 바꿉니다.
+- 대신 달아나는 상대를 따라가는 동안 경비 자리가 더 오래 빕니다.
+
+[3.62.0 변경 내역과 남은 한계](docs/RELEASE-3.62.0.md) · [전후 측정값](tests/results/3.62.0/README.md)
 
 ## 3.61.0 변경 사항
 

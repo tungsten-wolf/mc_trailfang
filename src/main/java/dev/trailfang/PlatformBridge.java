@@ -77,6 +77,7 @@ final class PlatformBridge {
     static void applySettings(Settings cfg) {
         if (cfg == null) return;
         extendedNavEnabled = cfg.extendedNavRange;
+        PursuitPolicy.reach = cfg.playerChase;
         extendedNavBlocks = cfg.extendedNavBlocks;
         coatTrimEnabled = cfg.coatStemTrim;
         ownerCollisionEnabled = cfg.ownerCollisionPacket;
