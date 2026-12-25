@@ -44,7 +44,7 @@ public final class GuardLab extends JavaPlugin implements Listener {
     private Method track, home, hostile;
     private Field retreat, post, returning, alertUntil, grudge, foes;
     private Field time, nextAttack, restUntil, goal, motion, evading, escape;
-    private static final String EXTRA="yaw,pitch,hand,intent,fireTicks,armor,escapePos,navPos,immune,offhand,oxygen,feet,draw,hook,speed,hooked,lava,sprint,sneak,blast,blastEnemy,blastSelf,blastAt,bodyWidth,bodyHeight,observed,observedAt,bankExit,fluid,mode,seatOrder,reputation,response,postAt,alertLeft,foe,otherTarget,trialStart,instrument,loadout,diveActive,coatWet,shaking";
+    private static final String EXTRA="yaw,pitch,hand,intent,fireTicks,armor,escapePos,navPos,immune,offhand,oxygen,feet,draw,hook,speed,hooked,lava,sprint,sneak,blast,blastEnemy,blastSelf,blastAt,bodyWidth,bodyHeight,observed,observedAt,bankExit,fluid,mode,seatOrder,reputation,response,postAt,alertLeft,foe,otherTarget,trialStart,instrument,loadout,diveActive,coatWet,shaking,rule,ruleTicks,pause,maxHp,quarry,biteReach,charge";
     private static final int LOADOUT=List.of(EXTRA.split(",")).indexOf("loadout");
     private static final String EMPTY=",".repeat(EXTRA.split(",").length);
     private GuardLabTerrain terrain;
@@ -96,6 +96,9 @@ public final class GuardLab extends JavaPlugin implements Listener {
     private String version;
     private final Set<EnderCrystal> crystals=new LinkedHashSet<>();
     private Map<?,?> maneuvers,states;
+    // Since TrailFang 3.64.0. Which rule moves a wolf, and why it does not bite yet.
+    private Field motive,why,whyAt,whySince,pause,pausedAt;
+    private Method reach;
     private static Method method(Class<?> c,String name,Class<?> arg) throws Exception {
         Method m=c.getDeclaredMethod(name,arg);
         m.setAccessible(true);
@@ -181,6 +184,18 @@ public final class GuardLab extends JavaPlugin implements Listener {
                 lane=field(brink.getType(),"lane");
                 issued=field(brink.getType(),"issued");
             }catch(NoSuchFieldException legacy){brink=null;}
+            try{
+                motive=field(stateClass,"motive");
+                why=field(motive.getType(),"why");
+                whyAt=field(motive.getType(),"at");
+                whySince=field(motive.getType(),"since");
+                pause=field(motive.getType(),"pause");
+                pausedAt=field(motive.getType(),"pausedAt");
+            }catch(NoSuchFieldException legacy){motive=null;}
+            try{
+                reach=loader.loadClass("dev.trailfang.Tactics").getDeclaredMethod("meleeReach",Wolf.class,LivingEntity.class);
+                reach.setAccessible(true);
+            }catch(ClassNotFoundException | NoSuchMethodException legacy){reach=null;}
             if(brink!=null)try{atEdge=field(brink.getType(),"edge");}
             catch(NoSuchFieldException legacy){atEdge=null;}
             if(surf!=null)try{shelf=field(surf.getType(),"shelf");}
@@ -723,6 +738,28 @@ public final class GuardLab extends JavaPlugin implements Listener {
             return ",true,";
         }
     }
+    // Goals run on every other tick, so an order from the tick before still stands.
+    private String motive(LivingEntity e,Object state) throws ReflectiveOperationException {
+        var most=e.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH);
+        String hp=most==null?"":String.valueOf(most.getValue());
+        if(e instanceof Player p)return ",,,,"+hp+",,,"+p.getAttackCooldown();
+        String rule="",since="",wait="",quarry="",near="";
+        if(state!=null && motive!=null){
+            var m=motive.get(state);
+            long now=time.getLong(fang);
+            if(why.get(m)!=null && now-whyAt.getLong(m)<=2){
+                rule=why.get(m).toString();
+                since=String.valueOf(now-whySince.getLong(m));
+            }
+            if(pause.get(m)!=null && now-pausedAt.getLong(m)<=1)wait=pause.get(m).toString();
+        }
+        if(e instanceof Wolf w && w.getTarget()!=null){
+            String name=id(w.getTarget());
+            quarry=name.equals("other")?w.getTarget().getType().name():name;
+            if(reach!=null)near=String.valueOf(reach.invoke(null,w,w.getTarget()));
+        }
+        return String.join(",","",rule,since,wait,hp,quarry,near,"");
+    }
     private String detail(LivingEntity e,Object state,Location remembered,Location exit) throws ReflectiveOperationException {
         terrain.observe(e);
         var at=e.getLocation();
@@ -771,7 +808,7 @@ public final class GuardLab extends JavaPlugin implements Listener {
                 String.valueOf(e instanceof Player p && p.isSneaking()),risk,other,self,center)+","+observation(e,state,remembered)+","+fluid(e)+","+
                 (e==player?mode:"")+","+seatOrder(e)+standing(e)+","+(e==player?getPluginMeta().getVersion():"")+","+
                 kits.getOrDefault(e,"")+","+(e instanceof Wolf w && pack.get(w)!=null?
-                        String.valueOf(diveActive.getBoolean(diving.get(pack.get(w)))):"")+coat(e);
+                        String.valueOf(diveActive.getBoolean(diving.get(pack.get(w)))):"")+coat(e)+motive(e,state);
     }
     private int outs;
     private void ringOut(Wolf w){
@@ -871,7 +908,7 @@ public final class GuardLab extends JavaPlugin implements Listener {
         var at=p.getLocation();
         return ticks+",raider,"+id(p)+","+at.getX()+","+at.getY()+","+at.getZ()+","+p.getHealth()+",,,"+p.isInWater()+",".repeat(7)+
                 r.style+"-"+r.state()+",,,"+p.isOnGround()+",".repeat(12)+version+","+at.getYaw()+","+at.getPitch()+","+
-                p.getInventory().getItemInMainHand().getType()+",".repeat(LOADOUT-2)+(r.gems?"diamond":"iron")+",".repeat(EXTRA.split(",").length-1-LOADOUT);
+                p.getInventory().getItemInMainHand().getType()+",".repeat(LOADOUT-2)+(r.gems?"diamond":"iron")+",".repeat(EXTRA.split(",").length-1-LOADOUT)+p.getAttackCooldown();
     }
     @EventHandler public void death(PlayerDeathEvent e){
         if(raid!=null && raid.of(e.getEntity())!=null){

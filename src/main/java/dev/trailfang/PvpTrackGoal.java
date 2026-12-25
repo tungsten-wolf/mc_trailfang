@@ -206,19 +206,23 @@ final class PvpTrackGoal extends WolfGoal {
                 this.pet.updateChaoticWeave(now, shotAge);
                 Location avoidAim = PvpTactics.aimedHazardBlock(foe);
                 Pathfinder nav = this.w.getPathfinder();
+                Motive motive = Pack.state(this.pet).motive;
                 this.pet.reflex.fight(foe, avoidAim, now);
                 if (Lava.creeping(this.pet, foe, from, nav, now)) {
+                    motive.set(Motive.Why.LAVA, now);
                     this.pet.reflex.pause(now + 2L);
                     this.movedAt = this.nextPath = now;
                     return;
                 }
                 if (this.app.hazards.pours(foe.getUniqueId())
                         && Lava.sidestepPour(this.pet, foe, from, avoidAim, nav, now)) {
+                    motive.set(Motive.Why.LAVA, now);
                     this.pet.reflex.pause(now + 2L);
                     this.movedAt = this.nextPath = now;
                     return;
                 }
                 if (this.dodgeAimedHazard(foe, from, nav, now, avoidAim)) {
+                    motive.set(Motive.Why.HAZARD, now);
                     this.pet.reflex.pause(now + 3L);
                     this.movedAt = now;
                     return;
@@ -228,15 +232,18 @@ final class PvpTrackGoal extends WolfGoal {
                 var history = state.enemies.get(foe.getUniqueId());
                 if (avoidAim == null && history != null && history.disengage.counter(
                         this.pet,state,history,foe,from,end,this.foeMotion,nav,now)) {
+                    motive.set(Motive.Why.COUNTER, now);
                     this.movedAt = this.nextPath = now;
                     return;
                 }
                 if (this.handleKnockbackRecovery(foe, from, nav, now, avoidAim)) {
+                    motive.set(Motive.Why.RECOVER, now);
                     this.pet.reflex.pause(now + 3L);
                     return;
                 }
 
                 if (this.pet.reflex.leads(now)) {
+                    motive.set(Motive.Why.ARROW, now);
                     if (Pack.state(this.pet).evasion.rushed(this.pet, Pack.state(this.pet), foe, from, nav, now, avoidAim)) {
                         this.pet.reflex.pause(now + 3L);
                     }
@@ -255,6 +262,7 @@ final class PvpTrackGoal extends WolfGoal {
                 PvpTrackGoal.PackContext packCtx = this.pvpPackContext(foe, from);
                 boolean solo = packCtx.size <= 1;
                 if (!inReach && d2 > 10.240000000000002 && this.tryDodgeIncomingArrow(foe, from, nav, now, avoidAim)) {
+                    motive.set(Motive.Why.ARROW, now);
                     return;
                 }
 
@@ -271,9 +279,16 @@ final class PvpTrackGoal extends WolfGoal {
                         && this.pet.pvpFrontHoldTicks < 0;
                     if (holdDeadFront) {
                         this.pet.pvpFrontHoldTicks++;
+                        motive.pause(Motive.Why.FRONT, now);
                     } else {
                         this.pet.pvpFrontHoldTicks = 0;
-                        if (now >= this.pet.nextAttack && !Duel.waitHit(this.pet, foe, fDot, solo) && !Pack.state(this.pet).ward.holds(this.pet, foe, now)) {
+                        if (now < this.pet.nextAttack) {
+                            // The cooldown is recorded by itself.
+                        } else if (Duel.waitHit(this.pet, foe, fDot, solo)) {
+                            motive.pause(Motive.Why.GRACE, now);
+                        } else if (Pack.state(this.pet).ward.holds(this.pet, foe, now)) {
+                            motive.pause(Motive.Why.ANGLE, now);
+                        } else {
                             this.pet.nextAttack = now + this.app.cfg.attackTicks;
                             Pack.role(foe, this.pet.ownerId).bite(now);
                             this.app.combat.strike(this.pet, foe);
@@ -284,8 +299,11 @@ final class PvpTrackGoal extends WolfGoal {
                 }
 
                 if (ShoreApproach.active(this.pet) | this.handleUnreachablePvp(foe, from, nav, now, avoidAim)) {
+                    if (motive.at != now) motive.set(this.pet.pvpPost == null ? Motive.Why.SHORE_WAIT : this.pet.pvpCover ? Motive.Why.COVER : Motive.Why.STANDOFF, now);
                     return;
                 }
+
+                motive.set(Motive.Why.CHASE, now);
 
                 // Only the way there. From here on, the tactics below choose the ground.
                 if (d2 > MeshRoute.APPROACH * MeshRoute.APPROACH && Pack.state(this.pet).precision.mesh.move(this.pet, from, end, this.app.cfg.chaseSpeed, true)) {

@@ -1,6 +1,6 @@
 # TrailFang 개발 안내
 
-현재 배포본은 3.63.0입니다. [변경 내역과 검증](docs/RELEASE-3.63.0.md), [격리 Paper 검사](tests/paper/README.md), [빌드](README.md#빌드)를 참고하세요.
+현재 배포본은 3.64.0입니다. [변경 내역과 검증](docs/RELEASE-3.64.0.md), [격리 Paper 검사](tests/paper/README.md), [빌드](README.md#빌드)를 참고하세요.
 
 ## 행동 원칙
 
@@ -73,5 +73,6 @@
 
 - 갇힘은 실제 몸의 이동으로 판단합니다. 제자리 반동과 다른 발판 위의 착지를 구분하고, 이동 지시가 바뀌어도 진척이 없는 시간은 유지하세요.
 - [GuardLab과 대련 도구](tools/duel/README.md)를 배포할 때는 `python -B tools/duel/check_kit.py`로 검사합니다. JAR이 바뀌면 `duel.py`의 파일명과 검증값도 갱신하고 `scripts/package_duel.py`의 허용 목록으로 새 ZIP을 만드세요. 운영 폴더를 압축하지 않습니다.
+- `Motive`는 늑대가 지금 어떤 규칙으로 움직이는지 적기만 합니다. 관측실을 보는 사람을 위한 것이므로 규칙에서 읽지 마세요. `Pack.planCombat`이나 `PvpTrackGoal`에 규칙을 더하면 `s.motive.set(...)`도 함께 넣고, 이름을 더하거나 바꾸면 `tools/duel/replay.template.html`의 `rules`에 한국어 이름과 설명을 넣습니다. `check_report.py`가 빠진 이름을 찾습니다.
 - `/guard raid`의 습격자(`GuardLabPuppet`)는 클라이언트 없는 진짜 서버 플레이어입니다. 서버는 실제 플레이어처럼 위치만 알고, 속도와 밀려남은 클라이언트가 받을 패킷으로 습격자 쪽에서 계산합니다. 서버 내부는 리플렉션으로만 부르고, 판단은 `GuardLabRaider`에서 사람이 볼 수 있는 것만 쓰게 하세요. 바꾼 뒤에는 `tests/paper/raid/run.sh`로 확인합니다.
 - 야생 대련장(`GuardLabNature`)은 저장된 땅(`nature.dat.gz`)을 매 판 그대로 되돌립니다. 자리가 비어 있을 때만 처음 만들고, 땅 높이를 상수로 가정하지 마세요. 시작 위치와 늑대 자리는 `stand`와 `dry`로 고릅니다. 땅은 `tests/paper/nature/run.sh`로 다시 만듭니다.

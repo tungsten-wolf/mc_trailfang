@@ -77,8 +77,11 @@ class Round:
         if row["event"] == "raider":
             if row.get("loadout")=="diamond":
                 self.gems.add(row["actor"])
-            self.raiders.setdefault(row["actor"],[]).append(
-                [int(row["tick"]),*vector(row,("x","z","y","hp")),number(row,"yaw")])
+            seen=[int(row["tick"]),*vector(row,("x","z","y","hp")),number(row,"yaw"),
+                  row.get("hand") or None,row.get("cause") or None,number(row,"charge")]
+            while len(seen)>6 and seen[-1] is None:
+                seen.pop()
+            self.raiders.setdefault(row["actor"],[]).append(seen)
             return
         if row["event"] == "damage":
             # Blows from or on an attacker of the owner stay apart from the duel score.
@@ -114,7 +117,7 @@ class Round:
             self.mode = row["mode"]
         if not actor and row.get("trialStart") in ("RESET","WATCH"):
             self.trial_start=row["trialStart"]
-        if not actor and row.get("instrument") in ("1.9.3","1.9.4","1.9.5","1.9.6","1.9.7","1.9.8","1.9.9","1.10.0","1.11.0","1.12.0","1.13.0"):
+        if not actor and row.get("instrument") in ("1.9.3","1.9.4","1.9.5","1.9.6","1.9.7","1.9.8","1.9.9","1.10.0","1.11.0","1.12.0","1.13.0","1.14.0"):
             self.lab = "GuardLab "+row["instrument"]
         if actor and (row.get("loadout") or "").startswith("rush_"):
             self.footwork = "learn" if row["loadout"].startswith("rush_learn_") else "rush"
@@ -142,7 +145,9 @@ class Round:
                    {"true":True,"false":False}.get(row.get("seatOrder")),
                    number(row,"reputation"),row.get("response") or None,
                    coords(row.get("postAt")),number(row,"alertLeft"),
-                   {"true":True,"false":False}.get(row.get("foe")),row.get("otherTarget") or None]
+                   {"true":True,"false":False}.get(row.get("foe")),row.get("otherTarget") or None,
+                   row.get("rule") or None,number(row,"ruleTicks"),row.get("pause") or None,number(row,"maxHp"),
+                   row.get("quarry") or None,number(row,"biteReach"),number(row,"charge")]
         while details and details[-1] is None:
             details.pop()
         track.append(vector(row,("x","z","y","hp")) + [flags] + details)

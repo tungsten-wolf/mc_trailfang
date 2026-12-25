@@ -135,6 +135,10 @@ final class Ambush {
         this.order = null;
     }
 
+    boolean hunts(UUID id) {
+        return id.equals(this.hunter);
+    }
+
     boolean move(Companion c, Pack.State s, Player p, Location from, Location at, Vector front, Foresight reading, Pathfinder nav, long now) {
         if (this.hunter == null || !able(c, p) || !c.wolf.isOnGround() || Math.abs(from.getY() - at.getY()) > 2.2 ||
                 s.evasion.pressured(now) || s.enemy(p.getUniqueId()).disengage.beaten(now)) return false;

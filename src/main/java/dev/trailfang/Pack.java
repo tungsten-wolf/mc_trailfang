@@ -113,6 +113,7 @@ final class Pack implements Listener {
   final Shortcut shortcut=new Shortcut();
   final Puddle puddle=new Puddle();
   final Stalemate stalemate=new Stalemate();
+  final Motive motive=new Motive();
   // The last step taken on purpose over ground that hurts a little.
   long daring=-100;
   Rally rally;
@@ -509,34 +510,34 @@ final class Pack implements Listener {
    if(t-s.wetLast>5)s.wetSince=t;
    s.wetLast=t;
   }
-  if(!urgent && hazard==null && s.falling!=null && s.falling.move(c,s,p,here,pf,t))return true;
-  if(!urgent && hazard==null && s.crack.move(c,s,p,here,t))return true;
-  if(!urgent && hazard==null && s.wayDown.proceed(c,s,p,here,pf,t))return true;
+  if(!urgent && hazard==null && s.falling!=null && s.falling.move(c,s,p,here,pf,t))return s.motive.set(Motive.Why.DODGE,t);
+  if(!urgent && hazard==null && s.crack.move(c,s,p,here,t))return s.motive.set(Motive.Why.STEP,t);
+  if(!urgent && hazard==null && s.wayDown.proceed(c,s,p,here,pf,t))return s.motive.set(Motive.Why.WAY_DOWN,t);
   if(!urgent && hazard==null && !bow && d<14 && Rally.trained(c)){
    if(s.rally==null)s.rally=new Rally();
-   if(s.rally.move(c,s,p,here,center,pf,t,bite,dot))return true;
+   if(s.rally.move(c,s,p,here,center,pf,t,bite,dot))return s.motive.set(Motive.Why.JOIN,t);
   }
-  if(hazard==null && !wet && !bow && s.vault.move(c,s,p,here,center,pf,t,d,bite,dot,visible,WayDown.beaten(s,h,t)))return true;
-  if(!urgent && hazard==null && !wet && d<9 && NarrowLane.guardBar(c,s,p,here,center,pf,t))return true;
+  if(hazard==null && !wet && !bow && s.vault.move(c,s,p,here,center,pf,t,d,bite,dot,visible,WayDown.beaten(s,h,t)))return s.motive.set(Motive.Why.VAULT,t);
+  if(!urgent && hazard==null && !wet && d<9 && NarrowLane.guardBar(c,s,p,here,center,pf,t))return s.motive.set(Motive.Why.STEP,t);
   if(!urgent && hazard==null && visible && !wet && d<=9 && RushTrial.active(c) &&
-      s.rushTrial.move(c,s,p,here,center,pf,t,bite))return true;
-  if(!urgent && hazard==null && d>bite && role.split.leave(c,s,p,here,t))return true;
-  if(!urgent && hazard==null && d>bite && s.crossing.avoid(c,s,p,here,center,t))return true;
+      s.rushTrial.move(c,s,p,here,center,pf,t,bite))return s.motive.set(Motive.Why.RUSH,t);
+  if(!urgent && hazard==null && d>bite && role.split.leave(c,s,p,here,t))return s.motive.set(Motive.Why.STEP,t);
+  if(!urgent && hazard==null && d>bite && s.crossing.avoid(c,s,p,here,center,t))return s.motive.set(Motive.Why.HAZARD,t);
   if(!urgent && !bow && hazard==null && visible && wet &&
-      role.shoal.close(c,s,h,p,here,center,front,pf,t,d,bite,dot))return true;
-  if(!urgent && !bow && hazard==null && !wet && c.app.cfg.cornerLeap && Breakout.leap(c,s,h,p,here,center,t)){hold(s,pf);return true;}
+      role.shoal.close(c,s,h,p,here,center,front,pf,t,d,bite,dot))return s.motive.set(Motive.Why.SHOAL,t);
+  if(!urgent && !bow && hazard==null && !wet && c.app.cfg.cornerLeap && Breakout.leap(c,s,h,p,here,center,t)){hold(s,pf);return s.motive.set(Motive.Why.LEAP,t);}
   if(!urgent && !bow && hazard==null && !wet && c.app.cfg.breakStalemate && !RushTrial.active(c) &&
-      s.stalemate.move(c,s,h,role,p,here,center,pf,bite,d,t))return true;
+      s.stalemate.move(c,s,h,role,p,here,center,pf,bite,d,t))return s.motive.set(Motive.Why.STALEMATE,t);
   if(!urgent && !bow && hazard==null && (visible || WallExit.recent(h,t)) &&
-      s.wallExit.move(c,s,h,p,here,center,pf,t,visible && dot>.62 && d>bite+.22 && (!wet || w.isInWater())))return true;
+      s.wallExit.move(c,s,h,p,here,center,pf,t,visible && dot>.62 && d>bite+.22 && (!wet || w.isInWater())))return s.motive.set(Motive.Why.WALL_EXIT,t);
   if(!urgent && hazard==null && d<=24 && (visible || WallExit.recent(h,t) || w.hasLineOfSight(p)) &&
-      s.wayDown.move(c,s,h,p,here,center,pf,t,visible || w.hasLineOfSight(p),bow))return true;
+      s.wayDown.move(c,s,h,p,here,center,pf,t,visible || w.hasLineOfSight(p),bow))return s.motive.set(Motive.Why.WAY_DOWN,t);
   if(!urgent && !bow && hazard==null && visible &&
-      role.shore.hold(c,s,h,p,here,center,radial,pf,t,d,bite))return true;
-  if(!urgent && hazard==null && (d>bite || c.nextAttack>t) && c.app.hazards.carts.circle(c,s,p,here,center,t))return true;
-  if(!urgent && !wet && visible && hazard==null && role.split.rejoined(c,s,p,here,center,d,bite,t))return true;
+      role.shore.hold(c,s,h,p,here,center,radial,pf,t,d,bite))return s.motive.set(Motive.Why.SHORE_WAIT,t);
+  if(!urgent && hazard==null && (d>bite || c.nextAttack>t) && c.app.hazards.carts.circle(c,s,p,here,center,t))return s.motive.set(Motive.Why.HAZARD,t);
+  if(!urgent && !wet && visible && hazard==null && role.split.rejoined(c,s,p,here,center,d,bite,t))return s.motive.set(Motive.Why.JOIN,t);
   if(!urgent && !wet && bow && visible && hazard==null && d>bite+.35 && d<=12 &&
-      s.bankArcher.move(c,s,p,here,center,pf,t))return true;
+      s.bankArcher.move(c,s,p,here,center,pf,t))return s.motive.set(Motive.Why.BANK,t);
   if(!urgent && !wet && hazard==null && bow && role.lane.seekCover(here,center,t)
       && PvpTactics.holdingRanged(p) && w.isOnGround() && !w.isInWater() && !w.isInLava()
       && !c.motion.airborne() && !c.diving.active && !c.emergencyRescue && !c.ownerSneaking()
@@ -545,71 +546,73 @@ final class Pack implements Listener {
       && c.intercept==null && c.app.time>=c.recallUntil && PursuitPolicy.chasing(c,p)
       && RangedThreat.cover(c,p,here,pf,t,null,true)){
    s.controlling=s.avoiding=true;s.flank=false;s.next=0;s.goal=null;
-   return true;
+   return s.motive.set(Motive.Why.COVER,t);
   }
-  if(!wet && !bow && hazard==null && c.app.cfg.ward && !RushTrial.active(c) && s.ward.move(c,s,p,here,center,pf,t))return true;
+  if(!wet && !bow && hazard==null && c.app.cfg.ward && !RushTrial.active(c) && s.ward.move(c,s,p,here,center,pf,t))return s.motive.set(Motive.Why.WARD,t);
   if(!wet && !urgent && hazard==null && c.app.cfg.cling && !RushTrial.active(c) &&
-      (s.cling.move(c,s,p,here,center,pf,t) || c.app.cfg.juke && s.juke.move(c,s,p,here,center,pf,t) || s.relief.move(c,s,role,p,here,center,pf,bite,t)))return true;
-  if(!wet && !urgent && !bow && hazard==null && c.app.cfg.shortcuts && s.shortcut.move(c,s,p,here,center,pf,bite,d,t))return true;
+      (s.cling.move(c,s,p,here,center,pf,t) && s.motive.set(Motive.Why.CLING,t) ||
+       c.app.cfg.juke && s.juke.move(c,s,p,here,center,pf,t) && s.motive.set(Motive.Why.JUKE,t) ||
+       s.relief.move(c,s,role,p,here,center,pf,bite,t) && s.motive.set(Motive.Why.RELIEF,t)))return true;
+  if(!wet && !urgent && !bow && hazard==null && c.app.cfg.shortcuts && s.shortcut.move(c,s,p,here,center,pf,bite,d,t))return s.motive.set(Motive.Why.SHORTCUT,t);
   if(!wet && !urgent && !bow && hazard==null && c.app.cfg.edgeKnockback && !RushTrial.active(c) &&
-      s.verge.move(c,s,p,here,center,pf,t))return true;
-  if(!wet && WeakGround.leave(c,here)){hold(s,pf);s.next=0;s.daring=t;return true;}
+      s.verge.move(c,s,p,here,center,pf,t))return s.motive.set(Motive.Why.VERGE,t);
+  if(!wet && WeakGround.leave(c,here)){hold(s,pf);s.next=0;s.daring=t;return s.motive.set(Motive.Why.STEP,t);}
   if(!wet && !urgent && hazard==null && c.app.cfg.concert && !w.getScoreboardTags().contains(RushTrial.TAG)
-      && role.concert.move(c,s,p,here,center,pf,t))return true;
+      && role.concert.move(c,s,p,here,center,pf,t))return s.motive.set(role.concert.motive(w.getUniqueId(),t),t);
   if(!wet && !urgent && !bow && hazard==null && c.app.cfg.cling && !RushTrial.active(c) &&
-      s.cling.join(c,s,p,here,center,pf,role.holds,t))return true;
+      s.cling.join(c,s,p,here,center,pf,role.holds,t))return s.motive.set(Motive.Why.JOIN,t);
   if(!wet && !urgent && hazard==null && !w.isInWater() && c.app.cfg.foresight && role.ambush.active()
-      && role.ambush.move(c,s,p,here,center,front,role.foresight,pf,t))return true;
-  if(hazard==null && s.puddle.move(c,s,p,here,center,pf,bite,d,t<h.blockedUntil,t))return true;
+      && role.ambush.move(c,s,p,here,center,front,role.foresight,pf,t))return s.motive.set(role.ambush.hunts(w.getUniqueId())?Motive.Why.STALK:Motive.Why.DECOY,t);
+  if(hazard==null && s.puddle.move(c,s,p,here,center,pf,bite,d,t<h.blockedUntil,t))return s.motive.set(Motive.Why.PUDDLE,t);
   if(!wet && !bow && !urgent && hazard==null && d>7 && d<=22 && !s.evasion.pressured(t) &&
-          Bank.skirt(c,s,p,here,center,role,pf,t,d))return true;
+          Bank.skirt(c,s,p,here,center,role,pf,t,d))return s.motive.set(Motive.Why.BANK,t);
   s.stride.cancelShore(c,s,pf);
   if(w.isInWater()) {
-   if(s.evasion.swim(c,s,p,here,pf,t,hazard))return true;
-   if(!urgent && hazard==null && h.disengage.move(c,s,p,here,pf,t,visible))return true;
+   if(s.evasion.swim(c,s,p,here,pf,t,hazard))return s.motive.set(Motive.Why.DODGE,t);
+   if(!urgent && hazard==null && h.disengage.move(c,s,p,here,pf,t,visible))return s.motive.set(Motive.Why.WITHDRAW,t);
   }else if(s.evasion.react(c,s,p,here,pf,t,hazard,visible&&!wet&&!urgent&&hazard==null?role.pincer:null,
-          urgent ? null : h.disengage,visible))return true;
-  if(!wet && !urgent && hazard==null && d>bite && d<=14 && NarrowLane.backFromPost(c,s,p,here,pf,t))return true;
+          urgent ? null : h.disengage,visible))return s.motive.set(s.evasion.why,t);
+  if(!wet && !urgent && hazard==null && d>bite && d<=14 && NarrowLane.backFromPost(c,s,p,here,pf,t))return s.motive.set(Motive.Why.NARROW,t);
   // Do not replace a checked upward step with a lateral goal in mid-jump.
-  if(!wet && !urgent && hazard==null && d>bite && Routes.landing(c,s,pf,t))return true;
+  if(!wet && !urgent && hazard==null && d>bite && Routes.landing(c,s,pf,t))return s.motive.set(Motive.Why.STEP,t);
   // A short escape or lateral split must not run through a new opening.
   s.stride.cancelExchange(c,s,pf);
   if(!wet && !w.isInWater())s.stride.cancelWade(c,s,pf);
   if(hazard==null && GuardDuty.untangle(c,p,here,center,d,bite)){
-   s.stride.reset();s.goal=null;s.next=0;s.controlling=false;return true;
+   s.stride.reset();s.goal=null;s.next=0;s.controlling=false;return s.motive.set(Motive.Why.FREE,t);
   }
-  if(visible && !wet && !urgent && hazard==null && GuardDuty.loose(c,s,p,here,center,t,bite))return true;
+  if(visible && !wet && !urgent && hazard==null && GuardDuty.loose(c,s,p,here,center,t,bite))return s.motive.set(Motive.Why.FREE,t);
   if(!urgent && hazard==null && (d>bite || !visible) && Enclosure.step(c)){
-   s.stride.reset();s.goal=null;s.next=0;s.controlling=true;return true;
+   s.stride.reset();s.goal=null;s.next=0;s.controlling=true;return s.motive.set(Motive.Why.FREE,t);
   }
   if(!urgent && hazard==null && d>bite &&
       s.brink.step(c,p,here,t,visible && !wet && !p.isBlocking() && Math.abs(center.getY()-here.getY())<1.1)){
-   s.stride.reset();s.goal=null;s.next=0;s.controlling=true;s.avoiding=false;s.flank=false;return true;
+   s.stride.reset();s.goal=null;s.next=0;s.controlling=true;s.avoiding=false;s.flank=false;return s.motive.set(Motive.Why.STEP,t);
   }
   if(wet && !urgent && visible && hazard==null && d<=10 &&
       (s.drying.move(c,s,p,here,center,radial,d,dot,pf,t) ||
-       Bank.defended(c,s,p,here,center,radial,dot,role,pf,t,bite)))return true;
+       Bank.defended(c,s,p,here,center,radial,dot,role,pf,t,bite)))return s.motive.set(Motive.Why.BANK,t);
   if(!urgent && hazard==null && wet && visible && d>reach+.5 && dot>.75 && w.isInWater() &&
       s.gear.depth==0 && h.direct>=s.wetSince && h.ownBite<h.direct && s.surf.finishing(s,here,t) &&
-      BiteWindow.armed(c,s,p,here,t) && s.surf.leave(c,s,p,here,pf,null,bite))return true;
+      BiteWindow.armed(c,s,p,here,t) && s.surf.leave(c,s,p,here,pf,null,bite))return s.motive.set(Motive.Why.BANK,t);
   if((s.gear.depth>0 || hazard==null && s.swimmer.dares(c,s,p,here,center,t,bite,wet)) && hazard==null && (visible || wet && d<=SwimChase.RANGE && w.hasLineOfSight(p)) &&
-      s.swimmer.pursue(c,s,p,here,center,front,pf,t,bite,wet))return true;
-  if(!urgent && hazard==null && d>reach+.35 && s.surf.ashore(c,s,p,here,t))return true;
+      s.swimmer.pursue(c,s,p,here,center,front,pf,t,bite,wet))return s.motive.set(Motive.Why.SWIM,t);
+  if(!urgent && hazard==null && d>reach+.35 && s.surf.ashore(c,s,p,here,t))return s.motive.set(Motive.Why.BANK,t);
   // Before the finer walks below. They stop and start, and never close on someone who keeps running.
   if(visible && !wet && !urgent && hazard==null && !(ShoreApproach.near(center) && h.tactics.bait(wet,t,d,reach,urgent)) &&
-      NarrowLane.runDown(c,s,p,here,center,pf,dot*d,bite,t))return true;
+      NarrowLane.runDown(c,s,p,here,center,pf,dot*d,bite,t))return s.motive.set(Motive.Why.RUN_DOWN,t);
   if(!wet && !urgent && hazard==null &&
-      s.survey.move(c,s,p,here,center,role,t,bite,visible))return true;
+      s.survey.move(c,s,p,here,center,role,t,bite,visible))return s.motive.set(Motive.Why.DETOUR,t);
   if(!wet && !urgent && hazard==null && !bow &&
-      s.waypoint.move(c,s,p,here,center,pf,t))return true;
+      s.waypoint.move(c,s,p,here,center,pf,t))return s.motive.set(Motive.Why.DETOUR,t);
   s.stride.cancelWaypoint(c,s,pf);
   if(!wet && !urgent && hazard==null &&
-      s.perch.move(c,s,p,here,center,radial,role,pf,t,visible))return true;
+      s.perch.move(c,s,p,here,center,radial,role,pf,t,visible))return s.motive.set(Motive.Why.PERCH,t);
   s.stride.cancelPerch(c,s,pf);
   boolean lure=h.tactics.bait(wet,t,d,reach,urgent);
   boolean shore=wet||ShoreApproach.near(center);
   if(wet||w.isInWater()||shore&&lure) {
-   if(Bank.move(c,s,h,p,here,center,front,radial,role,pf,hazard,urgent,lure,bite))return true;
+   if(Bank.move(c,s,h,p,here,center,front,radial,role,pf,hazard,urgent,lure,bite))return s.motive.set(Motive.Why.BANK,t);
    if(w.isInWater())return false;
   }
   boolean avoid=wet||lure&&shore||t<h.blockedUntil;
@@ -620,22 +623,22 @@ final class Pack implements Listener {
   boolean shield=visible&&p.isBlocking()&&dot>-.08&&d<=reach+1.5;
   if(shield!=s.duel.shield){s.next=0;s.stride.reset();s.duel.shield=shield;}
   // Contact, interception and fine steering all follow the original strike check.
-  if(!wet && !urgent && hazard==null && d>reach+2.5 && Passage.waiting(c,here,center))return true;
+  if(!wet && !urgent && hazard==null && d>reach+2.5 && Passage.waiting(c,here,center))return s.motive.set(Motive.Why.NARROW,t);
   if(!wet&&(d>bite||!visible)&&hazard==null&&s.precision.move(c,here,center,Pace.WALK)){
-   h.fails=0;h.blockedUntil=0;s.controlling=true;s.next=0;s.goal=null;return true;
+   h.fails=0;h.blockedUntil=0;s.controlling=true;s.next=0;s.goal=null;return s.motive.set(Motive.Why.STEP,t);
   }
   if(!wet && d<=12 && (d>bite || !visible) &&
-      Ledge.move(c,s,p,here,center,front,radial,role,pf,hazard))return true;
-  if(!wet && d<=14 && !urgent && Hunt.join(c,s,h,p,here,center,role,pf,hazard))return true;
+      Ledge.move(c,s,p,here,center,front,radial,role,pf,hazard))return s.motive.set(Motive.Why.STEP,t);
+  if(!wet && d<=14 && !urgent && Hunt.join(c,s,h,p,here,center,role,pf,hazard))return s.motive.set(Motive.Why.HUNT,t);
   if(!wet && visible && (d<=bite || !avoid || d<=reach+.5) &&
-      Hunt.move(c,s,h,p,here,center,front,role,pf,hazard,urgent,bite))return true;
-  if(!wet && !urgent && !avoid && hazard==null && visible && d>bite && s.blast.approach(c,s,p,here,center,bite))return true;
+      Hunt.move(c,s,h,p,here,center,front,role,pf,hazard,urgent,bite))return s.motive.set(Motive.Why.HUNT,t);
+  if(!wet && !urgent && !avoid && hazard==null && visible && d>bite && s.blast.approach(c,s,p,here,center,bite))return s.motive.set(Motive.Why.BLAST,t);
   if(d<=bite&&!wet&&!shield&&(visible||w.hasLineOfSight(p))){
    s.flank=false;s.avoiding=false;s.next=0;
-   hold(s,pf);return true;
+   hold(s,pf);return s.motive.set(Motive.Why.BITE,t);
   }
   if(shore && !wet && !avoid && !bow && !shield && !urgent && hazard==null && visible && d>bite &&
-      s.survey.window.bridge(c,s,p,here,center,pf,t,bite))return true;
+      s.survey.window.bridge(c,s,p,here,center,pf,t,bite))return s.motive.set(Motive.Why.STEP,t);
   boolean focused=s.evasion.pressured(t);
   if(s.goal!=null&&s.controlling&&(s.goal.getWorld()!=here.getWorld()||Traversal.pad(c,s.goal)==null||
           ShoreApproach.near(s.goal)||PvpTactics.nearAvoid(s.goal,hazard)||!Routes.continuePath(c,s,pf,t,hazard))){
@@ -643,7 +646,7 @@ final class Pack implements Listener {
    s.next=0;s.goal=null;s.controlling=false;
   }
   if(avoid!=s.avoiding||s.flank&&dot<-.4)s.next=0;
-  if(t<s.next&&(!s.controlling||s.goal==null||pf.hasPath()))return s.controlling;
+  if(t<s.next&&(!s.controlling||s.goal==null||pf.hasPath())){s.motive.keep(t);return s.controlling;}
   // In open ground, move first. Spread the redundant centre probes across
   // subsequent ticks. A blocked sight line or a bank still gets an early check.
   if(t==s.started&&visible&&!ShoreApproach.near(center)&&h.fails==0&&t>=h.check)
@@ -653,7 +656,7 @@ final class Pack implements Listener {
   if(c.app.paths>=c.app.cfg.pathBudget){
    s.next=t+1;
    if(avoid&&!s.avoiding)hold(s,pf);
-   return true;
+   s.motive.keep(t);return true;
   }
   s.next=t+6+s.random.nextInt(5);
   // A wolf in the air after a hit has no route. That says nothing about the way.
@@ -690,8 +693,8 @@ final class Pack implements Listener {
    r=bow?14:reach+4;
    if(d>=r-.6){
     if(wet && !bow && !urgent && hazard==null &&
-       GuardDuty.rejoinBank(c,s,h,p,here,center,role,t,d,reach))return true;
-    hold(s,pf);if(!bow)w.lookAt(p,30,25);return true;
+       GuardDuty.rejoinBank(c,s,h,p,here,center,role,t,d,reach))return s.motive.set(Motive.Why.BANK,t);
+    hold(s,pf);if(!bow)w.lookAt(p,30,25);return s.motive.set(Motive.Why.KEEP_OFF,t);
    }
    r=Math.min(r,d+4);
   }else if(skirt){
@@ -715,6 +718,8 @@ final class Pack implements Listener {
    angle=n>1&&dot>-.35?turn*(d>reach+2?.26:1.12):0;
    if(direct&&dot<-.35)s.approachUntil=Math.max(s.approachUntil,t+10);
   }
+  Motive.Why plain=avoid?Motive.Why.KEEP_OFF:urgent?Motive.Why.SCREEN:skirt?Motive.Why.SHIELD:s.flank?Motive.Why.FLANK:
+    press?Motive.Why.PRESS:!direct&&d<reach+5.5&&t>=s.approachUntil?Motive.Why.ORBIT:Motive.Why.APPROACH;
   // Prefer less crowded destinations. Never wait for a perfect slot.
   Location best=null,second=null;double firstCost=Double.MAX_VALUE,secondCost=Double.MAX_VALUE;
   double space=sword?2.48:1.25;
@@ -750,14 +755,14 @@ final class Pack implements Listener {
    }
   }
   if(best!=null&&s.controlling&&s.goal!=null&&s.goal.getWorld()==best.getWorld()&&s.goal.distanceSquared(best)<(skirt?.25:1.44)&&pf.hasPath()&&Traversal.pad(c,s.goal)!=null
-    &&!ShoreApproach.near(s.goal)&&(hazard==null||!PvpTactics.nearAvoid(s.goal,hazard)))return true;
-  if(best!=null&&path(c,s,pf,best,hazard,center,clearance)||second!=null&&path(c,s,pf,second,hazard,center,clearance))return true;
+    &&!ShoreApproach.near(s.goal)&&(hazard==null||!PvpTactics.nearAvoid(s.goal,hazard)))return s.motive.set(plain,t);
+  if(best!=null&&path(c,s,pf,best,hazard,center,clearance)||second!=null&&path(c,s,pf,second,hazard,center,clearance))return s.motive.set(plain,t);
   if(s.failed==0)s.failed=t;
   s.next=t+3;
   // Every place on a narrow way over water is near water. With a dry way to
   // the enemy the ordinary chase goes on instead of waiting for a better one.
   boolean causeway=h.fails==0&&NarrowLane.unsafe(center);
-  if(avoid||ShoreApproach.near(center)&&!causeway){hold(s,pf);return true;}
+  if(avoid||ShoreApproach.near(center)&&!causeway){hold(s,pf);return s.motive.set(Motive.Why.SHORE_WAIT,t);}
   if(t-s.failed>12){s.approachUntil=t+18;s.flank=false;}
   s.goal=null;s.controlling=false;return false;
  }

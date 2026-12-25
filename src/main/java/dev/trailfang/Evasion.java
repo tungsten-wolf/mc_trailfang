@@ -17,8 +17,11 @@ final class Evasion {
     private int lastSide;
     private Location goal;
     private boolean active,local;
+    /** What the last react() did, for Motive. */
+    Motive.Why why=Motive.Why.DODGE;
 
     void reset() {rush.reset();source=null;seen=-9999;ready=until=0;goal=null;active=local=false;}
+    private boolean because(Motive.Why reason) {why=reason;return true;}
     boolean pressured(long t) {return t-seen<=8;}
 
     // Paper can run this goal on alternating ticks. Treat a continuous
@@ -236,28 +239,34 @@ final class Evasion {
     }
     boolean react(Companion c,Pack.State s,Player focus,Location from,Pathfinder nav,long t,
                   Location hazard,Pincer order,Disengage lost,boolean visible) {
+        why=Motive.Why.DODGE;
         boolean pressing = lost!=null && c.resolve.presses(t) && !Pack.role(focus,c.ownerId).lane.covers(from,t)
                 && NarrowLane.unsafe(from);
         if(c.motion.airborne() || c.diving.active || !c.wolf.isOnGround() || c.wolf.getFireTicks()>0) {
             rush.release(c,s,nav);
             // Committing to a chase suppresses withdrawal, not the walking input
             // for a jump that has already taken off and still has a safe landing.
+            why=Motive.Why.STEP;
             return hazard==null && lost!=null && (!pressing && s.survey.window.over(c,s,focus,from,nav,t) ||
                     s.footstep.crossing.follow(c,s,focus,from,t));
         }
         Player p=shooter(c,focus,from);
         if(rush.dodge(c,s,focus,from,nav,t,hazard,false)) {active=local=false;return true;}
+        if(p!=null && PvpTactics.holdingRanged(p))why=Motive.Why.ARROW;
         if(lost!=null && hazard==null && (p==null || p==focus) &&
                 s.footstep.crossing.exposed(c,s,focus,from,t,visible)){
+            why=Motive.Why.STANCE;
             active=local=false;return true;
         }
         if(lost!=null && visible && hazard==null && (p==null || p==focus) &&
                 !lost.beaten(t) && BridgeBend.archer(c,s,focus,from,nav,t,p==focus)){
+            why=Motive.Why.NARROW;
             active=local=false;return true;
         }
         if(lost!=null && visible && hazard==null && (p==null || p==focus) &&
                 !projectile(focus.getInventory().getItemInOffHand().getType()) &&
                 BridgeBend.guard(c,s,focus,from,nav,t)){
+            why=Motive.Why.NARROW;
             active=local=false;return true;
         }
         if(pressing && !lost.beaten(t)) lost=null;
@@ -270,6 +279,7 @@ final class Evasion {
                         s.survey.window.obstacle(c,s,focus,from,nav,t,lost,visible) ||
                         visible && s.footstep.crossing.pocket(c,s,focus,from,t) ||
                         lost.move(c,s,focus,from,nav,t,visible))){
+            why=Motive.Why.WITHDRAW;
             active=local=false;return true;
         }
         s.support.release(c,s,focus,nav);
@@ -288,11 +298,13 @@ final class Evasion {
                 (NarrowLane.screen(c,s,focus,from,nav,t) ||
                  visible && s.footwork.choose(c,s,focus,from,nav,t) ||
                  NarrowLane.avoid(c,s,focus,from,nav,t) || visible && s.support.idle(c,s,focus,from,nav,t))){
+            why=Motive.Why.STANCE;
             active=local=false;return true;
         }
         // Ordinary movement orders (including lateral slips) share the
         // same approach test. Projectile dodges retain priority.
         if(hazard==null && s.survey.window.guard(c,s,focus,from,nav,t)){
+            why=Motive.Why.STANCE;
             active=local=false;return true;
         }
         // An ordinary sidestep across a narrow threshold can repeat
@@ -307,8 +319,8 @@ final class Evasion {
         boolean fresh=acquired(p,t);
         if(order!=null && (p==null || p==focus && !projectile(p.getInventory().getItemInMainHand().getType())
                 && !projectile(p.getInventory().getItemInOffHand().getType())) &&
-                (order.move(c,s,focus,from,nav,t,hazard,p!=null) ||
-                 Exchange.move(c,s,focus,from,nav,t,hazard))) {
+                (order.move(c,s,focus,from,nav,t,hazard,p!=null) && because(Motive.Why.PINCER) ||
+                 Exchange.move(c,s,focus,from,nav,t,hazard) && because(Motive.Why.SPACING))) {
             active=local=false;
             return true;
         }

@@ -27,7 +27,10 @@ def position(player, wolf):
     ph = round(float(player.get("bodyHeight") or 1.8), 2)
     eye = .4 if ph < 1 else 1.27 if ph < 1.57 or player.get("sneak") == "true" else 1.62
     rear = math.hypot(x, z) > .12 and z*math.cos(angle) - x*math.sin(angle) < 0
-    if wolf["los"] == "true" and math.hypot(x, y, z) <= min(2.5, max(1.35, 1.05+(w+pw)*.5))+.0001:
+    # GuardLab 1.14.0 records the distance. Before TrailFang 3.63.0 it followed from both bodies.
+    longer = [int(n) for n in re.findall(r"\d+", player.get("version") or "")[:2]] >= [3, 63]
+    bite = float(wolf.get("biteReach") or (1.9 if longer else min(2.5, max(1.35, 1.05+(w+pw)*.5))))
+    if wolf["los"] == "true" and math.hypot(x, y, z) <= bite+.0001:
         return 3 if rear else 2
     distance = math.hypot(max(0, abs(x)-w/2), max(0, abs(z)-w/2), max(0, y-eye, eye-y-h))
     return int(distance <= (4.5 if (player.get("hand") or "").endswith("_SPEAR") else 3))

@@ -535,6 +535,12 @@ final class Concert {
         return true;
     }
 
+    /** What this wolf is doing in the circle, for the recording. */
+    Motive.Why motive(UUID id, long now) {
+        Unit unit = this.units.get(id);
+        return unit == null || unit.go < 0 || now < unit.go ? Motive.Why.RING : unit.show ? Motive.Why.FEINT : Motive.Why.STRIKE;
+    }
+
     /** The server asks a goal for a new order only every other tick. Repeat the last one in between. */
     void carry(Companion c, Pack.State s, Player p, long now) {
         Unit unit = this.units.get(c.wolf.getUniqueId());
