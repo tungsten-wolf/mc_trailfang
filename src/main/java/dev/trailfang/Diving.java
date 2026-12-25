@@ -369,7 +369,7 @@ final class Diving {
             w.lookAt(aim, 40.0F, 35.0F);
             if (aim == w.getTarget()
                 && now >= c.nextAttack
-                && toward.length() <= Tactics.meleeReach(w.getWidth(), aim.getWidth())
+                && Tactics.touches(w, aim)
                 && Hunt.diveBite(c, aim)) {
                 c.nextAttack = now + c.app.cfg.attackTicks;
                 c.app.combat.strike(c, aim);

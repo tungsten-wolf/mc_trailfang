@@ -144,7 +144,7 @@ final class PvpTrackGoal extends WolfGoal {
     private boolean tryDodgeIncomingArrow(Player foe, Location from, Pathfinder nav, long now, Location avoidAim) {
         Settings.ArrowDodgeMode mode = this.arrowDodgeMode();
         // In aware mode Reflex has already handled the arrows this tick.
-        if (mode == Settings.ArrowDodgeMode.OFF || mode == Settings.ArrowDodgeMode.AWARE || this.w.isInWater() || this.w.isInLava()) {
+        if (mode != Settings.ArrowDodgeMode.VANILLA || this.w.isInWater() || this.w.isInLava()) {
             return false;
         }
         PvpTactics.ArrowDodge dodge = PvpTactics.findIncomingArrowDodge(this.w, avoidAim, this.pet.pvpWeaveDir);
@@ -156,34 +156,18 @@ final class PvpTrackGoal extends WolfGoal {
         if (toFoe.lengthSquared() > 1.0E-4) {
             double cross = toFoe.getX() * dir.getZ() - toFoe.getZ() * dir.getX();
             this.pet.pvpWeaveDir = cross >= 0.0 ? 1.0 : -1.0;
-            this.pet.pvpWeaveFlipAt = now + (mode == Settings.ArrowDodgeMode.VANILLA ? 16L : 10L);
+            this.pet.pvpWeaveFlipAt = now + 16L;
         }
 
-        if (mode == Settings.ArrowDodgeMode.INSTANT) {
-            if (now >= this.pet.pvpDashUntil && this.w.isOnGround()) {
-                Location check = from.clone().add(dir.getX() * 1.35, 0.0, dir.getZ() * 1.35);
-                if (Footing.clear(from, check) && Landing.safeStep(check)) {
-                    this.w.setVelocity(new Vector(dir.getX() * 0.46, 0.14, dir.getZ() * 0.46));
-                    this.pet.pvpDashUntil = now + 9L;
-                }
-            }
+        // VANILLA mode: naturally trot aside using ordinary ground pathfinding.
+        if (now >= this.nextPath) {
             PathResult p = nav.findPath(dodge.spot());
             if (this.usable(p)) {
-                PvpManeuvers.move(nav, p, this.app.cfg.fleeSpeed, this.pet);
+                PvpManeuvers.move(nav, p, this.app.cfg.chaseSpeed, this.pet);
             }
-            this.nextPath = now + 2L;
-            this.w.lookAt(foe, 45.0F, 35.0F);
-        } else {
-            // VANILLA mode: no velocity slide-dash; naturally trot aside using ordinary ground pathfinding.
-            if (now >= this.nextPath) {
-                PathResult p = nav.findPath(dodge.spot());
-                if (this.usable(p)) {
-                    PvpManeuvers.move(nav, p, this.app.cfg.chaseSpeed, this.pet);
-                }
-                this.nextPath = now + 4L;
-            }
-            this.w.lookAt(foe, 30.0F, 25.0F);
+            this.nextPath = now + 4L;
         }
+        this.w.lookAt(foe, 30.0F, 25.0F);
         this.movedAt = now;
         return true;
     }
@@ -258,11 +242,11 @@ final class PvpTrackGoal extends WolfGoal {
                 }
 
                 long stall = now - this.movedAt;
-                double reach = Tactics.meleeReach(this.w.getWidth(), foe.getWidth());
+                double reach = Tactics.meleeReach(this.w,foe);
                 double d2 = from.distanceSquared(end);
                 double fDot = frontDot(foe, from);
                 boolean blocking = foe.isBlocking();
-                boolean inReach = d2 <= reach * reach && this.w.hasLineOfSight(foe);
+                boolean inReach = Tactics.touches(this.w, foe) && this.w.hasLineOfSight(foe);
                 PvpTrackGoal.PackContext packCtx = this.pvpPackContext(foe, from);
                 boolean solo = packCtx.size <= 1;
                 if (!inReach && d2 > 10.240000000000002 && this.tryDodgeIncomingArrow(foe, from, nav, now, avoidAim)) {
@@ -284,8 +268,9 @@ final class PvpTrackGoal extends WolfGoal {
                         this.pet.pvpFrontHoldTicks++;
                     } else {
                         this.pet.pvpFrontHoldTicks = 0;
-                        if (now >= this.pet.nextAttack && !Duel.waitHit(this.pet, foe, fDot, solo)) {
+                        if (now >= this.pet.nextAttack && !Duel.waitHit(this.pet, foe, fDot, solo) && !Pack.state(this.pet).ward.holds(this.pet, foe, now)) {
                             this.pet.nextAttack = now + this.app.cfg.attackTicks;
+                            Pack.role(foe, this.pet.ownerId).bitten = now;
                             this.app.combat.strike(this.pet, foe);
                         }
                     }

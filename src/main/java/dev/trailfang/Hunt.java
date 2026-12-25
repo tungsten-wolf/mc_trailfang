@@ -35,7 +35,7 @@ final class Hunt {
                 !Stride.inside(c,p,from) || Traversal.pad(c,from)==null &&
                 !LowStep.settled(c,p,from,t,m.restUntil-KNOCKBACK_LOCK))return;
         boolean emptyPost=c.sitHome!=null && !c.bag.hasFood();
-        double bite=Tactics.meleeReach(c.wolf.getWidth(),p.getWidth());
+        double bite=Tactics.meleeReach(c.wolf,p);
         // Keep the defensive recovery of a badly hurt wolf outside bite
         // range. A sitting guard without supplies has no healing retreat.
         if(!emptyPost && c.wolf.getHealth()<=c.maxHP()*c.app.cfg.retreat &&
@@ -82,7 +82,7 @@ final class Hunt {
         var v=w.getVelocity();
         var a=w.getLocation();
         var b=p.getLocation();
-        double bite=Tactics.meleeReach(w.getWidth(),p.getWidth());
+        double bite=Tactics.meleeReach(w,p);
         if(!(Math.abs(v.getY())<.18 && v.getX()*v.getX()+v.getZ()*v.getZ()<.18*.18) ||
                 !Traversal.loaded(a) || !Traversal.loaded(b) || a.distanceSquared(b)>bite*bite ||
                 along(a,b,v)>.04*Math.sqrt(OwnerIntent.horizontalSquared(a,b)) ||
@@ -227,7 +227,7 @@ final class Hunt {
             if(delta.lengthSquared()<1)continue;
             Location pad=Traversal.pad(c,member.at().clone().add(delta.normalize().multiply(.70)));
             if(!Stride.dry(c,p,pad,hazard) || pad.distance(center)>distance-.5 ||
-                    Hunt.inReach(c,p,pad,.12) && pad.distance(center)>Tactics.meleeReach(c.wolf.getWidth(),p.getWidth()))continue;
+                    Hunt.inReach(c,p,pad,.12) && pad.distance(center)>Tactics.meleeReach(c.wolf,p))continue;
             double cost=pad.distance(from)+.58*pad.distance(center)+h.tactics.trapCost(pad,t);
             if(cost<best){best=cost;choice=pad;}
         }

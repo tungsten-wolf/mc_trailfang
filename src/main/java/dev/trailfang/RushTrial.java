@@ -243,7 +243,7 @@ final class RushTrial {
                 !active(c) || c.onUrgentMission())return;
         var b=p.getLocation();
         if(Pack.protectOwner(c,s.enemy(s.foe),c.owner(),b,s.intent,t))return;
-        if(steer(c,s,p,c.wolf.getLocation(),b,t,Tactics.meleeReach(c.wolf.getWidth(),p.getWidth())))
+        if(steer(c,s,p,c.wolf.getLocation(),b,t,Tactics.meleeReach(c.wolf,p)))
             s.goal=goal;
     }
 }

@@ -161,6 +161,7 @@ final class CombatRules {
         return away.clone().multiply(Math.hypot(before.getX(), before.getZ())).setY(before.getY());
     }
 
+    /** The same push, turned away from what the wolf protects. One that would go towards it goes past its side instead. */
     static Vector deflect(Vector before, Vector away) {
         double mag = Math.hypot(before.getX(), before.getZ());
         if (mag < 1.0E-6) {

@@ -336,7 +336,7 @@ final class BiteWindow {
         var b=p.getLocation();
         double f=flat(a,b);
         if(f>64 || Math.abs(a.getY()-b.getY())>.05 || !BridgeApproach.narrow(a,b))return false;
-        double bite=Tactics.meleeReach(c.wolf.getWidth(),p.getWidth());
+        double bite=Tactics.meleeReach(c.wolf,p);
         if(f<=bite*bite || !bridgeWeapon(c,s,p,a,b,t) || ShoreApproach.water(b))return false;
         boolean x=Math.abs(a.getX()-b.getX())>=Math.abs(a.getZ()-b.getZ());
         double dir=Math.copySign(1,x?a.getX()-b.getX():a.getZ()-b.getZ());
@@ -615,7 +615,7 @@ final class BiteWindow {
                 Traversal.pad(c,a)!=null && PvpTactics.aimedHazardBlock(p)==null){
             var role=Pack.role(p,c.ownerId);
             var b=p.getLocation();
-            double bite=Tactics.meleeReach(w.getWidth(),p.getWidth());
+            double bite=Tactics.meleeReach(w,p);
             if(role.positions.size()==1 && !ShoreApproach.water(b) && Stride.inside(c,p,b) &&
                     a.distanceSquared(b)>(bite+.12)*(bite+.12) &&
                     (c.sitHome!=null && !c.bag.hasFood() || w.getHealth()>c.maxHP()*c.app.cfg.retreat)){
@@ -628,7 +628,7 @@ final class BiteWindow {
         if(last!=now-1 || exit==null || a.getWorld()!=exit.getWorld() || flat(a,exit)<.27)return;
         if(exit==bridgeStep){
             Location target=p.getLocation();
-            double bite=Tactics.meleeReach(w.getWidth(),p.getWidth());
+            double bite=Tactics.meleeReach(w,p);
             if(p.isInWater() || ShoreApproach.water(target) || !w.hasLineOfSight(p) ||
                     !bridgeWeapon(c,s,p,a,target,now) || s.evasion.pressured(now) || flat(a,target)<=bite*bite ||
                     PvpTactics.aimedHazardBlock(p)!=null || !Stride.inside(c,p,a) || !Stride.inside(c,p,target))return;
@@ -704,7 +704,7 @@ final class BiteWindow {
         boolean near=f<=(radius+1.96)*(radius+1.96);
         boolean narrow=f<=100 && f>1 && BridgeApproach.narrow(a,b);
         if(!near && !narrow || !Stride.inside(c,p,a) || !Stride.inside(c,p,b))return false;
-        double bite=Tactics.meleeReach(wolf.getWidth(),p.getWidth());
+        double bite=Tactics.meleeReach(wolf,p);
         var role=Pack.role(p,c.ownerId);
         boolean visible=wolf.hasLineOfSight(p);
         double dy=b.getY()-a.getY();

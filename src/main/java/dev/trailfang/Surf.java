@@ -115,7 +115,7 @@ final class Surf {
         Pack.State s=Pack.data.get(c);
         Pack.History h=s==null?null:s.enemies.get(p.getUniqueId());
         if(h==null || h.direct!=knock || h.pushed!=knock || !Stride.inside(c,p,at))return false;
-        double reach=Tactics.meleeReach(w.getWidth(),p.getWidth());
+        double reach=Tactics.meleeReach(w,p);
         if(at.distanceSquared(p.getLocation())>reach*reach || !Traversal.loaded(at) ||
                 at.getBlock().getType()!=Material.WATER || c.hazardAt(at))return false;
         Location head=at.clone().add(0,1,0);

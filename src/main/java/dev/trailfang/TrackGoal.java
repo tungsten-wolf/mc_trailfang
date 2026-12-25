@@ -355,8 +355,7 @@ final class TrackGoal extends WolfGoal {
                         if ((!resting || !(from.distanceSquared(end) <= 0.27040000000000003)) && (!rushing || !(from.distanceSquared(end) <= 2.25))) {
                             if (fighting) {
                                 LivingEntity target = (LivingEntity)to;
-                                double reach = Tactics.meleeReach(this.w.getWidth(), target.getWidth());
-                                if (from.distanceSquared(end) <= reach * reach && this.w.hasLineOfSight(target)) {
+                                if (Tactics.touches(this.w, target) && this.w.hasLineOfSight(target)) {
                                     this.pet.pursuit.reset();
                                     if (nav.hasPath()) {
                                         nav.stopPathfinding();

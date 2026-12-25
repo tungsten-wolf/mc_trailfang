@@ -294,7 +294,7 @@ final class CombatEvents implements Listener {
                         boolean swat = this.combat.rescue.matches(cxxx, victim);
                         if (swat) {
                             this.combat.rescue.confirm();
-                        } else if (!this.combat.strikes.containsKey(victim.getUniqueId()) && !this.combat.eligible(cxxx, cxxx.owner(), victim)) {
+                        } else if (!this.combat.biting.contains(victim.getUniqueId()) && !this.combat.eligible(cxxx, cxxx.owner(), victim)) {
                             return;
                         }
 
@@ -326,36 +326,11 @@ final class CombatEvents implements Listener {
                                 if (push > 0) {
                                     AiTimer.later(this.app, PvpIntent.bonus(
                                                 () -> {
-                                                    Player ownerx = cxxx.owner();
-                                                    Location dummyAnchor = ownerx == null && cxxx.sitHome == null
-                                                        ? this.app.dummies.anchor(cxxx.ownerId, cxxx.wolf.getWorld())
-                                                        : null;
-                                                    if ((ownerx != null || cxxx.sitHome != null || this.app.dummies.isDummy(cxxx.ownerId))
-                                                        && victim.isValid()
-                                                        && !victim.isDead()
-                                                        && this.combat.legal(cxxx, ownerx, victim)) {
-                                                        Location anchor = ownerx != null
-                                                            ? ownerx.getLocation()
-                                                            : (cxxx.sitHome != null ? cxxx.sitHome : (dummyAnchor != null ? dummyAnchor : cxxx.wolf.getLocation()));
-                                                        Vector hazardDir = victim instanceof Player foe
-                                                            ? PvpTactics.hazardPushDirection(
-                                                                foe.getLocation(),
-                                                                anchor,
-                                                                this.app.hazards.recentPlayerHazard(foe.getUniqueId(), this.app.time)
-                                                            )
-                                                            : null;
-                                                        Vector away = hazardDir != null ? hazardDir : CombatRules.away(anchor, victim);
-                                                        this.combat.strikes.put(victim.getUniqueId(), away);
-                                                        if (hazardDir != null) {
-                                                            this.combat.hazardShoves.add(victim.getUniqueId());
-                                                        }
-
-                                                        try {
-                                                            victim.knockback(0.35 * push, -PvpIntent.bonusAxis(away).getX(), -PvpIntent.bonusAxis(away).getZ());
-                                                        } finally {
-                                                            this.combat.strikes.remove(victim.getUniqueId());
-                                                            this.combat.hazardShoves.remove(victim.getUniqueId());
-                                                        }
+                                                    if (victim.isValid() && !victim.isDead() && this.combat.legal(cxxx, cxxx.owner(), victim)) {
+                                                        // Like the game's own enchantment: straight away from the wolf that bit. A monster goes the way of the bite.
+                                                        Vector shove = this.combat.shove(cxxx, victim);
+                                                        Vector away = shove != null ? shove : PvpIntent.bonusAxis(CombatRules.away(cxxx.wolf.getLocation(), victim));
+                                                        victim.knockback(0.35 * push, -away.getX(), -away.getZ());
                                                     }
                                                 },
                                                 cxxx,
@@ -511,23 +486,11 @@ final class CombatEvents implements Listener {
                     }
                 }
 
-                Vector direction = this.combat.strikes.get(victim.getUniqueId());
-                boolean shove = this.combat.hazardShoves.contains(victim.getUniqueId());
-                if (direction == null && event instanceof EntityPushedByEntityAttackEvent by && by.getPushedBy() instanceof Wolf wx) {
-                    Companion c = this.app.pet(wx);
-                    Player p = c == null ? null : c.owner();
-                    if (p != null && this.combat.eligible(c, p, victim)) {
-                        direction = CombatRules.away(p, victim);
-                    }
-                }
-
-                if (direction != null) {
-                    if (shove) {
-                        Vector before = event.getKnockback();
-                        double mag = Math.max(0.42, Math.hypot(before.getX(), before.getZ()) * 1.3);
-                        event.setKnockback(PvpIntent.playerPush(direction.clone().multiply(mag).setY(Math.max(before.getY(), 0.22)), event));
-                    } else {
-                        event.setKnockback(PvpIntent.playerPush(CombatRules.deflect(event.getKnockback(), direction), event));
+                if (event instanceof EntityPushedByEntityAttackEvent by && by.getPushedBy() instanceof Wolf biter) {
+                    Companion c = this.app.pet(biter);
+                    Vector away = c == null ? null : this.combat.shove(c, victim);
+                    if (away != null && (this.combat.biting.contains(victim.getUniqueId()) || this.combat.eligible(c, c.owner(), victim))) {
+                        event.setKnockback(CombatRules.deflect(event.getKnockback(), away));
                     }
                 }
             }

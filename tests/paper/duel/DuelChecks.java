@@ -59,6 +59,22 @@ public class DuelChecks extends JavaPlugin implements Listener {
         }, 40);
     }
 
+    // "far": bites from beyond the plugin's own reach, which must stay 0. "longer than vanilla": those the game itself would not have landed.
+    private int bitten;
+    private final int[] beyond = new int[2];
+    private int far(int kind) { return beyond[kind]; }
+
+    @EventHandler(priority=EventPriority.MONITOR, ignoreCancelled=true)
+    public void body(EntityDamageByEntityEvent e) throws Exception {
+        if (!(e.getDamager() instanceof Wolf w) || !(e.getEntity() instanceof LivingEntity target)) return;
+        var mob = (net.minecraft.world.entity.Mob) w.getClass().getMethod("getHandle").invoke(w);
+        var other = (net.minecraft.world.entity.LivingEntity) target.getClass().getMethod("getHandle").invoke(target);
+        bitten++;
+        double reach = Math.clamp(1.05 + (w.getWidth() + target.getWidth()) / 2, 1.35, 2.5);
+        if (w.getLocation().distance(target.getLocation()) > reach + 1e-6) beyond[0]++;
+        if (!mob.isWithinMeleeAttackRange(other)) beyond[1]++;
+    }
+
     void fail(Throwable e) {
         e.printStackTrace(System.out);
         log("failed");
@@ -176,6 +192,7 @@ public class DuelChecks extends JavaPlugin implements Listener {
             if (scene == null) {
                 if (t++ < 25) return;
                 if (plans.isEmpty()) {
+                    log("body bites " + bitten + " far " + far(0) + " longer than vanilla " + far(1));
                     log("done");
                     Bukkit.shutdown();
                 } else prepare();

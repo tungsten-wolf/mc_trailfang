@@ -10,7 +10,6 @@ import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
 import org.bukkit.event.player.*;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.util.Vector;
-import io.papermc.paper.event.entity.EntityKnockbackEvent;
 import static dev.trailfang.BattleMemory.*;
 
 /**
@@ -30,8 +29,7 @@ final class PvpIntent implements Listener {
     private static long nextSweep;
 
     // A coat's knockback runs one tick after the bite. Its input to Paper
-    // is a source direction, distinct from Combat's preferred deflection
-    // away from the owner or post. Bind it to this one task, not the victim:
+    // is the direction of the bite, not of the wolf a tick later. Bind it to this one task, not the victim:
     // two wolves can land hits in the same tick.
     private static final ScopedValue<Vector> BITE_AXIS=ScopedValue.newInstance();
     private static Vector axis(Companion c,Player p){
@@ -58,26 +56,6 @@ final class PvpIntent implements Listener {
 
     static Vector bonusAxis(Vector preferred){
         return BITE_AXIS.orElse(preferred);
-    }
-
-    // Combat computed the force (including its separate hazard rule).
-    // Leave PvE alone. Turn only a fraction of the old horizontal angle.
-    static Vector playerPush(Vector proposed,EntityKnockbackEvent event){
-        if(!(event.getEntity() instanceof Player))return proposed;
-        Vector original=event.getKnockback();
-        double x=original.getX(),z=original.getZ();
-        double before=Math.hypot(x,z),after=Math.hypot(proposed.getX(),proposed.getZ());
-        if(after==0)return proposed;
-        if(!Double.isFinite(before) || !Double.isFinite(after))return original;
-        // A purely vertical hit has no horizontal heading to turn.
-        if(before==0)return original.clone().setY(proposed.getY());
-        x/=before;z/=before;
-        double cross=x*proposed.getZ()-z*proposed.getX();
-        double dot=x*proposed.getX()+z*proposed.getZ();
-        double limit=Math.toRadians(8);
-        double turn=Math.abs(cross)<after*1e-10?0:Math.clamp(.15*Math.atan2(cross,dot),-limit,limit);
-        double cos=Math.cos(turn),sin=Math.sin(turn);
-        return new Vector((cos*x-sin*z)*after,proposed.getY(),(sin*x+cos*z)*after);
     }
 
     static void install(TrailFang app) {

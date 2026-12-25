@@ -70,7 +70,7 @@ final class BridgeBend {
         var hand=p.getInventory().getItemInMainHand().getType();
         if(hand!=Material.CROSSBOW && hand!=Material.BOW || p.isBlocking())return false;
         var b=p.getLocation();
-        double bite=Tactics.meleeReach(c.wolf.getWidth(),p.getWidth());
+        double bite=Tactics.meleeReach(c.wolf,p);
         if(a.distanceSquared(b)>100 || a.distanceSquared(b)<=bite*bite || ShoreApproach.water(b) ||
                 !AfterRetreat.ready(c,s,p,a,t,true) || !Evasion.visible(c,p) ||
                 !Stride.inside(c,p,b) || Reputation.intervening(c) ||
@@ -159,7 +159,7 @@ final class BridgeBend {
                 !Footwork.watched(c,p,turn.point(Math.max(0,entry)),reach) &&
                 !Footwork.watched(c,p,a,reach))return false;
         var role=Pack.role(p,c.ownerId);
-        double bite=Tactics.meleeReach(c.wolf.getWidth(),p.getWidth());
+        double bite=Tactics.meleeReach(c.wolf,p);
         if(c.nextAttack<=t && a.distanceSquared(b)<=bite*bite &&
                 !Duel.waitHit(c,p,1,role.positions.size()==1))return false;
         var self=c.wolf.getUniqueId();

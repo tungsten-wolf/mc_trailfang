@@ -106,7 +106,7 @@ final class CartWatch {
                 center.distanceSquared(b.toVector())>12.96)return false;
         // The pile can shield the front, but not the far shoulder. Commit
         // only when the last step to a rear bite also stays clear of the rail.
-        double d=a.distance(b),bite=Tactics.meleeReach(c.wolf.getWidth(),p.getWidth());
+        double d=a.distance(b),bite=Tactics.meleeReach(c.wolf,p);
         // The attack was resolved before movement. Spend the bite cooldown
         // on the open side of the defender, away from the pile. Do not
         // follow a turn of the shield back into the carts.

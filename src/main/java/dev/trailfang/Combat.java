@@ -13,6 +13,7 @@ import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.Enemy;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
@@ -27,8 +28,8 @@ final class Combat {
     final CreeperRescue rescue = new CreeperRescue();
     private Set<UUID> requests = new HashSet<>();
     private final Map<UUID, CombatContext> contexts = new HashMap<>();
-    final Map<UUID, Vector> strikes = new HashMap<>();
-    final Set<UUID> hazardShoves = new HashSet<>();
+    /** Who is being bitten in this very call, so that the events of that bite know it was allowed. */
+    final Set<UUID> biting = new HashSet<>();
 
     void request(UUID owner) {
         this.requests.add(owner);
@@ -297,8 +298,7 @@ final class Combat {
             && this.app.time >= c.runUntil
             && hunter.getTarget() == c.wolf
             && this.legal(c, owner, hunter, true)) {
-            double reach = Tactics.meleeReach(c.wolf.getWidth(), hunter.getWidth());
-            if (!(c.wolf.getLocation().distanceSquared(hunter.getLocation()) > reach * reach) && c.wolf.hasLineOfSight(hunter)) {
+            if (Tactics.touches(c.wolf, hunter) && c.wolf.hasLineOfSight(hunter)) {
                 if (!CombatRules.waitHit(c, hunter)) {
                     c.riposte = hunter;
                     c.nextAttack = this.app.time + this.app.cfg.attackTicks;
@@ -317,25 +317,26 @@ final class Combat {
         if (PvpManeuvers.attack(c, victim)) {
             Player p = c.owner();
             if (this.eligible(c, p, victim)) {
-                Location dummyAnchor = p == null && c.sitHome == null ? this.app.dummies.anchor(c.ownerId, c.wolf.getWorld()) : null;
-                Location anchor = p != null ? p.getLocation() : (c.sitHome != null ? c.sitHome : (dummyAnchor != null ? dummyAnchor : c.wolf.getLocation()));
-                Vector hazardDir = victim instanceof Player foe
-                    ? PvpTactics.hazardPushDirection(foe.getLocation(), anchor, this.app.hazards.recentPlayerHazard(foe.getUniqueId(), this.app.time))
-                    : null;
-                this.strikes.put(victim.getUniqueId(), hazardDir != null ? hazardDir : CombatRules.away(anchor, victim));
-                if (hazardDir != null) {
-                    this.hazardShoves.add(victim.getUniqueId());
-                }
+                this.biting.add(victim.getUniqueId());
 
                 try {
                     c.wolf.swingMainHand();
                     c.wolf.attack(victim);
                 } finally {
-                    this.strikes.remove(victim.getUniqueId());
-                    this.hazardShoves.remove(victim.getUniqueId());
+                    this.biting.remove(victim.getUniqueId());
                 }
             }
         }
+    }
+
+    /** Where a bitten monster is pushed: away from the post of a guard, else from the owner. Null for anyone else:
+     * players, their wolves and animals are pushed as the game does it. */
+    Vector shove(Companion c, LivingEntity victim) {
+        if (!(victim instanceof Enemy)) return null;
+        Player owner = c.owner();
+        Location anchor = c.sitHome != null ? c.sitHome
+            : owner != null ? owner.getLocation() : this.app.dummies.anchor(c.ownerId, c.wolf.getWorld());
+        return anchor == null || anchor.getWorld() != victim.getWorld() ? null : CombatRules.away(anchor, victim);
     }
 
     void forget(UUID ownerId) {

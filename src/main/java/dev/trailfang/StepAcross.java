@@ -202,7 +202,7 @@ final class StepAcross {
         if(obscured && post && early(c,p,from,end))return false;
         if(obscured && !backTurnedFrom(c,p,b,end) && (Hunt.inReach(c,p,end,.46) ||
                 Hunt.inReach(c,p,end.clone().add(dx*.72,0,dz*.72),.10)))return false;
-        double bite=Tactics.meleeReach(c.wolf.getWidth(),p.getWidth());
+        double bite=Tactics.meleeReach(c.wolf,p);
         return flat(a,b)>bite*bite && flat(end,b)<flat(from,b) && !s.evasion.pressured(t) &&
                 !s.enemy(p.getUniqueId()).disengage.active(t,b,true) &&
                 !s.survey.window.vulnerable(c,s,p,from,b,end,t,bite);
@@ -256,7 +256,7 @@ final class StepAcross {
     // the landing exposes the wolf before it can bite, wait for the
     // same sustained opening used for an ordinary chase.
     static boolean early(Companion c,Player p,Location a,Location next){
-        double bite=Tactics.meleeReach(c.wolf.getWidth(),p.getWidth());
+        double bite=Tactics.meleeReach(c.wolf,p);
         var b=p.getLocation();
         if(next.distanceSquared(b)<=bite*bite || !Hunt.inReach(c,p,next,.42) ||
                 Hunt.inReach(c,p,a,.02) || !Hunt.inReach(c,p,a,.82) || !Evasion.visible(c,p))return false;

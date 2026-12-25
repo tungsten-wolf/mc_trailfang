@@ -510,7 +510,7 @@ final class WallExit {
                 t-h.direct<=26 && at.distanceSquared(b)<30 && aimed;
         boolean stranded=goal==null && s.progress.stuck(t,10) && !c.wolf.isInWater() &&
                 (!nav.hasPath() || s.progress.stuck(t,20)) && at.distanceSquared(b)<31 && !c.hazardAt(at) &&
-                at.distanceSquared(b)>Math.pow(Tactics.meleeReach(c.wolf.getWidth(),p.getWidth()),2);
+                at.distanceSquared(b)>Math.pow(Tactics.meleeReach(c.wolf,p),2);
         if(mask==0 && goal==null) {
             if(t<probe || !stranded && !swimmer && !Hunt.inReach(c,p,at,0))return false;
             boolean underAttack=h.ownBite<h.direct && t-h.direct<=26 &&

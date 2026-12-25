@@ -10,7 +10,7 @@ import io.papermc.paper.event.entity.EntityKnockbackEvent;
 final class CreeperRescue {
     static final double PROTECTION_SQ=3*3;
     static final double SCREEN_SQ=4*4;
-    static final double REACH=1.65;
+    static final double REACH=Tactics.meleeReach(.6,.6);
     static final class Fuse {
         final Creeper mob;
         UUID rescuer;

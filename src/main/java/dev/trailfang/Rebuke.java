@@ -70,9 +70,9 @@ final class Rebuke {
         if(room==null || (t-start)%4==0)room=new GuardRoom(post);
         if(!room.inside(goal))return false;
         double gap=at.distance(goal);
-        double bite=Tactics.meleeReach(w.getWidth(),p.getWidth());
+        double bite=Tactics.meleeReach(w,p);
         w.lookAt(p,35,25);
-        if(gap<=bite){
+        if(Tactics.touches(w,p)){
             if(t<c.nextAttack || CombatRules.waitHit(c,p) || p.getNoDamageTicks()>0 || !p.isOnGround())return true;
             if(!new GuardRoom(post).inside(goal))return false;
             c.nextAttack=Math.max(c.nextAttack,t+c.app.cfg.attackTicks);

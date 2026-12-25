@@ -515,7 +515,7 @@ final class Concert {
         double d = flat(from, at), reach = BiteWindow.reach(p);
         boolean going = unit.go >= 0 && now >= unit.go;
         // Close behind someone who has not turned yet: the bite comes first.
-        if (going && d <= Tactics.meleeReach(c.wolf.getWidth(), p.getWidth())) {
+        if (going && d <= Tactics.meleeReach(c.wolf,p)) {
             Pack.hold(s, nav);
             return true;
         }

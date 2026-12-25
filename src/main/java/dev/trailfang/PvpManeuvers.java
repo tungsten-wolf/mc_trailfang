@@ -90,8 +90,7 @@ final class PvpManeuvers {
                     Location here = pet.wolf.getLocation();
                     Player foe = pet.findSentryFoe(here, 2.5);
                     if (foe != null && pet.wolf.hasLineOfSight(foe)) {
-                        double reach = Tactics.meleeReach(pet.wolf.getWidth(), foe.getWidth());
-                        if (within(here, foe.getLocation(), reach * reach)) {
+                        if (Tactics.touches(pet.wolf, foe)) {
                             UUID previousFocus = pet.focus;
                             long previousFocusUntil = pet.focusUntil;
                             state.retaliating = foe;
@@ -226,8 +225,7 @@ final class PvpManeuvers {
                     && (other.fireResponse == null || !other.fireResponse.seeking)
                     && other.nextAttack <= earliest
                     && (other.nextAttack != earliest || breaker == null || wolf.getEntityId() < breaker.wolf.getEntityId())) {
-                    double reach = Tactics.meleeReach(wolf.getWidth(), foe.getWidth());
-                    if (within(wolf.getLocation(), foeAt, reach * reach)
+                    if (Tactics.touches(wolf, foe)
                         && wolf.hasLineOfSight(foe)
                         && other.app.combat.eligible(other, other.owner(), foe)) {
                         earliest = other.nextAttack;
