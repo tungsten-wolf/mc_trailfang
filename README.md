@@ -1,8 +1,8 @@
-# TrailFang 3.56.0
+# TrailFang 3.58.0
 
 Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와 평판을 다루는 플러그인입니다. 3.44.0의 공유 지형 지도를 바탕으로 늑대가 지나갈 수 있는 길과 싸우기 좋은 자리를 구분합니다. 이동에는 바닐라 길찾기와 보행을 사용합니다.
 
-[설치용 JAR](releases/TrailFang-3.56.0.jar) · [SHA-256](releases/TrailFang-3.56.0.jar.sha256) · [대련 서버와 분석 도구](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-duel.zip) · [3.50.0 전체 ZIP](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-full.zip) · [변경 내역과 확인 결과](docs/RELEASE-3.56.0.md) · [검사 방법](tests/paper/README.md)
+[설치용 JAR](releases/TrailFang-3.58.0.jar) · [SHA-256](releases/TrailFang-3.58.0.jar.sha256) · [대련 서버와 분석 도구](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-duel.zip) · [3.50.0 전체 ZIP](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-full.zip) · [변경 내역과 확인 결과](docs/RELEASE-3.58.0.md) · [검사 방법](tests/paper/README.md)
 
 [대련 기록 1~488회와 재생 방법](data/duels/README.md) · [회차별 색인](data/duels/index.csv) · [대련 데이터 ZIP](https://raw.githubusercontent.com/tungsten-wolf/mc_trailfang/main/data/duels/TrailFang-duels-0001-0488.zip)
 
@@ -20,10 +20,28 @@ Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와
 ## 설치
 
 1. 서버를 저장하고 종료합니다. 월드와 `plugins/TrailFang/`을 백업합니다.
-2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.56.0.jar` 한 개를 넣습니다.
-3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.56.0`가 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
+2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.58.0.jar` 한 개를 넣습니다.
+3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.58.0`가 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
 
 3.43.0 이하에서 올릴 때는 아래의 광물 갑옷 전환 안내를 먼저 읽어 주세요. 예전 버전으로 되돌릴 때는 월드와 플러그인 데이터도 함께 복원해야 합니다. `/guard`는 대련 도구 GuardLab의 명령입니다. TrailFang 자체를 설치할 때 GuardLab은 필요하지 않습니다.
+
+## 3.58.0 변경 사항
+
+- **바닐라 늑대의 몸으로만 싸웁니다.** 물기 거리와 간격(20틱), 물린 상대가 밀리는 방향과 세기를 바닐라로 되돌리고, 화살을 피하던 순간 대시를 뺐습니다.
+- **지킬 곳에서 멀리 떠나지 않습니다.** 달아나는 상대를 40칸까지만 쫓습니다. 화살을 쏜 상대는 60초 동안 70칸입니다. 예전에는 80칸 가까이 끌려 나갔습니다.
+- 네 마리의 평지 싸움은 그대로지만, 세 마리가 지키는 주인은 더 맞습니다. 혼자인 늑대는 약 4분의 1 덜 뭅니다.
+
+[3.58.0 변경 내역과 남은 문제](docs/RELEASE-3.58.0.md) · [전후 측정값](tests/results/3.58.0/README.md)
+
+## 3.57.0 변경 사항
+
+- **맞으면 바닐라처럼 밀려납니다.** 낭떠러지나 용암 옆에서 맞은 늑대가 가장자리에서 멈추지 않고 떨어집니다. 대신 늑대는 그런 곳을 등지지 않는 쪽에서 들어가고, 등지게 되면 돌아 나옵니다.
+- **휩쓸기 날에 깊게 베이면** 1분 동안 두 마리까지만 붙고, 한 번에 같이 맞지 않게 벌어집니다.
+- **집을 비운 사이 있었던 일**을 경비 늑대가 알려 줍니다. 돌아온 주인이 10칸 안에 오면 한 번 으르렁거리고(동료를 잃었으면 낑낑거림) 그 자리를 바라봅니다. 누가 언제 왔는지는 `/tf wolves`에 나옵니다. 접속하지 않은 사이 죽은 늑대의 바닐라 사망 메시지는 접속할 때 나옵니다.
+- **대련 서버의 버전**을 `update.cmd` 하나로 바꾸고 `rollback.cmd`로 되돌립니다. [사용법](tools/duel/README.md#trailfang-버전-바꾸기)
+- `combat.edge-knockback`, `combat.sweep-spacing`, `behavior.guard-report`로 하나씩 끌 수 있습니다.
+
+[3.57.0 변경 내역과 남은 문제](docs/RELEASE-3.57.0.md) · [전후 측정값](tests/results/3.57.0/README.md)
 
 ## 3.56.0 변경 사항
 
@@ -437,10 +455,11 @@ compatibility:
 | `먹이/수리 재료 + 웅크리기 + 우클릭` | 반경 12블록 내 다 자란 내 늑대에게 **먹이를 하나씩 보급**(누르고 있으면 계속) 또는 **손상된 갑옷(바닐라·광물) 일괄 수리** (빈손 `웅크리기 + 우클릭`은 기존처럼 먹이 회수, `휠 클릭`은 무리 일괄 앉기/일어서기. 우클릭으로 앉힌 늑대는 우클릭하거나 우클릭으로 앉힌 늑대를 휠 클릭할 때만 일어섬) |
 | `솔 + 웅크리기 + 우클릭` | 내 늑대의 털을 다음 종류로 바꿈 (솔은 닳지 않음) |
 | `소리 블록 + 웅크리기 + 우클릭` | 내 늑대의 울음소리를 다음 종류로 바꾸고 새 소리로 한 번 짖음 (소리 블록은 줄지 않음) |
-| `/tf wolves` | 내 늑대 목록(로드·언로드 좌표, 체력, 갑옷 내구도, 먹이 잔량, 상태) 조회 + 반경 96블록 내 **5초 발광 핑** |
+| `/tf wolves` | 내 늑대 목록(로드·언로드 좌표, 체력, 갑옷 내구도, 먹이 잔량, 상태) 조회 + 반경 96블록 내 **5초 발광 핑**. 자리를 비운 사이 왔던 손님과 시각도 표시 |
 | `/tf trust <add\|remove\|list> [플레이어]` | 친구를 영구 신뢰 목록(`trust.txt`)에 등록·해제 (집 경비·PvP 적대 면제 및 기존 적대 즉시 해제) |
 | `/tf transfer <플레이어>` | 8블록 내 바라보는 내 늑대의 소유권을 온라인 플레이어에게 안전 이전 (15초 2단계 확인, 갑옷·먹이 가방 유지) |
 | **저체력 낑낑거림** (`behavior.low-health-*`) | 체력이 낮은 늑대(먹이 가방이 비었거나 후퇴 중)가 주인 곁으로 다가와 바라보며 주기적으로 낑낑거림 |
+| **경비 알림** (`behavior.guard-report`) | 주인이 없는 사이 경비 늑대가 손님을 경고하거나 물었으면, 돌아온 주인에게 한 번 으르렁거리고 그 자리를 바라봄. 웅크리고 있으면 알리지 않음 |
 | **전투 중 주인 전용 체력 꼬리** (`behavior.owner-health-tail-in-combat`) | 주인에게는 늑대가 전투(분노) 중이어도 꼬리 각도가 항상 실제 체력을 반영하도록 표시 (타 플레이어에게는 분노 외형 유지) |
 | **저빈도 자연 짖음 & 조용한 모드 피격음** (`behavior.voice-mode`, `hurt-sound-in-quiet-mode`) | 기본값 `low-frequency`로 바닐라 음색을 유지한 채 평시 짖음 빈도를 자연스럽게 낮추며(`quiet`/`vanilla` 전환 가능), `quiet`/은신 음소거 중 피격 시에도 변종별 피격음·사망음을 정상 재생 |
 | **일반 추종 길찾기 강화** (`movement.enhanced-follow-pathfinding`) | PvP용 고급 이동 로직(40블록 확장 경로, 거미줄·비계 탈출, 용암 측면 우회, 수면 부력·강둑 상륙 보조)을 일반 주인 추종에도 적용 |
@@ -499,6 +518,8 @@ python scripts/test.py
 | `ForesightTest` | 치고 빠지는 습관과 뒷걸음질 알아보기, 암살자 늑대가 칼 사거리를 피하고 벽 뒤로 도는지, 외길에서는 보내지 않는지 |
 | `ConcertTest` | 무리가 상대를 고르게 둘러싸는지, 같은 공격을 세 번 연속 쓰지 않는지 |
 | `ClingTest` | 붙은 늑대가 상대를 뚫지 않고 등 뒤로 도는지, 언제 놓는지, 달려드는 상대와 맞고만 있는 동료를 알아보는지 |
+| `VergeTest` | 낭떠러지와 용암이 어느 쪽에 있는지 알아보고 안전한 쪽을 고르는지, 휩쓸기 한 번에 두 마리가 함께 닿지 않게 벌어지는지, 밀려나는 동안을 언제까지로 보는지 |
+| `GuardLogTest` | 경비 기록의 저장과 읽기, 같은 방문을 하나로 합치는지, 한 번만 알리는지 |
 
 모의 전투는 그 120판에서 실제로 일어난 판단만 비교하므로, 드문 상황의 변화는 놓칠 수 있습니다. 실제 Paper에서 실행하는 검사는 별도입니다. [격리 서버 실행법](tests/paper/README.md)과 [3.44.4 비교 결과](docs/RELEASE-3.44.4.md)를 참고하세요.
 
@@ -520,6 +541,8 @@ python scripts/test.py
 | `TrackGoal`, `PvpTrackGoal` | 이동 목표. 앞은 추종·몹 전투·도주, 뒤는 플레이어 전투 |
 | `FollowPace` | 언제 출발하고 얼마나 빨리 따라갈지 |
 | `Cling`, `Relief`, `Juke` | 붙은 상대 놓치지 않기, 맞고 있는 동료 돕기, 달려드는 상대 비켜 들어가기 |
+| `Shoved`, `Verge`, `Berth` | 맞고 밀려나는 동안 간섭하지 않기, 낭떠러지를 등지지 않기, 휩쓸기에 함께 맞지 않게 벌어지기 |
+| `GuardLog`, `Telling` | 주인이 없는 사이 있었던 일의 기록, 돌아온 주인에게 알리는 몸짓 |
 | `Shortcut`, `WeakGround` | 틈 넘기와 약한 위험물 지나가기 |
 | `Leap`, `Odds`, `Reflex` | 도약 조건, 여러 몹에게서 물러날지, 화살 회피와 활 당길 때의 움직임 |
 | `Resolve`, `SwimChase` | 굴·다리·물로 적을 따라 들어갈지, 물속 추격 |

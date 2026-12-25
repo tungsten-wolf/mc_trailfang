@@ -13,7 +13,9 @@ import subprocess
 import sys
 import tempfile
 import threading
+import urllib.error
 import urllib.request
+import zipfile
 
 HERE = Path(__file__).resolve().parent
 HOME = HERE / "runtime"
@@ -22,12 +24,14 @@ PAPER = "paper-26.4-64.jar"
 PAPER_SIZE = 55684716
 PAPER_SHA = "0836f9303b8a4e5b251c6029965f81447105d6123247a9e53ed9c212a47a6bea"
 URL = f"https://fill-data.papermc.io/v1/objects/{PAPER_SHA}/{PAPER}"
-AGENT = "TrailFang-Duel/3.50.0 (https://github.com/tungsten-wolf/mc_trailfang)"
+AGENT = "TrailFang-Duel/3.58.0 (https://github.com/tungsten-wolf/mc_trailfang)"
 EULA = "https://www.minecraft.net/en-us/eula"
 MARK = ".trailfang-duel.json"
-TF = "TrailFang-3.50.0.jar"
+SOURCE = "https://raw.githubusercontent.com/tungsten-wolf/mc_trailfang/main/"
+LIMIT = 32 * 1024 * 1024
+TF = "TrailFang-3.58.0.jar"
 JARS = {
-    TF: "ff9652811a64a1eb6645d00a65a114fb13f9fe8b922b313fadff10c9f2970b7b",
+    TF: "ed2b5315998a778876884c6b8c7debcbf1bdc3351735c3bed09e13266b629865",
     "GuardLab-1.11.0.jar": "5bdbc3aef6783288c6dbdf2d66be7dc4c59274822820cd3d7fd33225fc4c35fc",
 }
 FIXED = {
@@ -83,7 +87,16 @@ def properties(number, offline):
 
 
 def installed(name):
-    return name if name == TF else "GuardLab.jar"
+    return "GuardLab.jar" if name.startswith("GuardLab") else name
+
+
+def current(info):
+    """The TrailFang file of this server. A server that was never updated has the one it was set up with."""
+    pin = info.get("trailfang", {"name": TF, "sha256": JARS[TF]})
+    if (not isinstance(pin, dict) or not re.fullmatch(r"TrailFang-[0-9][0-9A-Za-z.-]*\.jar", str(pin.get("name")))
+            or not re.fullmatch(r"[0-9a-f]{64}", str(pin.get("sha256")))):
+        raise ValueError("설치 정보 오류")
+    return pin
 
 
 def setup(home, local=None, number=25565, offline=False):
@@ -142,8 +155,161 @@ def validate(home):
             raise ValueError(f"대련 전용 설정이 바뀌었습니다. {key}={expected[key]} 확인 필요")
     check(home / "server.jar", PAPER_SHA)
     for name, sha in JARS.items():
-        check(home / "plugins" / installed(name), sha)
+        if name != TF:
+            check(home / "plugins" / installed(name), sha)
+    check_trailfang(home, current(info))
     return info
+
+
+def trailfangs(home):
+    return sorted(p for p in (home / "plugins").iterdir() if re.fullmatch(r"TrailFang.*\.jar", p.name, re.IGNORECASE))
+
+
+def check_trailfang(home, pin):
+    check(home / "plugins" / pin["name"], pin["sha256"])
+    others = [p.name for p in trailfangs(home) if p.name != pin["name"]]
+    if others:
+        raise ValueError(f"TrailFang이 두 개 이상 들어 있습니다. 쓰지 않는 파일을 plugins 밖으로 옮겨 주세요. {', '.join(others)}")
+
+
+def fetch(name, limit):
+    request = urllib.request.Request(SOURCE + name, headers={"User-Agent": AGENT})
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response:
+            data = response.read(limit + 1)
+    except urllib.error.HTTPError as e:
+        raise ValueError(f"저장소에서 받지 못했습니다. {name} ({e.code})") from e
+    if len(data) > limit:
+        raise ValueError(f"다운로드 크기 초과 · {name}")
+    return data
+
+
+def described(path):
+    """The version that a TrailFang file says it is."""
+    try:
+        with zipfile.ZipFile(path) as jar:
+            text = jar.read("paper-plugin.yml").decode("utf8")
+    except (KeyError, zipfile.BadZipFile, UnicodeDecodeError) as e:
+        raise ValueError(f"TrailFang JAR이 아닙니다. {path.name}") from e
+    fields = dict(re.findall(r"^(name|version):\s*['\"]?([^'\"\s]+)", text, re.MULTILINE))
+    if fields.get("name") != "TrailFang" or not re.fullmatch(r"[0-9][0-9A-Za-z.-]*", fields.get("version", "")):
+        raise ValueError(f"TrailFang JAR이 아닙니다. {path.name}")
+    return fields["version"]
+
+
+def obtain(wanted, folder):
+    """Put the wanted TrailFang into a folder of its own and say what it is."""
+    if wanted and wanted.lower().endswith(".jar"):
+        source, new = Path(wanted), folder / "new.jar"
+        if not source.is_file():
+            raise ValueError(f"파일이 없습니다. {source}")
+        shutil.copyfile(source, new)
+        listed = source.with_name(source.name + ".sha256")
+        expected = listed.read_text(encoding="ascii") if listed.is_file() else None
+        version = described(new)
+    else:
+        if not wanted:
+            text = fetch("src/main/resources/paper-plugin.yml", 64 * 1024).decode("utf8")
+            found = re.search(r"^version:\s*['\"]?([^'\"\s]+)", text, re.MULTILINE)
+            wanted = found[1] if found else ""
+        if not re.fullmatch(r"[0-9]+(\.[0-9]+)+", wanted):
+            raise ValueError("버전은 3.57.0 처럼 적어 주세요. 내려받은 파일을 쓰려면 .jar 경로를 적으면 됩니다.")
+        print(f"저장소에서 TrailFang {wanted} 다운로드 중…", flush=True)
+        name, new = f"releases/TrailFang-{wanted}.jar", folder / "new.jar"
+        expected = fetch(name + ".sha256", 1024).decode("ascii", "replace")
+        new.write_bytes(fetch(name, LIMIT))
+        version = described(new)
+        if version != wanted:
+            raise ValueError(f"파일 안의 버전이 다릅니다. {version}")
+    sha = hashlib.sha256(new.read_bytes()).hexdigest()
+    if expected is not None and expected.split()[:1] != [sha]:
+        raise ValueError("SHA-256 불일치. 바꾸지 않았습니다.")
+    return new, {"name": f"TrailFang-{version}.jar", "sha256": sha}
+
+
+def stopped(info):
+    with socket.socket() as probe:
+        try:
+            probe.bind((HOST, info["port"]))
+        except OSError as e:
+            raise ValueError("서버가 켜져 있습니다. 서버 창에 stop을 입력하고 저장이 끝난 뒤 다시 실행하세요.") from e
+
+
+def mark(home, info):
+    part = home / (MARK + ".tmp")
+    part.write_text(json.dumps(info), encoding="ascii")
+    part.replace(home / MARK)
+
+
+def present(home, info):
+    """The same as current. A server from an older kit does not say, but it has only one such file."""
+    if "trailfang" not in info:
+        jars = trailfangs(home)
+        if len(jars) == 1 and not jars[0].is_symlink():
+            name = f"TrailFang-{described(jars[0])}.jar"
+            if jars[0].name == name:
+                return {"name": name, "sha256": hashlib.sha256(jars[0].read_bytes()).hexdigest()}
+    pin = current(info)
+    check_trailfang(home, pin)
+    return pin
+
+
+def switch(home, info, old, new, pin):
+    """Swap the TrailFang file. Everything of the old version stays in a backup, and a failure puts it back."""
+    plugins = home / "plugins"
+    version = old["name"].removeprefix("TrailFang-").removesuffix(".jar")
+    backup, n = home / "backups" / version, 1
+    while backup.exists() or backup.is_symlink():
+        n += 1
+        backup = home / "backups" / f"{version}-{n}"
+    backup.mkdir(parents=True)
+    data = plugins / "TrailFang"
+    if data.is_dir() and not data.is_symlink():
+        shutil.copytree(data, backup / "TrailFang", symlinks=True)
+    moved = []
+    try:
+        for jar in trailfangs(home):
+            jar.replace(backup / jar.name)
+            moved.append(jar)
+        shutil.copyfile(new, plugins / pin["name"])
+        check(plugins / pin["name"], pin["sha256"])
+        mark(home, {**info, "trailfang": pin, "previous": {**old, "folder": backup.name}})
+    except BaseException:
+        if moved:
+            (plugins / pin["name"]).unlink(missing_ok=True)
+        for jar in moved:
+            (backup / jar.name).replace(jar)
+        raise
+    return version, backup
+
+
+def update(home, wanted):
+    info = settings(home)
+    stopped(info)
+    old = present(home, info)
+    with tempfile.TemporaryDirectory(prefix=".update-", dir=home) as temp:
+        new, pin = obtain(wanted, Path(temp))
+        if pin["sha256"] == old["sha256"]:
+            print(f"이미 {old['name']} 입니다. 바꾼 것이 없습니다.")
+            return
+        before, backup = switch(home, info, old, new, pin)
+    print(f"TrailFang {before} 을(를) {pin['name'].removeprefix('TrailFang-').removesuffix('.jar')} (으)로 바꿨습니다.\n"
+          f"이전 파일과 설정 · {backup}\n되돌리려면 rollback 을 실행하세요. 서버는 start로 켭니다.")
+
+
+def rollback(home):
+    info = settings(home)
+    stopped(info)
+    last = info.get("previous")
+    if not isinstance(last, dict) or not re.fullmatch(r"[0-9A-Za-z.-]+", str(last.get("folder"))) or ".." in last["folder"]:
+        raise ValueError("되돌릴 이전 버전이 없습니다.")
+    pin = {"name": last.get("name"), "sha256": last.get("sha256")}
+    current({"trailfang": pin})
+    source = home / "backups" / last["folder"] / pin["name"]
+    check(source, pin["sha256"])
+    before, backup = switch(home, info, present(home, info), source, pin)
+    print(f"TrailFang {before} 에서 {pin['name']} (으)로 되돌렸습니다. 설정과 늑대 기록은 지금 것을 그대로 씁니다.\n"
+          f"예전 설정은 {source.parent}, 방금까지 쓰던 파일은 {backup} 에 있습니다.")
 
 
 def consent(home):
@@ -232,9 +398,11 @@ def run(home, viewer_port):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="action", required=True)
-    for action in ("setup", "start", "stop", "test", "check"):
+    for action in ("setup", "start", "stop", "test", "check", "update", "rollback"):
         item = sub.add_parser(action)
         item.add_argument("--home", type=Path, default=HOME)
+        if action == "update":
+            item.add_argument("version", nargs="?", help="a version such as 3.57.0 or a TrailFang JAR; the newest one by default")
         if action in ("setup", "start"):
             item.add_argument("--port", type=port)
             item.add_argument("--paper", type=Path, help=f"use a local copy of {PAPER}")
@@ -250,9 +418,13 @@ def main():
             parser.error("--paper, --port, --offline are first-install options. Run start without them.")
         if args.action == "start":
             return run(home, args.viewer_port)
+    elif args.action == "update":
+        update(home, args.version)
+    elif args.action == "rollback":
+        rollback(home)
     elif args.action == "check":
         info = validate(home)
-        print(f"설정과 파일 검증 완료 · {HOST}:{info['port']} · 인증 {'꺼짐' if info['offline'] else '켜짐'}")
+        print(f"{current(info)['name']} · 설정과 파일 검증 완료 · {HOST}:{info['port']} · 인증 {'꺼짐' if info['offline'] else '켜짐'}")
     else:
         settings(home)
         (home / (args.action + ".flag")).touch()

@@ -10,6 +10,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.attribute.Attribute;
+import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Wolf;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -18,6 +19,7 @@ import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.util.Vector;
 
 /** A pack against one swordsman who watches the nearest wolf, with a turn rate, a reaction delay and changing moods:
  * holding, backing off, walking at a wolf. On flat ground, in a pool and behind pits and cobwebs.
@@ -28,6 +30,9 @@ import org.bukkit.inventory.ItemStack;
  * takes a while to find a wolf that bit it from behind,
  * and keeps out of reach until it sprints in for one blow. In "dash" it does little else.
  * In "magma" and "gap" it stands behind a ring of magma and campfires, or behind a trench too deep to climb out of.
+ * In "cliff" there is a long drop three blocks beside it, "isle" is a round rock with the drop all round, and "lava" has
+ * pools of it at two sides. "falls" counts the wolves that ended up there. They are put back after a while.
+ * With -Dedge=3 the sword has that level of Sweeping Edge.
  * In "rescue" one wolf is caught in a web at its feet, with holes and cobwebs between it and the others. */
 public final class ConcertChecks extends DuelChecks {
     private static final int COUNT = Integer.getInteger("wolves", 1), LENGTH = 600, LEAVE = 300, MEMORY = 15;
@@ -46,6 +51,7 @@ public final class ConcertChecks extends DuelChecks {
     private int aimed, settle;
     private int held, since;
     private int[] entered = new int[COUNT], known = new int[COUNT], notice = new int[COUNT];
+    private final int[] gone = new int[COUNT];
     private Random rng;
 
     @Override boolean guarding() { return true; }
@@ -83,6 +89,18 @@ public final class ConcertChecks extends DuelChecks {
         if (kind.equals("gap")) for (int i = -9; i <= 9; i++) for (int k = -9; k <= 9; k++) {
             int ring = Math.max(Math.abs(i), Math.abs(k));
             if (ring >= 7 && ring <= 7 + seed % 2) fill(i, i, FLOOR - 3, FLOOR - 1, k, k, Material.AIR);
+        }
+        if (verge()) {
+            boolean lava = kind.equals("lava");
+            for (int i = -24; i <= 24; i++) for (int k = -24; k <= 24; k++) {
+                boolean out = switch (kind) {
+                    case "cliff" -> i >= 4;
+                    case "isle" -> Math.hypot(i, k) > 6.6;
+                    default -> i >= 3 && i <= 7 && k >= -3 && k <= 3 || i >= -8 && i <= -4 && k >= -7 && k <= 0;
+                };
+                fill(i, i, FLOOR - 13, FLOOR - 5, k, k, Material.STONE);
+                if (out) fill(i, i, lava ? FLOOR - 2 : FLOOR - 12, FLOOR - 1, k, k, lava ? Material.LAVA : Material.AIR);
+            }
         }
         if (kind.equals("rescue")) {
             for (int i = -5; i <= 5; i++) for (int k = -5; k <= 5; k++) {
@@ -135,13 +153,18 @@ public final class ConcertChecks extends DuelChecks {
         Arrays.fill(entered, -100);
         Arrays.fill(known, 0);
         Arrays.fill(notice, -1);
+        Arrays.fill(gone, -1);
         owner.place(-23, FLOOR, -23, true);
         enemy.place(x, height(), z, true);
-        enemy.bukkit.getInventory().setItemInMainHand(ItemStack.of(Material.DIAMOND_SWORD));
+        enemy.bukkit.getInventory().setItemInMainHand(sword());
         double side = rng.nextDouble() * Math.PI * 2;
         for (int i = 0; i < COUNT; i++) {
             double from = kind.equals("magma") || kind.equals("gap") ? 12.5 : 8;
             var at = new Location(world, .5 + from * Math.cos(side) + 1.3 * (i % 2), FLOOR, .5 + from * Math.sin(side) + 1.3 * (i / 2));
+            // On this side of the drop, and with solid ground under every one of them.
+            if (kind.equals("cliff")) at = new Location(world, -3.5 - 1.3 * (i % 2), FLOOR, .5 + 5 * Math.sin(side) + 1.3 * (i / 2));
+            if (kind.equals("isle")) at = back(i);
+            if (kind.equals("lava")) at = new Location(world, 1.3 * (i % 2) - 1, FLOOR, side < Math.PI ? 7.5 + 1.3 * (i / 2) : -7.5 - 1.3 * (i / 2));
             if (kind.equals("rescue") && i == 0) at = new Location(world, 2.5, FLOOR - 1, .5);
             if (kind.equals("fort")) at = new Location(world, new double[] {2.5, 1.6, 4.4, 5.8}[i % 4], FLOOR, new double[] {-.5, 6.4, 3.7, 2.5}[i % 4]);
             if (kind.equals("rim")) at = new Location(world, .5, FLOOR + 4, 7.5 + 1.5 * i);
@@ -157,6 +180,41 @@ public final class ConcertChecks extends DuelChecks {
         }
     }
 
+    private boolean verge() { return kind.equals("cliff") || kind.equals("isle") || kind.equals("lava"); }
+
+    private Location back(int i) {
+        double a = Math.atan2(.5 - z, .5 - x) + .35 * (i - (COUNT - 1) * .5), d = kind.equals("isle") ? 4.5 : 6;
+        if (kind.equals("cliff")) a = Math.PI + .3 * (i - (COUNT - 1) * .5);
+        if (kind.equals("lava")) a = (z < .5 ? 1 : -1) * Math.PI / 2 + .2 * (i - (COUNT - 1) * .5);
+        return new Location(world, .5 + d * Math.cos(a), FLOOR, .5 + d * Math.sin(a));
+    }
+
+    private static ItemStack sword() {
+        var sword = ItemStack.of(Material.DIAMOND_SWORD);
+        int edge = Integer.getInteger("edge", 0), knock = Integer.getInteger("knock", 0);
+        if (edge > 0) sword.addUnsafeEnchantment(Enchantment.SWEEPING_EDGE, edge);
+        if (knock > 0) sword.addUnsafeEnchantment(Enchantment.KNOCKBACK, knock);
+        return sword;
+    }
+
+    /** A wolf that went over the edge or into the lava is out for five seconds. */
+    private void overboard() {
+        for (int i = 0; i < COUNT; i++) {
+            if (gone[i] < 0 && (wolves[i].isInLava() || wolves[i].getLocation().getY() < FLOOR - 1.5)) {
+                gone[i] = t;
+                falls++;
+                if (Boolean.getBoolean("trace")) log("over " + scene + " " + t + " " + i);
+            }
+            if (gone[i] >= 0 && t - gone[i] >= 60) {
+                gone[i] = -1;
+                wolves[i].setFireTicks(0);
+                wolves[i].setVelocity(new Vector());
+                wolves[i].teleport(back(i));
+                path[i][t] = wolves[i].getLocation();
+            }
+        }
+    }
+
     private boolean human() { return !kind.equals("open") && !kind.equals("view") && !kind.equals("pool") && !kind.equals("trap"); }
     private boolean flat() { return kind.equals("open") || kind.equals("view") || human(); }
     private boolean inside() { return !flat() && t < LEAVE; }
@@ -164,6 +222,7 @@ public final class ConcertChecks extends DuelChecks {
         return switch (kind) {
             case "magma", "gap" -> 3;
             case "rescue" -> .8;
+            case "isle" -> 4.5;
             case "fort" -> .3;
             default -> inside() ? 1.2 : 19;
         };
@@ -193,6 +252,7 @@ public final class ConcertChecks extends DuelChecks {
             return;
         }
         for (int i = 0; i < COUNT; i++) path[i][t] = wolves[i].getLocation();
+        if (verge()) overboard();
         if (t == 5) for (Wolf w : wolves) engage(w);
         if (swing > 0) swing--;
         int near = 0;
@@ -244,8 +304,15 @@ public final class ConcertChecks extends DuelChecks {
         }
         // It stays inside a patch of about three blocks while it uses the ground.
         double bound = bound(), slow = kind.equals("pool") && height() < FLOOR ? .5 : 1;
-        x = kind.equals("rim") ? .5 : Math.clamp(x + mx * slow + kx, .5 - bound, .5 + bound);
+        double sides = kind.equals("cliff") ? 2.8 : kind.equals("lava") ? 2 : bound;
+        x = kind.equals("rim") ? .5 : Math.clamp(x + mx * slow + kx, .5 - bound, .5 + sides);
         z = Math.clamp(z + mz * slow + kz, .5 - Math.min(bound, 15), .5 + Math.min(bound, 15));
+        double off = Math.hypot(x - .5, z - .5);
+        if (kind.equals("isle") && off > 5) {
+            x = .5 + (x - .5) * 5 / off;
+            z = .5 + (z - .5) * 5 / off;
+        }
+        if (kind.equals("lava")) x = Math.max(x, -2);
         kx *= .8;
         kz *= .8;
         enemy.place(x, height(), z, true);
@@ -328,7 +395,7 @@ public final class ConcertChecks extends DuelChecks {
     public void ground(EntityDamageEvent e) {
         if (scene == null || t < 0 || t >= LENGTH || !pack.contains(e.getEntity())) return;
         if (e.getCause() == DamageCause.HOT_FLOOR || e.getCause() == DamageCause.CAMPFIRE || e.getCause() == DamageCause.CONTACT) burns++;
-        if (e.getCause() == DamageCause.FALL) falls++;
+        if (e.getCause() == DamageCause.FALL && !verge()) falls++;
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

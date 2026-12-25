@@ -91,6 +91,7 @@ public final class TrailFang extends JavaPlugin implements Listener {
     CombatEvents combatEvents;
     Forage forage;
     Roster roster;
+    GuardLog guardLog;
     Armor armor;
     Visuals visuals;
     ExistingWolves existing;
@@ -331,6 +332,7 @@ public final class TrailFang extends JavaPlugin implements Listener {
         this.forage = new Forage(this);
         this.roster = new Roster(this);
         this.trust = new TrustList(this);
+        this.guardLog = new GuardLog(this);
         this.existing = new ExistingWolves(this);
         this.dummies = new DummyOwner(this);
         this.armor = new Armor(this);
@@ -357,6 +359,7 @@ public final class TrailFang extends JavaPlugin implements Listener {
             this.combat.urgency,
             this.forage,
             this.roster,
+            this.guardLog,
             this.existing,
             this.armor,
             new Looks(this),
@@ -413,6 +416,10 @@ public final class TrailFang extends JavaPlugin implements Listener {
             this.roster.close();
         }
 
+        if (this.guardLog != null) {
+            this.guardLog.save();
+        }
+
         if (this.trust != null) {
             this.trust.close();
         }
@@ -458,7 +465,7 @@ public final class TrailFang extends JavaPlugin implements Listener {
     public void braking(EntityMoveEvent event) {
         if (event.getEntity() instanceof Wolf w && !w.isInLava()) {
             Companion c = this.pet(w);
-            if (c != null && c.free()) {
+            if (c != null && c.free() && !c.shoved.on(w, this.time)) {
                 Location from = event.getFrom();
                 Location to = event.getTo();
                 if (from.getWorld() == to.getWorld() && !(from.distanceSquared(to) > 4.0)) {
@@ -571,6 +578,7 @@ public final class TrailFang extends JavaPlugin implements Listener {
 
         this.faults.run("existing wolves", this.existing::drain);
         this.faults.run("roster", this.roster::tick);
+        this.faults.run("guard log", () -> this.guardLog.tick(this.time));
         this.faults.run("pursuit", () -> PursuitPolicy.afterTick(this));
     }
 
@@ -799,6 +807,7 @@ public final class TrailFang extends JavaPlugin implements Listener {
                     goals.addGoal(w, 4, leap);
                 }
                 goals.addGoal(w, 3, c.goal);
+                Telling.install(goals, c);
                 c.care.attach();
                 this.pets.put(w.getUniqueId(), c);
                 this.contact.markDirty();
@@ -836,6 +845,7 @@ public final class TrailFang extends JavaPlugin implements Listener {
             Fire.remove(goals, c);
             goals.removeGoal(c.wolf, c.pvpGoal);
             goals.removeGoal(c.wolf, c.goal);
+            Telling.remove(goals, c);
         }
     }
 

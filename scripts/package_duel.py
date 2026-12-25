@@ -13,7 +13,7 @@ import duel
 
 # Keep this an allowlist even for a checkout that has never been used to play.
 PUBLIC = """
-.gitignore README.md start.cmd stop.cmd watch.cmd analyze.cmd
+.gitignore README.md start.cmd stop.cmd update.cmd rollback.cmd watch.cmd analyze.cmd
 duel.py viewer.py replay.py replay.template.html watch.py
 pressure.py contact.py combos.py knockback.py jumps.py
 ground_study.py ground_report.py ground_poses.py mesh_probe.py mesh_shapes.py

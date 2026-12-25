@@ -44,11 +44,16 @@ final class Cling {
     private Location goal;
     /** Its place among all that have a hold, as an angle from the back. */
     double place;
+    /** Two wolves that one swing must not reach together keep further away from the opponent. */
+    private boolean wide;
+    /** When this hold began. */
+    private long since;
 
     void reset() {
         this.seen = this.sent = this.turned = this.held = this.cut = this.lost = -100;
         this.side = this.taken = this.seenFor = 0;
         this.place = 0;
+        this.wide = false;
         this.on = false;
         this.goal = null;
     }
@@ -61,6 +66,22 @@ final class Cling {
     /** The same, as of the last look. */
     boolean had() {
         return this.on;
+    }
+
+    long since() {
+        return this.since;
+    }
+
+    void stand(double place, boolean wide) {
+        this.place = place;
+        this.wide = wide;
+    }
+
+    /** Somebody else stays with the opponent. */
+    void leave(long now) {
+        this.on = false;
+        this.held = -100;
+        this.lost = now;
     }
 
     /** The wolf has got past the opponent in some other way. */
@@ -102,14 +123,14 @@ final class Cling {
         // Seen, and the weapon comes before the next bite. Now it is time to go.
         this.seenFor = facing(from, at) > 0.5 ? this.seenFor + 1 : 0;
         if (this.seenFor > SEEN && ready < next - now && ready < 7) {
-            this.on = false;
-            this.held = -100;
-            this.lost = now;
+            this.leave(now);
             return;
         }
         // Behind or beside it, or with a fresh bite, there is something to hold on to.
         if (d < CLOSE && facing(from, at) < 0.3 || now - h.ownBite <= 2) this.held = now;
+        boolean before = this.on;
         this.on = now - Math.max(this.held, h.ownBite) <= HOLD && now - this.lost > AGAIN && this.taken < patience(others);
+        if (!before) this.since = now;
     }
 
     /** How far round this place is from the back of the opponent. */
@@ -125,9 +146,23 @@ final class Cling {
         return count < 2 ? 0 : (index - (count - 1) * 0.5) * Math.min(APART, WIDE / (count - 1));
     }
 
+    /** The same for all of them, as angles from the back. Nobody gets a place with a drop behind it when there is another. */
+    static double[] places(int count, double back, Verge verge, boolean wide) {
+        double[] places = new double[count];
+        for (int i = 0; i < count; i++) {
+            places[i] = wide && count > 1 ? i == 0 ? -Berth.SIDE : Berth.SIDE : place(i, count);
+            if (!verge.risky(back + places[i], ROUND)) continue;
+            double[] taken = new double[i];
+            for (int k = 0; k < i; k++) taken[k] = back + places[k];
+            double safe = verge.safe(back + places[i], ROUND, taken);
+            if (!Double.isNaN(safe)) places[i] = Math.IEEEremainder(safe - back, Math.PI * 2);
+        }
+        return places;
+    }
+
     /** The next step on the way to a place round the back, never through the body of the opponent. */
-    static double[] step(double x, double z, double fx, double fz, double place, int side) {
-        double to = Math.atan2(-fz, -fx) + place, bx = BACK * Math.cos(to), bz = BACK * Math.sin(to), d = Math.max(0.05, Math.hypot(x, z));
+    static double[] step(double x, double z, double fx, double fz, double place, int side, double back) {
+        double to = Math.atan2(-fz, -fx) + place, bx = back * Math.cos(to), bz = back * Math.sin(to), d = Math.max(0.05, Math.hypot(x, z));
         if (!CloseRange.crosses(x, z, bx - x, bz - z, 0.45)) return new double[] {bx, bz};
         double a = Math.atan2(z, x), left = place - round(x, z, fx, fz);
         if (side > 0 && left < 0) left += Math.PI * 2;
@@ -155,6 +190,12 @@ final class Cling {
         double x = from.getX() - px, z = from.getZ() - pz, round = round(x, z, fx, fz);
         // Round the back and not past the face. Right in front of it, no change of mind at every glance.
         int near = this.place > round ? 1 : -1;
+        Verge verge = Pack.role(p, c.ownerId).verge;
+        if (verge.any() && Math.abs(this.place - round) > 0.4) {
+            // Rather the long way round than past a drop.
+            double bearing = Math.atan2(z, x), left = this.place - round;
+            if (verge.risk(bearing, left, ROUND) > verge.risk(bearing, left - near * Math.PI * 2, ROUND) + 0.5) near = -near;
+        }
         if (this.side == 0 || now >= this.cut && near != this.side && (Math.abs(round) < 2.5 || now - this.turned >= 5)) {
             this.side = near;
             this.turned = now;
@@ -165,7 +206,7 @@ final class Cling {
             this.cut = now + CUT;
         }
         for (int way : new int[] {this.side, -this.side}) {
-            double[] step = step(x, z, fx, fz, this.place, way);
+            double[] step = step(x, z, fx, fz, this.place, way, this.wide ? Berth.ROUND : BACK);
             Location to = new Location(from.getWorld(), px + step[0], from.getY(), pz + step[1]);
             Location stand = way(c, s, p, from, to, now);
             if (stand == null) continue;
@@ -197,7 +238,7 @@ final class Cling {
      * if possible. A pack of two does better when the second one keeps to its own way round.
      */
     boolean join(Companion c, Pack.State s, Player p, Location from, Location at, Pathfinder nav, int others, long now) {
-        if (others <= 0 || Pack.role(p, c.ownerId).count < 3 || from.distanceSquared(at) > JOIN * JOIN || Math.abs(from.getY() - at.getY()) > 1.1) return false;
+        if (others <= 0 || Pack.role(p, c.ownerId).count < 3 || Pack.role(p, c.ownerId).full(now) || from.distanceSquared(at) > JOIN * JOIN || Math.abs(from.getY() - at.getY()) > 1.1) return false;
         return (this.taken < patience(others) || now - this.hurt > FORGET) && this.go(c, s, p, from, at, nav, now);
     }
 
