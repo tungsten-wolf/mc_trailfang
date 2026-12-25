@@ -27,6 +27,10 @@ public final class WardTest {
         }
 
         Location owner = new Location(null, 0, 64, 0);
+        Location foe = new Location(null, 4, 64, 0);
+        check(Math.abs(Ward.push(new Location(null, 3, 64, 0), foe, owner) - 1) < 1e-9, "a bite from the owner's side sends it straight off");
+        check(Math.abs(Ward.push(new Location(null, 5, 64, 0), foe, owner) + 1) < 1e-9, "one from behind sends it at the owner");
+        check(Math.abs(Ward.push(new Location(null, 4, 64, 1), foe, owner)) < 1e-9, "one from the side does neither");
         // Yaw 90 looks to the west, at the owner.
         Location coming = new Location(null, 5, 64, 0, 90, 0), leaving = new Location(null, 5, 64, 0, -90, 0);
         Drift still = new Drift(), away = new Drift(), to = new Drift();

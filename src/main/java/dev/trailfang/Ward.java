@@ -1,6 +1,7 @@
 package dev.trailfang;
 
 import com.destroystokyo.paper.entity.Pathfinder;
+import java.util.UUID;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
 
@@ -22,12 +23,47 @@ final class Ward {
     private static final double APART = 0.75;
     private static final int GRUDGE = 40;
 
-    private long sent = -100;
+    /** Pushed less squarely than this (cosine), the attacker keeps too much of its way to the owner. */
+    private static final double SQUARE = 0.6;
+    /** How long a wolf in a bad place keeps its teeth back. */
+    private static final int PATIENCE = 10;
+    /** Someone thrown off by a bite moves away, but not of its own will. It is expected back for so long. */
+    private static final int RETURN = 25;
+    /** Only someone whom a bite really moves (blocks a tick) is worth the wait. Against others every bite counts. */
+    private static final double FLUNG = 0.08;
+    /** Someone who has not been thrown for so long goes where it wants. */
+    private static final int THROWN = 40;
+    private static final double ROAM = 16;
+    /** Meanwhile the wolves stay this far on the owner's side of it. Right behind it they would run past it as it turns back. */
+    private static final double AWAIT = 3;
+
+    private UUID coming;
+    private long came = -100, sent = -100, waiting = -100, asked = -100;
     private Location goal;
 
     void reset() {
-        this.sent = -100;
+        this.sent = this.waiting = this.asked = -100;
         this.goal = null;
+        this.coming = null;
+    }
+
+    /** How squarely a bite from here sends its victim away from the owner: 1 straight away, -1 straight at the owner. */
+    static double push(Location wolf, Location at, Location owner) {
+        double x = at.getX() - wolf.getX(), z = at.getZ() - wolf.getZ(), ox = at.getX() - owner.getX(), oz = at.getZ() - owner.getZ();
+        double size = Math.hypot(x, z) * Math.hypot(ox, oz);
+        return size < 1e-4 ? 1 : (x * ox + z * oz) / size;
+    }
+
+    /** A bite is ready. Whether the wolf had better wait for a better angle first. */
+    boolean holds(Companion c, Player p, long now) {
+        Player owner = c.owner();
+        if (owner == null || c.sitHome != null || !p.getUniqueId().equals(this.coming) || now > this.came + RETURN
+            || now > Pack.role(p, c.ownerId).flung + THROWN || owner.getWorld() != p.getWorld()) return false;
+        Location from = c.wolf.getLocation();
+        if (push(from, p.getLocation(), owner.getLocation()) >= SQUARE) return false;
+        if (now > this.asked + 3) this.waiting = now;
+        this.asked = now;
+        return now < this.waiting + PATIENCE;
     }
 
     /** The place of one wolf among several, as an angle from the line to the owner. */
@@ -52,8 +88,16 @@ final class Ward {
             || GuardDuty.webbed(from, c.wolf.getWidth() * 0.5)) return false;
         Pack.Role role = Pack.role(p, c.ownerId);
         Location home = owner.getLocation();
-        if (!after(at, home, role.drift, now - s.enemy(p.getUniqueId()).ownerHit)) return false;
-        double d = Math.sqrt(OwnerIntent.horizontalSquared(from, at)), lead = Math.clamp((d - 0.8) / 0.26, 1, 6);
+        double ox = at.getX() - home.getX(), oz = at.getZ() - home.getZ();
+        if (now <= role.bitten + 12 && role.drift.x * ox + role.drift.z * oz > FLUNG * Math.hypot(ox, oz)) role.flung = now;
+        boolean thrown = false;
+        if (after(at, home, role.drift, now - s.enemy(p.getUniqueId()).ownerHit)) {
+            this.coming = p.getUniqueId();
+            this.came = now;
+        } else if (!p.getUniqueId().equals(this.coming) || now > this.came + RETURN || now > role.flung + THROWN
+            || OwnerIntent.horizontalSquared(at, home) > ROAM * ROAM) return false;
+        else thrown = true;
+        double d = Math.sqrt(OwnerIntent.horizontalSquared(from, at)), lead = thrown ? 0 : Math.clamp((d - 0.8) / 0.26, 1, 6);
         double px = at.getX() + role.drift.x * lead, pz = at.getZ() + role.drift.z * lead;
         double hx = home.getX() - px, hz = home.getZ() - pz, far = Math.hypot(hx, hz);
         // Right on top of the owner there is no side to stand on.
@@ -70,7 +114,7 @@ final class Ward {
         }
         double place = place(index, count);
         // Cling.step counts from the back, so the line to the owner serves as the back.
-        double[] step = Cling.step(x, z, -hx / far, -hz / far, place, mine > place ? -1 : 1, BACK);
+        double[] step = Cling.step(x, z, -hx / far, -hz / far, place, mine > place ? -1 : 1, thrown ? AWAIT : BACK);
         Location to = new Location(from.getWorld(), px + step[0], from.getY(), pz + step[1]);
         Location stand = Cling.way(c, s, p, from, to, now);
         if (stand == null) return false;

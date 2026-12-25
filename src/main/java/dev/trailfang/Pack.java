@@ -300,6 +300,8 @@ final class Pack implements Listener {
   final Foresight foresight=new Foresight();
   final Ambush ambush=new Ambush();
   final Drift drift=new Drift();
+  /** When one of this pack last bit this opponent, and when a bite was last seen to throw it off the owner. */
+  long bitten=-100,flung=-100;
   final Verge verge=new Verge();
   final Berth berth=new Berth();
   final Concert concert=new Concert(drift,verge,berth);

@@ -268,8 +268,9 @@ final class PvpTrackGoal extends WolfGoal {
                         this.pet.pvpFrontHoldTicks++;
                     } else {
                         this.pet.pvpFrontHoldTicks = 0;
-                        if (now >= this.pet.nextAttack && !Duel.waitHit(this.pet, foe, fDot, solo)) {
+                        if (now >= this.pet.nextAttack && !Duel.waitHit(this.pet, foe, fDot, solo) && !Pack.state(this.pet).ward.holds(this.pet, foe, now)) {
                             this.pet.nextAttack = now + this.app.cfg.attackTicks;
+                            Pack.role(foe, this.pet.ownerId).bitten = now;
                             this.app.combat.strike(this.pet, foe);
                         }
                     }
