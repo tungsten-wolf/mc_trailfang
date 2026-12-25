@@ -1062,7 +1062,7 @@ final class Motion {
                     }
 
                     this.ledgeHop();
-                    if (!this.w.isInWater() && !this.w.isInLava() && !Shortcut.over(this.pet)) {
+                    if (!this.w.isInWater() && !this.w.isInLava() && !Shortcut.over(this.pet) && !this.pet.shoved.on(this.w, this.app.time)) {
                         if (this.w.getNoDamageTicks() > 0 && this.w.getFallDistance() < 1.6) {
                             Location here = this.w.getLocation();
                             Vector push = this.w.getVelocity();

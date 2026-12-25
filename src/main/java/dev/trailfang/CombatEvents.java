@@ -35,6 +35,7 @@ import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
+import org.bukkit.event.player.PlayerFishEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.potion.PotionEffect;
@@ -530,6 +531,24 @@ final class CombatEvents implements Listener {
                     }
                 }
             }
+        }
+    }
+
+    /** The final word on a push, after every other plugin. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void shoved(EntityKnockbackEvent event) {
+        if (this.app.cfg.edgeKnockback && event.getEntity() instanceof Wolf w) {
+            Companion c = this.app.pet(w);
+            if (c != null) c.shoved.push(event.getKnockback(), this.app.time);
+        }
+    }
+
+    /** A fishing rod pulls after this event, and there is none for the pull itself. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void reeled(PlayerFishEvent event) {
+        if (this.app.cfg.edgeKnockback && event.getState() == PlayerFishEvent.State.CAUGHT_ENTITY && event.getCaught() instanceof Wolf w) {
+            Companion c = this.app.pet(w);
+            if (c != null) c.shoved.push(event.getPlayer().getLocation().toVector().subtract(w.getLocation().toVector()).multiply(0.1), this.app.time);
         }
     }
 }

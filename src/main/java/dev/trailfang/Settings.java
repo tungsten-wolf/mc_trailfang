@@ -38,6 +38,8 @@ final class Settings {
     /** Whether a pack surrounds an opponent and attacks together. */
     final boolean concert;
     final boolean cling;
+    final boolean edgeKnockback;
+    final boolean sweepSpacing;
     final boolean weakGround;
     final boolean juke;
     final boolean shortcuts;
@@ -74,6 +76,7 @@ final class Settings {
     final double vanillaUnreachableRangedExtraDistance;
 
     // Companion care behavior (new in 3.36.0)
+    final boolean guardReport;
     final boolean lowHealthSeekOwner;
     final double lowHealthWhineRatio;
     final int lowHealthWhineIntervalTicks;
@@ -195,10 +198,13 @@ final class Settings {
         this.shortcuts = flag(c, "combat.shortcuts", true);
         this.juke = flag(c, "combat.juke", true);
         this.cling = flag(c, "combat.cling", true);
+        this.sweepSpacing = flag(c, "combat.sweep-spacing", true);
+        this.edgeKnockback = flag(c, "combat.edge-knockback", true);
         this.postFootwork = flag(c, "combat.post-footwork", false);
         ArrowDodgeMode dodge = parseArrowDodgeMode(choice(c, "combat.arrow-dodge-mode", "aware", "instant", "dash", "vanilla", "natural", "walk", "off", "none", "false"));
         this.arrowDodgeMode = before42 && dodge == ArrowDodgeMode.INSTANT ? ArrowDodgeMode.AWARE : dodge;
         this.vanillaUnreachableRangedExtraDistance = read(c, "combat.vanilla-unreachable-ranged-extra-distance", 6.0, 0.0, 16.0);
+        this.guardReport = flag(c, "behavior.guard-report", true);
         this.lowHealthSeekOwner = flag(c, "behavior.low-health-seek-owner", true);
         this.lowHealthWhineRatio = read(c, "behavior.low-health-whine-ratio", 0.35, 0.1, 0.8);
         this.lowHealthWhineIntervalTicks = (int) read(c, "behavior.low-health-whine-interval-ticks", 80.0, 40.0, 400.0);

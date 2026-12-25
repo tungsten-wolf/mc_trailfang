@@ -394,6 +394,7 @@ final class Reputation implements Listener {
     private static void warn(Companion c,Player p,long t){
         if(!ready(c))return;
         c.wolf.lookAt(p,35,25);c.cueGrowl(t);Cue.warn(c.wolf);
+        GuardLog.met(c,p,GuardLog.Kind.WARNED);
     }
     private void act(Player p,List<Companion> group,Act act){
         UUID owner=group.getFirst().ownerId;
@@ -431,7 +432,10 @@ final class Reputation implements Listener {
                 if(free)c.wakeFromSit(t);
                 if(++count>=choice.count())break;
             }
-            if(count>0)app.combat.request(owner);
+            if(count>0){
+                app.combat.request(owner);
+                GuardLog.met(group.getFirst(),p,GuardLog.Kind.WARNED);
+            }
             v.phase="DEFEND_"+act;return;
         }
         // A floor intervention is a step to safety. Do not send the wolf

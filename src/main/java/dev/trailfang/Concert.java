@@ -96,6 +96,8 @@ final class Concert {
     private final Chooser chooser = new Chooser(this.random);
     /** How the opponent has been moving. */
     private final Drift drift;
+    private final Verge verge;
+    private final Berth berth;
     private Vector front = new Vector(1, 0, 0);
     private long planned = -1000, met, fed, roomAt = -100, since, rest, began, length, shown, offUntil;
     private double spin = 0.012;
@@ -140,8 +142,10 @@ final class Concert {
         }
     }
 
-    Concert(Drift drift) {
+    Concert(Drift drift, Verge verge, Berth berth) {
+        this.berth = berth;
         this.drift = drift;
+        this.verge = verge;
     }
 
     void end(long until) {
@@ -345,6 +349,8 @@ final class Concert {
     private boolean chance(Companion c, Player p, Location at, Vector front, long now, double slack) {
         Location from = c.wolf.getLocation();
         double eta = this.eta(from, at), seen = facing(from, at, front);
+        // With a drop behind it one hit is too many.
+        if (seen > -0.3 && this.verge.risky(angle(from, at), flat(from, at)) && !Double.isNaN(this.verge.safe(angle(from, at), flat(from, at)))) return false;
         double ready = this.swung + p.getCooldownPeriod() - now;
         double open = Math.max(p.getNoDamageTicks() - GRACE, c.nextAttack - now);
         // Straight at its face, somebody else's hold is no excuse.
@@ -368,10 +374,18 @@ final class Concert {
 
     private void strike(List<Companion> wolves, Player p, Location at, Vector front, long now) {
         int busy = 0;
+        boolean apart = this.berth.on(now);
+        List<Location> close = new ArrayList<>();
         Location lead = null;
         for (Companion c : wolves) {
             Unit unit = this.units.get(c.wolf.getUniqueId());
-            if (Pack.state(c).cling.had()) unit.go = -1;
+            if (Pack.state(c).cling.had()) {
+                unit.go = -1;
+                if (apart) {
+                    close.add(c.wolf.getLocation());
+                    busy++;
+                }
+            }
             if (unit.go < 0) continue;
             Pack.History h = Pack.state(c).enemy(p.getUniqueId());
             boolean done = h.ownBite >= unit.go || h.direct >= unit.go || now - unit.go > (unit.show ? 9 : LONGEST)
@@ -382,6 +396,7 @@ final class Concert {
             } else if (!unit.show) {
                 busy++;
                 lead = c.wolf.getLocation();
+                close.add(lead);
             }
         }
         boolean over = !this.press && now - this.began > this.length;
@@ -389,7 +404,7 @@ final class Concert {
             if (busy == 0) this.stop(now);
             return;
         }
-        while (busy < (this.press ? wolves.size() : this.play.most)) {
+        while (busy < (apart ? Berth.MOST : this.press ? wolves.size() : this.play.most)) {
             Companion best = null;
             double least = 99;
             for (Companion c : wolves) {
@@ -397,6 +412,7 @@ final class Concert {
                 Location from = c.wolf.getLocation();
                 if (unit.go >= 0 || !unit.clear || Pack.state(c).cling.had() || !this.press && this.play == Play.PINCER && lead != null
                     && PvpTactics.angleDiff(angle(from, at), angle(lead, at)) < 1.2) continue;
+                if (apart && crowded(from, at, close)) continue;
                 // With company the opponent can only turn to one of them.
                 if (!this.chance(c, p, at, front, now, this.press ? PRESS : this.play == Play.SURGE && lead != null ? 5 : -1.5)) continue;
                 double eta = this.eta(from, at);
@@ -408,6 +424,7 @@ final class Concert {
             if (best == null) break;
             this.units.get(best.wolf.getUniqueId()).go = now;
             lead = best.wolf.getLocation();
+            close.add(lead);
             busy++;
         }
         if (!this.press && this.play == Play.FEINT && now >= this.shown) {
@@ -428,6 +445,12 @@ final class Concert {
                 unit.go = now;
             }
         }
+    }
+
+    /** Whether a wolf that comes in from here would end up beside another one. */
+    private static boolean crowded(Location from, Location at, List<Location> close) {
+        for (Location other : close) if (PvpTactics.angleDiff(angle(from, at), angle(other, at)) < 1.6) return true;
+        return false;
     }
 
     private void stop(long now) {

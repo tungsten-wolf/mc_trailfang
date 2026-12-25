@@ -45,6 +45,7 @@ final class Companion {
     long crowdedUntil;
     long pushedAt = -1L;
     final Diving diving = new Diving();
+    final Shoved shoved = new Shoved();
     final Pantry bag;
     final Rules.Grudge grudge = new Rules.Grudge();
     ItemStack legacySword;

@@ -3,7 +3,9 @@ import contextlib
 import csv
 import hashlib
 import io
+import json
 from pathlib import Path
+import socket
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -70,6 +72,96 @@ class Install(unittest.TestCase):
                 duel.setup(private, paper, 25567, True)
                 self.assertEqual(duel.validate(private), {"port": 25567, "offline": True})
                 self.assertIn("server-ip=127.0.0.1", (private / "server.properties").read_text())
+
+
+class Update(unittest.TestCase):
+    """A made-up server folder and made-up TrailFang files. Nothing is downloaded."""
+
+    def setUp(self):
+        self.temp = TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.home = Path(self.temp.name) / "서버"
+        self.plugins = self.home / "plugins"
+        (self.plugins / "TrailFang").mkdir(parents=True)
+        (self.plugins / "TrailFang/config.yml").write_text("mine: 1\n")
+        self.old = self.jar(self.plugins / "TrailFang-1.0.0.jar", "1.0.0")
+        self.write({"port": 25599, "offline": True})
+        out = contextlib.redirect_stdout(io.StringIO())
+        out.__enter__()
+        self.addCleanup(out.__exit__, None, None, None)
+
+    def write(self, info):
+        (self.home / duel.MARK).write_text(json.dumps(info))
+
+    @staticmethod
+    def jar(path, version, name="TrailFang"):
+        with zipfile.ZipFile(path, "w") as jar:
+            jar.writestr("paper-plugin.yml", f"name: {name}\nversion: '{version}'\n")
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+
+    def names(self):
+        return sorted(p.name for p in self.plugins.glob("*.jar"))
+
+    def test_there_and_back(self):
+        new = Path(self.temp.name) / "TrailFang-1.1.0.jar"
+        sha = self.jar(new, "1.1.0")
+        duel.update(self.home, str(new))
+        self.assertEqual(self.names(), ["TrailFang-1.1.0.jar"])
+        info = duel.settings(self.home)
+        self.assertEqual(info["trailfang"], {"name": "TrailFang-1.1.0.jar", "sha256": sha})
+        duel.check_trailfang(self.home, duel.current(info))
+        self.assertEqual((self.home / "backups/1.0.0/TrailFang/config.yml").read_text(), "mine: 1\n")
+        duel.check(self.home / "backups/1.0.0/TrailFang-1.0.0.jar", self.old)
+        (self.plugins / "TrailFang/config.yml").write_text("mine: 2\n")
+        duel.update(self.home, str(new))
+        self.assertFalse((self.home / "backups/1.1.0").exists())
+        duel.rollback(self.home)
+        self.assertEqual(self.names(), ["TrailFang-1.0.0.jar"])
+        self.assertEqual((self.plugins / "TrailFang/config.yml").read_text(), "mine: 2\n")
+        duel.rollback(self.home)
+        self.assertEqual(self.names(), ["TrailFang-1.1.0.jar"])
+        self.assertTrue((self.home / "backups/1.0.0-2/TrailFang-1.0.0.jar").is_file())
+
+    def test_download(self):
+        new = Path(self.temp.name) / "download.jar"
+        sha = self.jar(new, "1.2.0")
+        files = {"src/main/resources/paper-plugin.yml": b"name: TrailFang\nversion: '1.2.0'\n",
+                 "releases/TrailFang-1.2.0.jar": new.read_bytes(),
+                 "releases/TrailFang-1.2.0.jar.sha256": f"{sha}  TrailFang-1.2.0.jar\n".encode()}
+        with patch.object(duel, "fetch", lambda name, limit: files[name]):
+            duel.update(self.home, None)
+            self.assertEqual(self.names(), ["TrailFang-1.2.0.jar"])
+            duel.rollback(self.home)
+            files["releases/TrailFang-1.2.0.jar.sha256"] = b"0" * 64
+            with self.assertRaises(ValueError):
+                duel.update(self.home, "1.2.0")
+        self.assertEqual(self.names(), ["TrailFang-1.0.0.jar"])
+
+    def test_refusals(self):
+        other = Path(self.temp.name) / "Other.jar"
+        self.jar(other, "9.0", "Other")
+        for wanted in (str(other), "../3", "missing.jar"):
+            with self.subTest(wanted=wanted), self.assertRaises(ValueError):
+                duel.update(self.home, wanted)
+        with self.assertRaises(ValueError):
+            duel.rollback(self.home)
+        new = Path(self.temp.name) / "TrailFang-1.1.0.jar"
+        self.jar(new, "1.1.0")
+        with socket.socket() as server:
+            server.bind((duel.HOST, 0))
+            server.listen()
+            self.write({"port": server.getsockname()[1], "offline": True})
+            with self.assertRaises(ValueError):
+                duel.update(self.home, str(new))
+        self.write({"port": 25599, "offline": True})
+        with patch.object(duel, "mark", side_effect=OSError("disk full")), self.assertRaises(OSError):
+            duel.update(self.home, str(new))
+        self.assertEqual(self.names(), ["TrailFang-1.0.0.jar"])
+        duel.check(self.plugins / "TrailFang-1.0.0.jar", self.old)
+        self.jar(self.plugins / "TrailFang-0.9.0.jar", "0.9.0")
+        with self.assertRaises(ValueError):
+            duel.update(self.home, str(new))
+        self.assertEqual(self.names(), ["TrailFang-0.9.0.jar", "TrailFang-1.0.0.jar"])
 
 
 class Analysis(unittest.TestCase):

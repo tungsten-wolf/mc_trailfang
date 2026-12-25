@@ -4,6 +4,12 @@ TrailFang의 [기본 대련](duel/README.md), [폭발물·붕괴·연속 피격�
 
 TrailFang 자체의 빌드와 오프라인 검사는 저장소 루트에서 `python scripts/test.py`로 실행합니다. 처음에는 [빌드 안내](../../README.md#빌드)를 따라 의존성을 준비하세요. 이 폴더는 실제 Paper의 충돌과 경로, 피해 이벤트를 보는 별도 실험입니다.
 
+## 3.57.0 낭떠러지, 휩쓸기, 경비 알림
+
+[측정값과 실행 명령](../results/3.57.0/README.md) · `duel/concert.py`에 `cliff`(옆이 절벽), `isle`(사방이 절벽인 바위), `lava`(양쪽에 용암)를 더했습니다. 이 세 장면의 `falls`는 떨어지거나 용암에 빠진 횟수이고, 그 늑대는 3초 뒤에 다시 세웁니다. `JAVA_TOOL_OPTIONS`의 `-Dknock=1`은 밀치기, `-Dedge=3`은 휩쓸기 날의 단계입니다.
+
+[`watch/`](watch/README.md)는 가짜 주인과 손님으로 경비 알림을, 바닐라 늑대와 나란히 세워 낭떠러지의 밀림을 확인합니다.
+
 ## 3.56.0 붙으면 놓치지 않는 늑대
 
 [측정값과 실행 명령](../results/3.56.0/README.md) · `duel/concert.py`에 장면을 더했습니다. `human`과 `dash`는 실제 대련에서 잰 회전 속도와 조준 오차를 쓰는 상대, `rescue`는 구덩이에 빠진 동료, `fort`와 `rim`은 대련에 나온 퇴비통 구석과 좁은 벽 위, `magma`와 `gap`은 위험물 띠와 도랑입니다. `--arms new`로 두 JAR을 따로 재면 같은 번호끼리 짝지을 수 있습니다. `burns`와 `falls`는 덴 횟수와 낙하 피해입니다.
