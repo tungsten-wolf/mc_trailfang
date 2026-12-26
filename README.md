@@ -1,8 +1,8 @@
-# TrailFang 3.68.0
+# TrailFang 3.68.2
 
 Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와 평판을 다루는 플러그인입니다. 3.44.0의 공유 지형 지도를 바탕으로 늑대가 지나갈 수 있는 길과 싸우기 좋은 자리를 구분합니다. 이동에는 바닐라 길찾기와 보행을 사용합니다.
 
-[설치용 JAR](releases/TrailFang-3.68.0.jar) · [SHA-256](releases/TrailFang-3.68.0.jar.sha256) · [대련 서버와 분석 도구](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-duel.zip) · [3.50.0 전체 ZIP](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-full.zip) · [변경 내역과 확인 결과](docs/RELEASE-3.68.0.md) · [검사 방법](tests/paper/README.md)
+[설치용 JAR](releases/TrailFang-3.68.2.jar) · [SHA-256](releases/TrailFang-3.68.2.jar.sha256) · [대련 서버와 분석 도구](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-duel.zip) · [3.50.0 전체 ZIP](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-full.zip) · [변경 내역과 확인 결과](docs/RELEASE-3.68.2.md) · [검사 방법](tests/paper/README.md)
 
 [대련 기록 1~488회와 재생 방법](data/duels/README.md) · [회차별 색인](data/duels/index.csv) · [대련 데이터 ZIP](https://raw.githubusercontent.com/tungsten-wolf/mc_trailfang/main/data/duels/TrailFang-duels-0001-0488.zip)
 
@@ -20,10 +20,16 @@ Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와
 ## 설치
 
 1. 서버를 저장하고 종료합니다. 월드와 `plugins/TrailFang/`을 백업합니다.
-2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.68.0.jar` 한 개를 넣습니다.
-3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.68.0`가 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
+2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.68.2.jar` 한 개를 넣습니다.
+3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.68.2`가 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
 
 3.43.0 이하에서 올릴 때는 아래의 광물 갑옷 전환 안내를 먼저 읽어 주세요. 예전 버전으로 되돌릴 때는 월드와 플러그인 데이터도 함께 복원해야 합니다. `/guard`는 대련 도구 GuardLab의 명령입니다. TrailFang 자체를 설치할 때 GuardLab은 필요하지 않습니다.
+
+## 3.68.2 변경 사항
+
+- **길들인 늑대는 앉아 있을 때만 보트를 탑니다.** 서 있는 늑대는 보트에 닿아도 타지 않고 헤엄치거나 순간이동해서 따라옵니다. 보트에 탄 늑대를 우클릭해 일으키면 내립니다. 야생 늑대와 광산 수레는 그대로입니다.
+
+[3.68.2 변경 내역과 남은 한계](docs/RELEASE-3.68.2.md)
 
 ## 3.68.0 변경 사항
 
@@ -473,7 +479,7 @@ compatibility:
 - **적대 해제**: 적대 5분과 경계 20분이 떨어져 있을 때도, 늑대가 언로드된 동안에도 줄어듭니다. 적대 플레이어가 10초 동안 공격하지 않고 먹이를 주면 12블록 안의 무리가 함께 받아들이며, 익힌 소고기 4개면 적대가 경계로 내려갑니다. 도중에 다시 공격하면 처음부터입니다.
 - **새끼 늑대**: 체력이 가득 찬 새끼에게 고기를 주면 바닐라처럼 빨리 자랍니다. 먹지 못하는 가방에 넣지 않습니다.
 - **앉히기**: 왼손 방패는 몹이 주인이나 늑대를 노리고 주인이 보일 때만 앉히기를 막습니다. 부싯돌·화염구·뼛가루·솔·채워진 지도·용암 양동이를 들고도 앉힐 수 있습니다.
-- **탈것**: 주인이 말·보트·수레를 타고 있어도 늑대가 순간이동으로 따라옵니다. 주인이 8블록 안에 있으면 앉은 늑대도 보트와 수레에 탑니다.
+- **탈것**: 주인이 말·보트·수레를 타고 있어도 늑대가 순간이동으로 따라옵니다. 주인이 8블록 안에 있으면 앉은 늑대도 보트와 수레에 탑니다. 서 있는 늑대는 보트에 타지 않습니다(3.68.2).
 - **먹이 보급**: 웅크리고 한 번 클릭하면 늑대마다 하나씩만 줍니다. 누르고 있으면 계속 줍니다.
 - **안내는 파티클로 (`Cue`)**: 액션바 안내를 없앴습니다. 명령어의 결과 목록, 오류, 소유권 이전 확인, 접속하지 않은 친구의 등록·해제, 먹이 데이터 손상만 글로 남깁니다.
   - 웅크리기: 지금 우클릭으로 주고받을 수 있는 아이템 조각이 늑대에게서 튑니다(주인에게만 보임).

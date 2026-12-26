@@ -17,6 +17,7 @@ import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.Creeper;
+import org.bukkit.entity.Boat;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.LivingEntity;
@@ -721,6 +722,13 @@ final class Companion {
                         this.app.roster.note(this.wolf);
                         this.app.combat.request(this.ownerId);
                     }
+                }
+
+                // Told to get up, or hurt: a standing wolf does not stay aboard.
+                if (this.wolf.getVehicle() instanceof Boat && !PlatformBridge.orderedToSit(this.wolf) && this.wolf.leaveVehicle()) {
+                    this.wolf.setSitting(false);
+                    SitLevel.clear(this.wolf);
+                    this.app.roster.note(this.wolf);
                 }
 
                 this.care.tick(now);

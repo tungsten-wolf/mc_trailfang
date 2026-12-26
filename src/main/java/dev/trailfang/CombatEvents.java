@@ -10,6 +10,7 @@ import org.bukkit.Location;
 import org.bukkit.Sound;
 import org.bukkit.SoundCategory;
 import org.bukkit.enchantments.Enchantment;
+import org.bukkit.entity.Boat;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Fireball;
 import org.bukkit.entity.LivingEntity;
@@ -362,6 +363,12 @@ final class CombatEvents implements Listener {
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void mount(EntityMountEvent e) {
         if (e.getEntity() instanceof Wolf w && w.isTamed()) {
+            // An empty boat picks up any animal it touches. Pack.mount decides about the seated ones.
+            if (e.getMount() instanceof Boat && !w.isSitting()) {
+                e.setCancelled(true);
+                return;
+            }
+
             Companion c = this.app.pet(w);
             if (c != null) {
                 if (CombatRules.blockMount(c.inCombat(), w.getTarget() != null, c.retreating || c.pressure.fleeing(this.app.time))) {
