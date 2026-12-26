@@ -149,7 +149,7 @@ final class WolfForge implements Listener {
     /** The client thinks wolf armor cannot be enchanted and blanks the buttons whenever either slot changes.
      * The server sends only values that changed, so lapis put in after the armor left them blank. */
     private void show(Player player,Inventory table) {
-        if(refreshing.add(player.getUniqueId()))app.getServer().getScheduler().runTask(app,()->{
+        if(refreshing.add(player.getUniqueId()))AiTimer.later(app,()->{
             refreshing.remove(player.getUniqueId());
             if(player.isOnline() && table.equals(player.getOpenInventory().getTopInventory()))player.updateInventory();
         });
