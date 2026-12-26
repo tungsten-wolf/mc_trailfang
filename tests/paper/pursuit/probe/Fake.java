@@ -24,6 +24,8 @@ final class Fake {
     final ServerPlayer nms;
     final Player bukkit;
     private final EmbeddedChannel channel;
+    /** Never hungry. Otherwise food runs out as in the game. */
+    boolean fed = true;
 
     Fake(String name, World world, double x, double y, double z) throws Exception {
         MinecraftServer server = (MinecraftServer) Bukkit.getServer().getClass().getMethod("getServer").invoke(Bukkit.getServer());
@@ -63,7 +65,7 @@ final class Fake {
 
     void tick() {
         this.nms.doTick();
-        this.bukkit.setFoodLevel(20);
+        if (this.fed) this.bukkit.setFoodLevel(20);
         this.channel.releaseOutbound();
     }
 

@@ -87,6 +87,8 @@ public class DuelChecks extends JavaPlugin implements Listener {
         for (int x = ax; x <= bx; x++) for (int y = ay; y <= by; y++)
             for (int z = az; z <= bz; z++) world.getBlockAt(x, y, z).setBlockData(data, false);
     }
+    /** Whether the opponent keeps its wounds. */
+    boolean mortal() { return false; }
     boolean guarding() { return Boolean.getBoolean("guard") || crystal(); }
     boolean crystal() { return scene.startsWith("crystal"); }
     boolean archer() { return scene.startsWith("archer"); }
@@ -187,7 +189,7 @@ public class DuelChecks extends JavaPlugin implements Listener {
         try {
             owner.tick();
             enemy.tick();
-            enemy.bukkit.setHealth(20);
+            if (!mortal()) enemy.bukkit.setHealth(20);
             owner.bukkit.setHealth(20);
             if (scene == null) {
                 if (t++ < 25) return;

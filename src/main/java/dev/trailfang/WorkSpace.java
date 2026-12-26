@@ -175,6 +175,13 @@ final class WorkSpace implements Listener {
         }
     }
 
+    /** Digging, building or using a chest right now, with eyes and hands on that. */
+    static boolean busy(Player p, long now) {
+        Job job = jobs.get(p);
+        return job != null && !job.passage && job.world.equals(p.getWorld().getUID()) && now - job.time < (job.mining ? 5 : 12)
+                && job.active(now, p.getEyeLocation());
+    }
+
     // A visible crack in the supporting block is also a cue for a sentry.
     // Starting a swing or holding a tool never produces one by itself.
     static boolean cracking(Player p,Location at,long t) {

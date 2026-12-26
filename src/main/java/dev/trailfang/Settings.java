@@ -43,6 +43,7 @@ final class Settings {
     final boolean foresight;
     /** Whether a pack surrounds an opponent and attacks together. */
     final boolean concert;
+    final boolean siege;
     final boolean cling;
     final boolean ward;
     final boolean lure;
@@ -215,6 +216,7 @@ final class Settings {
         this.ownerProtection = flag(c, "combat.protect-from-owner", true);
         this.foresight = flag(c, "combat.foresight", true);
         this.concert = flag(c, "combat.concert", true);
+        this.siege = flag(c, "combat.siege", true);
         this.weakGround = flag(c, "combat.weak-ground", true);
         this.shortcuts = flag(c, "combat.shortcuts", true);
         this.juke = flag(c, "combat.juke", true);
