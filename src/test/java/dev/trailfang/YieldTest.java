@@ -221,9 +221,22 @@ public final class YieldTest {
 
         Yard seat = new Yard(2.5).seated();
         seat.look(-90, 35);
-        check(seat.swing(), "hitting a seated wolf only moves it");
+        check(!seat.swing(), "a swing at a seated wolf pushes it");
+        seat.yield.building(seat.player());
+        check(!seat.swing(), "with an empty hand too, whatever was built before");
+        seat.owner.held = Material.STONE;
+        check(seat.swing(), "in the way of the owner's work it steps aside instead");
         seat.run(50);
         check(seat.wolf().sitting && Math.abs(seat.wolf().at.getZ() - 0.5) > 0.6, "out of the line of sight, still seated, now at " + seat.wolf().at);
+
+        for (boolean byOwner : new boolean[]{true, false}) {
+            Yard push = new Yard(2.5).seated();
+            if (byOwner) Pack.state(push.pack.getFirst()).seat.pushed(push.pack.getFirst(), push.app.time);
+            push.wolf().at.add(1.5, 0, 0);
+            push.run(80);
+            double x = push.wolf().at.getX();
+            check(push.wolf().sitting && Math.abs(x - (byOwner ? 4.0 : 2.5)) < 0.4, (byOwner ? "the owner's push moves the seat" : "any other push does not") + ", now at " + x);
+        }
     }
 
     private static void testBuildingInAFight() throws Exception {

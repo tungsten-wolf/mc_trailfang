@@ -54,6 +54,10 @@ final class Companion {
     Mob riposte;
     long nextMeal;
     long nextAttack;
+    /** Until when the feet of the opponent are in a puddle, so that shallow water counts as ground. */
+    long wadeUntil = -1L;
+    /** Until when a checked way may lead over an edge that costs a little health. */
+    long dropsUntil = -1L;
     long recallUntil;
     long nextPickup;
     long fetchUntil;
@@ -418,7 +422,8 @@ final class Companion {
      * on duty: it keeps its place, fights from there and sits down again when the floor is dry.
      */
     void floated() {
-        this.setSitHome(this.wolf.getLocation());
+        Location seat = Pack.state(this).seat.kept(this);
+        this.setSitHome(seat == null ? this.wolf.getLocation() : seat);
         this.sitAlertUntil = Math.max(this.sitAlertUntil, this.app.time + 20L);
         // The game would seat it again wherever it stands, and that looks like a new order from the owner.
         AiTimer.later(this.app, () -> {
@@ -592,6 +597,8 @@ final class Companion {
             && !this.wolf.isInsideVehicle()
             && this.wolf.getPassengers().isEmpty();
     }
+
+    boolean wades() { return this.app.time < this.wadeUntil; }
 
     boolean canFight() {
         boolean lastStand = this.sitHome != null && !this.bag.hasFood();
@@ -840,6 +847,7 @@ final class Companion {
                                 boolean homeSafe = Landing.platform(this.sitHome) && !this.hazardAt(this.sitHome);
                                 if (homeSafe) {
                                     if (this.wolf.getLocation().distanceSquared(this.sitHome) <= 0.7224999999999999) {
+                                        if (Pack.state(this).seat.settle(this, now)) return;
                                         this.reSitAtHome();
                                         return;
                                     }
@@ -900,7 +908,11 @@ final class Companion {
                     }
 
                     if (this.clock.due(now, cause, 0L)) {
-                        this.recall(p);
+                        if (cause == RecallClock.Cause.FOLLOW) {
+                            this.rejoin(p);
+                        } else {
+                            this.recall(p);
+                        }
                     }
                 } else {
                     this.rejoin.reset();
@@ -937,6 +949,10 @@ final class Companion {
                     return RecallClock.Cause.FIRE;
                 } else if (this.app.cfg.adaptive && this.pressure.fleeing(this.app.time) && this.pressure.threat(this.wolf, this.app.time) != null) {
                     return RecallClock.Cause.EVADING;
+                }
+
+                if (this.app.columns.waiting(this, p) != null) {
+                    return RecallClock.Cause.NONE;
                 }
 
                 double d2 = this.wolf.getLocation().distanceSquared(p.getLocation());
@@ -1052,7 +1068,12 @@ final class Companion {
     }
 
     boolean recall(Player p) {
-        return this.recall(p, false);
+        return this.recall(p, false, false);
+    }
+
+    /** Only to catch up, so there is time to wait for a good place. */
+    private boolean rejoin(Player p) {
+        return this.recall(p, false, true);
     }
 
     boolean rescueFromVoid() {
@@ -1065,7 +1086,7 @@ final class Companion {
             this.emergencyRescue = true;
 
             try {
-                return this.recall(p, true);
+                return this.recall(p, true, false);
             } finally {
                 this.emergencyRescue = false;
             }
@@ -1121,7 +1142,7 @@ final class Companion {
         return null;
     }
 
-    private boolean recall(Player p, boolean emergency) {
+    private boolean recall(Player p, boolean emergency, boolean choosy) {
         if (Step.guard(this)) {
             return false;
         } else if (this.sitHome != null && !emergency) {
@@ -1133,7 +1154,7 @@ final class Companion {
         }
 
         boolean different = this.wolf.getWorld() != p.getWorld();
-        Location spot = different ? Landing.across(this, p, this.app.hazards) : Landing.near(this, p, this.app.hazards, emergency);
+        Location spot = different ? Landing.across(this, p, this.app.hazards) : Landing.near(this, p, this.app.hazards, emergency, choosy);
         boolean defending = this.app.time < this.protectUntil && this.app.time >= this.runUntil && !different;
         this.transferring = true;
 

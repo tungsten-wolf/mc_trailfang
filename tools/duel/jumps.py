@@ -74,7 +74,7 @@ def main():
     if args.json:
         print(json.dumps(dict(file=path.name,instrument=version,jumps=events), ensure_ascii=False))
         return
-    if not events and version not in ('1.9.6','1.9.7','1.9.8','1.9.9','1.10.0','1.11.0','1.12.0','1.13.0'):
+    if not events and version not in ('1.9.6','1.9.7','1.9.8','1.9.9','1.10.0','1.11.0','1.12.0','1.13.0','1.14.0'):
         print('이 기록은 점프 이벤트를 수집하지 않았습니다.')
         return
     for e in events:

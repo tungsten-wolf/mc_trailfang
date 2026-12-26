@@ -69,7 +69,7 @@ final class Relief {
             }
         }
         if (this.leaping(c) && !c.wolf.isOnGround() && this.follow(c, s, from, at, nav, now)) return true;
-        if (!AfterRetreat.onFoot(c, p, from, now, true, false) || p.isInWater() || GuardDuty.webbed(from, c.wolf.getWidth() * 0.5)) return false;
+        if (!AfterRetreat.onFoot(c, p, from, now, true, false) || Puddle.deep(p) || GuardDuty.webbed(from, c.wolf.getWidth() * 0.5)) return false;
         double d = Math.sqrt(OwnerIntent.horizontalSquared(from, at));
         if (from.distanceSquared(at) <= bite * bite) {
             // The goal has had its chance to bite by now. Do not stand in front of the opponent.

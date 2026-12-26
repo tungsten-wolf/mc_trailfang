@@ -18,7 +18,16 @@ final class FollowPace {
     /** A gap this wide starts a run, which lasts until the wolf is back within CLOSE. */
     static final double BEHIND = 10.0;
 
+    /** The gap at which a run starts to get faster, and the one from which it is as fast as it gets. */
+    static final double STRETCH = 8.0;
+    static final double FASTEST = 14.0;
+
     private FollowPace() {
+    }
+
+    /** Order for a run after an owner this far ahead. */
+    static double speed(double run, double top, double gap) {
+        return run + Math.max(0, top - run) * Math.clamp((gap - STRETCH) / (FASTEST - STRETCH), 0, 1);
     }
 
     /** Anything that makes a loose, slow follow the wrong choice. */

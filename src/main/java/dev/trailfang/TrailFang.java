@@ -67,6 +67,7 @@ public final class TrailFang extends JavaPlugin implements Listener {
     final Set<UUID> failed = new HashSet<>();
     private final Map<UUID, TrailFang.Digging> digging = new HashMap<>();
     private final Map<UUID, TrailFang.VerticalShaft> shafts = new HashMap<>();
+    final Column columns = new Column(this);
     private final Map<UUID, TrailFang.SitIntent> sitIntents = new HashMap<>();
     private final Map<UUID, Long> lastInteractTick = new HashMap<>();
     private final Map<UUID, Long> lastToggleTick = new HashMap<>();
@@ -105,6 +106,7 @@ public final class TrailFang extends JavaPlugin implements Listener {
     TrustList trust;
     long time;
     int paths;
+    private long crowdedUntil;
     private long widePathAt = -5L;
     TerrainMaps terrain = new TerrainMaps();
     final HitboxMeshes meshes = new HitboxMeshes();
@@ -362,6 +364,7 @@ public final class TrailFang extends JavaPlugin implements Listener {
             this.guardLog,
             this.existing,
             this.armor,
+            this.columns,
             new Looks(this),
             new SingleFile(this)
         )) {
@@ -454,11 +457,17 @@ public final class TrailFang extends JavaPlugin implements Listener {
 
     boolean reservePath() {
         if (this.paths >= this.cfg.pathBudget) {
+            this.crowdedUntil = this.time + 20;
             return false;
         }
 
         this.paths++;
         return true;
+    }
+
+    /** Some wolf had to wait for a search just now. Those who have a way should ask less often. */
+    boolean crowded() {
+        return this.time < this.crowdedUntil;
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -484,9 +493,10 @@ public final class TrailFang extends JavaPlugin implements Listener {
                             && !w.isInWater()
                             && w.getFallDistance() < 0.8
                             && (from.getBlockX() != to.getBlockX() || from.getBlockZ() != to.getBlockZ())
-                            && SwimChase.edge(Footing.deep(world, to.getX(), from.getY(), to.getZ()), c, from, to)
+                            && SwimChase.edge(Footing.deep(world, to.getX(), from.getY(), to.getZ(), FallGuard.limit(c)), c, from, to)
                             && !Footing.deep(world, from.getX(), from.getY(), from.getZ())
                             && !WayDown.planned(c, to)
+                            && this.time >= c.dropsUntil
                             && !Shortcut.over(c)
                             && !(WeakGround.under(to) && (WeakGround.settled(c, to) || WeakGround.falls(c, from, to)));
                         boolean sculk = c.ownerSneaking() && Landing.touchesSculk(to) && !Landing.touchesSculk(from);
@@ -644,6 +654,7 @@ public final class TrailFang extends JavaPlugin implements Listener {
             if (!pack.isEmpty()) {
                 this.combat.assign(p, pack, changed);
                 WorkSpace.check(p, pack, this.time);
+                Station.check(p, pack, this.time);
             }
         } else if (this.dummies.isDummy(ownerId)) {
             this.dummies.assignCombat(ownerId, pack);
@@ -971,7 +982,9 @@ public final class TrailFang extends JavaPlugin implements Listener {
             }
 
             if (pet != null) {
-                if (nextSit) {
+                if (nextSit && intent == null && w.isSitting() && !pet.returningHome) {
+                    // The game's own goal confirms a pose that the wolf has already. Nobody gave a new order.
+                } else if (nextSit) {
                     if (pet.returningHome) {
                         pet.sitIdle();
                     } else {

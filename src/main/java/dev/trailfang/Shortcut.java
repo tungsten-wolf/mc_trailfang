@@ -60,10 +60,10 @@ final class Shortcut {
         return this.gap != null && now - this.jumped <= FLIGHT || this.crossing && this.route.steering(now) && !this.route.walking(c);
     }
 
-    /** Whether the wolf is in the air over a gap, or running up to it. */
+    /** Whether the wolf is in the air over a gap or on its way into the water, or running up to a gap. */
     static boolean over(Companion c) {
         Pack.State s = Pack.data.get(c);
-        return s != null && s.shortcut.gap != null && (c.app.time - s.shortcut.jumped <= FLIGHT || c.app.time - s.shortcut.sent <= 2);
+        return s != null && (s.plunge.flying(c.wolf, c.app.time) || s.shortcut.gap != null && (c.app.time - s.shortcut.jumped <= FLIGHT || c.app.time - s.shortcut.sent <= 2));
     }
 
     boolean move(Companion c, Pack.State s, Player p, Location from, Location at, Pathfinder nav, double bite, double d, long now) {
@@ -89,7 +89,7 @@ final class Shortcut {
             this.next = now + PROBE;
             return false;
         }
-        if (now < this.next || d < 3.2 || d > 24 || !AfterRetreat.onFoot(c, p, from, now, true, false) || p.isInWater()
+        if (now < this.next || d < 3.2 || d > 24 || !AfterRetreat.onFoot(c, p, from, now, true, false) || Puddle.deep(p)
             || GuardDuty.webbed(from, c.wolf.getWidth() * 0.5) || !c.app.reservePath()) return false;
         this.next = now + PROBE + Math.floorMod(c.wolf.getEntityId(), 5);
         if (open(c, NavRange.find(c, nav, at), from, at)) return false;

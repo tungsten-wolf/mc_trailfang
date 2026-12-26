@@ -4,6 +4,10 @@ TrailFang의 [기본 대련](duel/README.md), [폭발물·붕괴·연속 피격�
 
 TrailFang 자체의 빌드와 오프라인 검사는 저장소 루트에서 `python scripts/test.py`로 실행합니다. 처음에는 [빌드 안내](../../README.md#빌드)를 따라 의존성을 준비하세요. 이 폴더는 실제 Paper의 충돌과 경로, 피해 이벤트를 보는 별도 실험입니다.
 
+## 3.67.0 모험과 몬스터
+
+[측정값](../results/3.67.0/README.md) · [`adventure/`](adventure/README.md)는 주인을 따라가는 속도, 순간이동, 서 있는 자리와 몬스터에게서 주인을 지키는 것을 봅니다.
+
 ## 3.63.0 대련에서 찾은 문제
 
 [측정값과 실행 명령](../results/3.63.0/README.md) · [`raid/`](raid/README.md)의 `StandProbe`는 실제 플레이어가 이긴 자리(비탈, 부은 물, 흘러오는 용암, 구덩이)를 다시 만듭니다. 습격 장면에는 맞으면 달아나는 주인(`run`)을 더했습니다. 서버 기록의 `body bites`에서 `far`는 이제 플레이어 1.9칸 규칙으로 셉니다.

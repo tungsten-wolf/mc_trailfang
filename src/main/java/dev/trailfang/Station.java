@@ -1,0 +1,201 @@
+package dev.trailfang;
+
+import com.destroystokyo.paper.entity.Pathfinder;
+import com.destroystokyo.paper.entity.Pathfinder.PathResult;
+import com.destroystokyo.paper.event.entity.EntityPathfindEvent;
+import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
+import org.bukkit.Location;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.Wolf;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.util.Vector;
+
+/**
+ * Where a calm wolf stands around its owner: not higher than the owner, and not in front of their eyes while they dig.
+ *
+ * It only ever asks for one short walk. A wolf that finds nowhere better stays where it is and tries again later.
+ */
+final class Station implements Listener {
+    private static final Map<Companion, Station> all = new WeakHashMap<>();
+    private static final Map<Player, Level> levels = new WeakHashMap<>();
+    /** More than this above the owner counts as higher. A slab does not. */
+    static final double HIGHER = 0.6;
+    /** The cone the owner looks through while digging, and a little more for the place to go. */
+    private static final double VIEW = Math.cos(Math.toRadians(40));
+    private static final double ASIDE = Math.cos(Math.toRadians(55));
+    private static final double SIGHT = 6.5;
+    private static final double[] RINGS = {2.3, 3.2, 4.1};
+    private static final int WALK = 60, AGAIN = 30, GIVE_UP = 100;
+
+    /** How long the owner has been at this height. */
+    private record Level(double y, long since) {}
+
+    private final TrailFang app;
+    private Location spot;
+    private long until;
+    private long next;
+    private int side = 1;
+    private long around;
+    private long noWayRound = Long.MIN_VALUE;
+
+    Station(TrailFang app) {
+        this.app = app;
+    }
+
+    /** Before anything else decides where a wolf rests this tick. */
+    static void release(Companion c) {
+        Station s = all.get(c);
+        if (s != null && s.spot != null) {
+            if (c.rest.spot == s.spot) c.rest.spot = null;
+            else if (c.rest.spot != null) s.spot = null;
+        }
+    }
+
+    static boolean inView(Vector look, Vector toWolf, double cone) {
+        double d = toWolf.length();
+        return d < SIGHT && d > 0.01 && look.dot(toWolf) > cone * d;
+    }
+
+    private static boolean inView(Location eye, Location at, double cone) {
+        // Any part of the body will do. The nose and the back are about half a block high.
+        return inView(eye.getDirection(), at.toVector().setY(at.getY() + 0.45).subtract(eye.toVector()), cone);
+    }
+
+    static void check(Player owner, List<Companion> pack, long now) {
+        Location at = owner.getLocation(), eye = owner.getEyeLocation();
+        Level level = levels.get(owner);
+        if (level == null || Math.abs(level.y - at.getY()) > 0.3) levels.put(owner, level = new Level(at.getY(), now));
+        boolean digging = WorkSpace.digging(owner, now);
+        boolean off = owner.isInWater() || owner.isFlying() || owner.isGliding() || owner.isInsideVehicle() || owner.isClimbing();
+        // Someone who digs is about to change the ground around them.
+        boolean settled = !digging && now - level.since >= 20 && owner.isOnGround() && pack.getFirst().app.activeShaft(owner) == null;
+        for (Companion c : pack) {
+            Station s = all.computeIfAbsent(c, k -> new Station(c.app));
+            Location here = c.wolf.getLocation();
+            if (off || !Decision.optional(c, now) || here.getWorld() != at.getWorld() || here.distanceSquared(at) > 81) {
+                s.spot = null;
+                continue;
+            }
+            if (s.spot != null) {
+                boolean good = s.fits(s.spot, at, eye, digging);
+                if (good && now < s.until && here.distanceSquared(s.spot) > 0.3) {
+                    c.rest.spot = s.spot;
+                    continue;
+                }
+                s.next = now + (now < s.until ? AGAIN : GIVE_UP);
+                s.spot = null;
+            }
+            if (now < s.next || (now + c.wolf.getEntityId()) % 4 != 0) continue;
+            boolean seen = digging && inView(eye, here, VIEW) && owner.hasLineOfSight(c.wolf);
+            boolean high = settled && !c.goal.followingOwner() && here.getY() - at.getY() > HIGHER && c.wolf.isOnGround();
+            if (!seen && !high) continue;
+            s.next = now + AGAIN;
+            s.spot = s.choose(c, pack, here, at, eye, digging);
+            if (s.spot != null) {
+                s.until = now + WALK;
+                c.rest.spot = s.spot;
+            }
+        }
+    }
+
+    private boolean fits(Location to, Location owner, Location eye, boolean digging) {
+        double gap = to.distanceSquared(owner);
+        return to.getWorld() == owner.getWorld() && gap > 2.2 && gap < 30 && to.getY() - owner.getY() <= HIGHER
+            && (!digging || !inView(eye, to, ASIDE)) && Landing.platform(to);
+    }
+
+    private Location choose(Companion c, List<Companion> pack, Location here, Location owner, Location eye, boolean digging) {
+        Location best = null;
+        double least = Double.POSITIVE_INFINITY;
+        for (double ring : RINGS) {
+            for (int i = 0; i < 12; i++) {
+                double turn = (i + (c.wolf.getEntityId() % 4) * 0.25) * Math.PI / 6;
+                Location cell = owner.clone().add(ring * Math.cos(turn), 0, ring * Math.sin(turn)).toBlockLocation().add(0.5, 0, 0.5);
+                for (int dy = 0; dy >= -2; dy--) {
+                    Location to = cell.clone().add(0, dy, 0);
+                    if (!this.fits(to, owner, eye, digging)) continue;
+                    double cost = here.distance(to) - 0.6 * dy;
+                    for (Companion other : pack) {
+                        if (other != c && other.wolf.getWorld() == to.getWorld()
+                            && (other.wolf.getLocation().distanceSquared(to) < 1.2 || other.rest.spot != null && other.rest.spot.getWorld() == to.getWorld() && other.rest.spot.distanceSquared(to) < 1.2)) cost += 6;
+                    }
+                    if (cost < least && Pack.safe(c, to) && !Manners.poor(to) && !Landing.touchesSculk(to) && !c.wolf.collidesAt(to)) {
+                        best = to;
+                        least = cost;
+                    }
+                    break;
+                }
+            }
+        }
+        if (best == null || !this.app.reservePath()) return null;
+        PathResult path = c.wolf.getPathfinder().findPath(best);
+        return path != null && path.canReachFinalPoint() && path.getPoints().size() < 16 ? best : null;
+    }
+
+    // ---- on the way
+
+    static double highest(List<Location> steps, int start) {
+        double y = Double.NEGATIVE_INFINITY;
+        for (int i = Math.max(0, start); i < steps.size(); i++) y = Math.max(y, steps.get(i).getY());
+        return y;
+    }
+
+    /**
+     * A way to the owner that climbs over something neither of them stands on, exchanged for the first half of one that
+     * goes round it. Null when there is none worth it.
+     */
+    static PathResult around(Companion c, Pathfinder nav, PathResult path, Location from, Location end) {
+        if (path == null || !path.canReachFinalPoint()) return null;
+        List<Location> steps = PathNodes.steps(c, path);
+        double limit = Math.max(from.getY(), end.getY()) + HIGHER;
+        if (highest(steps, path.getNextPointIndex()) <= limit) return null;
+        int first = -1, last = -1;
+        for (int i = 0; i < steps.size(); i++) {
+            if (steps.get(i).getY() <= limit) continue;
+            if (first < 0) first = i;
+            last = i;
+        }
+        Station s = all.computeIfAbsent(c, k -> new Station(c.app));
+        Vector way = end.toVector().subtract(from.toVector()).setY(0);
+        // The searches are shared with every other wolf. One hill is not asked about over and over.
+        if (way.lengthSquared() < 4 || c.app.time < s.noWayRound) return null;
+        way.normalize();
+        s.noWayRound = c.app.time + 40;
+        Location middle = steps.get((first + last) / 2);
+        if (c.app.time - s.around > 60) s.side = (c.wolf.getEntityId() & 1) == 0 ? 1 : -1;
+        for (int turn : new int[] {s.side, -s.side}) {
+            for (int wide : new int[] {4, 8}) {
+                Location cell = middle.clone().add(-way.getZ() * turn * wide, 0, way.getX() * turn * wide).toBlockLocation().add(0.5, 0, 0.5);
+                cell.setY(Math.floor(limit - HIGHER));
+                Location to = Landing.platform(cell) ? cell : Landing.platform(cell.clone().subtract(0, 1, 0)) ? cell.clone().subtract(0, 1, 0) : null;
+                if (to == null) continue;
+                if (!c.app.reservePath()) return null;
+                PathResult other = nav.findPath(to);
+                if (other == null || !other.canReachFinalPoint()) continue;
+                List<Location> round = PathNodes.steps(c, other);
+                if (highest(round, 0) > limit || round.size() > (first + last) / 2 + 2 * wide + 4) continue;
+                s.side = turn;
+                s.around = c.app.time;
+                s.noWayRound = Long.MIN_VALUE;
+                return other;
+            }
+        }
+        return null;
+    }
+
+    /** Vanilla strolls. A calm wolf does not pick a rock above its owner, nor the place the owner is looking at. */
+    @EventHandler(ignoreCancelled = true)
+    public void stroll(EntityPathfindEvent e) {
+        if (!(e.getEntity() instanceof Wolf w) || e.getTargetEntity() != null) return;
+        Companion c = this.app.pet(w);
+        if (c == null || c.goal == null || c.goal.busy() || c.rest.spot != null || w.getTarget() != null || c.sitHome != null) return;
+        Player owner = c.owner();
+        Location to = e.getLoc();
+        if (owner == null || owner.getWorld() != to.getWorld() || !Decision.optional(c, this.app.time)) return;
+        if (to.getY() - Math.max(owner.getLocation().getY(), w.getLocation().getY() - (w.isOnGround() ? 0 : 1)) > HIGHER
+            || WorkSpace.digging(owner, this.app.time) && inView(owner.getEyeLocation(), to, ASIDE)) e.setCancelled(true);
+    }
+}

@@ -12,6 +12,7 @@ sed "s/RaidProbe/$probe/" "$here/paper-plugin.yml" > "$work/classes/paper-plugin
 cp "$server" "$work/server/paper.jar"; cp "$paper/eula.txt" "$work/server/"; cp "$jar" "$lab" "$work/server/plugins/"
 jar cf "$work/server/plugins/Probe.jar" -C "$work/classes" .
 touch "$work/server/plugins/GuardLab/arena.new"
+[ "$probe" != HouseProbe ] || touch "$work/server/plugins/GuardLab/wild.enabled"
 for d in libraries versions cache; do ln -s "$paper/$d" "$work/server/$d"; done
 # The same guards as the duel server: this computer only, one player, its own flat world.
 printf 'server-ip=127.0.0.1\nserver-port=%s\nonline-mode=false\nmax-players=1\nlevel-name=practice\nlevel-type=minecraft:flat\ngenerate-structures=false\nspawn-protection=0\nview-distance=5\n' $((25700 + RANDOM % 200)) > "$work/server/server.properties"

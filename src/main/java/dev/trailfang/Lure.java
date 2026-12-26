@@ -15,6 +15,7 @@ import org.bukkit.entity.Player;
  * the next one. So one of them sees it off, and the others go back.
  * A guard that is alone goes no farther either. Someone who strikes on the way back is fighting, not
  * running: then they stay together, and nobody is left alone with the weapon.
+ * They also stay together after someone with only a few hearts left.
  */
 final class Lure {
     /** Guards that stay fight no farther from their post than this. */
@@ -27,6 +28,7 @@ final class Lure {
     /** It comes back, or the owner is hit: everybody fights again. */
     private static final double BACK = 32;
     private static final int FORGET = 1200;
+    private static final double WEAK = 8, CLOSE = 20;
 
     private static final Map<Player, Map<UUID, Lure>> known = new WeakHashMap<>();
 
@@ -46,7 +48,12 @@ final class Lure {
         if (c.sitHome == null || !c.app.cfg.lure) return false;
         var byOwner = known.get(p);
         Lure lure = byOwner == null ? null : byOwner.get(c.ownerId);
-        return lure != null && lure.on && !c.wolf.getUniqueId().equals(lure.follower);
+        return lure != null && lure.on && !c.wolf.getUniqueId().equals(lure.follower) && !beaten(p.getHealth(), c.wolf.getLocation(), p.getLocation());
+    }
+
+    /** Someone who runs off with his last hearts eats behind the next hill and comes back whole. Whoever is close to him stays close. */
+    static boolean beaten(double health, Location wolf, Location foe) {
+        return health <= WEAK && wolf.getWorld() == foe.getWorld() && wolf.toVector().distanceSquared(foe.toVector()) <= CLOSE * CLOSE;
     }
 
     /** Distances from the post, one every ten ticks, the newest last. */

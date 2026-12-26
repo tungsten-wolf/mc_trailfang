@@ -90,6 +90,9 @@ final class NarrowLane {
         return type==1 ? prev!=0 || next!=0 : prev!=0 && next!=0;
     }
 
+    /** The same for a wolf that fights in a puddle: the water beside it is room to stand in, not a drop. */
+    static boolean unsafe(Companion c,Location at){return c.wades() ? Puddle.narrow(c,at) : unsafe(at);}
+
     static boolean unsafe(Location at){
         if(!Traversal.loaded(at))return true;
         Location q=center(at);

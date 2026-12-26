@@ -58,6 +58,15 @@ public final class WardTest {
         check(!Lure.leaving(gaps(24, 1.5), 7), "within forty blocks everybody fights");
         check(!Lure.leaving(gaps(40, 0.2), 7), "someone who fights out there is not running");
         check(!Lure.leaving(gaps(50, -1.5), 7), "nor is someone who comes");
+
+        Location runner = new Location(null, 40, 64, 0), near = new Location(null, 28, 64, 0);
+        check(Lure.beaten(6, near, runner), "nobody close by lets someone go who runs with his last hearts");
+        check(!Lure.beaten(14, near, runner), "someone in good health is left to one of them");
+        check(!Lure.beaten(6, new Location(null, 10, 64, 0), runner), "and a guard far behind goes back to its post");
+
+        check(Cage.sign(4, 1) == Cage.Sign.NONE, "the walls of a house that was there before are no cage");
+        check(Cage.sign(1, 2) == Cage.Sign.WARN, "two blocks beside a sitting wolf earn a growl");
+        check(Cage.sign(3, 3) == Cage.Sign.CAGE, "with three sides closed it gets up");
         System.out.println("WardTest PASSED (" + checks + " checks)");
     }
 }

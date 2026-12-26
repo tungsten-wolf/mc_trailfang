@@ -179,7 +179,7 @@ final class Concert {
 
     static boolean blade(Player p) {
         Material main = p.getInventory().getItemInMainHand().getType();
-        return !p.isBlocking() && !p.isGliding() && !p.isRiptiding() && !p.isInWater() && !p.isInsideVehicle()
+        return !p.isBlocking() && !p.isGliding() && !p.isRiptiding() && !Puddle.deep(p) && !p.isInsideVehicle()
             && main != Material.MACE && !Rush.spear(main) && !PvpTactics.isFireTool(main);
     }
 
@@ -208,7 +208,7 @@ final class Concert {
         this.front = front;
         if (now < this.offUntil || now - this.met < LOOK) return;
         List<Companion> wolves = new ArrayList<>();
-        if (blade(p) && !ShoreApproach.water(at) && !this.threatens(group, at)) for (Companion c : group) if (able(c, p, at, now)) wolves.add(c);
+        if (blade(p) && (!ShoreApproach.water(at) || group.stream().anyMatch(Companion::wades)) && !this.threatens(group, at)) for (Companion c : group) if (able(c, p, at, now)) wolves.add(c);
         if (wolves.size() < LEAST) {
             if (!this.units.isEmpty()) this.end(now + 10);
             return;
@@ -533,6 +533,12 @@ final class Concert {
         if (!this.holding && !unit.clear && d > reach + MARGIN + 1) return false;
         Pack.hold(s, nav);
         return true;
+    }
+
+    /** What this wolf is doing in the circle, for the recording. */
+    Motive.Why motive(UUID id, long now) {
+        Unit unit = this.units.get(id);
+        return unit == null || unit.go < 0 || now < unit.go ? Motive.Why.RING : unit.show ? Motive.Why.FEINT : Motive.Why.STRIKE;
     }
 
     /** The server asks a goal for a new order only every other tick. Repeat the last one in between. */

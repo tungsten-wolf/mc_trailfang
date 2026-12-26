@@ -160,7 +160,7 @@ final class Verge {
 
         private boolean steer(Companion c, Pack.State s, Player p, Location from, Location at, long now) {
             Verge verge = Pack.role(p, c.ownerId).verge;
-            if (!verge.any || now < this.until || !AfterRetreat.onFoot(c, p, from, now, true, false) || p.isInWater() || NarrowLane.unsafe(from)
+            if (!verge.any || now < this.until || !AfterRetreat.onFoot(c, p, from, now, true, false) || Puddle.deep(p) || NarrowLane.unsafe(c, from)
                 || Math.abs(from.getY() - at.getY()) > 1.3) return false;
             double x = from.getX() - at.getX(), z = from.getZ() - at.getZ(), d = Math.hypot(x, z), a = Math.atan2(z, x);
             if (d > FAR || d < 0.1 || !verge.risky(a, d)) return false;

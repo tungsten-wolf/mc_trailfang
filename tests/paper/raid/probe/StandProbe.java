@@ -40,6 +40,14 @@ public final class StandProbe extends JavaPlugin {
             new Scene("slope", 4, at(298.5, 65, -3.5), null, List.of()),
             new Scene("slope2", 4, at(298.5, 66, -6.5), null, List.of()),
             new Scene("slope3", 4, at(298.5, 67, -9.5), null, List.of()),
+            // In the river valley, with a hill between it and the guards.
+            new Scene("valley", 4, at(300.5, 64, -28.5), at(320.4, 69, -13.7), List.of()),
+            new Scene("ledge", 1, at(300.5, 64, -28.5), at(320.4466165038482, 69, -14.111279631372863), List.of()),
+            new Scene("nook", 1, at(300.5, 64, -28.5), at(309.8, 67, -25.2), List.of()),
+            // The same from the top of a tree above him.
+            new Scene("canopy", 4, at(300.5, 64, -28.5), at(300.4, 71, -24), List.of()),
+            // Fights at the top of a slope and drops into the river valley below, out of sight.
+            new Scene("drop", 4, null, null, List.of()),
             new Scene("wall", 4, at(350.5, 67, 11.5), null, List.of()),
             new Scene("pit", 1, at(324.87, 66, 30.26), at(325.5, 64, 30.5), IntStream.range(0, 18)
                     .filter(i -> i / 2 != 4).mapToObj(i -> new Act(1, 324 + i / 6, 64 + i % 2, 29 + i / 2 % 3, Material.GRASS_BLOCK)).toList()));
@@ -51,7 +59,7 @@ public final class StandProbe extends JavaPlugin {
     private final int each = Integer.getInteger("each", 600);
     private Fake player;
     private World world;
-    private int t, k, at = -1, bites, hits, first, lava, still, seen;
+    private int t, k, at = -1, bites, hits, first, lava, still, seen, quiet;
 
     private static double[] at(double x, double y, double z) {
         return new double[] {x, y, z};
@@ -97,14 +105,14 @@ public final class StandProbe extends JavaPlugin {
     }
 
     private void next() {
-        if (at >= 0) getLogger().info(String.format(Locale.ROOT, "PROBE result %s bites %d hits %d first %d lava %d standing %.0f%%",
-                scenes.get(at).name, bites, hits, first, lava, 100. * still / Math.max(1, seen)));
+        if (at >= 0) getLogger().info(String.format(Locale.ROOT, "PROBE result %s bites %d hits %d first %d lava %d standing %.0f%%%s",
+                scenes.get(at).name, bites, hits, first, lava, 100. * still / Math.max(1, seen), scenes.get(at).player == null ? " quiet " + quiet + " before " + landed : ""));
         if (++at >= scenes.size()) {
             getLogger().info("PROBE done");
             Bukkit.shutdown();
             return;
         }
-        bites = hits = first = lava = still = seen = k = 0;
+        bites = hits = first = lava = still = seen = k = quiet = landed = 0;
         was.clear();
         var kit = player.bukkit.getInventory();
         kit.setItem(0, ItemStack.of(Material.IRON_SWORD));
@@ -122,7 +130,40 @@ public final class StandProbe extends JavaPlugin {
                 .sorted(Comparator.comparing(w -> w.getCollarColor().name())).toList();
     }
 
+    private static final int DROP = 220;
+    private double[] rim, low;
+    private int landed;
+
+    /** The highest place with one at least five blocks lower beside it. */
+    private void slope() {
+        double best = 0;
+        for (int x = 293; x < 348; x++) for (int z = -27; z < 28; z++) {
+            int y = ground(x, z);
+            for (int i = -3; i <= 3; i++) for (int j = -3; j <= 3; j++) {
+                int down = y - ground(x + i, z + j);
+                double score = down - .4 * Math.hypot(i, j);
+                if (down >= 5 && down <= 8 && score > best) {
+                    best = score;
+                    rim = at(x + .5, y, z + .5);
+                    low = at(x + i + .5, y - down, z + j + .5);
+                }
+            }
+        }
+        getLogger().info("PROBE drop from " + java.util.Arrays.toString(rim) + " to " + java.util.Arrays.toString(low));
+    }
+
+    private int ground(int x, int z) {
+        var b = world.getHighestBlockAt(x, z, org.bukkit.HeightMap.MOTION_BLOCKING_NO_LEAVES);
+        while (b.isLiquid() || !b.isSolid() || org.bukkit.Tag.LOGS.isTagged(b.getType())) b = b.getRelative(BlockFace.DOWN);
+        return b.getY() + 1;
+    }
+
     private void place(Scene s) {
+        if (s.player == null) {
+            slope();
+            player.place(rim[0], rim[1], rim[2], true);
+            return;
+        }
         player.place(s.player[0], s.player[1], s.player[2], true);
         if (s.wolves == null) return;
         int i = 0;
@@ -132,7 +173,10 @@ public final class StandProbe extends JavaPlugin {
 
     private void play(Scene s) {
         k++;
-        player.place(s.player[0], s.player[1], s.player[2], true);
+        double[] stand = s.player != null ? s.player : k < DROP ? rim : low;
+        if (s.player == null && k == DROP) landed = bites;
+        player.place(stand[0], s.player == null && k >= DROP ? Math.max(low[1], rim[1] - .08 * (k - DROP) * (k - DROP) / 2) : stand[1], stand[2], true);
+        if (s.player == null && k > DROP && bites == landed) quiet = k - DROP;
         for (var a : s.acts) if (a.tick == k) act(a);
         var here = player.bukkit.getLocation();
         var guards = guards();

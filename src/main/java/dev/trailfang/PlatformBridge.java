@@ -461,6 +461,39 @@ final class PlatformBridge {
         }
     }
 
+    private static Method waterHandle;
+    private static Method getPathfindingMalus;
+    private static Method setWaterMalus;
+    private static Object waterType;
+    private static Object waterBorderType;
+    private static volatile boolean waterFailed;
+
+    /** What a step into water costs this wolf when it looks for a way. Vanilla's 8 leads round every puddle.
+     * Returns the cost of water and of its edge from before, or null when this server has no such thing. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    static float[] waterMalus(Wolf wolf, float water, float border) {
+        if (waterFailed) return null;
+        try {
+            if (waterType == null) {
+                Class<?> pathType = Class.forName("net.minecraft.world.level.pathfinder.PathType");
+                Class<?> mobClass = Class.forName("net.minecraft.world.entity.Mob");
+                waterHandle = wolf.getClass().getMethod("getHandle");
+                getPathfindingMalus = mobClass.getMethod("getPathfindingMalus", pathType);
+                setWaterMalus = mobClass.getMethod("setPathfindingMalus", pathType, float.class);
+                waterBorderType = Enum.valueOf((Class<Enum>) pathType.asSubclass(Enum.class), "WATER_BORDER");
+                waterType = Enum.valueOf((Class<Enum>) pathType.asSubclass(Enum.class), "WATER");
+            }
+            Object mob = waterHandle.invoke(wolf);
+            float[] before = {(Float) getPathfindingMalus.invoke(mob, waterType), (Float) getPathfindingMalus.invoke(mob, waterBorderType)};
+            setWaterMalus.invoke(mob, waterType, water);
+            setWaterMalus.invoke(mob, waterBorderType, border);
+            return before;
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError ex) {
+            waterFailed = true;
+            return null;
+        }
+    }
+
     // -------------------------------------------------------------------------
     // 7. Vanilla TamableAnimal Recall Detection (TrailFang.recallSide)
     // -------------------------------------------------------------------------

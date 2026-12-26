@@ -190,7 +190,7 @@ final class CloseRange {
                    Pathfinder nav,long t,double bite,boolean held,boolean dodge){
         entering=false;
         double height=Math.abs(b.getY()-a.getY());
-        if(height>1.03 || p.isInWater() || ShoreApproach.water(b) || s.survey.trap(a,b) ||
+        if(height>1.03 || Puddle.deep(p) || !c.wades() && ShoreApproach.water(b) || s.survey.trap(a,b) ||
                 !held && p.isBlocking())return false;
         double distance=Math.sqrt(OwnerIntent.horizontalSquared(a,b));
         if(!held && (distance>3.46 || distance<bite))return false;

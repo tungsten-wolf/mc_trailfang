@@ -13,7 +13,7 @@ final class Relay {
     int side;
     private long until;
     void select(List<Companion> group,Player p,Location center,Vector front,Habits memory,long t) {
-        if(group.size()<2 || p.isBlocking() || p.isInWater()) {outside=inside=null;return;}
+        if(group.size()<2 || p.isBlocking() || Puddle.deep(p)) {outside=inside=null;return;}
         Companion relief=null,partner=null;
         double best=0;
         for(Companion c:group) {

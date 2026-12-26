@@ -181,7 +181,7 @@ final class Cling {
     }
 
     private boolean steer(Companion c, Pack.State s, Player p, Location from, Location at, long now) {
-        if (!AfterRetreat.onFoot(c, p, from, now, true, false) || p.isInWater() || GuardDuty.webbed(from, c.wolf.getWidth() * 0.5)) return false;
+        if (!AfterRetreat.onFoot(c, p, from, now, true, false) || Puddle.deep(p) || GuardDuty.webbed(from, c.wolf.getWidth() * 0.5)) return false;
         double yaw = Math.toRadians(at.getYaw()), fx = -Math.sin(yaw), fz = Math.cos(yaw);
         // Where the opponent will be when the wolf arrives.
         double d = Math.sqrt(OwnerIntent.horizontalSquared(from, at)), lead = Math.clamp((d - 0.8) / 0.26, 1, 6);
@@ -243,7 +243,7 @@ final class Cling {
     }
 
     private boolean go(Companion c, Pack.State s, Player p, Location from, Location at, Pathfinder nav, long now) {
-        if (NarrowLane.unsafe(from) || !this.steer(c, s, p, from, at, now)) return false;
+        if (NarrowLane.unsafe(c,from) || !this.steer(c, s, p, from, at, now)) return false;
         Pack.hold(s, nav);
         s.stride.reset();
         s.goal = this.goal;

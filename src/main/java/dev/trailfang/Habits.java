@@ -62,7 +62,7 @@ final class Habits {
             closing=retreat;
             if(retreat)back=t;
             if(!airborne && !p.isOnGround() && dy>.17 && dy<.65 && !water)jump=t;
-            if(wet && !water && !p.isInWater()) {exit=at.clone();shore=t;}
+            if(wet && !water && !Puddle.deep(p)) {exit=at.clone();shore=t;}
         }
         previous=at.clone();seen=t;heading=at.getYaw();airborne=!p.isOnGround();wet=water;
     }

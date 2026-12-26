@@ -38,7 +38,7 @@ final class ShoreApproach {
     }
 
     static boolean active(Companion pet) {
-        if (!(pet.wolf.getTarget() instanceof Player foe)) {
+        if (pet.wades() || !(pet.wolf.getTarget() instanceof Player foe)) {
             return false;
         }
 
@@ -49,6 +49,7 @@ final class ShoreApproach {
     }
 
     static boolean shore(Companion pet, Player foe, Location from, Pathfinder nav, long now, Location avoid) {
+        if (pet.wades()) return false;
         if (PvpManeuvers.state(pet).ringHold && foe.getUniqueId().equals(PvpManeuvers.state(pet).focus)) {
             return true;
         }
@@ -241,6 +242,11 @@ final class ShoreApproach {
 
     static boolean lava(Location at) {
         return type(at, Material.LAVA);
+    }
+
+    /** Water beside this place that a fight has to mind. A puddle is only slow ground, see {@link Puddle#ground}. */
+    static boolean near(Companion c, Location at) {
+        return !c.wades() && near(at);
     }
 
     static boolean near(Location at) {

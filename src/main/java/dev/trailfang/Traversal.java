@@ -170,7 +170,7 @@ final class Traversal {
 
     // CraftBlock gives coordinates relative to the block. Never edit a server box.
     // Scan the entire footprint, including a fence extending up from the floor.
-    private static List<Shape> boxes(Location at,double half) {
+    private static List<Shape> boxes(Location at,double half,boolean wade) {
         World w=at.getWorld();
         double x=at.getX(),z=at.getZ();
         List<Shape> shapes=new ArrayList<>(8);
@@ -184,7 +184,7 @@ final class Traversal {
                     Material m=cell.type;
                     if(j==at.getBlockY()-1 && m==Material.WATER && deck(block)>0)continue;
                     if(j<=at.getBlockY()+1 && m.name().endsWith("_LEAVES") && !cell.footing())return null;
-                    if (j<=at.getBlockY()+1 && (cell.liquid || irregular(m) && cell.waterBlock() ||
+                    if (j<=at.getBlockY()+1 && (cell.liquid && !(wade && m==Material.WATER && j<=at.getBlockY()) || irregular(m) && cell.waterBlock() ||
                             (cell.danger && m!=Material.POINTED_DRIPSTONE))) return null;
                     for(BoundingBox raw:cell.boxes) {
                         BoundingBox b=raw.clone().shift(i,j,k);
@@ -269,7 +269,7 @@ final class Traversal {
         double half=Math.max(wolf.getWidthX(),wolf.getWidthZ())*.5-EPS;
         double height=wolf.getHeight();
         if(half<.04 || height<=0 || height>1.5) return null;
-        List<Shape> shapes=boxes(at,half);
+        List<Shape> shapes=boxes(at,half,c.wades());
         if(shapes==null) return null;
         double x=at.getX(),z=at.getZ(),best=Double.NaN;
         outer: for (Shape standing:shapes) {
@@ -317,7 +317,7 @@ final class Traversal {
     static BoundingBox contact(Companion c,Location from,boolean partial){
         if(!loaded(from) || !c.wolf.isOnGround())return null;
         double half=c.wolf.getWidth()*.5-EPS;
-        List<Shape> local=boxes(from,half);
+        List<Shape> local=boxes(from,half,c.wades());
         if(local==null)return null;
         for(Shape s:local){
             var b=s.box;
@@ -365,7 +365,7 @@ final class Traversal {
             if(!top && !off)top=sameTop(a,half,perch);
             if(top){
                 if(off || i==count || !loaded(a) || !a.getWorld().getWorldBorder().isInside(a) ||
-                        boxes(a,half)==null || c.wolf.collidesAt(a) || hazard(c,a))return null;
+                        boxes(a,half,c.wades())==null || c.wolf.collidesAt(a) || hazard(c,a))return null;
             }else{
                 if(!off && c.wolf.collidesAt(a))return null;
                 off=true;
@@ -384,7 +384,7 @@ final class Traversal {
     // occupied intervals. Check the entire step before using a free strip.
     static Location seam(Companion c,Location from,Location end,BoundingBox top){
         double r=c.wolf.getWidth()*.5;
-        var local=boxes(from,1.58+r);
+        var local=boxes(from,1.58+r,c.wades());
         if(local==null || local.size()>90)return null;
         Location best=null;
         double cost=Double.MAX_VALUE;

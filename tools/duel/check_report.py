@@ -2,6 +2,7 @@
 import csv
 import io
 import json
+import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -450,7 +451,29 @@ def details(folder):
     assert later["start"]==5 and later["X"]=={"R1":[[5,4,1,80,15,90]]} and not later["Y"]
     assert later["site"]==[320,0,31] and any(h[2]=="습격자 1 등장 · 다이아" for h in later["A"]) and any(h[2]=="습격자 1 마지막 모습" for h in later["A"])
     page=Path(__file__).with_name("replay.template.html").read_text(encoding="utf8")
-    assert "'GuardLab 1.13.0'].includes(rec.lab)" in page and "rec.mode==='WILD'||rec.site)return;" in page and "rec.footwork==='learn'" in page
+    assert "'GuardLab 1.14.0'].includes(rec.lab)" in page and "rec.mode==='WILD'||rec.site)return;" in page and "rec.footwork==='learn'" in page
+
+    # Every rule that TrailFang can name needs a Korean name and a reason in the page.
+    source=Path(__file__).resolve().parents[2]/"src/main/java/dev/trailfang/Motive.java"
+    if source.exists():
+        body=re.sub(r"//.*","",source.read_text(encoding="utf8").split("enum Why {",1)[1].split("}",1)[0])
+        named=set(re.findall(r"[A-Z_]+",body))
+        table,waits=(page.split(f"const {k}={{",1)[1].split("};",1)[0] for k in ("rules","pauses"))
+        shown=set(re.findall(r"\b([A-Z_]+):\[",table+waits))
+        assert named==shown, named^shown
+    decided=folder/"round-1700000008000.csv"
+    fields=[*fields,"hand","rule","ruleTicks","pause","maxHp","quarry","biteReach","charge"]
+    with decided.open("w",encoding="utf8",newline="") as f:
+        w=csv.DictWriter(f,fields)
+        w.writeheader()
+        common=dict(tick=0,x=0,y=80,z=0,hp=20,version="3.64.0")
+        w.writerow(dict(common,event="sample",actor="P",mode="RAID",instrument="1.14.0",maxHp=20,charge=.5))
+        w.writerow(dict(common,event="sample",actor="RED",rule="WARD",ruleTicks=7,pause="ANGLE",maxHp=40,quarry="R1",biteReach=1.9))
+        w.writerow(dict(common,event="raider",actor="R1",hand="IRON_AXE",cause="PUSH-OWNER",charge=.25,yaw=0))
+    view=lib.load("live",0,"")["view"]
+    assert view["lab"]=="GuardLab 1.14.0" and len(view["T"][0][0])==51 and view["T"][0][0][50]==.5
+    assert view["T"][1][0][44:]==["WARD",7,"ANGLE",40,"R1",1.9]
+    assert view["X"]["R1"]==[[0,0,0,80,20,0,"IRON_AXE","PUSH-OWNER",.25]]
 
 
 if __name__=="__main__":

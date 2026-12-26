@@ -68,6 +68,11 @@ final class CombatRules {
         return Tactics.ranged(mob.getType(), held);
     }
 
+    /** Every skeleton runs from wolves, in vanilla too. */
+    static boolean fearsWolves(LivingEntity e) {
+        return e instanceof AbstractSkeleton;
+    }
+
     static boolean hostile(Mob mob) {
         if (!(mob instanceof Enemy)) {
             return false;
@@ -160,6 +165,12 @@ final class CombatRules {
 
     static Vector away(Player owner, LivingEntity victim) {
         return away(owner.getLocation(), victim);
+    }
+
+    /** An owner's harmless hit moves every wolf equally far. Armor and enchantments resist enemies, not the owner. */
+    static double ownerPush(Wolf wolf) {
+        AttributeInstance held = wolf.getAttribute(Attribute.KNOCKBACK_RESISTANCE);
+        return 0.38 / (1.0 - (held == null ? 0.0 : Math.clamp(held.getValue(), 0.0, 0.95)));
     }
 
     static Vector outward(Vector before, Vector away) {

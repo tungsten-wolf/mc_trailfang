@@ -134,7 +134,7 @@ final class Pincer {
     private void shield(List<Companion> group,Player p,Location center,Vector front,long t) {
         UUID last=press;
         press=around=null;
-        if(!p.isBlocking() || p.isInWater() || group.size()<2)return;
+        if(!p.isBlocking() || Puddle.deep(p) || group.size()<2)return;
         Companion close=null;
         double best=Double.NEGATIVE_INFINITY;
         for(Companion m:group) {
@@ -165,7 +165,7 @@ final class Pincer {
     // Do not dispatch another helper through a lower priority decision for
     // the same knockback. Leave unrelated exchanges and emergencies alone.
     void coordinate(Pack.Role role,Player p,long t) {
-        if(relief==null || p.isBlocking() || p.isInWater() || PvpTactics.holdingRanged(p))return;
+        if(relief==null || p.isBlocking() || Puddle.deep(p) || PvpTactics.holdingRanged(p))return;
         role.helper=relief;
         role.assistUntil=t+1;
         if(victim.equals(role.relay.outside))role.relay.inside=relief;
@@ -178,7 +178,7 @@ final class Pincer {
         Vector v=memory.backstep(t);
         boolean continuous=planned>=t-2 && planned<=t;
         planned=t;
-        if(v==null || group.size()<2 || p.isBlocking() || p.isInWater() || PvpTactics.holdingRanged(p)) {
+        if(v==null || group.size()<2 || p.isBlocking() || Puddle.deep(p) || PvpTactics.holdingRanged(p)) {
             lanes.clear();track=null;return;
         }
         speed=v.length();
@@ -253,7 +253,7 @@ final class Pincer {
         Location center=p.getLocation();
         double d=from.distance(center),reach=PvpManeuvers.reach(p);
         if(d>14 || d<=Tactics.meleeReach(c.wolf,p) || !able(c,p) ||
-                Math.abs(center.getY()-from.getY())>1.1 || ShoreApproach.near(center) ||
+                Math.abs(center.getY()-from.getY())>1.1 || ShoreApproach.near(c,center) ||
                 p.isBlocking() || reach>8)return false;
         if(!lanes.containsKey(id)) {
             Vector axis=center.getDirection().setY(0);

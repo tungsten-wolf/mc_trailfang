@@ -158,7 +158,7 @@ final class Footwork {
                 !Traversal.loaded(a) || !Traversal.loaded(b) || !Stride.inside(c,p,b) ||
                 GuardDuty.needsExit(c,p,a) || GuardDuty.webbed(a,c.wolf.getWidth()*.5) ||
                 c.hazardAt(a) && !AfterRetreat.shoulder(c,a) || Landing.touchesSculk(a) || s.survey.trap(a,a) ||
-                !Perch.guardRoom(c,a) || NarrowLane.unsafe(a))return false;
+                !Perch.guardRoom(c,a) || NarrowLane.unsafe(c,a))return false;
         // An actual hit from a perch already gives Survey the direction
         // to avoid and rules out a frontal climb. Preserve its checked
         // bite from the ground, or its withdrawal if no such flank exists.
@@ -179,11 +179,11 @@ final class Footwork {
         double before=flat(a,b),after=flat(q,b);
         if(length<.12 || length>3.05 || !Traversal.loaded(q) || q.getY()>a.getY()+.001 || a.getY()-q.getY()>.12501 ||
                 after<keep*keep && (!Hunt.inReach(c,p,a,0) || after<before+1.45) || !BiteWindow.outward(a.getX()-b.getX(),a.getZ()-b.getZ(),dx,dz,keep) ||
-                sweep(a,dx,dz,r)!=CLEAR || NarrowLane.unsafe(q))return false;
+                sweep(a,dx,dz,r)!=CLEAR || NarrowLane.unsafe(c,q))return false;
         var beyond=q.clone().add(.58*dx/length,0,.58*dz/length);
         if(sweep(q,beyond.getX()-q.getX(),beyond.getZ()-q.getZ(),r)!=CLEAR ||
                 !AfterRetreat.pad(c,s,p,a,q,t) || !AfterRetreat.pad(c,s,p,q,beyond,t) ||
-                NarrowLane.unsafe(beyond) || !Survey.line(c,p,q) && !Hunt.inReach(c,p,a,.08) || Evasion.crowd(c,q,t)>.50 ||
+                NarrowLane.unsafe(c,beyond) || !Survey.line(c,p,q) && !Hunt.inReach(c,p,a,.08) || Evasion.crowd(c,q,t)>.50 ||
                 Traversal.walk(c,a,q,true)==null || Traversal.walk(c,q,beyond,true)==null)return false;
         for(var m:Pack.role(p,c.ownerId).positions){
             if(m.id().equals(c.wolf.getUniqueId()) || m.at().getWorld()!=a.getWorld() ||
@@ -305,7 +305,7 @@ final class Footwork {
 
     boolean choose(Companion c,Pack.State s,Player p,Location a,Pathfinder nav,long t){
         var b=p.getLocation();
-        if(a.getWorld()!=b.getWorld() || p.isInWater() || Math.abs(a.getY()-b.getY())>1.36 ||
+        if(a.getWorld()!=b.getWorld() || Puddle.deep(p) || Math.abs(a.getY()-b.getY())>1.36 ||
                 a.getY()-a.getBlockY()>.12501 || !p.getUniqueId().equals(s.foe)){
             release(s);return false;
         }
