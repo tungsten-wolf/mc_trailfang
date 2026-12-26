@@ -112,6 +112,7 @@ final class Pack implements Listener {
   final Verge.Way verge=new Verge.Way();
   final Shortcut shortcut=new Shortcut();
   final Puddle puddle=new Puddle();
+  final Plunge plunge=new Plunge();
   final Stalemate stalemate=new Stalemate();
   final Motive motive=new Motive();
   // The last step taken on purpose over ground that hurts a little.
@@ -193,6 +194,7 @@ final class Pack implements Listener {
   s.watch.remember(c,t);
   Enclosure.tick(c);
   s.seat.tick(c,t);
+  s.plunge.tick(c,t);
   s.crack.carry(c,s,t);
   if(w.getTarget() instanceof Player opponent && !s.avoiding){
    History recent=s.enemies.get(opponent.getUniqueId());

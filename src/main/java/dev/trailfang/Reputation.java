@@ -23,7 +23,7 @@ final class Reputation implements Listener {
         Location seat,site;
         Act allowed;
         UUID allowedGuard;
-        long objectUntil,allowedAt,near=-1000;
+        long objectUntil,allowedAt,near=-1000,shoved=-9999;
         int timeTogether,rate;
         String phase="CALM";
         Rebuke nudge;
@@ -398,6 +398,19 @@ final class Reputation implements Listener {
             act(p,group,act);
         }
     }
+    private static final int FORGIVEN=1200;
+    /** A visitor pushed this guard off its place. Once may happen to anyone. The next time within a minute costs standing. */
+    static void shoved(Companion c,Player p){
+        if(live==null || live.app!=c.app || !activeIn(live.app,p.getWorld()) || !guard(c,p) || c.grudge.foes.contains(p.getUniqueId()))return;
+        long t=live.app.time;
+        Visit v=live.visits.computeIfAbsent(pair(p,c.ownerId),k->new Visit());
+        if(live.welcome(p,c))return;
+        boolean again=t-v.shoved<FORGIVEN;
+        v.shoved=t;v.shown=t;
+        warn(c,p,t);
+        if(!again){v.phase="WARN_"+Act.SHOVE;return;}
+        live.act(p,new ArrayList<>(List.of(c)),Act.SHOVE);
+    }
     static void warn(Companion c,Player p,long t){
         if(!ready(c))return;
         c.wolf.lookAt(p,35,25);c.cueGrowl(t);Cue.warn(c.wolf);
@@ -497,7 +510,7 @@ final class Reputation implements Listener {
             }
         }
         if(t%4!=0)return;
-        if(t%100==0)visits.values().removeIf(v->v.nudge==null && t-Math.max(Math.max(v.near,v.shown),Math.max(v.last,v.incident))>620 && t>=v.objectUntil);
+        if(t%100==0)visits.values().removeIf(v->v.nudge==null && t-Math.max(Math.max(v.near,v.shown),Math.max(Math.max(v.last,v.incident),v.shoved+FORGIVEN-620))>620 && t>=v.objectUntil);
         watch.expire(t);
         if(app.pets.isEmpty())return;
         var rooms=new ArrayList<GuardRoom>();
