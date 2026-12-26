@@ -180,24 +180,25 @@ final class Landing {
     }
 
     static Location near(Companion c, Player p, Hazards hazards) {
-        return near(c, p, hazards, false);
+        return near(c, p, hazards, false, false);
     }
 
-    static Location near(Companion c, Player p, Hazards hazards, boolean emergency) {
+    /** choosy: only a roomy, level place will do. */
+    static Location near(Companion c, Player p, Hazards hazards, boolean emergency, boolean choosy) {
         if (emergency || !p.isGliding() && !p.isFlying() && !p.isInLava()) {
-            Location spot = find(c, p, hazards, OFFSETS, false);
-            return spot != null ? spot : find(c, p, hazards, CLOSE, true);
+            Location spot = find(c, p, hazards, OFFSETS, false, choosy);
+            return spot != null ? spot : find(c, p, hazards, CLOSE, true, choosy);
         }
 
         return null;
     }
 
     static Location across(Companion c, Player p, Hazards hazards) {
-        Location spot = near(c, p, hazards, true);
-        return spot != null ? spot : find(c, p, hazards, OUTER, true);
+        Location spot = near(c, p, hazards, true, false);
+        return spot != null ? spot : find(c, p, hazards, OUTER, true, false);
     }
 
-    private static Location find(Companion c, Player p, Hazards hazards, int[][] offsets, boolean fallback) {
+    private static Location find(Companion c, Player p, Hazards hazards, int[][] offsets, boolean fallback, boolean choosy) {
         Wolf wolf = c.wolf;
         Location facing = p.getLocation();
         Location origin = facing.toBlockLocation().add(0.5, 0.0, 0.5);
@@ -223,6 +224,7 @@ final class Landing {
                     && (zones.isEmpty() || !(Hazards.margin(zones, Hazards.body(candidate)) < 0.75))
                     && platform(candidate)
                     && safeNeighbours(candidate)
+                    && (!choosy || roomy(candidate))
                     && (!c.ownerSneaking() || !touchesSculk(candidate))
                     && c.pressure.safeReturn(candidate, wolf, c.app.time)
                     && (wolf.getWorld() != p.getWorld() || !wolf.collidesAt(candidate))
@@ -236,6 +238,32 @@ final class Landing {
         }
 
         return null;
+    }
+
+    /** How many of the eight places around must be ground a wolf can step onto, and how many of them level. */
+    private static final int ROOM = 5, LEVEL = 3;
+
+    /**
+     * Neither a ledge, a one-block passage nor broken ground. A wolf that only wants to catch up waits until its owner
+     * has reached a better place.
+     */
+    static boolean roomy(Location at) {
+        int room = 0, level = 0;
+        for (int x = -1; x <= 1; x++) {
+            for (int z = -1; z <= 1; z++) {
+                if (x == 0 && z == 0) continue;
+                Location side = at.clone().add(x, 0, z);
+                if (platform(side)) {
+                    level++;
+                    room++;
+                } else if (platform(side.clone().add(0, 1, 0)) || platform(side.clone().subtract(0, 1, 0))) {
+                    room++;
+                } else if (side.getBlock().isPassable() && Footing.deep(at.getWorld(), side.getX(), at.getY(), side.getZ())) {
+                    return false;
+                }
+            }
+        }
+        return room >= ROOM && level >= LEVEL;
     }
 
     private static boolean safeNeighbours(Location at) {

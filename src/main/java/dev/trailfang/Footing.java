@@ -49,11 +49,16 @@ final class Footing {
     }
 
     static boolean deep(World world, double x, double y, double z) {
+        return deep(world, x, y, z, FallGuard.HARMLESS);
+    }
+
+    /** Whether a wolf that steps here would fall further than this many blocks, or into heat. */
+    static boolean deep(World world, double x, double y, double z, int limit) {
         int i = Location.locToBlock(x);
         int j = Location.locToBlock(z);
         int h = Location.locToBlock(y + 0.001);
         if (world.isChunkLoaded(i >> 4, j >> 4) && h < world.getMaxHeight()) {
-            for (int k = h; k >= h - 4 && k >= world.getMinHeight(); k--) {
+            for (int k = h; k >= h - limit - 1 && k >= world.getMinHeight(); k--) {
                 Block b = world.getBlockAt(i, k, j);
                 if (hot(b.getType())) {
                     return true;
@@ -71,6 +76,10 @@ final class Footing {
     }
 
     static boolean clear(Location from, Location to) {
+        return clear(from, to, FallGuard.HARMLESS);
+    }
+
+    static boolean clear(Location from, Location to, int limit) {
         if (from.getWorld() != to.getWorld()) {
             return false;
         }
@@ -127,7 +136,7 @@ final class Footing {
 
                 if (!hot) {
                     exiting = false;
-                    if (deep(w, px, py, pz)) {
+                    if (deep(w, px, py, pz, limit)) {
                         return false;
                     }
                 }

@@ -489,6 +489,11 @@ final class CombatEvents implements Listener {
                     }
                 }
 
+                if (victim instanceof Wolf w && event instanceof EntityPushedByEntityAttackEvent by && CombatRules.source(by.getPushedBy()) instanceof Mob) {
+                    Companion c = this.app.pet(w);
+                    if (c != null && c.free() && FallGuard.fightingMobs(c)) event.setKnockback(FallGuard.brace(c, event.getKnockback()));
+                }
+
                 if (event instanceof EntityPushedByEntityAttackEvent by && by.getPushedBy() instanceof Wolf biter) {
                     Companion c = this.app.pet(biter);
                     Vector away = c == null ? null : this.combat.shove(c, victim);

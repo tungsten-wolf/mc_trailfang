@@ -189,7 +189,23 @@ final class Motion {
     // Every movement order stays at vanilla's 1.0. The bonus is one attribute
     // modifier, so no order can multiply it and it never reaches the water.
     void stride() {
-        stride(Pace.working(this.pet) ? this.app.cfg.combatSpeed : 0);
+        double bonus = !Pace.working(this.pet) ? 0 : this.app.cfg.combatSpeed;
+        if (Pace.working(this.pet) && this.evadingMobs()) {
+            // On the way to the owner the order itself is faster. The two together stay within the evading speed.
+            double order = this.pet.goal == null ? 1 : Math.max(1, this.pet.goal.order());
+            bonus = Math.max(0, (1 + Math.max(this.app.cfg.evadeSpeed, this.app.cfg.combatSpeed)) / order - 1);
+        }
+        stride(bonus);
+    }
+
+    /** Running from a mob or for a creeper. Not in front of a hostile player, where the pace is part of the balance. */
+    private boolean evadingMobs() {
+        return (this.pet.escape != null || this.pet.kite != null || this.pet.intercept != null)
+            && !(this.w.getTarget() instanceof Player) && this.pet.grudge.foes.isEmpty() && this.pet.sitHome == null;
+    }
+
+    boolean fleeingMob() {
+        return this.fleeingFrom != null && this.app.time < this.fleeUntil && !this.evading;
     }
 
     private void stride(double value) {
@@ -584,7 +600,9 @@ final class Motion {
                 this.blastRescue = true;
             }
 
-            if (!(explosion && worst instanceof Creeper bomb)
+            if (worst == null && this.app.combat.rescue.sweep(this.pet)) {
+                this.pet.escape = null;
+            } else if (!(explosion && worst instanceof Creeper bomb)
                 || this.pet.pressure.fleeing(this.app.time)
                 || !this.app.combat.rescue.approaching(this.pet, bomb, blasts > 1)) {
                 this.pet.intercept = null;
@@ -675,10 +693,6 @@ final class Motion {
         return false;
     }
 
-    static int dropLimit(int configured, boolean fighting) {
-        return Math.clamp((long)configured, 0, 3);
-    }
-
     static boolean canDescend(double hp, double max, int height, int limit, double safe, double multiplier) {
         if (!(max <= 0.0) && height >= 3 && height <= limit && height <= 5) {
             double minimum = height == 3 ? 0.55 : (height == 4 ? 0.75 : 0.85);
@@ -694,7 +708,7 @@ final class Motion {
     }
 
     boolean descend(Location goal, boolean fighting) {
-        int limit = dropLimit(this.app.cfg.maxDrop, fighting);
+        int limit = Math.min(this.app.cfg.maxDrop, FallGuard.limit(this.pet));
         if (limit >= 3
             && !this.airborne()
             && this.app.time >= this.cooldown
@@ -985,6 +999,10 @@ final class Motion {
     }
 
     static boolean dangerAhead(Location at, Vector delta) {
+        return dangerAhead(at, delta, FallGuard.HARMLESS);
+    }
+
+    static boolean dangerAhead(Location at, Vector delta, int limit) {
         double dist = Math.hypot(delta.getX(), delta.getZ());
         int samples = Math.max(1, (int)Math.ceil(dist * 3.0));
         int lastX = Integer.MIN_VALUE;
@@ -1004,7 +1022,7 @@ final class Motion {
                     int y = 1;
 
                     while (true) {
-                        if (y <= 3) {
+                        if (y <= limit) {
                             if (probe.getBlockY() - y < probe.getWorld().getMinHeight()) {
                                 return true;
                             }
@@ -1117,8 +1135,9 @@ final class Motion {
                                     Vector dir = v.clone().setY(0).normalize();
                                     Vector scan = dir.clone().multiply(Rules.brakeRange(speed));
                                     Vector nearScan = dir.clone().multiply(0.45);
-                                    if (dangerAhead(feet, scan) || !Footing.clear(feet, feet.clone().add(scan))) {
-                                        boolean immediate = dangerAhead(feet, nearScan) || !Footing.clear(feet, feet.clone().add(nearScan));
+                                    int drop = FallGuard.limit(this.pet);
+                                    if (dangerAhead(feet, scan, drop) || !Footing.clear(feet, feet.clone().add(scan), drop)) {
+                                        boolean immediate = dangerAhead(feet, nearScan, drop) || !Footing.clear(feet, feet.clone().add(nearScan), drop);
                                         if (!immediate && this.w.getPathfinder().hasPath()) {
                                             return;
                                         }

@@ -40,6 +40,11 @@ final class Pace {
                 || c.kite != null || c.returningHome;
     }
 
+    /** Speed input, or attribute factor, for this many blocks a second over ordinary ground. */
+    static double factor(double blocksPerSecond) {
+        return Math.sqrt(blocksPerSecond / (20 * GRASS));
+    }
+
     private Pace() {}
 
     static double progress(double speed) {
@@ -58,6 +63,6 @@ final class Pace {
 
     static double selected(Settings cfg, boolean owner, boolean urgent, double follow, boolean swimming) {
         if (!owner) return WALK;
-        return (urgent ? cfg.followReturnSpeed : follow) * (swimming ? cfg.followSwimSpeed : 1.0);
+        return (urgent ? Math.max(follow, cfg.followReturnSpeed) : follow) * (swimming ? cfg.followSwimSpeed : 1.0);
     }
 }

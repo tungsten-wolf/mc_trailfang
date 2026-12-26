@@ -42,13 +42,14 @@ final class WorkSpace implements Listener {
         AiTimer.listen(app, new WorkSpace(app));
         AiTimer.listen(app, new Enclosure(app));
         AiTimer.listen(app, new Yield(app));
+        AiTimer.listen(app, new Station(app));
     }
 
     static final class Job {
         final UUID world;
         final Vector block;
         long time,cracked=-1;
-        boolean open, mining, aborted, passage, cliff;
+        boolean open, mining, dug, aborted, passage, cliff;
         Job(UUID world, Vector block, long time) {
             this.world = world;
             this.block = block;
@@ -88,7 +89,7 @@ final class WorkSpace implements Listener {
         if (p == null || app.pets.isEmpty() || b.getWorld() != p.getWorld()) return;
         Vector center = new Vector(b.getX() + .5, b.getY() + .5, b.getZ() + .5);
         Job job = new Job(b.getWorld().getUID(), center, app.time);
-        job.mining = mining;
+        job.mining = job.dug = mining;
         jobs.put(p, job);
     }
 
@@ -191,7 +192,11 @@ final class WorkSpace implements Listener {
     }
 
     @EventHandler(priority=EventPriority.MONITOR, ignoreCancelled=true)
-    public void broken(BlockBreakEvent event) { record(event.getPlayer(), event.getBlock(), false); }
+    public void broken(BlockBreakEvent event) {
+        record(event.getPlayer(), event.getBlock(), false);
+        Job job = jobs.get(event.getPlayer());
+        if (job != null && job.matches(event.getBlock())) job.dug = true;
+    }
     @EventHandler public void quit(PlayerQuitEvent event) { jobs.remove(event.getPlayer()); strides.remove(event.getPlayer()); Campaign.clear(event.getPlayer()); Quiet.clear(event.getPlayer()); }
     @EventHandler public void changed(PlayerChangedWorldEvent event) { jobs.remove(event.getPlayer()); strides.remove(event.getPlayer()); Campaign.clear(event.getPlayer()); Quiet.clear(event.getPlayer()); }
 
@@ -209,6 +214,7 @@ final class WorkSpace implements Listener {
     // Called before Rest.tick. Never retain a ground destination as a water/shore goal.
     static void clear(Companion c) {
         Quiet.release(c);
+        Station.release(c);
         if (steps.isEmpty()) return;
         Step step = steps.get(c);
         if (step == null) return;
@@ -228,6 +234,12 @@ final class WorkSpace implements Listener {
     static boolean working(Player owner,long now) {
         Job job=jobs.get(owner);
         return job!=null && !job.passage && job.world.equals(owner.getWorld().getUID()) && job.active(now,owner.getEyeLocation());
+    }
+
+    /** Breaking blocks now or a moment ago, whichever way they look by now. */
+    static boolean digging(Player owner, long now) {
+        Job job = jobs.get(owner);
+        return job != null && job.dug && now - job.time < 40 && job.world.equals(owner.getWorld().getUID());
     }
 
     static boolean available(Companion c, long now) {

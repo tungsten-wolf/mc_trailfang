@@ -25,6 +25,8 @@ import org.bukkit.util.Vector;
 
 /** Chooses which enemy each wolf of one owner fights, guards against or avoids this tick. */
 final class TargetAssignment {
+    /** Blocks from the owner at which wolves meet a mob that comes to hit them. */
+    private static final double MEET = 12.0;
     private final TrailFang app;
     private final Combat combat;
 
@@ -100,6 +102,8 @@ final class TargetAssignment {
         private boolean defendingPack;
         private int[] load;
         private int[] sides;
+        /** The wolf already on an enemy that only one may attack. */
+        private Companion[] holders;
         private final Map<Companion, Threat> orders = new LinkedHashMap<>();
         private final Map<Companion, Threat> ownHunters = new HashMap<>();
         private final Map<UUID, List<Companion>> helpers = new HashMap<>();
@@ -471,14 +475,40 @@ final class TargetAssignment {
             }
         }
 
+        private Companion holder(Threat t) {
+            if (!CombatRules.fearsWolves(t.entity)) return null;
+            Companion nearest = null;
+            double best = Double.POSITIVE_INFINITY;
+            for (Companion pet : available) {
+                double d = pet.wolf.getLocation().distanceSquared(t.loc);
+                if (d < best && pet != guard && t.entity.getUniqueId().equals(pet.focus) && pet.wolf.getTarget() == t.entity) {
+                    nearest = pet;
+                    best = d;
+                }
+            }
+            return nearest;
+        }
+
+        /** On its way to hit the owner by hand. */
+        private boolean charging(Threat t) {
+            return t.ally == null && !t.ranged && t.entity instanceof Mob m && m.getTarget() == owner && !finishOnly.contains(m.getUniqueId());
+        }
+
+        /** How far from the owner a wolf goes to meet this enemy. */
+        private double meeting(Threat t, double reach) {
+            return charging(t) ? Math.max(reach, Math.min(MEET, reach + 4)) : reach;
+        }
+
         private void pickTargets() {
             coverage = new Coverage(available.size());
             load = new int[targets.size()];
             sides = new int[targets.size()];
+            holders = new Companion[targets.size()];
 
             for (int i = 0; i < sides.length; i++) {
                 Threat threat = targets.get(i);
                 sides[i] = bearing(center, threat.loc);
+                holders[i] = this.holder(threat);
                 if (threat.ally == null) {
                     coverage.observe(sides[i]);
                 }
@@ -496,6 +526,7 @@ final class TargetAssignment {
                     Threat selected = targets.get(best);
                     if (pet.wolf.getUniqueId().equals(selected.hunted)) {
                         ownHunters.put(pet, selected);
+                        if (CombatRules.fearsWolves(selected.entity)) load[best]++;
                     } else {
                         load[best]++;
                         coverage.send(sides[best]);
@@ -533,7 +564,7 @@ final class TargetAssignment {
                     if (!ctx.overwhelmed
                         && !pressing
                         && chosen.screen
-                        && Defense.shouldHold(false, true, false, chosen.loc.distanceSquared(center), pet.reach())) {
+                        && Defense.shouldHold(false, true, false, chosen.loc.distanceSquared(center), meeting(chosen, pet.reach()))) {
                         pet.disengage();
                     } else if (attack(pet, chosen, false, pressing || finishOnly.contains(chosen.entity.getUniqueId())) && chosen.hunted != null) {
                         helpers.computeIfAbsent(chosen.entity.getUniqueId(), k -> new ArrayList<>()).add(pet);
@@ -577,6 +608,9 @@ final class TargetAssignment {
                         dist
                     );
                     boolean markedSelf = now < ctx.markUntil && hunter.getUniqueId().equals(ctx.mark);
+                    if (self == null && CombatRules.fearsWolves(hunter) && this.answered(pet, hunter)) {
+                        continue;
+                    }
                     boolean criticalCounter = critical && !outmatched;
                     boolean markedCounter = markedSelf
                         && !covered
@@ -595,6 +629,10 @@ final class TargetAssignment {
                     }
                 }
             }
+        }
+
+        private boolean answered(Companion pet, Mob hunter) {
+            return available.stream().anyMatch(other -> other != pet && other.wolf.getTarget() == hunter);
         }
 
         /** Scores every threat for one wolf. */
@@ -683,15 +721,19 @@ final class TargetAssignment {
 
             /** Whether this threat still has room for another wolf. */
             private boolean open(int i, Threat t, double ownerSq, boolean self, boolean priority, boolean rapid) {
+                // It runs from the first wolf and shoots at the second. One is enough, and the rest stay with the owner.
+                if (CombatRules.fearsWolves(t.entity) && (load[i] > 0 || holders[i] != null && holders[i] != pet)) {
+                    return false;
+                }
                 if (self && (!hunted || hunts.get(pet).closest() != t.entity)) {
                     return false;
                 }
                 boolean room = self
                     || t.entity instanceof Player
                     || priority
-                    || rapid && load[i] == 0
+                    || (rapid || charging(t)) && load[i] == 0
                     || !coverage.full(sides[i], t.tier == 3);
-                return room && (ctx.overwhelmed || priority || !t.screen || ownerSq <= reach * reach);
+                return room && (ctx.overwhelmed || priority || !t.screen || ownerSq <= meeting(t, reach) * meeting(t, reach));
             }
 
             private boolean permitted(Threat t, double ownerSq) {
@@ -731,6 +773,14 @@ final class TargetAssignment {
                 } else if (rapid && load[i] == 0) {
                     tier = Math.max(2, tier);
                     score += 65;
+                }
+
+                if (!self && charging(t) && load[i] == 0) {
+                    // One wolf for each before two for any. A bitten mob turns on the wolf, so the one still on its way
+                    // to the owner matters more than finishing the last.
+                    double left = Math.sqrt(ownerSq);
+                    tier = Math.max(left <= MEET ? 3 : 2, tier);
+                    score += 20 + (int)Math.round(4 * Math.max(0, MEET - left) - 3 * Math.min(MEET, Math.sqrt(distance)));
                 }
 
                 if (!self && t.ally == null) {

@@ -21,6 +21,7 @@ final class Step {
     long assist;
     long until;
     boolean pressed;
+    final Takeoff takeoff = new Takeoff();
     double x;
     double z;
     int bx;
@@ -114,7 +115,7 @@ final class Step {
                         if (horizontal(from, after) > 0.04 && after.getY() - from.getY() > 0.65 && after.getY() - from.getY() <= 1.1) {
                             double dot = (next.getX() - from.getX()) * (after.getX() - from.getX())
                                 + (next.getZ() - from.getZ()) * (after.getZ() - from.getZ());
-                            if (dot > 0.94 * Math.sqrt(horizontal(from, next) * horizontal(from, after))) {
+                            if (dot > (Takeoff.applies(pet) ? 0.6 : 0.94) * Math.sqrt(horizontal(from, next) * horizontal(from, after))) {
                                 return after;
                             }
                         }
@@ -172,9 +173,13 @@ final class Step {
                 Vector velocity = wolf.getVelocity();
                 double speed = Math.hypot(velocity.getX(), velocity.getZ());
                 double forward = velocity.getX() * dirX + velocity.getZ() * dirZ;
-                if (!(forward < -0.025) && (!(speed > 0.08) || !(forward < speed * 0.72)) && !(Math.abs(velocity.getY()) > 0.16)) {
+                if (!(forward < -0.025) && (!(speed > 0.08) || !(forward < speed * (Takeoff.applies(pet) ? 0.5 : 0.72))) && !(Math.abs(velocity.getY()) > 0.16)) {
                     double half = Math.min(0.45, wolf.getWidth() * 0.5);
-                    double lookAhead = Math.min(1.45, half + Math.max(0.46, forward * 3.6));
+                    boolean striding = Takeoff.applies(pet);
+                    double run = Takeoff.run(wolf, forward);
+                    double lookAhead = striding
+                        ? half * (Math.abs(dirX) + Math.abs(dirZ)) + Math.max(0.46, Takeoff.lead(run))
+                        : Math.min(1.45, half + Math.max(0.46, forward * 3.6));
                     lookAhead = Math.min(lookAhead, distance + 0.06);
                     boolean blocked = false;
                     int lastX = from.getBlockX();
@@ -201,6 +206,10 @@ final class Step {
                             if (!block.isPassable()) {
                                 blocked = true;
                                 if (attempt(pet, from, target, dirX, dirZ, blockX, blockZ, half)) {
+                                    Step made = states.get(pet);
+                                    if (striding && made != null && made.pressed) {
+                                        made.takeoff.ready(pet, blockX, y, blockZ, dirX, dirZ, run);
+                                    }
                                     return;
                                 }
                                 break;
@@ -227,6 +236,9 @@ final class Step {
                 }
             }
         } else {
+            if (state != null) {
+                state.takeoff.carry(pet);
+            }
             pet.motion.applyStepModifier(false);
         }
     }

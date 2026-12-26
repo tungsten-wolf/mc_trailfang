@@ -32,6 +32,12 @@ final class Settings {
     // they used to control. Neither can multiply a combat approach.
     final double followSwimSpeed;
     final double followReturnSpeed;
+    /** As a speed input. The option is in blocks a second. */
+    final double followTopSpeed;
+    /** Whether a healthy wolf takes a slightly harmful drop in a fight with mobs. */
+    final boolean combatFallWeak;
+    /** Ground bonus while fleeing from a mob or going for a creeper. */
+    final double evadeSpeed;
     final double chaseSpeed;
     /** Whether wolves expect an opponent to repeat what it did before in the same fight. */
     final boolean foresight;
@@ -185,6 +191,9 @@ final class Settings {
         this.fleeSpeed = Pace.WALK;
         this.followReturnSpeed = migrate(c, previous, ownerKey(c, "follow-return-speed", "flee-speed"), 1.65, 1.36, 1.0, 2.0);
         this.emergencySpeed = migrate(c, previous, ownerKey(c, "follow-emergency-bonus", "emergency-speed-bonus"), 0.15, 0.08, 0.0, 0.25);
+        this.followTopSpeed = Pace.factor(read(c, "movement.follow-top-speed", 7.2, 4.0, 10.0));
+        this.combatFallWeak = !"strong".equalsIgnoreCase(this.choice(c, "combat.fall-guard", "weak", "strong").trim());
+        this.evadeSpeed = Pace.factor(read(c, "combat.evade-speed", 7.0, 4.0, 8.0)) - 1;
         boolean before48 = c.getInt("settings-version", 0) < 48;
         this.combatSpeed = migrate(c, before48, "movement.combat-speed-bonus", 0.15, Pace.BONUS, 0.0, 0.3);
         this.stuckTicks = (int) read(c, "movement.stuck-ticks", 60.0, 30.0, 600.0);

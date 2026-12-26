@@ -133,12 +133,12 @@ public final class WolfBehaviorTest {
 
         Stage behind = new Stage(12.5);
         List<Double> speeds = behind.run(80, 0.2);
-        check(speeds.getFirst() == 1.22 && speeds.getLast() == 1.0, "a wolf 12 blocks behind runs first, then walks: " + speeds);
-        check(speeds.indexOf(1.0) == speeds.lastIndexOf(1.22) + 1, "and changes pace only once: " + speeds);
+        check(speeds.getFirst() > 1.25 && speeds.contains(1.22) && speeds.getLast() == 1.0, "a wolf 12 blocks behind runs first, then walks: " + speeds);
+        check(speeds.stream().sorted(java.util.Comparator.reverseOrder()).toList().equals(speeds), "and only ever slows down on the way: " + speeds);
 
         Stage sprint = new Stage(9.0);
         sprint.owner.sprinting = true;
-        check(all(sprint.run(20, 0.2), 1.22), "a wolf runs when its owner sprints");
+        check(sprint.run(20, 0.2).stream().allMatch(s -> s >= 1.22 && s < 1.35), "a wolf runs when its owner sprints");
 
         Stage hidden = new Stage(6.0);
         hidden.block(Material.STONE, 3, 3, 64);

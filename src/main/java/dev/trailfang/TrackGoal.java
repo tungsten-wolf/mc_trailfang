@@ -24,6 +24,7 @@ final class TrackGoal extends WolfGoal {
     private UUID destination;
     private long movedAt;
     private long nextPath;
+    private double order = 1.0;
     private long plannedAt;
     private int side;
     private int detourAttempt;
@@ -187,6 +188,16 @@ final class TrackGoal extends WolfGoal {
         return this.following ? this.app.time - this.movedAt : 0L;
     }
 
+    /** Whether this goal is taking the wolf somewhere, as opposed to a vanilla one. */
+    boolean busy() {
+        return this.destination != null;
+    }
+
+    /** The speed input of the last path. It stays until the next one, whatever the wolf decides meanwhile. */
+    double order() {
+        return this.order;
+    }
+
     boolean followingOwner() {
         return this.following;
     }
@@ -194,6 +205,13 @@ final class TrackGoal extends WolfGoal {
     /** Vanilla walking speed for a calm follow, catch-up speed for everything else. */
     double followSpeed() {
         return this.following && !this.running ? this.app.cfg.followSpeed : this.app.cfg.catchUpSpeed;
+    }
+
+    /** The further behind, the faster. */
+    private double followSpeed(Location from, Location end) {
+        return this.following && this.running && !this.w.isInWater()
+            ? FollowPace.speed(this.app.cfg.catchUpSpeed, this.app.cfg.followTopSpeed, Math.sqrt(OwnerIntent.horizontalSquared(from, end)))
+            : this.followSpeed();
     }
 
     @Override
@@ -239,11 +257,16 @@ final class TrackGoal extends WolfGoal {
 
                         if (own && !resting && !this.pet.inCombat() && !this.pet.retreating && !this.w.isInWater()) {
                             TrailFang.VerticalShaft shaft = this.app.activeShaft((Player)to);
-                            if (shaft != null && from.getY() >= shaft.topY() - 1.5) {
-                                double dx = from.getX() - (shaft.x() + 0.5);
-                                double dz = from.getZ() - (shaft.z() + 0.5);
+                            Column.Shaft column = this.app.columns.waiting(this.pet, (Player)to);
+                            if (column != null || shaft != null && from.getY() >= shaft.topY() - 1.5) {
+                                int sx = column != null ? column.x() : shaft.x(), sz = column != null ? column.z() : shaft.z();
+                                double dx = from.getX() - (sx + 0.5);
+                                double dz = from.getZ() - (sz + 0.5);
                                 double hd2 = dx * dx + dz * dz;
-                                if (!Terrain.inShaftColumn(from.getX(), from.getZ(), shaft.x(), shaft.z()) && hd2 >= 2.25 && hd2 <= 12.25) {
+                                Location rim = Terrain.rimSpot(this.w, sx, sz, from.getY());
+                                // Nowhere to wait beside it: anywhere near will do, rather than a hopeless way up or down.
+                                double far = column == null ? 12.25 : rim == null ? 100.0 : 20.25;
+                                if (!Terrain.inShaftColumn(from.getX(), from.getZ(), sx, sz) && hd2 >= 2.25 && hd2 <= far) {
                                     if (this.w.getPathfinder().hasPath()) {
                                         this.w.getPathfinder().stopPathfinding();
                                     }
@@ -254,7 +277,6 @@ final class TrackGoal extends WolfGoal {
                                     return;
                                 }
 
-                                Location rim = Terrain.rimSpot(this.w, shaft.x(), shaft.z(), from.getY());
                                 if (rim != null) {
                                     end = rim;
                                 }
@@ -385,7 +407,10 @@ final class TrackGoal extends WolfGoal {
 
                             if (now >= Precision.next(this.nextPath, this.pet, from, end, escaping, rushing, resting, fighting, nowStealth, tunnel)) {
                                 boolean blocked = stall >= 20L;
-                                if (!blocked
+                                if (this.following && nav.hasPath() && now - this.plannedAt < 24L && Takeoff.overEdge(this.w)) {
+                                    // A path that starts in the air begins at a corner of the body, which may be behind it.
+                                    this.nextPath = now + 1L;
+                                } else if (!blocked
                                     && (!escaping || homing)
                                     && !rushing
                                     && !this.w.isInWater()
@@ -423,12 +448,13 @@ final class TrackGoal extends WolfGoal {
                                     }
 
                                     double speed = Pace.selected(this.app.cfg, this.following && !rushing,
-                                        this.pet.retreating || now < this.pet.recallUntil, this.followSpeed(), this.w.isInWater());
+                                        this.pet.retreating || now < this.pet.recallUntil, this.followSpeed(from, end), this.w.isInWater());
                                     if (nowStealth) {
                                         speed = Math.min(0.85, this.app.cfg.catchUpSpeed * 0.7)
                                             * (this.w.isInWater() ? this.app.cfg.followSwimSpeed : 1.0);
                                         this.pet.motion.sprint(false);
                                     }
+                                    this.order = speed;
 
                                     if (resting && stall > 18L) {
                                         this.pet.rest.spot = null;
@@ -442,6 +468,15 @@ final class TrackGoal extends WolfGoal {
                                                 return;
                                             }
                                             path = leg.path();
+                                            if (this.following && own && !this.running && !this.w.isInWater() && !this.pet.inCombat()) {
+                                                PathResult round = Station.around(this.pet, nav, path, from, aim);
+                                                if (round != null && this.usable(round, false) && nav.moveTo(round, speed)) {
+                                                    this.plannedAt = now;
+                                                    this.previous = end;
+                                                    this.nextPath = now + 12L;
+                                                    return;
+                                                }
+                                            }
                                         } else if (aim != null) {
                                             path = Routes.pick(nav, aim, this.pet);
                                         }
@@ -517,7 +552,10 @@ final class TrackGoal extends WolfGoal {
                                                 }
                                             }
 
-                                            this.nextPath = now + (!rushing && !escaping && !fighting ? 2 : 1);
+                                            // Waiting for a better place to join the owner can take long. Leave the shared searches to others.
+                                            boolean waiting = this.following && own && stall >= 40L && !nav.hasPath() && !this.pet.inCombat() && !this.pet.retreating;
+                                            boolean patient = this.following && own && nav.hasPath() && this.app.crowded();
+                                            this.nextPath = now + (waiting ? 8 + Math.floorMod(this.w.getEntityId(), 4) : patient ? 5 : !rushing && !escaping && !fighting ? 2 : 1);
                                         } else {
                                             this.previous = null;
                                             this.nextPath = now + 3L;
@@ -570,6 +608,7 @@ final class TrackGoal extends WolfGoal {
             Location last = this.w.getLocation();
             boolean inDangerNow = escaping && (this.w.isInLava() || this.w.getFireTicks() > 0 || this.pet.hazardAt(last));
             boolean sneak = this.pet.ownerSneaking();
+            double drop = FallGuard.limit(this.pet) + 0.05;
 
             for (int i = start; i < points.size(); i++) {
                 Location point = points.get(i);
@@ -592,7 +631,7 @@ final class TrackGoal extends WolfGoal {
                         return false;
                     }
 
-                    if (last.getY() - point.getY() > 3.05 && !point.getBlock().isLiquid()) {
+                    if (last.getY() - point.getY() > drop && !point.getBlock().isLiquid()) {
                         return false;
                     }
 

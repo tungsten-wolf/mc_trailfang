@@ -68,6 +68,11 @@ final class CombatRules {
         return Tactics.ranged(mob.getType(), held);
     }
 
+    /** Every skeleton runs from wolves, in vanilla too. */
+    static boolean fearsWolves(LivingEntity e) {
+        return e instanceof AbstractSkeleton;
+    }
+
     static boolean hostile(Mob mob) {
         if (!(mob instanceof Enemy)) {
             return false;

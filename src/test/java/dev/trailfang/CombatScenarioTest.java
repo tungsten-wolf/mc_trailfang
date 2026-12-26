@@ -830,6 +830,7 @@ public final class CombatScenarioTest {
         set(app, "failed", new HashSet<UUID>());
         set(app, "hazards", new Hazards(app));
         set(app, "contact", new OwnerContact(app));
+        set(app, "columns", new Column(app));
         set(app, "meshes", new Patient(false));
         set(app, "boldMeshes", new Patient(true));
         set(app, "lookout", new WolfCare.Lookout());

@@ -1,0 +1,10 @@
+name: AdventureProbe
+main: probe.AdventureProbe
+version: '1'
+api-version: '26.4'
+dependencies:
+  server:
+    TrailFang:
+      load: BEFORE
+      required: true
+      join-classpath: false
