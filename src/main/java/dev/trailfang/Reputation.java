@@ -282,7 +282,8 @@ final class Reputation implements Listener {
     }
     static boolean guard(Companion c,Player p){
         Wolf w=c.wolf;
-        if(!w.isValid() || w.isDead() || w.getWorld()!=p.getWorld() || !w.isTamed() || !w.isAdult() ||
+        // One in hiding keeps still, whoever comes by.
+        if(c.exile!=null || !w.isValid() || w.isDead() || w.getWorld()!=p.getWorld() || !w.isTamed() || !w.isAdult() ||
                 !c.ownerId.equals(w.getOwnerUniqueId()) || c.ownerId.equals(p.getUniqueId()) ||
                 !w.hasAI() || !w.isAware() || !actor(p) || w.isAlliedTo(p) ||
                 TrustList.trusted(c.app,c.ownerId,p.getUniqueId()))return false;
@@ -493,10 +494,10 @@ final class Reputation implements Listener {
         }
         var b=Standing.band(score(p,id.owner));
         if(v.acted || b.delay()<0)return;
-        if(!v.warned && t-v.since>=b.warning()){
+        if(!v.warned && t-v.since>=b.warning() && Temperament.now.greets(b)){
             warn(first,p,t);v.warned=true;v.phase="WARN_ENTRY";v.shown=t;
         }
-        if(t-v.since>=b.delay())act(p,group,Act.LINGER);
+        if(t-v.since>=Temperament.now.delay(b))act(p,group,Act.LINGER);
     }
     private void tick(){
         if(app.cfg!=null && app.cfg.initialized && !app.cfg.reputationEnabled)return;

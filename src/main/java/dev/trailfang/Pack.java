@@ -152,7 +152,7 @@ final class Pack implements Listener {
  static final Map<Companion,State> data=new WeakHashMap<>();
  static State state(Companion c){return data.computeIfAbsent(c,k->new State());}
  static int suspect(Companion c,UUID id,double v){
-  if(id==null||v<=0||!Double.isFinite(v)||TrustList.trusted(c.app,c.ownerId,id))return 0;
+  if(id==null||v<=0||!Double.isFinite(v)||TrustList.trusted(c.app,c.ownerId,id)||Exile.hides(c,id))return 0;
   long t=c.app.time;History h=state(c).enemy(id);
   boolean trigger=h.add(t,v);
   int result=c.grudge.suspect(id,t,v);

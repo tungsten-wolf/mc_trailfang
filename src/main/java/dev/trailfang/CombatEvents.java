@@ -153,6 +153,7 @@ final class CombatEvents implements Listener {
                     if (e.getEntity() instanceof LivingEntity victim
                         && (
                             this.combat.rescue.matches(c, victim)
+                                || this.app.wild != null && this.app.wild.permits(c, victim)
                                 || PvpManeuvers.damageAllowed(Rebuke.permit(this.combat.eligible(c, c.owner(), victim), c, victim, e), c, victim)
                         )) {
                         double bonus = Armor.boost(c);

@@ -333,6 +333,11 @@ final class Roster implements Listener {
         }
     }
 
+    /** Whether this has a ticket for the chunk. */
+    boolean holds(Roster.Region r) {
+        return this.tickets.containsKey(r);
+    }
+
     private void release(Roster.Region r) {
         World world = Bukkit.getWorld(r.world);
         if (world != null) {

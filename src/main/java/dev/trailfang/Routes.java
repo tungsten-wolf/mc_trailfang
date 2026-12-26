@@ -140,7 +140,7 @@ final class Routes {
                 c.sitHome==null && !c.ownerSneaking();
         return c.escape==null && c.kite==null && c.intercept==null && !c.diving.active &&
                 !c.wolf.isInWater() && c.wolf.getFireTicks()<=0 &&
-                (c.wolf.getTarget()!=null || enhancedFollow);
+                (c.wolf.getTarget()!=null || enhancedFollow || c.errand!=null);
     }
 
     static PathResult pick(Pathfinder nav,Location end,Companion c) {

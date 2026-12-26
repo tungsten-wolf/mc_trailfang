@@ -22,6 +22,16 @@ final class Settings {
         "BEEF PORKCHOP MUTTON CHICKEN RABBIT COOKED_BEEF COOKED_PORKCHOP COOKED_MUTTON COOKED_CHICKEN COOKED_RABBIT ROTTEN_FLESH".split(" ")
     );
 
+    /** How the wolves treat other players. */
+    final Temperament temperament;
+    /** Whether the wolves hunt and breed by themselves to survive. */
+    final boolean wild;
+    final int wildChunks;
+    final int wildRange;
+    final int wildSpare;
+    /** How many wolves a hiding team may grow to. 0: they never run. */
+    final int wildPack;
+
     // Movement & navigation
     final int stuckTicks;
     final int pathBudget;
@@ -170,6 +180,12 @@ final class Settings {
 
     Settings(FileConfiguration c) {
         this.language = LocaleText.normalizeLanguage(c.getString("locale.language", "ko"));
+        this.temperament = Temperament.parse(choice(c, "personality.temperament", "normal", "lenient", "friendly", "exclusive", "hostile", "관대", "보통", "배타"));
+        this.wild = flag(c, "personality.wild.enabled", false);
+        this.wildRange = (int) read(c, "personality.wild.hunt-range", 48.0, 16.0, 96.0);
+        this.wildChunks = (int) read(c, "personality.wild.max-loaded-chunks", 25.0, 0.0, 81.0);
+        this.wildPack = (int) read(c, "personality.wild.max-pack", 8.0, 0.0, 16.0);
+        this.wildSpare = (int) read(c, "personality.wild.leave-animals", 2.0, 0.0, 16.0);
         this.adaptive = flag(c, "movement.adaptive-teleport", true);
         this.emergencyRescue = flag(c, "movement.emergency-rescue", true);
         this.maxDrop = (int) read(c, "movement.max-drop", 5.0, 0.0, 5.0);

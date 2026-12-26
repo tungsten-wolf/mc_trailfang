@@ -183,11 +183,13 @@ final class DummyCommand implements BasicCommand {
 
     private String wolfStateLabel(Companion c, Player owner) {
         Wolf w = c.wolf;
+        if (c.exile != null) return LocaleText.msg("숨어서 세력을 키우는 중", "Hiding and growing in number");
         if (w.isSitting()) {
             return SitLevel.of(w) == SitLevel.POST ? LocaleText.msg("앉음·자리 지킴", "Sitting·Posted") : LocaleText.msg("앉음", "Sitting");
         }
         if (w.getTarget() != null || c.focus != null) return LocaleText.msg("전투", "Combat");
         if (c.seekingOwnerForCare(owner)) return LocaleText.msg("부상(도움 요청)", "Low HP");
+        if (c.errand != null) return c.errand.hunt ? LocaleText.msg("사냥", "Hunting") : LocaleText.msg("번식", "Breeding");
         if (c.sitHome != null) return LocaleText.msg("경비 대기", "Guarding");
         if (c.retreating) return LocaleText.msg("후퇴", "Retreating");
         return LocaleText.msg("추종", "Following");
@@ -541,6 +543,12 @@ final class DummyCommand implements BasicCommand {
                 "Tracked wolves: " + totalPets + " (active " + activePets + ") | Language: " + LocaleText.language
             ), NamedTextColor.AQUA));
         if (cfg != null) {
+            int empty = this.app.wild == null ? 0 : this.app.wild.losses.size(), kept = this.app.wild == null ? 0 : this.app.wild.chunks.count();
+            sender.sendMessage(Component.text(
+                LocaleText.msg(
+                    "성격: " + cfg.temperament.label() + " | 야성: " + (cfg.wild ? "켜짐 (빈 자리 " + empty + "곳, 로딩 중인 청크 " + kept + "개)" : "꺼짐"),
+                    "Temperament: " + cfg.temperament.label() + " | Wild: " + (cfg.wild ? "ON (empty posts " + empty + ", loaded chunks " + kept + ")" : "OFF")
+                ), NamedTextColor.WHITE));
             sender.sendMessage(Component.text(
                 LocaleText.msg(
                     "평판/집 경비: " + (cfg.reputationEnabled ? "켜짐" : "꺼짐")
