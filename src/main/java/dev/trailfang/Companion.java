@@ -129,6 +129,10 @@ final class Companion {
     private long hushedUntil;
     boolean checkArmor = true;
     Fire fireResponse;
+    /** What a guard has left its post for by itself, see {@link Wild}. */
+    Errand errand;
+    /** Set while it hides from somebody, see {@link Exile}. */
+    Exile.Row exile;
 
     boolean inCombat() {
         return this.focus != null
@@ -284,7 +288,7 @@ final class Companion {
     }
 
     void hit(UUID attacker, double damage) {
-        if (TrustList.trusted(this.app, this.ownerId, attacker)) {
+        if (TrustList.trusted(this.app, this.ownerId, attacker) || Exile.hides(this, attacker)) {
             return;
         }
         if (this.grudge.hit(attacker, this.app.time, damage)) {
@@ -350,7 +354,7 @@ final class Companion {
     }
 
     void makeHostile(UUID attacker) {
-        if (TrustList.trusted(this.app, this.ownerId, attacker)) {
+        if (TrustList.trusted(this.app, this.ownerId, attacker) || Exile.hides(this, attacker)) {
             return;
         }
         if (this.grudge.makeHostile(attacker, this.app.time)) {
@@ -781,7 +785,7 @@ final class Companion {
                     this.app.armor.checkEquipped(this, p);
                 }
 
-                if ((p != null || this.sitHome != null || this.app.dummies.isDummy(this.ownerId)) && (now + this.wolf.getEntityId()) % 4L == 0L) {
+                if ((p != null || this.sitHome != null || this.app.cfg.wild && this.wolf.isSitting() || this.app.dummies.isDummy(this.ownerId)) && (now + this.wolf.getEntityId()) % 4L == 0L) {
                     this.bag.eat(now);
                 }
 
@@ -851,7 +855,7 @@ final class Companion {
                                 this.disengage();
                             }
 
-                            if (this.escape == null && now >= this.sitAlertUntil && now >= this.unsteadyUntil) {
+                            if (this.errand == null && this.escape == null && now >= this.sitAlertUntil && now >= this.unsteadyUntil) {
                                 boolean homeSafe = Landing.platform(this.sitHome) && !this.hazardAt(this.sitHome);
                                 if (homeSafe) {
                                     if (this.wolf.getLocation().distanceSquared(this.sitHome) <= 0.7224999999999999) {

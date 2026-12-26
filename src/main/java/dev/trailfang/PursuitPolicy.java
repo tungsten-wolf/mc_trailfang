@@ -129,7 +129,7 @@ final class PursuitPolicy {
             if(gap>bestGap){bestGap=gap;best=p;}
         }
         best=Squad.choose(c,legal,best);
-        if(best==null && !Reputation.intervening(c) && !RestingPost.walking(c)){
+        if(best==null && c.errand==null && !Reputation.intervening(c) && !RestingPost.walking(c)){
             c.sitAlertUntil=0;
             int far=range(false);
             if(dist>far*far){s.returning=true;c.wolf.getPathfinder().stopPathfinding();}

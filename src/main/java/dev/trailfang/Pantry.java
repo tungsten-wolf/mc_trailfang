@@ -284,6 +284,15 @@ final class Pantry {
         }
     }
 
+    /** One piece for a pup, the least nourishing one. */
+    void spend() {
+        ItemStack worst = this.locked ? null : this.items.stream().filter(s -> this.heal(s) > 0.0).min(Comparator.comparingDouble(this::heal)).orElse(null);
+        if (worst != null) {
+            this.subtract(worst, 1);
+            this.save();
+        }
+    }
+
     private void transfer(Pantry to, int amount) {
         while (amount > 0 && !this.items.isEmpty()) {
             ItemStack best = this.items.stream().filter(stack -> this.heal(stack) > 0.0).max(Comparator.comparingDouble(this::heal)).orElse(null);

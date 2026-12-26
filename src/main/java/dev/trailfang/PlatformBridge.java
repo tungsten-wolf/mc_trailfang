@@ -77,7 +77,6 @@ final class PlatformBridge {
     static void applySettings(Settings cfg) {
         if (cfg == null) return;
         extendedNavEnabled = cfg.extendedNavRange;
-        PursuitPolicy.reach = cfg.playerChase;
         extendedNavBlocks = cfg.extendedNavBlocks;
         coatTrimEnabled = cfg.coatStemTrim;
         ownerCollisionEnabled = cfg.ownerCollisionPacket;
@@ -458,6 +457,51 @@ final class PlatformBridge {
         } catch (ReflectiveOperationException | RuntimeException | LinkageError ex) {
             railFailed = true;
             mark(Capability.RAIL_MALUS, State.FALLBACK, ex.getClass().getSimpleName());
+        }
+    }
+
+    private static Method wakeHandle;
+    private static Field activatedTick;
+    private static volatile boolean wakeFailed;
+
+    /** The server moves an animal only every now and then while no player is near. This one has something to do. */
+    static void wake(org.bukkit.entity.LivingEntity entity) {
+        if (wakeFailed) return;
+        try {
+            if (activatedTick == null) {
+                wakeHandle = Class.forName(Bukkit.getServer().getClass().getPackageName() + ".entity.CraftEntity").getMethod("getHandle");
+                activatedTick = Class.forName("net.minecraft.world.entity.Entity").getField("activatedTick");
+            }
+            activatedTick.setLong(wakeHandle.invoke(entity), Bukkit.getCurrentTick() + 5L);
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError absent) {
+            wakeFailed = true;
+        }
+    }
+
+    private static Method breedHandle;
+    private static Method spawnChild;
+    private static volatile boolean breedFailed;
+
+    /** The game's own birth, with its event, its hearts and the coat of the parents. False when this server has no such thing. */
+    static boolean breed(Wolf mother, Wolf father) {
+        if (breedFailed) return false;
+        try {
+            if (spawnChild == null) {
+                Class<?> animal = Class.forName("net.minecraft.world.entity.animal.Animal");
+                breedHandle = mother.getClass().getMethod("getHandle");
+                spawnChild = animal.getMethod("spawnChildFromBreeding", Class.forName("net.minecraft.server.level.ServerLevel"), animal);
+            }
+            Object level = mother.getWorld().getClass().getMethod("getHandle").invoke(mother.getWorld());
+            spawnChild.invoke(breedHandle.invoke(mother), level, breedHandle.invoke(father));
+            return true;
+        } catch (java.lang.reflect.InvocationTargetException failed) {
+            // The birth itself went wrong, for example in another plugin. The next one may work.
+            Bukkit.getLogger().log(java.util.logging.Level.WARNING, "[TrailFang] A wolf could not breed", failed.getCause());
+            return false;
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError absent) {
+            breedFailed = true;
+            Bukkit.getLogger().warning("[TrailFang] Wolves cannot breed by themselves on this server: " + absent);
+            return false;
         }
     }
 

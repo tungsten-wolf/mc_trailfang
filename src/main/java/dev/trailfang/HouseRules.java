@@ -15,6 +15,9 @@ final class HouseRules {
     enum Response { PASS, NOTICE, WARN, NUDGE, DEFEND }
     record Decision(Response response,int cost,int count){}
     static Decision decide(Act act,int score,boolean repeated){
+        return Temperament.now.judge(act,Standing.band(score),repeated,usual(act,score,repeated));
+    }
+    private static Decision usual(Act act,int score,boolean repeated){
         Standing.Band b=Standing.band(score);
         boolean friend=b==Standing.TRUSTED, familiar=b==Standing.FAMILIAR;
         if(friend && act.routine())return new Decision(Response.PASS,0,0);

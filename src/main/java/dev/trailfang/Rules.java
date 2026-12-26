@@ -128,8 +128,8 @@ final class Rules {
     }
 
     static final class Grudge {
-        static final long HOSTILE_PEACE_TICKS = 6000L;
-        static final long WARY_PEACE_TICKS = 24000L;
+        /** Under {@link Temperament#NORMAL}. */
+        private static final long HOSTILE = 6000L, WARY = 24000L;
         UUID last;
         final Set<UUID> foes = new LinkedHashSet<>();
         final Map<UUID, Long> hostileUntil = new HashMap<>();
@@ -141,6 +141,14 @@ final class Rules {
         private final Map<UUID, Long> offered = new HashMap<>();
         private final ArrayDeque<Rules.Grudge.Hit> recent = new ArrayDeque<>();
         private final Map<UUID, ArrayDeque<Rules.Grudge.Hit>> suspectHits = new HashMap<>();
+
+        private static long hostileTicks() {
+            return Temperament.now.hostileTicks(HOSTILE);
+        }
+
+        private static long waryTicks() {
+            return Temperament.now.waryTicks(WARY);
+        }
 
         boolean neutralForAid(UUID id) {
             return !this.foes.contains(id) && !this.wary.containsKey(id);
@@ -162,7 +170,7 @@ final class Rules {
             }
 
             boolean alreadyWary = this.wary.containsKey(player);
-            this.wary.put(player, now + 24000L);
+            this.wary.put(player, now + waryTicks());
             ArrayDeque<Rules.Grudge.Hit> q = this.suspectHits.computeIfAbsent(player, k -> new ArrayDeque<>());
 
             while (!q.isEmpty() && now - q.peekFirst().tick() > 200L) {
@@ -197,7 +205,7 @@ final class Rules {
                 changed = true;
             }
 
-            this.hostileUntil.put(attacker, now + 6000L);
+            this.hostileUntil.put(attacker, now + hostileTicks());
             this.harm(attacker, now);
             return changed;
         }
@@ -235,7 +243,7 @@ final class Rules {
                 this.resetHits();
                 this.wary.remove(attacker);
                 this.foes.add(attacker);
-                this.hostileUntil.put(attacker, now + 6000L);
+                this.hostileUntil.put(attacker, now + hostileTicks());
                 this.harm(attacker, now);
                 return true;
             }
@@ -260,16 +268,16 @@ final class Rules {
             this.hostileUntil.remove(foe);
             this.harmed.remove(foe);
             this.offered.remove(foe);
-            this.wary.put(foe, now + WARY_PEACE_TICKS);
+            this.wary.put(foe, now + waryTicks());
             return true;
         }
 
         void renew(UUID target, long now) {
             if (target != null) {
                 if (this.foes.contains(target)) {
-                    this.hostileUntil.put(target, now + 6000L);
+                    this.hostileUntil.put(target, now + hostileTicks());
                 } else if (this.wary.containsKey(target)) {
-                    this.wary.put(target, now + 24000L);
+                    this.wary.put(target, now + waryTicks());
                 }
             }
         }
@@ -292,7 +300,7 @@ final class Rules {
                 }
 
                 // Kept apart from hostileUntil, which a chase renews every second.
-                if (this.offered.merge(player, cut, Long::sum) < HOSTILE_PEACE_TICKS) {
+                if (this.offered.merge(player, cut, Long::sum) < hostileTicks()) {
                     return 1;
                 }
 
@@ -325,8 +333,8 @@ final class Rules {
 
             for (UUID id : List.copyOf(this.foes)) {
                 if (tense.contains(id)) {
-                    this.hostileUntil.put(id, now + HOSTILE_PEACE_TICKS);
-                } else if (now >= this.hostileUntil.computeIfAbsent(id, k -> now + HOSTILE_PEACE_TICKS)) {
+                    this.hostileUntil.put(id, now + hostileTicks());
+                } else if (now >= this.hostileUntil.computeIfAbsent(id, k -> now + hostileTicks())) {
                     this.relent(id, now);
                     changed = true;
                 }
@@ -337,7 +345,7 @@ final class Rules {
             while (waryIt.hasNext()) {
                 Entry<UUID, Long> entry = waryIt.next();
                 if (tense.contains(entry.getKey())) {
-                    entry.setValue(now + WARY_PEACE_TICKS);
+                    entry.setValue(now + waryTicks());
                 } else if (now >= entry.getValue()) {
                     if (entry.getKey().equals(this.last)) {
                         this.resetHits();
@@ -365,7 +373,7 @@ final class Rules {
             List<String> out = new ArrayList<>();
 
             for (UUID id : this.foes) {
-                long left = Math.max(1L, this.hostileUntil.getOrDefault(id, now + HOSTILE_PEACE_TICKS) - now);
+                long left = Math.max(1L, this.hostileUntil.getOrDefault(id, now + hostileTicks()) - now);
                 out.add(id + ":" + left + ":" + second);
             }
 
@@ -408,13 +416,13 @@ final class Rules {
                 for (String token : raw.split(",")) {
                     if (!token.isEmpty()) {
                         try {
-                            Saved saved = Saved.parse(token, HOSTILE_PEACE_TICKS, second);
+                            Saved saved = Saved.parse(token, hostileTicks(), second);
                             if (saved.left > 0L) {
                                 this.foes.add(saved.id);
                                 this.hostileUntil.put(saved.id, now + saved.left);
                                 this.wary.remove(saved.id);
-                            } else if (saved.left + WARY_PEACE_TICKS > 0L) {
-                                this.wary.put(saved.id, now + saved.left + WARY_PEACE_TICKS);
+                            } else if (saved.left + waryTicks() > 0L) {
+                                this.wary.put(saved.id, now + saved.left + waryTicks());
                             }
                         } catch (IllegalArgumentException ex) {
                         }
@@ -432,7 +440,7 @@ final class Rules {
                 for (String token : raw.split(",")) {
                     if (!token.isEmpty()) {
                         try {
-                            Saved saved = Saved.parse(token, WARY_PEACE_TICKS, second);
+                            Saved saved = Saved.parse(token, waryTicks(), second);
                             if (saved.left > 0L && !this.foes.contains(saved.id)) {
                                 this.wary.put(saved.id, now + saved.left);
                             }
