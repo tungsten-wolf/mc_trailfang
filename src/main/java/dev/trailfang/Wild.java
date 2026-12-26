@@ -312,7 +312,7 @@ final class Wild implements Listener {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void struck(EntityDamageByEntityEvent event) {
         if (!this.app.cfg.wild || !(event.getEntity() instanceof Wolf w) || this.app.pet(w) == null) return;
-        if (CombatRules.source(event.getDamager()) instanceof Player p) this.exile.struck(p, event.getFinalDamage());
+        if (CombatRules.source(event.getDamager()) instanceof Player p) this.exile.struck(p, event.getDamage(), event.getCause() == EntityDamageEvent.DamageCause.PROJECTILE);
     }
 
     /** The post that a pup was to take over. In hiding it is kept with everything else. */

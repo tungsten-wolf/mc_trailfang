@@ -36,6 +36,9 @@ public final class WildProbe extends JavaPlugin implements org.bukkit.event.List
     private Fake somebody;
     private int tick, most;
 
+    private static final String GEAR = System.getProperty("gear");
+    private static final int MOST = Integer.getInteger("most", 5);
+
     /** HUNT: a hungry team and animals, some of which belong to somebody. ENEMY: an enemy comes while they hunt. LOSS: one of three is killed.
      * OWNER: one of three is killed by its owner. AWAY: a hungry team where no chunk is kept loaded by anybody else.
      * FLEE: an enemy that they cannot beat kills one of four, hunts the others, finds them once and then waits at their posts. */
@@ -58,7 +61,7 @@ public final class WildProbe extends JavaPlugin implements org.bukkit.event.List
     }
 
     @Override public void onLoad() {
-        Config.write("personality.wild.enabled", ON, "personality.wild.hunt-range", 24, "personality.wild.max-loaded-chunks", 25, "personality.wild.max-pack", 5);
+        Config.write("personality.wild.enabled", ON, "personality.wild.hunt-range", 24, "personality.wild.max-loaded-chunks", 25, "personality.wild.max-pack", MOST);
     }
 
     @Override public void onEnable() {
@@ -244,14 +247,22 @@ public final class WildProbe extends JavaPlugin implements org.bukkit.event.List
     private void flee(Lane l, int t) throws Exception {
         if (t == 0) {
             for (Wolf w : l.wolves) feed(w, 16);
+            // All that live wear this. Their young do not.
+            if (GEAR != null) for (Wolf w : l.wolves) {
+                Object armor = field(app(), "armor");
+                var create = armor.getClass().getDeclaredMethod("createByKey", String.class);
+                create.setAccessible(true);
+                w.getEquipment().setItem(org.bukkit.inventory.EquipmentSlot.BODY, (ItemStack) create.invoke(armor, GEAR));
+            }
             l.foe = new Fake(new UUID(8, 2), "Knight", this.world, -5, Y, l.z);
             var kit = l.foe.bukkit.getInventory();
             var sword = new ItemStack(Material.NETHERITE_SWORD);
             sword.addEnchantment(org.bukkit.enchantments.Enchantment.SHARPNESS, 5);
             kit.setItemInMainHand(sword);
-            Material[] plates = {Material.NETHERITE_BOOTS, Material.NETHERITE_LEGGINGS, Material.NETHERITE_CHESTPLATE, Material.NETHERITE_HELMET};
+            String metal = System.getProperty("foe", "NETHERITE");
+            Material[] plates = {Material.valueOf(metal + "_BOOTS"), Material.valueOf(metal + "_LEGGINGS"), Material.valueOf(metal + "_CHESTPLATE"), Material.valueOf(metal + "_HELMET")};
             ItemStack[] armor = new ItemStack[4];
-            for (int i = 0; i < 4; i++) { armor[i] = new ItemStack(plates[i]); armor[i].addEnchantment(org.bukkit.enchantments.Enchantment.PROTECTION, 4); }
+            for (int i = 0; i < 4; i++) { armor[i] = new ItemStack(plates[i]); armor[i].addEnchantment(org.bukkit.enchantments.Enchantment.PROTECTION, Integer.getInteger("foe-protection", 4)); }
             kit.setArmorContents(armor);
         }
         Location at = l.foe.bukkit.getLocation();
@@ -277,7 +288,10 @@ public final class WildProbe extends JavaPlugin implements org.bukkit.event.List
             // Runs after them as fast as a player can, for ten seconds.
             if (t < 300 && gap > 1.5) { x += (prey.getX() - x) / gap * .28; z += (prey.getZ() - z) / gap * .28; }
             if (gap < 2.5 && t % 13 == 0) l.foe.bukkit.attack(prey);
-            if (t > 160 && this.away(l)) this.hidden = t;
+            if (t > 160 && this.away(l)) {
+                this.hidden = t;
+                this.getLogger().info("PROBE ok hidden, wolves needed: " + field(field(companion(l.wolves.get(1)), "exile"), "need"));
+            }
         } else if (this.hidden >= 0 && this.found < 0) {
             x = -5; z = l.z;
             if (t == this.hidden + 100) { this.found = t; Location w = l.wolves.get(1).getLocation(); x = w.getX() - 7; z = w.getZ(); }

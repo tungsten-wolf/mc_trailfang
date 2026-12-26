@@ -18,11 +18,8 @@ import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
-import org.bukkit.enchantments.Enchantment;
-import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Wolf;
-import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
 
 /**
@@ -77,7 +74,7 @@ final class Exile {
     }
 
     private record Fall(UUID owner, Location at, long time) {}
-    private record Blow(double damage, long time) {}
+    private record Blow(double raw, boolean arrow, long time) {}
 
     private final TrailFang app;
     private final WildChunks chunks;
@@ -150,41 +147,12 @@ final class Exile {
         this.falls.add(new Fall(c.ownerId, c.wolf.getLocation(), this.app.time));
     }
 
-    void struck(Player foe, double damage) {
-        this.blows.merge(foe.getUniqueId(), new Blow(damage, this.app.time), (a, b) -> new Blow(Math.max(a.damage, b.damage), b.time));
+    /** Raw damage, because the next wolf that it hits may wear something else. */
+    void struck(Player foe, double raw, boolean arrow) {
+        this.blows.merge(foe.getUniqueId(), new Blow(raw, arrow, this.app.time), (a, b) -> new Blow(Math.max(a.raw, b.raw), a.raw > b.raw ? a.arrow : b.arrow, b.time));
     }
 
     // -------------------------------------------------------------- who is too strong
-
-    /** Bites this opponent survives for each blow that the pack survives. */
-    static double odds(double bites, double blow, double packHealth) {
-        return bites / Math.max(1, packHealth / Math.max(0.5, blow));
-    }
-
-    /** How many healthy wolves are a match for it. */
-    static int need(double bites, double blow, double wolfHealth, int most) {
-        return (int) Math.clamp(Math.ceil(bites * Math.max(0.5, blow) / (wolfHealth * EVEN)), 2, Math.max(2, most));
-    }
-
-    private static double stat(LivingEntity e, Attribute type) {
-        var value = e.getAttribute(type);
-        return value == null ? 0 : value.getValue();
-    }
-
-    private static double bite(Companion c, Player p) {
-        double guard = 0;
-        for (ItemStack piece : p.getInventory().getArmorContents()) if (piece != null) guard += piece.getEnchantmentLevel(Enchantment.PROTECTION);
-        return Math.max(0.05, Armor.afterArmor(CombatRules.estimatedHit(c), stat(p, Attribute.ARMOR), stat(p, Attribute.ARMOR_TOUGHNESS)) * (1 - 0.04 * Math.min(20, guard)));
-    }
-
-    /** The hardest blow seen lately, whatever it holds now. */
-    private double blow(Companion c, Player p) {
-        int edge = p.getInventory().getItemInMainHand().getEnchantmentLevel(Enchantment.SHARPNESS);
-        double now = Armor.afterArmor(Math.max(1, stat(p, Attribute.ATTACK_DAMAGE)) + (edge > 0 ? 0.5 * edge + 0.5 : 0),
-            stat(c.wolf, Attribute.ARMOR), stat(c.wolf, Attribute.ARMOR_TOUGHNESS));
-        Blow seen = this.blows.get(p.getUniqueId());
-        return seen == null ? now : Math.max(now, seen.damage);
-    }
 
     private boolean ownerNear(Companion c) {
         Player o = c.owner();
@@ -217,11 +185,14 @@ final class Exile {
                 health += m.wolf.getHealth() + m.wolf.getAbsorptionAmount();
                 full += m.maxHP();
             }
-            double bite = bite(c, p), blow = this.blow(c, p);
-            if (odds((p.getHealth() + p.getAbsorptionAmount()) / bite, blow, health) <= HOPELESS) continue;
+            // The hardest blow seen lately counts, whatever it holds now.
+            Blow last = this.blows.get(p.getUniqueId());
+            Might.Blow held = Might.held(p), hit = last == null ? null : new Might.Blow(last.raw, last.arrow);
+            if (Might.odds(grown.stream().map(Might::body).toList(), Might.Foe.of(p, p.getHealth() + p.getAbsorptionAmount()), held, hit) <= HOPELESS) continue;
             boolean fallen = this.falls.stream().anyMatch(f -> f.owner.equals(c.ownerId) && f.at.getWorld() == c.sitHome.getWorld() && f.at.distance(c.sitHome) <= HOUSEHOLD * 2);
             if (!fallen && health > full * BLED) continue;
-            int need = need(stat(p, Attribute.MAX_HEALTH) / bite, blow, full / grown.size(), this.app.cfg.wildPack);
+            int need = Might.need(grown.stream().map(m -> Might.body(m).healed(m.maxHP())).toList(), Might.newborn(grown.getFirst()),
+                Might.Foe.of(p, Might.stat(p, Attribute.MAX_HEALTH)), held, hit, EVEN, this.app.cfg.wildPack);
             this.flee(all, p, need, now);
         }
     }
