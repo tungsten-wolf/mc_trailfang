@@ -16,6 +16,8 @@ final class Pack implements Listener {
   AiTimer.listen(app, new Pincer.Events(app));
   AiTimer.listen(app, new WolfGear.Changes(app));
   PvpIntent.install(app);
+  AiTimer.listen(app,new Comeback(app));
+  AiTimer.listen(app,new Snares(app));
   AiTimer.listen(app, new Trail(app));
   AiTimer.listen(app, new Habits.Events(app));
  }
@@ -98,6 +100,7 @@ final class Pack implements Listener {
   final Survey survey=new Survey();
   final LowStep footstep=new LowStep();
   final Passage passage=new Passage();
+  long doorUntil;
   final Watch watch=new Watch();
   final Stride stride=new Stride();
   final Surf surf=new Surf();
@@ -318,6 +321,7 @@ final class Pack implements Listener {
   final Berth berth=new Berth();
   final Concert concert=new Concert(drift,verge,berth);
   final Siege siege=new Siege(drift,concert);
+  final Doorway door=new Doorway();
   // Wolves that have a hold on the opponent, and the last tick at which one of them was being beaten.
   int holds,count;
   UUID victim;
@@ -519,6 +523,7 @@ final class Pack implements Listener {
     role.habits.observe(p,center,front,wet,t);
   }
   if(d<=14 || wet && d<=24)role.plan(c,p,center,front,t);
+  if(d<=24 && !wet && c.app.cfg.doorway)role.door.plan(c,p,center,role.drift,role.clash,t);
   Player owner=c.owner();
   Campaign.Move move=owner==null||c.sitHome!=null?Campaign.Move.NEUTRAL:Campaign.move(owner,t);
   if(move!=s.intent){s.intent=move;s.next=0;}
@@ -537,6 +542,7 @@ final class Pack implements Listener {
   }
   if(!urgent && hazard==null && !bow && c.app.cfg.siege && !w.getScoreboardTags().contains(RushTrial.TAG)
       && role.siege.move(c,s,p,here,center,pf,t))return s.motive.set(role.siege.motive(w.getUniqueId()),t);
+  if(!urgent && hazard==null && !wet && !bow && c.app.cfg.doorway && role.door.move(c,s,p,here,center,pf,t))return s.motive.set(Motive.Why.DOOR,t);
   if(hazard==null && !wet && !bow && s.vault.move(c,s,p,here,center,pf,t,d,bite,dot,visible,WayDown.beaten(s,h,t)))return s.motive.set(Motive.Why.VAULT,t);
   if(!urgent && hazard==null && !wet && d<9 && NarrowLane.guardBar(c,s,p,here,center,pf,t))return s.motive.set(Motive.Why.STEP,t);
   if(!urgent && hazard==null && visible && !wet && d<=9 && RushTrial.active(c) &&

@@ -36,6 +36,8 @@ final class Siege {
     private static final double SPARED = 1.5;
     /** So many times harder to kill than the pack is no fight any more. */
     private static final double LEAGUE = 2.2, OWNER = 24;
+    /** Someone who comes back from a bed or waits among traps is only fought to the end where that costs next to nothing. */
+    private static final double CHEAP = 0.3;
     private static final double RANGE = 13, HIGH = 2.5;
     /** Directions around the opponent out of eight that have to be bad. */
     private static final int BAD = 5, ROOM = 7, NOOK = 3;
@@ -121,10 +123,19 @@ final class Siege {
      * About even is a fight. Someone in the best armor needs many times as many bites.
      */
     static boolean hopeless(boolean before, double bites, double blows) {
-        return bites > Math.max(1, blows) * (before ? LEAGUE * 0.7 : LEAGUE);
+        return pointless(before, bites / Math.max(1, blows), false);
     }
 
-    private boolean hopeless(Companion c, Player p, double health) {
+    /**
+     * Whether killing this opponent is worth what it costs. One that rises again gains the pack nothing by its death,
+     * and one among its own traps wants the wolves to come. Both are finished off only when little is missing.
+     */
+    static boolean pointless(boolean before, double odds, boolean tricks) {
+        return odds > (tricks ? CHEAP : LEAGUE) * (before ? 0.7 : 1);
+    }
+
+    /** Bites it survives for each blow the pack survives. */
+    private double odds(Companion c, Player p, double health) {
         double guard = 0;
         for (ItemStack piece : p.getInventory().getArmorContents()) if (piece != null) guard += piece.getEnchantmentLevel(Enchantment.PROTECTION);
         double bite = Armor.afterArmor(CombatRules.estimatedHit(c), stat(p, Attribute.ARMOR), stat(p, Attribute.ARMOR_TOUGHNESS)) * (1 - 0.04 * Math.min(20, guard));
@@ -133,7 +144,7 @@ final class Siege {
             stat(c.wolf, Attribute.ARMOR), stat(c.wolf, Attribute.ARMOR_TOUGHNESS));
         // A pickaxe in the hand does not make anyone weaker for long.
         this.blow = Math.max(this.blow, blow);
-        return hopeless(this.nag, (p.getHealth() + p.getAbsorptionAmount()) / Math.max(0.05, bite), health / Math.max(0.5, this.blow));
+        return (p.getHealth() + p.getAbsorptionAmount()) / Math.max(0.05, bite) / Math.max(1, health / Math.max(0.5, this.blow));
     }
 
     private static boolean shields(Companion c, Location at) {
@@ -154,7 +165,9 @@ final class Siege {
     private long planned = -1000, looked = -100, until = -1, bridge = -1, cramped = -1, swam = -1000, fed;
     private boolean hard;
     /** Nothing to win here. The pack stays alive and in the way. */
-    private boolean nag;
+    private boolean nag, tricks;
+    private double odds;
+    private long asked = -100;
     /** The hardest blow of this fight so far. */
     private double blow;
     private long weighed = -100;
@@ -273,7 +286,7 @@ final class Siege {
     void plan(List<Companion> group, Player p, Location at, Vector front, long now) {
         if (now == this.planned) return;
         if (now - this.planned > 20) this.end();
-        if (now - this.planned > 600) this.blow = 0;
+        if (now - this.planned > 600) this.blow = this.odds = 0;
         this.planned = now;
         this.front = front;
         // A swimmer who keeps going is faster, and the bank has its own rules for that.
@@ -290,8 +303,14 @@ final class Siege {
         // Whoever works holds a tool. That says nothing about the sword.
         if (now - this.weighed >= 20 && !WorkSpace.busy(p, now) && !Evasion.consuming(p)) {
             this.weighed = now;
-            this.nag = hopeless(first, p, health);
+            this.odds = this.odds(first, p, health);
         }
+        if (now - this.asked >= 10) {
+            this.asked = now;
+            // Both have to be asked: the first one also counts the returns.
+            this.tricks = Comeback.stubborn(p.getUniqueId(), first.ownerId, now) | Snares.around(p, at, now);
+        }
+        this.nag = pointless(this.nag, this.odds, this.tricks);
         // An owner nearby is worth more than the wolves.
         if (this.nag && shields(first, at)) this.nag = false;
         if (now - this.looked >= LOOK) {
@@ -417,7 +436,7 @@ final class Siege {
     }
 
     /** Length and mean pace of a route, or null for one that does not get there or leads through something bad. */
-    private static double[] measure(Companion c, Pathfinder.PathResult route, Location at, double detour) {
+    static double[] measure(Companion c, Pathfinder.PathResult route, Location at, double detour) {
         if (route == null || !route.canReachFinalPoint()) return null;
         Location last = c.wolf.getLocation(), end = PathNodes.end(c, route);
         if (end == null || flat(end, at) > 1.5) return null;

@@ -4,26 +4,34 @@ import io.papermc.paper.event.block.BlockBreakProgressUpdateEvent;
 import io.papermc.paper.event.player.PlayerArmSwingEvent;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Random;
 import java.util.UUID;
+import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
+import org.bukkit.damage.DamageSource;
+import org.bukkit.damage.DamageType;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Wolf;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockDamageEvent;
+import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
+import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.util.BoundingBox;
 import org.bukkit.util.Vector;
 
 /** A pack against one swordsman who watches the nearest wolf, with a turn rate, a reaction delay and changing moods:
@@ -44,9 +52,13 @@ import org.bukkit.util.Vector;
  * "best" is netherite with Protection IV and a netherite sword with Sharpness V.
  * In "work" it has come to dig through ore, three seconds for each piece. It turns to the wolves only when one bites or
  * stands in front of it, and goes back to work as soon as they leave it alone.
+ * In "door" it stays in a room with one open door, and the wolves come from different distances outside.
+ * In "snare" it stands on grass, and whenever it is left alone for a moment it puts up a web or digs a hole two blocks deep.
+ * In "rebirth" it has a bed twelve blocks away. Two seconds after each death it sets out from there again in full armor.
+ * -Dlength=3200 makes the rounds with real health last longer.
  * In "rescue" one wolf is caught in a web at its feet, with holes and cobwebs between it and the others. */
 public final class ConcertChecks extends DuelChecks {
-    private static final int COUNT = Integer.getInteger("wolves", 1), LENGTH = System.getProperty("mortal") == null ? 600 : 1600, LEAVE = 300, MEMORY = 15;
+    private static final int COUNT = Integer.getInteger("wolves", 1), LENGTH = System.getProperty("mortal") == null ? 600 : Integer.getInteger("length", 1600), LEAVE = 300, MEMORY = 15;
     private static final double WALK = .2159, SPRINT = .2806;
     /** Ticks by which a client draws the wolves late, without counting the connection. */
     private static final int DRAWN = 3;
@@ -70,6 +82,14 @@ public final class ConcertChecks extends DuelChecks {
     private boolean beaten;
     /** Pieces it has dug, how far it is with this one, and until when it looks at the wolves instead. */
     private int dug, digging, alarm;
+
+    /** Holes and webs it has made, how far it is with this one, and how often it has died. */
+    private int made, making, lives, asleep;
+    private Block spot;
+    /** Ticks at which each wolf came through the door, and the blows that fell while only one of them was inside. */
+    private final List<int[]> crossings = new ArrayList<>();
+    private final boolean[] indoors = new boolean[COUNT];
+    private int alone;
 
     @Override boolean mortal() { return ARMOR != null; }
     private boolean alive(int i) { return wolves[i].isValid() && !wolves[i].isDead(); }
@@ -133,6 +153,21 @@ public final class ConcertChecks extends DuelChecks {
             else if (rng.nextDouble() < .4) fill(i, i, FLOOR - 1, FLOOR - 1, k, k, Material.SOUL_SAND);
         }
         if (kind.equals("work")) fill(-1, 1, FLOOR, FLOOR + 1, -2, -2, Material.DEEPSLATE_DIAMOND_ORE);
+        if (kind.equals("door")) {
+            for (int i = 0; i < 4; i++) {
+                fill(-5, 5, FLOOR + i, FLOOR + i, -5, -5, Material.STONE_BRICKS);
+                fill(-5, 5, FLOOR + i, FLOOR + i, 5, 5, Material.STONE_BRICKS);
+                fill(-5, -5, FLOOR + i, FLOOR + i, -5, 5, Material.STONE_BRICKS);
+                fill(5, 5, FLOOR + i, FLOOR + i, -5, 5, Material.STONE_BRICKS);
+            }
+            for (int i = 0; i < 2; i++) {
+                var leaf = (org.bukkit.block.data.type.Door) Material.OAK_DOOR.createBlockData();
+                leaf.setFacing(BlockFace.NORTH);
+                leaf.setHalf(i == 0 ? org.bukkit.block.data.Bisected.Half.BOTTOM : org.bukkit.block.data.Bisected.Half.TOP);
+                leaf.setOpen(true);
+                world.getBlockAt(0, FLOOR + i, 5).setBlockData(leaf, false);
+            }
+        }
         if (kind.equals("rescue")) {
             for (int i = -5; i <= 5; i++) for (int k = -5; k <= 5; k++) {
                 int ring = Math.max(Math.abs(i), Math.abs(k));
@@ -192,6 +227,18 @@ public final class ConcertChecks extends DuelChecks {
         sore = -100;
         beaten = false;
         dug = digging = alarm = 0;
+        made = making = lives = asleep = alone = 0;
+        spot = null;
+        crossings.clear();
+        Arrays.fill(indoors, false);
+        try {
+            var forget = Class.forName("dev.trailfang.Comeback", true, fang.getClass().getClassLoader()).getDeclaredMethod("clear");
+            forget.setAccessible(true);
+            forget.invoke(null);
+        } catch (ClassNotFoundException e) {
+            // A build that does not remember anyone.
+        } catch (Exception e) { throw new IllegalStateException(e); }
+        if (kind.equals("rebirth")) enemy.bukkit.setRespawnLocation(new Location(world, 12.5, FLOOR, .5), true);
         if (mortal()) {
             enemy.bukkit.setHealth(20);
             enemy.fed = false;
@@ -215,6 +262,7 @@ public final class ConcertChecks extends DuelChecks {
             if (kind.equals("rescue") && i == 0) at = new Location(world, 2.5, FLOOR - 1, .5);
             if (kind.equals("fort")) at = new Location(world, new double[] {2.5, 1.6, 4.4, 5.8}[i % 4], FLOOR, new double[] {-.5, 6.4, 3.7, 2.5}[i % 4]);
             if (kind.equals("rim")) at = new Location(world, .5, FLOOR + 4, 7.5 + 1.5 * i);
+            if (kind.equals("door")) at = new Location(world, .5 + (seed % 2 == 0 ? 1 : -1) * (i - 1) * 2.5, FLOOR, 9.5 + 3 * ((i + seed) % COUNT));
             wolves[i] = world.spawn(at, Wolf.class, w -> {
                 w.setAdult();
                 w.setTamed(true);
@@ -272,7 +320,9 @@ public final class ConcertChecks extends DuelChecks {
             case "rescue" -> .8;
             case "marsh" -> 4;
             case "lake", "honey" -> 2.5;
-            case "webs", "work" -> 1;
+            case "webs", "work", "snare" -> 1;
+            case "door" -> 3;
+            case "rebirth" -> asleep > 0 || x > 6.5 ? 12 : 6;
             case "isle" -> 4.5;
             case "fort" -> .3;
             default -> inside() ? 1.2 : 19;
@@ -291,19 +341,19 @@ public final class ConcertChecks extends DuelChecks {
         var home = c.getClass().getDeclaredMethod("setSitHome", Location.class);
         home.setAccessible(true);
         home.invoke(c, w.getLocation());
-        var foe = c.getClass().getDeclaredMethod("makeHostile", UUID.class);
-        foe.setAccessible(true);
-        foe.invoke(c, enemy.bukkit.getUniqueId());
+        foe(w);
     }
 
     @Override void play() throws Exception {
+        if (beaten && kind.equals("rebirth")) reborn();
         // Once the wolves are dead it digs on in peace, and that counts.
         if (t >= LENGTH || beaten || left() == 0 && !kind.equals("work")) {
             if (mortal()) log("mortal " + String.join(",", scene, kind, "" + COUNT, "" + seed, beaten ? "wolves" : left() == 0 ? "player" : "none", "" + t, "" + left(),
-                    String.format(Locale.ROOT, "%.1f", beaten ? 0 : enemy.bukkit.getHealth()), "" + (kind.equals("work") ? dug : meals)));
+                    String.format(Locale.ROOT, "%.1f", beaten ? 0 : enemy.bukkit.getHealth()), "" + (kind.equals("work") ? dug : kind.equals("snare") ? made : kind.equals("rebirth") ? lives : meals)));
             log("result " + String.join(",", scene, "" + seed, kind, "" + COUNT, "" + hits[0], "" + cuts[0], "" + bitten[0],
                     "" + hits[1], "" + cuts[1], "" + bitten[1], "" + rear, "" + entries, "" + soloFront, "" + stuck,
                     String.format(Locale.ROOT, "%.2f", total / LENGTH), "" + away, "" + ports, "" + (first < 0 ? LENGTH : first), "" + burns, "" + falls));
+            if (kind.equals("door")) log("door " + String.join(",", scene, "" + COUNT, "" + seed, doors(), "" + alone));
             cleanUp();
             return;
         }
@@ -311,6 +361,13 @@ public final class ConcertChecks extends DuelChecks {
         if (verge()) overboard();
         if (t == 5) for (Wolf w : wolves) engage(w);
         if (swing > 0) swing--;
+        if (kind.equals("door")) doorway();
+        if (asleep > 0) {
+            // Away from the fight until it has got up and dressed.
+            if (--asleep == 0) for (Wolf w : wolves) if (w.isValid() && !w.isDead()) foe(w);
+            enemy.place(x, height(), z, true);
+            return;
+        }
         int near = 0;
         for (int i = 0; i < COUNT; i++) if (gap(path[i][t]) < gap(path[near][t])) near = i;
         boolean lost = false;
@@ -341,6 +398,7 @@ public final class ConcertChecks extends DuelChecks {
             strafe = rng.nextBoolean() ? 1 : -1;
             moodUntil = t + 40 + rng.nextInt(80);
         }
+        if (kind.equals("rebirth") && Math.hypot(x - .5, z - .5) > 6) mood = 2;
         double mx = 0, mz = 0, ux = (seen.getX() - x) / d, uz = (seen.getZ() - z) / d;
         boolean leaving = !flat() && !inside() && Math.max(Math.abs(x - .5), Math.abs(z - .5)) < 10 && t < LEAVE + 90;
         if (leaving) {
@@ -378,11 +436,17 @@ public final class ConcertChecks extends DuelChecks {
             seen = new Location(world, x - 4 * Math.sin(a), FLOOR, z + 4 * Math.cos(a));
         }
         boolean busy = kind.equals("work") && t > 5 && eaten == 0 && works(lost ? 99 : gap(path[near][t]));
+        boolean traps = kind.equals("snare") && t > 5 && eaten == 0 && made < 12 && works(lost ? 99 : gap(path[near][t])) && plot();
+        if (traps) seen = spot.getLocation().add(.5, -.4, .5);
         if (busy) seen = ore().getLocation().add(.5, .07, .5);
         aim(seen);
         watch();
         if (busy) {
             mine();
+            return;
+        }
+        if (traps) {
+            make();
             return;
         }
         if (mortal() && eats(gap(path[near][t]))) return;
@@ -412,12 +476,109 @@ public final class ConcertChecks extends DuelChecks {
         enemy.bukkit.attack(victim);
     }
 
+    private void foe(Wolf w) throws Exception {
+        Object c = pet(w);
+        var foe = c.getClass().getDeclaredMethod("makeHostile", UUID.class);
+        foe.setAccessible(true);
+        foe.invoke(c, enemy.bukkit.getUniqueId());
+    }
+
+    /** What the server and a chest beside the bed do for it. The bot cannot go through the screen of the client. */
+    private void reborn() {
+        beaten = false;
+        lives++;
+        DamageSource by = DamageSource.builder(DamageType.MOB_ATTACK).build();
+        List<ItemStack> drops = new ArrayList<>();
+        new PlayerDeathEvent(enemy.bukkit, by, drops, 0, Component.empty(), true).callEvent();
+        x = 12.5;
+        z = .5;
+        kx = kz = 0;
+        eaten = 0;
+        enemy.bukkit.clearActiveItem();
+        enemy.bukkit.setHealth(20);
+        enemy.bukkit.setFoodLevel(20);
+        enemy.bukkit.setSaturation(5);
+        enemy.bukkit.getInventory().setItemInMainHand(sword());
+        enemy.place(x, height(), z, true);
+        asleep = 40;
+        sore = -100;
+    }
+
+    private void doorway() {
+        int inside = 0;
+        for (int i = 0; i < COUNT; i++) {
+            boolean in = alive(i) && path[i][t].getZ() < 5.2;
+            if (in && !indoors[i]) crossings.add(new int[] {t, i});
+            indoors[i] = in;
+            if (in) inside++;
+        }
+        lone = inside == 1;
+    }
+    private boolean lone;
+
+    /** First crossing, ticks until half and until all of the wolves had come through, and how many came through with nobody else. */
+    private String doors() {
+        int begin = crossings.isEmpty() ? LENGTH : crossings.getFirst()[0], half = LENGTH, all = LENGTH, solo = 0;
+        var seen = new HashSet<Integer>();
+        for (int[] c : crossings) {
+            seen.add(c[1]);
+            if (seen.size() * 2 >= COUNT) half = Math.min(half, c[0] - begin);
+            if (seen.size() == COUNT) all = Math.min(all, c[0] - begin);
+            boolean near = false;
+            for (int[] o : crossings) near |= o[1] != c[1] && Math.abs(o[0] - c[0]) <= 15;
+            if (!near) solo++;
+        }
+        return begin + "," + half + "," + all + "," + solo + "," + crossings.size();
+    }
+
+    /** The next place for a trap, two or three blocks away. */
+    private boolean plot() {
+        if (spot != null) return true;
+        for (int n = 0; n < 12; n++) {
+            double a = rng.nextDouble() * Math.PI * 2, r = 2.2 + rng.nextDouble();
+            var b = world.getBlockAt((int) Math.floor(x + r * Math.cos(a)), FLOOR, (int) Math.floor(z + r * Math.sin(a)));
+            if (!b.isEmpty() || b.getRelative(0, -1, 0).isEmpty() || !world.getNearbyEntities(BoundingBox.of(b)).isEmpty()) continue;
+            spot = b;
+            making = 0;
+            return true;
+        }
+        return false;
+    }
+
+    private void make() {
+        boolean web = made % 2 == 0;
+        var below = spot.getRelative(0, making < 9 ? -1 : -2, 0);
+        if (++making == 1) enemy.bukkit.getInventory().setItemInMainHand(ItemStack.of(web ? Material.COBWEB : Material.NETHERITE_SHOVEL, 1));
+        if (web) {
+            if (making < 8) return;
+            var before = spot.getState();
+            spot.setType(Material.COBWEB, false);
+            new BlockPlaceEvent(spot, before, spot.getRelative(0, -1, 0), ItemStack.of(Material.COBWEB), enemy.bukkit, true, EquipmentSlot.HAND).callEvent();
+        } else {
+            if (making % 9 == 1) new BlockDamageEvent(enemy.bukkit, below, BlockFace.UP, enemy.bukkit.getInventory().getItemInMainHand(), false).callEvent();
+            if (making % 9 != 0) return;
+            new BlockBreakEvent(below, enemy.bukkit).callEvent();
+            below.setType(Material.AIR, false);
+            if (making < 18) return;
+        }
+        made++;
+        spot = null;
+        enemy.bukkit.getInventory().setItemInMainHand(sword());
+        swing = Math.max(swing, cooldown);
+    }
+
     private Block ore() { return world.getBlockAt(0, (int) FLOOR + 1, -2); }
 
     private boolean works(double seen) {
         if (t - sore < 2) alarm = t + 30;
         else if (seen < 3.4) alarm = Math.max(alarm, t + 10);
         if (t >= alarm) return true;
+        if (spot != null) {
+            // Half a hole stays half a hole.
+            spot = null;
+            enemy.bukkit.getInventory().setItemInMainHand(sword());
+            swing = Math.max(swing, cooldown);
+        }
         if (digging > 0) enemy.bukkit.getInventory().setItemInMainHand(sword());
         // The crack in the block is gone, and the sword is not ready at once.
         if (digging > 0) swing = Math.max(swing, cooldown);
@@ -522,6 +683,7 @@ public final class ConcertChecks extends DuelChecks {
         if (e.getDamager() == enemy.bukkit && pack.contains(e.getEntity())) {
             if (e.getCause() == DamageCause.ENTITY_SWEEP_ATTACK) cuts[half]++;
             else hits[half]++;
+            if (kind.equals("door") && lone) alone++;
         } else if (e.getEntity() == enemy.bukkit && pack.contains(e.getDamager())) {
             bitten[half]++;
             if (first < 0) first = t;
