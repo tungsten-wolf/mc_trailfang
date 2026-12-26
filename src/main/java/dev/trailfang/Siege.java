@@ -9,11 +9,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.bukkit.Location;
 import org.bukkit.Material;
-import org.bukkit.attribute.Attribute;
-import org.bukkit.enchantments.Enchantment;
-import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
-import org.bukkit.inventory.ItemStack;
 import org.bukkit.util.Vector;
 
 /**
@@ -135,26 +131,15 @@ final class Siege {
     }
 
     /** Bites it survives for each blow the pack survives. */
-    private double odds(Companion c, Player p, double health) {
-        double guard = 0;
-        for (ItemStack piece : p.getInventory().getArmorContents()) if (piece != null) guard += piece.getEnchantmentLevel(Enchantment.PROTECTION);
-        double bite = Armor.afterArmor(CombatRules.estimatedHit(c), stat(p, Attribute.ARMOR), stat(p, Attribute.ARMOR_TOUGHNESS)) * (1 - 0.04 * Math.min(20, guard));
-        int edge = p.getInventory().getItemInMainHand().getEnchantmentLevel(Enchantment.SHARPNESS);
-        double blow = Armor.afterArmor(Math.max(1, stat(p, Attribute.ATTACK_DAMAGE)) + (edge > 0 ? 0.5 * edge + 0.5 : 0),
-            stat(c.wolf, Attribute.ARMOR), stat(c.wolf, Attribute.ARMOR_TOUGHNESS));
+    private double odds(List<Companion> group, Player p) {
         // A pickaxe in the hand does not make anyone weaker for long.
-        this.blow = Math.max(this.blow, blow);
-        return (p.getHealth() + p.getAbsorptionAmount()) / Math.max(0.05, bite) / Math.max(1, health / Math.max(0.5, this.blow));
+        this.blow = Math.max(this.blow, Might.held(p).raw());
+        return Might.odds(group.stream().map(Might::body).toList(), Might.Foe.of(p, p.getHealth() + p.getAbsorptionAmount()), new Might.Blow(this.blow, false), null);
     }
 
     private static boolean shields(Companion c, Location at) {
         Player owner = c.owner();
         return owner != null && !owner.isDead() && owner.getWorld() == at.getWorld() && owner.getLocation().distance(at) < OWNER;
-    }
-
-    private static double stat(LivingEntity e, Attribute type) {
-        var value = e.getAttribute(type);
-        return value == null ? 0 : value.getValue();
     }
 
     final Toll toll = new Toll();
@@ -303,7 +288,7 @@ final class Siege {
         // Whoever works holds a tool. That says nothing about the sword.
         if (now - this.weighed >= 20 && !WorkSpace.busy(p, now) && !Evasion.consuming(p)) {
             this.weighed = now;
-            this.odds = this.odds(first, p, health);
+            this.odds = this.odds(group, p);
         }
         if (now - this.asked >= 10) {
             this.asked = now;
@@ -498,7 +483,7 @@ final class Siege {
 
     /** The next blow kills it. */
     private boolean frail(Companion c) {
-        return c.wolf.getHealth() <= this.blow;
+        return Might.body(c).lasts(new Might.Blow(this.blow, false), null) <= 1;
     }
 
     private boolean wounded(Companion c) {

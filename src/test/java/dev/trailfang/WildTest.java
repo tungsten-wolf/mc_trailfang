@@ -5,6 +5,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -123,13 +125,53 @@ public final class WildTest {
         Files.delete(folder);
     }
 
+    private static Might.Body wolf(double health, double coat, double armor, double toughness, int protection, double bite) {
+        return new Might.Body(health, coat, armor, toughness, protection, 0, bite);
+    }
+
+    private static boolean near(double a, double b) {
+        return Math.abs(a - b) < 1e-9;
+    }
+
+    private static void might() {
+        // Everybody wears nothing: bites it survives, and the damage of its blows. Iron armor and an iron sword, then the best there is.
+        Might.Body bare = wolf(40, 0, 0, 0, 0, 4), hurt = wolf(5, 0, 0, 0, 0, 4);
+        Might.Blow iron = new Might.Blow(6, false), best = new Might.Blow(11, false);
+        Might.Foe knight = new Might.Foe(20, 15, 0, 0), lord = new Might.Foe(20, 20, 12, 16);
+        check(near(Might.odds(Collections.nCopies(4, bare), knight, iron, null), 20 / knight.bitten(4) / (160 / 6.0)), "four that are alike count as before");
+        check(Might.odds(Collections.nCopies(4, bare), knight, iron, null) < Exile.HOPELESS && Might.odds(Collections.nCopies(4, bare), lord, best, null) > Exile.HOPELESS,
+            "four healthy wolves stand up to iron, not to netherite");
+        check(Might.odds(Collections.nCopies(4, hurt), lord, iron, null) > Exile.HOPELESS, "four that are nearly dead do not");
+
+        // Each wolf has its own gear.
+        Might.Body clad = wolf(40, 0, 20, 3, 0, 7), warded = wolf(40, 0, 20, 3, 4, 7), coated = wolf(40, 64, 11, 0, 0, 4);
+        check(near(warded.taken(best), clad.taken(best) * 0.84), "protection IV takes sixteen percent off");
+        check(near(coated.lasts(iron, null), 64 / Math.ceil(coated.taken(iron)) + 40 / 6.0), "vanilla wolf armor wears down first, then nothing is left of it");
+        check(near(clad.lasts(iron, best), clad.lasts(best, null)), "the harder of what it holds and what it did counts");
+        Might.Body feathered = new Might.Body(40, 0, 0, 0, 0, 8, 4);
+        check(near(feathered.taken(new Might.Blow(10, true)), 6.8) && near(feathered.taken(iron), 6), "projectile protection helps against arrows only");
+        double all = Might.odds(Collections.nCopies(4, clad), lord, best, null), none = Might.odds(Collections.nCopies(4, bare), lord, best, null);
+        double mixed = Might.odds(List.of(clad, bare, bare, bare), lord, best, null);
+        check(all < mixed && mixed < none, "one in armor is neither all in armor nor none");
+        check(near(mixed, Might.odds(List.of(bare, bare, clad, bare), lord, best, null)), "whoever comes first does not matter");
+        for (Might.Body more : List.of(hurt, bare, clad, warded, coated)) check(Might.odds(List.of(clad, clad, more), lord, best, null) < Might.odds(List.of(clad, clad), lord, best, null), "one more never makes it worse");
+
+        // How many it takes. The young wear nothing.
+        check(Might.need(List.of(bare), bare, knight, iron, null, Exile.EVEN, 1) == 2, "never less than two");
+        check(Might.need(List.of(bare), bare, new Might.Foe(2000, 20, 12, 16), best, null, Exile.EVEN, 8) == 8, "up to the limit");
+        List<Might.Body> two = List.of(clad, clad);
+        int naked = Might.need(two, bare, lord, best, null, Exile.EVEN, 40), armored = Might.need(two, clad, lord, best, null, Exile.EVEN, 40);
+        check(naked > armored && armored > 2, "naked young are worth less than their parents: " + naked + " " + armored);
+        for (List<Might.Body> grown : List.of(two, List.of(bare, clad, warded), List.of(bare, bare))) for (int most = 2; most <= 40; most++) {
+            int n = Might.need(grown, bare, lord, best, null, Exile.EVEN, most);
+            List<Might.Body> pack = new ArrayList<>(grown);
+            while (pack.size() < n) pack.add(bare);
+            check(n == most || Might.odds(pack, lord, best, null) <= Exile.EVEN, "with that many it is a fight: " + n);
+        }
+    }
+
     private static void exile() {
-        // Bites it survives and the damage of its blows: iron armor and an iron sword, then the best there is.
-        check(Exile.odds(8, 6, 160) < Exile.HOPELESS && Exile.odds(33, 13, 160) > Exile.HOPELESS, "four healthy wolves stand up to iron, not to netherite");
-        check(Exile.odds(8, 6, 20) > Exile.HOPELESS, "one that is nearly dead does not stand up to iron either");
-        check(Exile.need(8, 6, 40, 8) == 2 && Exile.need(20, 10, 40, 8) == 5 && Exile.need(33, 13, 40, 8) == 8 && Exile.need(33, 13, 40, 16) == 10, "how many it takes, up to the limit");
-        check(Exile.need(33, 13, 40, 1) == 2, "never less than two");
-        for (int n = 2; n <= 16; n++) check(n < Exile.need(20, 10, 40, 16) == Exile.odds(20, 10, 40 * n) > Exile.EVEN, "with that many it is a fight: " + n);
+        might();
         check(!Exile.due(4, 5, 5, 0) && Exile.due(5, 6, 5, 0), "they come back when enough of them are fit");
         check(!Exile.due(1, 1, 5, Exile.ALONE - 1) && Exile.due(1, 1, 5, Exile.ALONE) && !Exile.due(0, 1, 5, Exile.ALONE), "one alone cannot grow in number and only recovers");
         check(!Exile.due(2, 3, 5, Exile.LONGEST - 1) && Exile.due(2, 3, 5, Exile.LONGEST), "a post is not empty for ever");
