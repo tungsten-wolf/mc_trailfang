@@ -982,7 +982,9 @@ public final class TrailFang extends JavaPlugin implements Listener {
             }
 
             if (pet != null) {
-                if (nextSit) {
+                if (nextSit && intent == null && w.isSitting() && !pet.returningHome) {
+                    // The game's own goal confirms a pose that the wolf has already. Nobody gave a new order.
+                } else if (nextSit) {
                     if (pet.returningHome) {
                         pet.sitIdle();
                     } else {

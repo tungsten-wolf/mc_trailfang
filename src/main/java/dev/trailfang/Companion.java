@@ -422,7 +422,8 @@ final class Companion {
      * on duty: it keeps its place, fights from there and sits down again when the floor is dry.
      */
     void floated() {
-        this.setSitHome(this.wolf.getLocation());
+        Location seat = Pack.state(this).seat.kept(this);
+        this.setSitHome(seat == null ? this.wolf.getLocation() : seat);
         this.sitAlertUntil = Math.max(this.sitAlertUntil, this.app.time + 20L);
         // The game would seat it again wherever it stands, and that looks like a new order from the owner.
         AiTimer.later(this.app, () -> {
@@ -846,6 +847,7 @@ final class Companion {
                                 boolean homeSafe = Landing.platform(this.sitHome) && !this.hazardAt(this.sitHome);
                                 if (homeSafe) {
                                     if (this.wolf.getLocation().distanceSquared(this.sitHome) <= 0.7224999999999999) {
+                                        if (Pack.state(this).seat.settle(this, now)) return;
                                         this.reSitAtHome();
                                         return;
                                     }

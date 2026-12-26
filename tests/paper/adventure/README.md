@@ -3,7 +3,7 @@
 주인을 따라다니는 늑대와 몬스터에게서 주인을 지키는 늑대를 실제 Paper에서 잽니다. 장면마다 땅과 가짜 주인, 늑대를 만들고 여러 판을 나란히 돌립니다. `PAPER_DIR`은 한 번 실행한 적이 있는 Paper 폴더입니다. 원래 폴더의 월드는 바꾸지 않습니다.
 
 ```bash
-bash tests/paper/adventure/run.sh PAPER_DIR releases/TrailFang-3.67.0.jar probe.log PILLAR,SHAFT,IDLE
+bash tests/paper/adventure/run.sh PAPER_DIR releases/TrailFang-3.67.1.jar probe.log PILLAR,SHAFT,IDLE
 ```
 
 | 장면 | 보는 것 |

@@ -3,7 +3,7 @@ package dev.trailfang;
 /** Decide once per visitor and household. No per-wolf multiplication. */
 final class HouseRules {
     enum Act {
-        LINGER(4), OPEN(4), TAKE(8), SLEEP(4), EQUIP(8), FRAME(8), BREAK(12), UNDERMINE(12),
+        LINGER(4), SHOVE(6), OPEN(4), TAKE(8), SLEEP(4), EQUIP(8), FRAME(8), BREAK(12), UNDERMINE(12),
         FLOOD(12), TNT(18), LURE(12), PRIME(30), FIRE(24), LAVA(24), CAGE(24), TORMENT(30), CUBE(30), CREEPER(30), WITHER(36), LAUNCH(30), BLAST(30), CRYSTAL(30);
         final int cost;
         Act(int cost){this.cost=cost;}
@@ -23,6 +23,10 @@ final class HouseRules {
         if(act==Act.LINGER && b!=Standing.DANGER)
             return new Decision(b==Standing.WARY?Response.NUDGE:Response.WARN,0,1);
         int cost=act.cost;
+        // Pushing a guard about is rude, not dangerous. It is growled at first and nipped later, and only
+        // someone who has made trouble for long is driven off for it.
+        if(act==Act.SHOVE)return b==Standing.DANGER?new Decision(Response.DEFEND,cost,1):
+            new Decision(b==Standing.WARY?Response.NUDGE:Response.NOTICE,familiar?cost/2:cost,1);
         if(act.grave())return new Decision(Response.DEFEND,cost,4);
         if(b==Standing.DANGER || b==Standing.WARY ||
                 repeated && (!friend && !familiar || !act.routine()))

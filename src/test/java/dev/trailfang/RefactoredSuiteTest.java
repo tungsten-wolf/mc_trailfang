@@ -1547,6 +1547,10 @@ public final class RefactoredSuiteTest {
             var d = HouseRules.decide(HouseRules.Act.LINGER, score, repeated);
             check(d.response() == HouseRules.Response.WARN && d.cost() == 0, "A lingering guest is only warned at score " + score);
         }
+        var shove = HouseRules.decide(HouseRules.Act.SHOVE, 0, true);
+        check(shove.response() == HouseRules.Response.NOTICE && shove.cost() > 0, "Pushing a guard about again and again costs standing, but no fight");
+        check(HouseRules.decide(HouseRules.Act.SHOVE, -12, true).response() == HouseRules.Response.NUDGE, "Someone who does not stop pushing gets a nip");
+        check(HouseRules.decide(HouseRules.Act.SHOVE, 40, true).cost() == 0, "A trusted friend may squeeze past");
         check(HouseRules.decide(HouseRules.Act.LINGER, -20, true).response() == HouseRules.Response.NUDGE, "A known troublemaker gets one nip");
         check(HouseRules.decide(HouseRules.Act.LINGER, -40, false).response() == HouseRules.Response.DEFEND, "A dangerous visitor is still driven out");
         check(HouseRules.decide(HouseRules.Act.TAKE, 0, true).response() == HouseRules.Response.DEFEND, "Repeated theft is still defended");

@@ -1,8 +1,11 @@
 package dev.trailfang;
 
+import java.util.UUID;
 import java.util.function.Predicate;
 import org.bukkit.Location;
 import org.bukkit.block.Block;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Player;
 import org.bukkit.entity.Wolf;
 import org.bukkit.util.BoundingBox;
 
@@ -15,10 +18,20 @@ final class RestingPost {
     private long retry,until,refresh,unsafeUntil;
     private boolean sidestep;
     private long pushed=-1;
+    /** A visitor who touches a wolf while it moves off its seat pushes it. */
+    private static final double TOUCH=.12;
+    /** Each push counts once: when it leaves the seat, and again when it gets this much farther away. */
+    private static final double FARTHER=.5;
+    private static final int COUNTED=40, BLAMED=30, STANDS=240, BREATH=60;
+    private UUID pusher;
+    private long blamed=-1000,counted=-1000;
+    private double gap;
+    private Location before;
 
     void discard(){
         seat=destination=order=null;avoid=null;
         retry=until=refresh=unsafeUntil=0;sidestep=false;
+        gap=0;before=null;
     }
     void transported(Companion c){
         if(order!=null && c.sitHome==order && !c.transferring)c.clearSitHome();
@@ -30,13 +43,15 @@ final class RestingPost {
                 state.seat.destination!=null && c.app.time<state.seat.until;
     }
     static boolean displaced(double dx,double dy,double dz){
-        return dx*dx+dz*dz>=.36*.36 || Math.abs(dy)>.6;
+        return dx*dx+dz*dz>=.3*.3 || Math.abs(dy)>.6;
     }
     private static boolean free(Companion c,Location to){
         if(!Traversal.loaded(to) || c.hazardAt(to) || Landing.touchesSculk(to) ||
                 Traversal.surface(c,to,.04,.04)==null)return false;
-        return to.getWorld().getNearbyLivingEntities(to,.45,.65,e->e!=c.wolf && e.isCollidable()).isEmpty();
+        return to.getWorld().getNearbyLivingEntities(to,.45,.65,e->e!=c.wolf && e.isCollidable() && !intruder(c,e)).isEmpty();
     }
+    /** A stranger on the seat does not keep the wolf from it. It stands up against him until he makes room. */
+    private static boolean intruder(Companion c,Entity e){return e instanceof Player p && Reputation.guard(c,p);}
     private static boolean walk(Companion c,Location from,Location to){
         if(from.distanceSquared(to)>9.60)return false;
         Location end=Traversal.walk(c,from,to,true);
@@ -128,9 +143,46 @@ final class RestingPost {
         }
         return false;
     }
+    /** This visitor reeled the wolf in, or something of his threw it. */
+    void blame(Player p,long now){pusher=p.getUniqueId();blamed=now;}
+
+    /** Where a wolf belongs that a stranger has just moved, or that nobody meant to move. Null if the owner moved it. */
+    Location kept(Companion c){
+        return seat==null || pushed>=0 || seat.getWorld()!=c.wolf.getWorld() ||
+                seat.distanceSquared(c.wolf.getLocation())>144?null:seat.clone();
+    }
+
+    /** Looks for the visitor behind each move away from the seat. */
+    private void pushedBy(Companion c,Location here,long t){
+        Location was=before;
+        before=here;
+        if(was==null || was.getWorld()!=here.getWorld() || seat==null || sidestep || c.wolf.getTarget()!=null)return;
+        double now=Math.sqrt(OwnerIntent.horizontalSquared(here,seat));
+        if(now>Math.sqrt(OwnerIntent.horizontalSquared(was,seat))+.004)
+            for(Entity e:c.wolf.getWorld().getNearbyEntities(c.wolf.getBoundingBox().expand(TOUCH))){
+                Player p=e instanceof Player q?q:e.getPassengers().isEmpty()?null:e.getPassengers().getFirst() instanceof Player q?q:null;
+                if(p!=null && Reputation.guard(c,p)){blame(p,t);break;}
+            }
+        if(now<.2){gap=0;return;}
+        if(t-blamed>BLAMED || t-counted<COUNTED || (gap==0?!displaced(here.getX()-seat.getX(),0,here.getZ()-seat.getZ()):now<gap+FARTHER))return;
+        Player p=c.app.getServer().getPlayer(pusher);
+        gap=now;counted=t;
+        if(p!=null)Reputation.shoved(c,p);
+    }
     void delay(Block b,long until){if(b.equals(avoid))unsafeUntil=until;}
     void end(Block b,long t){if(b.equals(avoid))unsafeUntil=t+5;}
 
+    /** The last step home. A guard that sat down as soon as it was near would end up somewhere else each time. */
+    boolean settle(Companion c,long now){
+        Location home=c.sitHome,here=c.wolf.getLocation();
+        if(home==null || destination!=null)return destination!=null;
+        if(!displaced(here.getX()-home.getX(),here.getY()-home.getY(),here.getZ()-home.getZ()) || now<retry ||
+                !c.wolf.isOnGround() || c.wolf.isInWater() || !Enclosure.ready(c) || !free(c,home) || !walk(c,here,home))return false;
+        seat=home.clone();order=home;
+        destination=seat;sidestep=false;until=now+40;refresh=now;
+        c.sitAlertUntil=Math.max(c.sitAlertUntil,now+3);
+        return true;
+    }
     private void start(Companion c,Location to,boolean step,long now){
         var w=c.wolf;
         if(w.isSitting()){
@@ -142,12 +194,12 @@ final class RestingPost {
             c.setSitHome(to);order=c.sitHome;
             c.sitAlertUntil=Math.max(c.sitAlertUntil,now+3);
         }
-        destination=to;sidestep=step;until=now+(step?18:80);refresh=now;
+        destination=to;sidestep=step;until=now+(step?18:80+(int)(10*w.getLocation().distance(to)));refresh=now;
     }
     private void finish(Companion c,long now){
         boolean ordered=order!=null && order==c.sitHome;
+        retry=now+(now>=until+STANDS?BREATH:12);
         destination=order=null;sidestep=false;
-        retry=now+12;
         if(!ordered)return;
         var at=c.wolf.getLocation();
         if(Enclosure.ready(c) && c.wolf.getTarget()==null && !c.hazardAt(at) &&
@@ -169,11 +221,22 @@ final class RestingPost {
                 PathNodes.end(c,route).distanceSquared(destination)<=1 && nav.moveTo(route,1.);
     }
 
+    /** The visitor who stands on the seat, once the wolf is in front of him. */
+    private Player rival(Companion c){
+        if(c.wolf.getLocation().distanceSquared(destination)>2.2)return null;
+        for(var e:destination.getWorld().getNearbyLivingEntities(destination,.45,.65,e->intruder(c,e)))return (Player)e;
+        return null;
+    }
+
     void tick(Companion c,long t){
         Wolf w=c.wolf;
         if(t>unsafeUntil)avoid=null;
         if(pushed>=0 && sliding(c,t))return;
         if(seat==null && destination==null && !w.isSitting())return;
+        // Water and fire make it stand up first. Until then its place is not forgotten.
+        if(w.isSitting() && seat!=null && order==null && destination==null && (w.isInWater() || w.isInLava() || w.getFireTicks()>0))return;
+        // Seated near its place by another rule. The place itself stays where it was.
+        if(order!=null && c.sitHome==null && w.isSitting() && seat!=null){order=destination=null;sidestep=false;retry=t+12;}
         if(c.sitHome!=order || w.isLeashed() || w.isInsideVehicle() || !w.getPassengers().isEmpty() ||
                 w.getTarget()!=null || c.escape!=null || c.retreating || c.returningToOwner ||
                 c.transferring || c.restricted || c.kite!=null || c.onUrgentMission() ||
@@ -185,8 +248,9 @@ final class RestingPost {
         if(seat!=null && seat.getWorld()!=w.getWorld() || destination!=null && destination.getWorld()!=w.getWorld()){
             discard();return;
         }
-        if(!w.isOnGround() || !Enclosure.ready(c))return;
         Location here=w.getLocation();
+        pushedBy(c,here,t);
+        if(!w.isOnGround() || !Enclosure.ready(c))return;
         if(destination==null){
             if(seat==null){seat=here;return;}
             if(t<retry || !displaced(here.getX()-seat.getX(),here.getY()-seat.getY(),here.getZ()-seat.getZ()))return;
@@ -196,6 +260,15 @@ final class RestingPost {
             if(destination==null)return;
         }
         if(w.isSitting()){discard();return;}
+        Player rival=sidestep?null:rival(c);
+        if(rival!=null && !c.hazardAt(here) && t<until+STANDS){
+            // Lean against him and look him in the face. His client gives way a little, as with every mob.
+            if(w.getPathfinder().hasPath())w.getPathfinder().stopPathfinding();
+            if(here.distanceSquared(destination)>.01)Precision.steer(w,destination,1.);
+            w.lookAt(rival,30,25);
+            if(order!=null)c.sitAlertUntil=Math.max(c.sitAlertUntil,t+3);
+            return;
+        }
         if(here.distanceSquared(destination)<.04 || t>=until || !free(c,destination) ||
                 c.hazardAt(here) || !steer(c,here,t)){
             finish(c,t);return;

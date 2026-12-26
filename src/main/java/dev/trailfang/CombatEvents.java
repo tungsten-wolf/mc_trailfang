@@ -512,8 +512,9 @@ final class CombatEvents implements Listener {
             Companion c = this.app.pet(w);
             if (c == null) return;
             if (this.app.cfg.edgeKnockback) c.shoved.push(event.getKnockback(), this.app.time);
-            if (event instanceof EntityPushedByEntityAttackEvent by && CombatRules.source(by.getPushedBy()) instanceof Player p && c.ownedBy(p)) {
-                Pack.state(c).seat.pushed(c, this.app.time);
+            if (event instanceof EntityPushedByEntityAttackEvent by && CombatRules.source(by.getPushedBy()) instanceof Player p) {
+                if (c.ownedBy(p)) Pack.state(c).seat.pushed(c, this.app.time);
+                else Pack.state(c).seat.blame(p, this.app.time);
             }
         }
     }
@@ -525,6 +526,7 @@ final class CombatEvents implements Listener {
             Companion c = this.app.pet(w);
             if (c == null) return;
             if (c.ownedBy(event.getPlayer())) Pack.state(c).seat.pushed(c, this.app.time);
+            else Pack.state(c).seat.blame(event.getPlayer(), this.app.time);
             if (this.app.cfg.edgeKnockback) c.shoved.push(event.getPlayer().getLocation().toVector().subtract(w.getLocation().toVector()).multiply(0.1), this.app.time);
         }
     }
