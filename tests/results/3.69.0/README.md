@@ -52,7 +52,7 @@ python tests/paper/duel/concert.py PAPER_DIR releases/TrailFang-3.69.0.jar OUT -
 | | 3.68.2 | 3.69.0 |
 | --- | ---: | ---: |
 | 물 부은 방의 네 마리 8판(`HouseProbe pool`): 문 횟수 / 맞은 횟수 | 59.0 / 106.4 | 50.6 / 102.6 |
-| 용암으로 가두기 4판(`HouseProbe lava`): 죽은 늑대 | 0 (3판) | 0 (3판) |
+| 용암으로 가두기 4판(`HouseProbe lava`): 죽은 늑대 | 0 | 0 |
 | 구경하는 손님(`HouseProbe guest`): 문 횟수 | 0 | 0 |
 | 다이아 습격자 둘, 네 마리와 싸우는 주인 32판(`RaidProbe`): 주인이 죽은 판 | 20 | 21 |
 | 주인에게 달려드는 상대, 세 마리(`run.py --defense`의 `chaseSprint3`): 주인이 맞은 횟수 | 5, 5, 5 | 5, 5, 4 |
