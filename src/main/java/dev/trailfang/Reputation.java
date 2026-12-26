@@ -449,6 +449,7 @@ final class Reputation implements Listener {
                 boolean free=ready(c);
                 if((!free && !act.explosion() && act!=Act.TORMENT) || c.grudge.foes.contains(k.visitor))continue;
                 c.makeHostile(k.visitor);
+                Squad.enlist(c,p);
                 if(free)c.wakeFromSit(t);
                 if(++count>=choice.count())break;
             }

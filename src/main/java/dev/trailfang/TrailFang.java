@@ -401,6 +401,7 @@ public final class TrailFang extends JavaPlugin implements Listener {
 
     @Override
     public void onDisable() {
+        Squad.clear();
         Coat.finish();
         CollisionPlane.clearAll();
         if (this.interactionGuard != null) {
@@ -566,6 +567,7 @@ public final class TrailFang extends JavaPlugin implements Listener {
         this.lookout.reset(this.time);
         this.faults.run("combat state", this.combat::tick);
 
+        this.faults.run("guard teams", () -> Squad.tick(this));
         for (Companion c : List.copyOf(this.pets.values())) {
             this.tickWolf(c);
         }

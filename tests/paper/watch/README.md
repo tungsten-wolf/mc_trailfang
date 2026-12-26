@@ -5,7 +5,7 @@
 ```text
 bash tests/paper/watch/run.sh PAPER_DIR releases/TrailFang-3.57.0.jar watch.log
 bash tests/paper/watch/run.sh PAPER_DIR releases/TrailFang-3.57.0.jar edge.log EdgeProbe
-bash tests/paper/watch/run.sh PAPER_DIR releases/TrailFang-3.67.1.jar seat.log SeatProbe
+bash tests/paper/watch/run.sh PAPER_DIR releases/TrailFang-3.68.0.jar seat.log SeatProbe
 ```
 
 `PROBE ok`와 `PROBE FAIL`로 결과를 보여 주고, 하나라도 틀리면 종료 코드가 1입니다. 인터넷이 막힌 환경에서 나오는 Mojang과 Paper 접속 오류는 무시해도 됩니다.
@@ -14,5 +14,6 @@ bash tests/paper/watch/run.sh PAPER_DIR releases/TrailFang-3.67.1.jar seat.log S
 - **`EdgeProbe`**: 용암, 절벽, 평지에서 야생 늑대와 길들인 늑대를 똑같이 때립니다. 떨어지는 횟수가 같고 공중에 멈추지 않아야 합니다. 3.56.0으로 실행하면 두 항목 모두 실패합니다.
 - **`SeatProbe`**: 주인이 앉은 늑대를 때립니다. 넉백 저항, 연속 공격, 웅크린 공격, 턱, 벽, 마그마를 나누어 봅니다. 밀려난 곳에 그대로 앉아 있어야 하고, 주인이 아닌 힘에 밀리면 원래 자리로 돌아가야 합니다.
 - **`PushProbe`**: 낯선 사람이 앉은 경비를 밀거나, 자리에 버티고 서거나, 물에 빠뜨립니다. 경비는 제자리로 돌아와야 하고, 여러 번 민 사람의 평판만 떨어져야 합니다. `FOLLOW`와 `RESCUE`는 물에 있는 주인에게 가는 늑대가 뛰어드는지 봅니다. `JAVA_TOOL_OPTIONS="-Drate=200 -Dkinds=RESCUE,RESCUE -Dtrace=true"`처럼 속도와 장면을 고르고 0.25초마다 자리를 적게 할 수 있습니다.
+- **`SquadProbe`**: 나란히 앉은 경비가 한 팀으로 움직이는지 봅니다. 벽 뒤의 팀원, 집을 부수는 손님, 길게 늘어앉은 팀, 두 방향의 적, 달아나는 적, 두 팀, 멀리 떨어진 두 마리를 나누어 봅니다. 3.67.1로 실행하면 여섯 장면이 실패합니다. `JAVA_TOOL_OPTIONS="-Dkinds=HOME -Dtrace=true"`로 장면을 고르고 자리를 적습니다.
 
 손님과 주인은 네트워크 없이 만든 서버 플레이어(`Fake`)입니다. 실제 클라이언트에서 보이는 모습은 확인하지 않습니다.
