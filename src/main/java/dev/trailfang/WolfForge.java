@@ -2,20 +2,26 @@ package dev.trailfang;
 
 import io.papermc.paper.registry.RegistryAccess;
 import io.papermc.paper.registry.RegistryKey;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Random;
+import java.util.Set;
+import java.util.UUID;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.enchantments.EnchantmentOffer;
+import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.enchantment.EnchantItemEvent;
 import org.bukkit.event.enchantment.PrepareItemEnchantEvent;
+import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.view.EnchantmentView;
 
@@ -23,6 +29,7 @@ import org.bukkit.inventory.view.EnchantmentView;
  * material of the mineral recipes, so material alone cannot authorize it. */
 final class WolfForge implements Listener {
     private final TrailFang app;
+    private final Set<UUID> refreshing=new HashSet<>();
     WolfForge(TrailFang app){this.app=app;}
     static final NamespacedKey BITE=new NamespacedKey("trailfang","bite"),
             SPRINT=new NamespacedKey("trailfang","sprint"),
@@ -45,6 +52,11 @@ final class WolfForge implements Listener {
     private static final List<NamespacedKey> TABLE=List.of("protection","fire_protection","blast_protection",
             "projectile_protection","feather_falling","thorns","knockback","unbreaking","respiration","depth_strider")
             .stream().map(NamespacedKey::minecraft).toList();
+    /** Out of 100 at full cost: how often 2, 3, 4, 5 and 6 enchantments come together. */
+    private static final int[] COUNTS={25,40,22,9,4};
+    private static final int FULL_COST=30;
+    /** How often one enchantment comes at its highest level at full cost. High levels are the anvil's work. */
+    private static final double TOP_LEVEL=0.05;
     // Neither base material is enchantable in vanilla. Iron armor has 9.
     private static final int ENCHANTABILITY=10;
 
@@ -74,35 +86,46 @@ final class WolfForge implements Listener {
         float spread=(roll.nextFloat()+roll.nextFloat()-1)*0.15f;
         int raised=cost+1+roll.nextInt(part)+roll.nextInt(part);
         int power=Math.max(1,Math.round(raised+raised*spread));
-        var pool=new LinkedHashMap<Enchantment,Integer>();
+        double strength=Math.min(1,cost/(double)FULL_COST);
+        var pool=new LinkedHashSet<Enchantment>();
         for(NamespacedKey key:TABLE)offer(pool,lookupOrNull(key),power);
-        if(trait!=null)chosen.put(trait,Math.max(1,level(trait,cost)));
-        else draw(pool,chosen,roll);
+        if(trait!=null)chosen.put(trait,level(trait,strength,roll));
+        else draw(pool,chosen,strength,roll);
         if(wolfOnly)for(NamespacedKey key:EXCLUSIVE)offer(pool,lookupOrNull(key),power);
-        // The vanilla rule for more than one enchantment.
-        for(int chance=power;roll.nextInt(50)<=chance;chance/=2) {
-            pool.keySet().removeIf(e->chosen.keySet().stream().anyMatch(old->old.equals(e) || old.conflictsWith(e) || e.conflictsWith(old)));
-            if(pool.isEmpty())break;
-            draw(pool,chosen,roll);
+        for(int left=count(strength,roll)-1;left>0;left--) {
+            pool.removeIf(e->chosen.keySet().stream().anyMatch(old->old.equals(e) || old.conflictsWith(e) || e.conflictsWith(old)));
+            draw(pool,chosen,strength,roll);
         }
         return chosen;
     }
-    private static void offer(Map<Enchantment,Integer> pool,Enchantment e,int power) {
-        int level=e==null?0:level(e,power);
-        if(level>0)pool.put(e,level);
+    /** A cheap button gives the same spread shrunk toward one. */
+    static int count(double strength,Random roll) {
+        int full=2,left=roll.nextInt(100);
+        for(int share:COUNTS) {
+            if((left-=share)<0)break;
+            full++;
+        }
+        return 1+(int)((full-1)*strength+roll.nextDouble());
     }
-    /** Highest level this power reaches, or 0. A wolf enchantment has no upper bound, so strong tables keep it. */
-    private static int level(Enchantment e,int power) {
-        for(int level=e.getMaxLevel();level>0;level--)
-            if(power>=e.getMinModifiedCost(level) && (special(e) || power<=e.getMaxModifiedCost(level)))return level;
-        return 0;
+    /** Every step up has the same chance, so that the last level comes TOP_LEVEL of the time at full cost. */
+    static int level(int max,double strength,Random roll) {
+        if(max<2)return 1;
+        double step=Math.pow(TOP_LEVEL,1.0/(max-1))*strength;
+        int level=1;
+        while(level<max && roll.nextDouble()<step)level++;
+        return level;
     }
-    private static void draw(Map<Enchantment,Integer> pool,Map<Enchantment,Integer> chosen,Random roll) {
-        int total=pool.keySet().stream().mapToInt(Enchantment::getWeight).sum();
+    private static int level(Enchantment e,double strength,Random roll) {return level(e.getMaxLevel(),strength,roll);}
+    /** Better enchantments still need the vanilla cost of their first level. */
+    private static void offer(Set<Enchantment> pool,Enchantment e,int power) {
+        if(e!=null && power>=e.getMinModifiedCost(1))pool.add(e);
+    }
+    private static void draw(Set<Enchantment> pool,Map<Enchantment,Integer> chosen,double strength,Random roll) {
+        int total=pool.stream().mapToInt(Enchantment::getWeight).sum();
         if(total<=0)return;
         int left=roll.nextInt(total);
-        for(var entry:pool.entrySet())if((left-=entry.getKey().getWeight())<0) {
-            chosen.put(entry.getKey(),entry.getValue());
+        for(Enchantment e:pool)if((left-=e.getWeight())<0) {
+            chosen.put(e,level(e,strength,roll));
             return;
         }
     }
@@ -120,6 +143,16 @@ final class WolfForge implements Listener {
         }
         // Paper pre-cancels non-enchantable vanilla items before this event.
         e.setCancelled(false);
+        show(e.getEnchanter(),e.getInventory());
+    }
+
+    /** The client thinks wolf armor cannot be enchanted and blanks the buttons whenever either slot changes.
+     * The server sends only values that changed, so lapis put in after the armor left them blank. */
+    private void show(Player player,Inventory table) {
+        if(refreshing.add(player.getUniqueId()))app.getServer().getScheduler().runTask(app,()->{
+            refreshing.remove(player.getUniqueId());
+            if(player.isOnline() && table.equals(player.getOpenInventory().getTopInventory()))player.updateInventory();
+        });
     }
 
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true)

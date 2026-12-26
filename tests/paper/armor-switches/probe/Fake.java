@@ -24,6 +24,8 @@ final class Fake {
     final ServerPlayer nms;
     final Player bukkit;
     private final EmbeddedChannel channel;
+    /** Enchanting costs as last sent. The real client also blanks them itself on every slot change. */
+    final int[] buttons = new int[3];
 
     Fake(String name, World world, double x, double y, double z) throws Exception {
         MinecraftServer server = (MinecraftServer) Bukkit.getServer().getClass().getMethod("getServer").invoke(Bukkit.getServer());
@@ -65,6 +67,7 @@ final class Fake {
         this.nms.connection.tickClientLoadTimeout();
         this.nms.doTick();
         this.bukkit.setFoodLevel(20);
+        for (Object m : this.channel.outboundMessages()) if (m instanceof net.minecraft.network.protocol.game.ClientboundContainerSetDataPacket d && d.getId() < 3) this.buttons[d.getId()] = d.getValue();
         this.channel.releaseOutbound();
     }
 
