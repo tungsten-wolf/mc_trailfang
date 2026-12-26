@@ -1,6 +1,6 @@
 # TrailFang 개발 안내
 
-현재 배포본은 3.70.0입니다. [변경 내역과 검증](docs/RELEASE-3.70.0.md), [격리 Paper 검사](tests/paper/README.md), [빌드](README.md#빌드)를 참고하세요.
+현재 배포본은 3.71.0입니다. [변경 내역과 검증](docs/RELEASE-3.71.0.md), [격리 Paper 검사](tests/paper/README.md), [빌드](README.md#빌드)를 참고하세요.
 
 ## 행동 원칙
 
@@ -90,6 +90,7 @@
 
 ## 검사와 배포
 
+- 마법부여대는 `WolfForge.roll`이 씨앗, 버튼, 비용만으로 결과를 정합니다. 클릭 이벤트가 아는 것만 써야 버튼에 보인 것과 받는 것이 같습니다. 전용 인챈트는 책이 없으므로 세 버튼 중 하나는 늘 전용 인챈트가 먼저 나옵니다. 늑대에게 효과가 없는 인챈트는 `TABLE`에 넣지 마세요. 바꿀 때는 `tests/paper/armor-switches`를 돌립니다.
 - 버전은 `src/main/resources/paper-plugin.yml`에서 읽습니다. 기본 설정의 버전 안내와 README의 다운로드 링크도 점검하세요.
 - `python scripts/test.py`는 JAR을 다시 만들고 오프라인 검사 16종을 실행합니다. `combat-golden.txt`는 동작 변경 이유를 조사한 뒤 갱신합니다. 기존 배포 JAR은 보존합니다.
 - 임시 Paper에서 측정한 피해, 오프라인 모의 전투의 명령과 실제 플레이어의 대련은 구분해서 기록합니다. 플레이어 데이터, 접속 기록, 월드와 개인 서버 설정은 공개 결과물에 포함하지 않습니다.

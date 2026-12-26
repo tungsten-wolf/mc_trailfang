@@ -1,8 +1,8 @@
-# TrailFang 3.70.0
+# TrailFang 3.71.0
 
 Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와 평판을 다루는 플러그인입니다. 3.44.0의 공유 지형 지도를 바탕으로 늑대가 지나갈 수 있는 길과 싸우기 좋은 자리를 구분합니다. 이동에는 바닐라 길찾기와 보행을 사용합니다.
 
-[설치용 JAR](releases/TrailFang-3.70.0.jar) · [SHA-256](releases/TrailFang-3.70.0.jar.sha256) · [대련 서버와 분석 도구](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-duel.zip) · [3.50.0 전체 ZIP](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-full.zip) · [변경 내역과 확인 결과](docs/RELEASE-3.70.0.md) · [검사 방법](tests/paper/README.md)
+[설치용 JAR](releases/TrailFang-3.71.0.jar) · [SHA-256](releases/TrailFang-3.71.0.jar.sha256) · [대련 서버와 분석 도구](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-duel.zip) · [3.50.0 전체 ZIP](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-full.zip) · [변경 내역과 확인 결과](docs/RELEASE-3.71.0.md) · [검사 방법](tests/paper/README.md)
 
 [대련 기록 1~488회와 재생 방법](data/duels/README.md) · [회차별 색인](data/duels/index.csv) · [대련 데이터 ZIP](https://raw.githubusercontent.com/tungsten-wolf/mc_trailfang/main/data/duels/TrailFang-duels-0001-0488.zip)
 
@@ -20,10 +20,17 @@ Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와
 ## 설치
 
 1. 서버를 저장하고 종료합니다. 월드와 `plugins/TrailFang/`을 백업합니다.
-2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.70.0.jar` 한 개를 넣습니다.
-3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.70.0`가 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
+2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.71.0.jar` 한 개를 넣습니다.
+3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.71.0`가 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
 
 3.43.0 이하에서 올릴 때는 아래의 광물 갑옷 전환 안내를 먼저 읽어 주세요. 예전 버전으로 되돌릴 때는 월드와 플러그인 데이터도 함께 복원해야 합니다. `/guard`는 대련 도구 GuardLab의 명령입니다. TrailFang 자체를 설치할 때 GuardLab은 필요하지 않습니다.
+
+## 3.71.0 변경 사항
+
+- **마법부여대에서 늑대 갑옷에 바닐라 인챈트도 나옵니다.** 보호, 화염·폭발·발사체 보호, 가벼운 착지, 가시, 밀치기, 내구성, 호흡, 물갈퀴입니다. 바닐라처럼 한 번에 여러 개가 붙기도 합니다.
+- 세 버튼 중 하나에는 늘 물어뜯기, 질주, 저항 가운데 하나가 나옵니다.
+
+[3.71.0 변경 내역](docs/RELEASE-3.71.0.md)
 
 ## 3.70.0 변경 사항
 
@@ -338,7 +345,7 @@ compatibility:
 |---|---|---|
 | `mineral-armor-enabled` | 광물 갑옷 제작, 네더라이트 강화, 입히기, 수리와 인챈트를 막습니다. 바닐라 늑대 갑옷은 그대로 씁니다. | 입은 갑옷은 벗겨지지 않습니다. 방어력, 공격력, 보호, 가시, 전용 인챈트 효과와 내구도 감소가 멈춥니다. |
 | `armor-enchanting-enabled` (새 설정) | 마법부여대와 모루로 늑대 갑옷에 인챈트를 붙이거나 합칠 수 없습니다. 바닐라 늑대 갑옷도 포함합니다. | 이미 붙은 인챈트는 계속 작동합니다. 모루 수리와 이름 바꾸기도 됩니다. |
-| `custom-enchantments-enabled` | 물어뜯기, 질주, 저항을 새로 얻을 수 없습니다. 보호 같은 바닐라 인챈트 책은 모루에서 쓸 수 있습니다. | 아이템에 남지만 효과가 멈춥니다. |
+| `custom-enchantments-enabled` | 물어뜯기, 질주, 저항을 새로 얻을 수 없습니다. 바닐라 인챈트는 마법부여대와 모루에서 계속 쓸 수 있습니다. | 아이템에 남지만 효과가 멈춥니다. |
 
 - **인챈트가 영구히 지워지던 문제**: 3.45.0까지는 `custom-enchantments-enabled: false` 로 서버를 재시작하면 상자와 늑대가 가진 갑옷에서 전용 인챈트가 지워졌고, 다시 켜도 돌아오지 않았습니다. 이제 인챈트는 항상 등록하고 효과와 획득만 끕니다.
 - **기존 서버**: `config.yml` 은 자동으로 고치지 않습니다. 새 설정을 끄려면 `equipment:` 아래에 `armor-enchanting-enabled: false` 를 직접 적으세요.

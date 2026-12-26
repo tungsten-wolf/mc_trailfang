@@ -40,6 +40,29 @@ public final class SwitchProbe extends JavaPlugin {
         Bukkit.getScheduler().runTaskLater(this, () -> { ItemStack o = v.getTopInventory().getItem(2); o = o == null || o.isEmpty() ? null : o.clone(); check(j.test.ok(o), j.name + " -> " + (o == null ? "nothing" : o.getType() + " damage " + o.getData(DataComponentTypes.DAMAGE) + " " + o.getEnchantments().entrySet().stream().map(e -> e.getKey().getKey().getKey() + e.getValue()).toList())); inv.clear(); owner.bukkit.closeInventory(); next(); }, 3); }
     static Object handle(Object v) { try { return v.getClass().getMethod("getHandle").invoke(v); } catch (Exception e) { throw new RuntimeException(e); } }
     int offers(ItemStack i) { var v = MenuType.ENCHANTMENT.create(owner.bukkit, Component.text("e")); owner.bukkit.openInventory(v); owner.bukkit.setLevel(30); v.getTopInventory().setItem(0, i.clone()); var h = (net.minecraft.world.inventory.EnchantmentMenu) handle(v); h.slotsChanged(h.getSlot(0).container); int n = 0; for (int c : h.costs) if (c > 0) n++; v.getTopInventory().clear(); owner.bukkit.closeInventory(); return n; }
+    /** Puts the item in a real table with SHELVES bookshelves and presses every button over many seeds. */
+    void table(String name, ItemStack item, int shelves, int seeds, boolean wolfOnly) {
+        for (int x = 18; x <= 22; x++) for (int z = -2; z <= 2; z++) for (int y = 100; y <= 101; y++) world.getBlockAt(x, y, z).setType(Material.AIR, false);
+        Block t = world.getBlockAt(20, 100, 0); t.setType(Material.ENCHANTING_TABLE, false); int left = shelves;
+        for (int y = 100; y <= 101; y++) for (int x = 18; x <= 22; x++) for (int z = -2; z <= 2; z++) if ((Math.abs(x - 20) == 2 || Math.abs(z) == 2) && left-- > 0) world.getBlockAt(x, y, z).setType(Material.BOOKSHELF, false);
+        var found = new TreeMap<String, Integer>(); int wrong = 0, none = 0, clash = 0, several = 0, led = 0, paid = 0;
+        for (int seed = 1; seed <= seeds; seed++) { int traits = 0; for (int b = 0; b < 3; b++) {
+            var p = owner.bukkit; p.getInventory().clear(); p.setLevel(60); p.setEnchantmentSeed(seed * 7919);
+            var v = (EnchantmentView) p.openEnchanting(t.getLocation(), true); v.getTopInventory().setItem(1, ItemStack.of(Material.LAPIS_LAZULI, 3)); v.getTopInventory().setItem(0, item.clone());
+            var h = (net.minecraft.world.inventory.EnchantmentMenu) handle(v); EnchantmentOffer o = v.getOffers()[b];
+            if (o == null) { none++; continue; }
+            boolean did = h.clickMenuButton(owner.nms, b); ItemStack r = v.getTopInventory().getItem(0); var got = r.getEnchantments();
+            if (!did || got.getOrDefault(o.getEnchantment(), 0) != o.getEnchantmentLevel()) wrong++;
+            if (p.getLevel() == 60 - b - 1) paid++;
+            if (got.size() > 1) several++;
+            if (o.getEnchantment().getKey().getNamespace().equals("trailfang")) traits++;
+            for (var e : got.entrySet()) { found.merge(e.getKey().getKey().getKey() + " " + e.getValue(), 1, Integer::sum); for (var f : got.keySet()) if (f != e.getKey() && f.conflictsWith(e.getKey())) clash++; }
+            v.getTopInventory().clear(); p.closeInventory(); }
+            if (traits >= 1) led++; }
+        getLogger().info("PROBE table " + name + " shelves " + shelves + ": several " + several + "/" + seeds * 3 + " " + found);
+        boolean traitSeen = found.keySet().stream().anyMatch(k -> k.matches("(bite|sprint|resistance) .")), vanillaSeen = found.keySet().stream().anyMatch(k -> k.startsWith("protection"));
+        check(wrong == 0 && none == 0 && clash == 0 && paid == seeds * 3, name + " " + shelves + " shelves: every button gives what it shows, wrong " + wrong + " empty " + none + " conflicting " + clash + " paid " + paid);
+        check(vanillaSeen && traitSeen == wolfOnly && led == (wolfOnly ? seeds : 0), name + " " + shelves + " shelves: vanilla enchantments, wolf enchantment on some button in " + led + "/" + seeds); }
     static ItemStack book(Enchantment e, int l) { ItemStack b = ItemStack.of(Material.ENCHANTED_BOOK); b.editMeta(EnchantmentStorageMeta.class, m -> m.addStoredEnchant(e, l, true)); return b; }
     static ItemStack hurt(ItemStack i, int d) { i.setData(DataComponentTypes.DAMAGE, d); return i; }
     void click(Wolf w, ItemStack i) { owner.bukkit.getInventory().setItemInMainHand(i); owner.bukkit.setSneaking(false); owner.click(w); }
@@ -75,7 +98,8 @@ public final class SwitchProbe extends JavaPlugin {
         step(50, () -> { on[0] = at(bite, Attribute.ARMOR); on[1] = at(res, Attribute.ARMOR_TOUGHNESS); on[2] = boost(bite); on[3] = at(van, Attribute.MOVEMENT_SPEED); on[4] = at(bare, Attribute.MOVEMENT_SPEED);
             on[5] = hit(bite, 10, DamageType.MOB_ATTACK); on[6] = hit(bite, 10, DamageType.MAGIC);
             check(on[0] == 15 && on[1] == 8 && on[2] == 3 && on[3] > on[4], "all on: armor, toughness, boost, van speed, bare speed, hit, magic " + Arrays.toString(on));
-            check(recipe() && offers(make("iron")) == 3 && offers(ItemStack.of(Material.WOLF_ARMOR)) == 3, "all on: recipe and table offers"); anvil("all on: book", make("iron"), book(P, 2), r -> r != null && r.getEnchantmentLevel(P) == 2);
+            check(recipe() && offers(make("iron")) == 3 && offers(ItemStack.of(Material.WOLF_ARMOR)) == 3, "all on: recipe and table offers"); table("iron", make("iron"), 15, 400, true); table("iron", make("iron"), 0, 400, true); table("vanilla", ItemStack.of(Material.WOLF_ARMOR), 15, 100, true);
+            check(offers(ItemStack.of(Material.LEATHER_HORSE_ARMOR)) == 0, "all on: plain horse armor still cannot be enchanted"); anvil("all on: book", make("iron"), book(P, 2), r -> r != null && r.getEnchantmentLevel(P) == 2);
             anvil("all on: armor passes bite on", make("iron"), make("iron", trait("bite"), 1), r -> r != null && r.getEnchantmentLevel(trait("bite")) == 1); anvil("all on: book on vanilla armor", ItemStack.of(Material.WOLF_ARMOR), book(P, 1), r -> r != null); });
         step(20, () -> set(false, true, true));
         int[] wear = new int[1];
@@ -101,7 +125,7 @@ public final class SwitchProbe extends JavaPlugin {
             check(boost(bite) == 3 && at(res, Attribute.ARMOR_TOUGHNESS) == 8, "enchanting off: old enchantments still work"); });
         step(5, () -> set(true, true, false));
         step(10, () -> { check(boost(bite) == 1 && at(res, Attribute.ARMOR_TOUGHNESS) == 2 && at(van, Attribute.MOVEMENT_SPEED) == on[4] && at(bite, Attribute.ARMOR) == 15, "custom off: boost " + boost(bite) + " toughness " + at(res, Attribute.ARMOR_TOUGHNESS));
-            check(worn(bite).getEnchantments().size() == 2 && offers(make("iron")) == 0, "custom off: still on the item, table closed"); anvil("custom off: transfer", make("iron"), make("iron", trait("bite"), 1), r -> r == null); anvil("custom off: vanilla book", make("iron"), book(P, 1), r -> r != null); });
+            check(worn(bite).getEnchantments().size() == 2 && offers(make("iron")) == 3, "custom off: still on the item, table open"); table("custom off", make("iron"), 15, 100, false); anvil("custom off: transfer", make("iron"), make("iron", trait("bite"), 1), r -> r == null); anvil("custom off: vanilla book", make("iron"), book(P, 1), r -> r != null); });
         step(5, () -> set(true, true, true));
         step(10, () -> check(boost(bite) == 3 && at(res, Attribute.ARMOR_TOUGHNESS) == 8 && at(van, Attribute.MOVEMENT_SPEED) == on[3], "custom back on: returns"));
     }
