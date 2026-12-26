@@ -363,8 +363,8 @@ final class CombatEvents implements Listener {
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void mount(EntityMountEvent e) {
         if (e.getEntity() instanceof Wolf w && w.isTamed()) {
-            // An empty boat picks up any animal it touches. A tamed wolf stays out, sitting or not.
-            if (e.getMount() instanceof Boat) {
+            // An empty boat picks up any animal it touches. Pack.mount decides about the seated ones.
+            if (e.getMount() instanceof Boat && !w.isSitting()) {
                 e.setCancelled(true);
                 return;
             }

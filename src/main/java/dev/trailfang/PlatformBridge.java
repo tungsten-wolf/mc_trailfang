@@ -461,6 +461,26 @@ final class PlatformBridge {
         }
     }
 
+    private static Method seatHandle;
+    private static Method seatOrder;
+    private static volatile boolean seatFailed;
+
+    /** Whether the wolf was told to sit. The game takes the sitting pose off every passenger of a boat, so
+     * {@link Wolf#isSitting()} cannot tell there. True as well when this server has no such thing. */
+    static boolean orderedToSit(Wolf wolf) {
+        if (seatFailed) return true;
+        try {
+            if (seatOrder == null) {
+                seatHandle = wolf.getClass().getMethod("getHandle");
+                seatOrder = seatHandle.getReturnType().getMethod("isOrderedToSit");
+            }
+            return (boolean) seatOrder.invoke(seatHandle.invoke(wolf));
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError absent) {
+            seatFailed = true;
+            return true;
+        }
+    }
+
     private static Method waterHandle;
     private static Method getPathfindingMalus;
     private static Method setWaterMalus;

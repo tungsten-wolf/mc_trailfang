@@ -293,7 +293,7 @@ public final class YieldTest {
     private static void testFullVehicles() throws Exception {
         Yard yard = new Yard(2.5, 3.5);
         Entity first = yard.wolves.get(0).entity, second = yard.wolves.get(1).entity;
-        check(leaves(yard, vehicle(Boat.class, List.of(first))), "a wolf left in a boat gets out even while there is room");
+        check(!leaves(yard, vehicle(Boat.class, List.of(first))), "a wolf keeps its seat while the boat has room");
         check(leaves(yard, vehicle(RideableMinecart.class, List.of(first))), "a wolf leaves a full minecart for its owner");
         check(leaves(yard, vehicle(Boat.class, List.of(first, second))), "and a full boat");
         yard.owner.sneaking = true;

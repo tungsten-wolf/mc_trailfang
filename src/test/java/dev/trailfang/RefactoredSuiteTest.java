@@ -1738,18 +1738,20 @@ public final class RefactoredSuiteTest {
         TrailFang app = OBJENESIS.newInstance(TrailFang.class);
         setField(app, "pets", new HashMap<UUID, Companion>());
         CombatEvents events = new CombatEvents(app, null);
-        for (boolean tamed : new boolean[]{true, false}) {
+        for (int kind = 0; kind < 3; kind++) {
+            boolean tamed = kind > 0, sits = kind > 1;
             Wolf wolf = proxy(Wolf.class, (m, a) -> switch (m) {
                 case "isTamed" -> tamed;
+                case "isSitting" -> sits;
                 case "getUniqueId" -> new UUID(60, 5);
                 default -> null;
             });
             var aboard = new org.bukkit.event.entity.EntityMountEvent(wolf, boat);
             events.mount(aboard);
-            check(aboard.isCancelled() == tamed, tamed ? "A tamed wolf stays out of boats" : "A wild wolf still boards boats");
+            check(aboard.isCancelled() == (tamed && !sits), "Only a tamed wolf on its feet stays out of boats: " + kind);
             var rails = new org.bukkit.event.entity.EntityMountEvent(wolf, cart);
             events.mount(rails);
-            check(!rails.isCancelled(), "Minecarts still carry wolves");
+            check(!rails.isCancelled(), "Minecarts carry every wolf: " + kind);
         }
         System.out.println("[PASS] testTravelAndRosterRows");
     }
