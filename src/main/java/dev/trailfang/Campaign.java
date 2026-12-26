@@ -25,6 +25,21 @@ final class Campaign {
     private boolean healing;
     private long sample=-9999,until,order=-9999;
     private int leaving;
+    private final Approach approach = new Approach();
+
+    /** Distinguish crossing the approach from deliberately closing on the same opponent.
+     * A confirmed attack always takes precedence in update(), even on the first stride. */
+    static final class Approach {
+        private boolean previous;
+        boolean press(boolean continuous, boolean visible, boolean busy, boolean hurt,
+                      double dot, double moved, double closer) {
+            boolean step = continuous && visible && !busy && !hurt && dot >= .72 &&
+                    closer > .32 && closer >= .66 * moved;
+            boolean sure = step && previous;
+            previous = step;
+            return sure;
+        }
+    }
     private Move move=Move.NEUTRAL;
     /** Where every enemy near the owner was at the last sample, and when it last came after the owner. */
     private final Map<UUID,Location> steps=new HashMap<>();
@@ -98,7 +113,8 @@ final class Campaign {
             Pack.History h=s==null?null:s.enemies.get(id);
             if(h!=null)latest=Math.max(latest,h.ownerHit);
         }
-        if(!id.equals(a.focus))a.leaving=0;
+        boolean same = id.equals(a.focus);
+        if (!same) a.leaving = 0;
         a.focus=id;
         Location target=enemy.getLocation();
         double gap=here.distance(target), dot=facing(here,target);
@@ -106,25 +122,50 @@ final class Campaign {
         double approach=Math.sqrt(OwnerIntent.horizontalSquared(a.last,target))-
                 Math.sqrt(OwnerIntent.horizontalSquared(here,target));
         boolean looking=dot>.58 && owner.hasLineOfSight(enemy);
-        boolean eating=owner.getHealth()<=12 && owner.hasActiveItem() &&
-                (owner.getActiveItem().getType()==org.bukkit.Material.POTION || owner.getActiveItem().getType().isEdible());
+        boolean read = pack.getFirst().app.cfg.wardIntent && gap <= CLOSE;
+        boolean consuming = owner.hasActiveItem() && (owner.getActiveItem().getType()==org.bukkit.Material.POTION ||
+                owner.getActiveItem().getType().isEdible());
+        boolean eating = consuming && (read || owner.getHealth() <= 12);
+        boolean guarding = owner.isBlocking() || eating;
+        boolean drawing = read && looking && owner.hasActiveItem() &&
+                PvpTactics.isRangedWeapon(owner.getActiveItem().getType());
         boolean working=WorkSpace.working(owner,t) && gap>6 && t-latest>24 && t-a.order>24;
-        boolean away=moved>=.46 && approach<-.34 && dot<-.20 && !owner.isBlocking();
+        long dt = t - a.sample;
+        boolean continuous = read && same && dt > 0 && dt <= 10 && moved <= .34 * dt &&
+                Math.abs(here.getY()-a.last.getY()) < .6 && !owner.isInsideVehicle() &&
+                !owner.isFlying() && !owner.isGliding();
+        boolean bruised = t-latest <= 4;
+        boolean steady = a.approach.press(continuous, looking, guarding || drawing || working, bruised,
+                dot, moved, approach);
+        // A player turning back on a recent attacker needs support promptly, but the
+        // first steps of knockback must never count as a deliberate counterattack.
+        boolean counter = continuous && looking && !guarding && !drawing && !working && !bruised &&
+                approach > .32 && t-latest <= 24;
+        boolean advance = read ? steady || counter : looking && approach > .32 && !guarding;
+        // Shield, food and an aimed draw keep the screen even while the owner steps towards an enemy.
+        // A sideways pass near an opponent is not by itself an invitation to charge.
+        boolean crossing = continuous && looking && moved >= .32 && Math.abs(approach) < moved * .66;
+        boolean away = moved >= .46 && approach < -.34 && dot < -.20 && !owner.isBlocking() &&
+                (!read || continuous && !bruised && !eating);
         a.leaving=away?Math.min(6,a.leaving+1):0;
-        if(t-a.order<=6 || looking && approach>.32 && !eating && !owner.isBlocking()) {
+        if (t-a.order<=6 || advance) {
             a.move=Move.ADVANCE;
             a.until=t+12;
         } else if(working || a.leaving>=(owner.isSprinting()?2:4)) {
             a.move=Move.LEAVE;
             a.until=t+(working?32:44);
-        } else if(owner.isBlocking() || eating || looking && (approach<-.2 || t-latest<=24 && gap<=CLOSE)) {
+        } else if(guarding || drawing || crossing || looking && (approach<-.2 || t-latest<=24 && gap<=CLOSE)) {
             a.move=Move.SCREEN;
             a.until=t+12;
         } else if(a.move==Move.LEAVE && t<a.until && looking && owner.hasActiveItem() && PvpTactics.holdingRanged(owner)) {
             a.move=Move.ADVANCE;
             a.until=t+8;
-        } else if(a.move==Move.SCREEN && gap>CLOSE) a.move=Move.NEUTRAL;
-        a.healing=eating;
+        } else if ((a.move==Move.SCREEN && gap>CLOSE) ||
+                (read && a.move==Move.ADVANCE && (!looking || approach < 0))) {
+            a.move=Move.NEUTRAL;
+        }
+        // Eating at full health deserves a screen, without tying the pack to the shorter healing radius.
+        a.healing = consuming && owner.getHealth() <= 12;
         a.last=here;
         a.sample=t;
     }

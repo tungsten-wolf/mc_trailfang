@@ -36,6 +36,9 @@ final class Ward {
     private static final double ROAM = 16;
     /** Meanwhile the wolves stay this far on the owner's side of it. Right behind it they would run past it as it turns back. */
     private static final double AWAIT = 3;
+    /** Move along the likely approach during the bite cooldown. Allow about a walking or
+     * sprinting player's stride per tick, never more than a few blocks in total. */
+    private static final double STRIDE = .24, LIMIT = 3.5;
 
     private UUID coming;
     private long came = -100, sent = -100, waiting = -100, asked = -100;
@@ -79,6 +82,14 @@ final class Ward {
         return d < 0.05 || Cling.facing(owner, at) > 0.8 && drift.x * x + drift.z * z > -0.05 * d;
     }
 
+    /** How far from the attacker to meet it. Never follow a prediction through the attacker. */
+    static double intercept(Location at, Location home, Location ahead, boolean thrown, long remaining) {
+        if (ahead == null || !thrown && remaining <= 0) return 0;
+        double x = ahead.getX() - at.getX(), z = ahead.getZ() - at.getZ(), gap = Math.hypot(x, z);
+        if (gap < 1 || x * (home.getX() - at.getX()) + z * (home.getZ() - at.getZ()) <= 0) return 0;
+        return Math.min(gap, thrown ? AWAIT : Math.min(LIMIT, BACK + STRIDE * remaining));
+    }
+
     private boolean steer(Companion c, Pack.State s, Player p, Location from, Location at, long now) {
         Player owner = c.owner();
         if (owner == null || c.sitHome != null || owner.getWorld() != at.getWorld() || owner.isDead()
@@ -97,11 +108,43 @@ final class Ward {
         } else if (!p.getUniqueId().equals(this.coming) || now > this.came + RETURN || now > role.flung + THROWN
             || OwnerIntent.horizontalSquared(at, home) > ROAM * ROAM) return false;
         else thrown = true;
-        double d = Math.sqrt(OwnerIntent.horizontalSquared(from, at)), lead = thrown ? 0 : Math.clamp((d - 0.8) / 0.26, 1, 6);
-        double px = at.getX() + role.drift.x * lead, pz = at.getZ() + role.drift.z * lead;
+        // If several escorts are present and the owner needs cover, a wolf on the
+        // far side can keep pressing instead of crossing the whole group to switch sides.
+        // Give a fresh bite time to separate the attacker. While the owner is
+        // occupied with an item, keep the full screen even on the far side.
+        if (c.app.cfg.wardIntent && !thrown && role.positions.size() >= 2 && now > role.bitten + 3 &&
+                Campaign.move(owner, now) == Campaign.Move.SCREEN && OwnerIntent.horizontalSquared(at, home) < 5.5 * 5.5 &&
+                push(from, at, home) < .1 && !owner.hasActiveItem()) return false;
+        // Take the first bite as usual. While the attacker is recoiling or this wolf
+        // cannot bite, get between it and where the owner is going, not where they were.
+        Location stand = null;
+        if (c.app.cfg.wardPrediction) {
+            Location ahead = role.ownerLead.predict(c, owner, home, now, thrown || now < c.nextAttack);
+            double meet = intercept(at, home, ahead, thrown, c.nextAttack - now);
+            if (meet > 0) {
+                Location goal = position(c, role, from, at, ahead, at.getX(), at.getZ(), meet, true);
+                if (goal != null) stand = Cling.way(c, s, p, from, goal, now);
+            }
+        }
+        if (stand == null) {
+            double d = Math.sqrt(OwnerIntent.horizontalSquared(from, at)), lead = thrown ? 0 : Math.clamp((d - 0.8) / 0.26, 1, 6);
+            double px = at.getX() + role.drift.x * lead, pz = at.getZ() + role.drift.z * lead;
+            Location goal = position(c, role, from, at, home, px, pz, thrown ? AWAIT : BACK, false);
+            if (goal != null) stand = Cling.way(c, s, p, from, goal, now);
+        }
+        if (stand == null) return false;
+        double gap = Math.sqrt(OwnerIntent.horizontalSquared(from, stand));
+        if (!Precision.steer(c.wolf, stand, gap < 0.35 ? 0.6 : Pace.WALK)) return false;
+        this.goal = stand;
+        this.sent = now;
+        return true;
+    }
+
+    private static Location position(Companion c, Pack.Role role, Location from, Location at,
+                                     Location home, double px, double pz, double distance, boolean moving) {
         double hx = home.getX() - px, hz = home.getZ() - pz, far = Math.hypot(hx, hz);
         // Right on top of the owner there is no side to stand on.
-        if (far < 0.4) return false;
+        if (far < 0.4) return null;
         double x = from.getX() - px, z = from.getZ() - pz, line = Math.atan2(hz, hx);
         // The wolves keep the order in which they stand.
         double mine = Math.IEEEremainder(Math.atan2(z, x) - line, Math.PI * 2);
@@ -113,16 +156,11 @@ final class Ward {
             if (other < mine || other == mine && m.id().compareTo(c.wolf.getUniqueId()) < 0) index++;
         }
         double place = place(index, count);
+        // At the longer intercept distance a fixed angle would leave wide gaps between wolves.
+        if (moving) place *= Math.min(1, 1.2 / distance);
         // Cling.step counts from the back, so the line to the owner serves as the back.
-        double[] step = Cling.step(x, z, -hx / far, -hz / far, place, mine > place ? -1 : 1, thrown ? AWAIT : BACK);
-        Location to = new Location(from.getWorld(), px + step[0], from.getY(), pz + step[1]);
-        Location stand = Cling.way(c, s, p, from, to, now);
-        if (stand == null) return false;
-        double gap = Math.sqrt(OwnerIntent.horizontalSquared(from, stand));
-        if (!Precision.steer(c.wolf, stand, gap < 0.35 ? 0.6 : Pace.WALK)) return false;
-        this.goal = stand;
-        this.sent = now;
-        return true;
+        double[] step = Cling.step(x, z, -hx / far, -hz / far, place, mine > place ? -1 : 1, distance);
+        return new Location(from.getWorld(), px + step[0], from.getY(), pz + step[1]);
     }
 
     boolean move(Companion c, Pack.State s, Player p, Location from, Location at, Pathfinder nav, long now) {

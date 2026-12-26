@@ -4,6 +4,14 @@ TrailFang의 [기본 대련](duel/README.md), [폭발물·붕괴·연속 피격�
 
 TrailFang 자체의 빌드와 오프라인 검사는 저장소 루트에서 `python scripts/test.py`로 실행합니다. 처음에는 [빌드 안내](../../README.md#빌드)를 따라 의존성을 준비하세요. 이 폴더는 실제 Paper의 충돌과 경로, 피해 이벤트를 보는 별도 실험입니다.
 
+## 3.76.0 곡선 호위와 주인 의도
+
+[결과와 재현 명령](../results/3.76.0/README.md) · `duel/forecast.py`로 대련 기록의 위치를 재생합니다. `duel/run.py --escort --curves`는 여섯 가지 추가 경로를 측정합니다. `--trajectory current`는 다른 조건을 유지한 채 주인의 현재 위치만 사용합니다. `--legacy-intent`로 의도 변화를 분리하고 `--intent`로 열 가지 행동을 점검합니다. [TrailSpar 빌드](../../tools/sparring/README.md) 후 `--spar-check`로 명령과 피해 제한을, `--escort --human`으로 반응형 봇 대련을 검사할 수 있습니다. `--human`은 자동 실험입니다. 여기에 `--recorded 이동파일.csv`를 붙여 공개 대련의 경로를 재생하거나 `--bout`으로 체력을 강제로 복구하지 않고 쓰러지기 직전까지 실험할 수 있습니다. 기록 재생에 `--motion`을 추가하면 원본 플레이어와 봇의 이동량 및 시선 변화 집계를 함께 남깁니다.
+
+## 3.75.0 이동하는 주인 호위
+
+[측정값과 실행 명령](../results/3.75.0/README.md) · `duel/run.py --escort`로 일곱 경로에서 한 마리와 세 마리를 비교합니다. `--offset 100 --repeat 30`은 101~130번을 씁니다. `--no-prediction`은 같은 JAR에서 호위를 유지한 채 이동 예측을 끕니다. `duel/escort.py 이전.csv 이후.csv`는 경로, 마릿수와 시작 번호가 같은 판끼리 비교합니다. `--ward`, `--defense`, `--body`로 기존 호위와 경비 복귀, 물기 거리도 함께 확인합니다.
+
 ## 3.72.0 되살아나는 상대, 함정, 문
 
 [측정값과 실행 명령](../results/3.72.0/README.md) · `duel/concert.py`에 장면 `rebirth`(12칸 떨어진 침대에서 계속 돌아옴), `snare`(혼자 있을 때마다 거미줄을 놓거나 두 칸 깊이로 팜), `door`(문이 하나 열린 방)를 더했습니다. `-Dlength=3200`을 `JAVA_TOOL_OPTIONS`에 넣으면 판이 160초까지 길어집니다. `DUELCHECK door` 줄은 장면, 늑대 수, 번호, 첫 늑대가 들어간 틱, 절반과 전부가 들어가는 데 더 걸린 틱, 앞뒤 15틱 안에 다른 늑대 없이 들어간 횟수, 들어간 횟수, 한 마리만 안에 있을 때 맞은 횟수입니다.

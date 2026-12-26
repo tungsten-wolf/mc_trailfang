@@ -1,0 +1,14 @@
+name: TrailSpar
+version: '1.0.0'
+api-version: '26.4'
+main: lab.TrailSpar
+description: One opt-in sparring partner for a private Paper 26.4 test arena.
+commands:
+  trailspar:
+    description: 연습용 대련 상대를 부르거나 돌려보냅니다.
+    usage: /trailspar start [seed] | status | stop
+    permission: trailspar.use
+permissions:
+  trailspar.use:
+    description: 개인 연습 서버에서 대련을 시작하고 중지합니다.
+    default: op

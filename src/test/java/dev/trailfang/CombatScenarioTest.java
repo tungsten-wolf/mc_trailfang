@@ -914,8 +914,11 @@ public final class CombatScenarioTest {
         PursuitPolicy.afterTick(app);
     }
 
-    private String play() throws Exception {
-        TrailFang app = this.boot(emptyConfig());
+    private String play(List<String> options) throws Exception {
+        FileConfiguration config = emptyConfig();
+        if (options.contains("--legacy-ward") || options.contains("--linear")) config.set("combat.ward-trajectory", "linear");
+        if (options.contains("--legacy-ward") || options.contains("--legacy-intent")) config.set("combat.ward-intent", false);
+        TrailFang app = this.boot(config);
         for (int i = this.random.nextInt(5) * 3; i > 0; i--) {
             int x = this.random.nextInt(-14, 15), z = this.random.nextInt(-14, 15);
             Material type = switch (this.random.nextInt(4)) {
@@ -1072,6 +1075,10 @@ public final class CombatScenarioTest {
     public static void main(String[] args) throws Exception {
         List<String> options = List.of(args);
         Path dump = options.contains("--dump") ? Path.of(options.get(options.indexOf("--dump") + 1)) : null;
+        boolean oldWard = options.contains("--legacy-ward");
+        if (dump == null && (options.contains("--linear") || options.contains("--legacy-intent")))
+            throw new IllegalArgumentException("Partial ablations require --dump DIR");
+        if (oldWard && options.contains("--update")) throw new IllegalArgumentException("The 3.75.0 reference is frozen");
         Field seed = Thread.class.getDeclaredField("threadLocalRandomSeed");
         seed.setAccessible(true);
         TreeMap<String, Integer> actions = new TreeMap<>();
@@ -1081,7 +1088,7 @@ public final class CombatScenarioTest {
             seed.setLong(Thread.currentThread(), 42L + i);
             CombatScenarioTest game = new CombatScenarioTest(i, actions);
             installServer(game);
-            String trace = game.play();
+            String trace = game.play(options);
             if (dump != null) Files.writeString(Files.createDirectories(dump).resolve(i + ".txt"), trace);
             digests.add(i + " " + HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(trace.getBytes("UTF-8")), 0, 8));
         }
@@ -1097,7 +1104,7 @@ public final class CombatScenarioTest {
             System.out.println("Updated " + GOLDEN);
             return;
         }
-        List<String> expected = Files.readAllLines(GOLDEN);
+        List<String> expected = Files.readAllLines(oldWard ? GOLDEN.resolveSibling("combat-golden-3.75.0.txt") : GOLDEN);
         List<String> changed = new ArrayList<>();
         for (int i = 0; i < digests.size(); i++) {
             if (i >= expected.size() || !digests.get(i).equals(expected.get(i))) changed.add(digests.get(i).split(" ")[0]);

@@ -52,7 +52,7 @@ public class DuelChecks extends JavaPlugin implements Listener {
                 world.setDifficulty(Difficulty.NORMAL);
                 for (String name : System.getProperty("scenes").split(","))
                     for (int i = 0; i < Integer.getInteger("repeat"); i++) plans.add(name);
-                log("version " + fang.getPluginMeta().getVersion());
+                log("version " + (fang == null ? "standalone" : fang.getPluginMeta().getVersion()));
                 Bukkit.getScheduler().runTaskTimer(this, this::tick, 30, 1);
                 if (!Boolean.getBoolean("realtime")) Bukkit.getServerTickManager().requestGameToSprint(500000);
             } catch (Throwable e) { fail(e); }
@@ -89,6 +89,7 @@ public class DuelChecks extends JavaPlugin implements Listener {
     }
     /** Whether the opponent keeps its wounds. */
     boolean mortal() { return false; }
+    boolean refillOwner() { return true; }
     boolean guarding() { return Boolean.getBoolean("guard") || crystal(); }
     boolean crystal() { return scene.startsWith("crystal"); }
     boolean archer() { return scene.startsWith("archer"); }
@@ -190,7 +191,7 @@ public class DuelChecks extends JavaPlugin implements Listener {
             owner.tick();
             enemy.tick();
             if (!mortal()) enemy.bukkit.setHealth(20);
-            owner.bukkit.setHealth(20);
+            if (refillOwner()) owner.bukkit.setHealth(20);
             if (scene == null) {
                 if (t++ < 25) return;
                 if (plans.isEmpty()) {

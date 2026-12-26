@@ -18,7 +18,97 @@ public final class WardTest {
         return gaps;
     }
 
+    private static void movingOwner() {
+        OwnerLead lead = new OwnerLead();
+        Location start = new Location(null, 0, 64, 0);
+        check(!lead.observe(start, 1), "no path on the first sighting");
+        check(!lead.observe(start.clone().add(.2, 0, 0), 2), "one stride might be a shove");
+        Location here = start.clone().add(.6, 0, 0);
+        check(lead.observe(here, 4), "observations one and two ticks apart agree");
+        Location next = lead.forecast(here);
+        check(next.getX() > .6 && next.getX() <= 2.1 && next.getZ() == 0, "lead along the owner's walk");
+        check(here.getX() == .6, "never move the owner's recorded position");
+        check(!lead.observe(new Location(null, .6, 64, .2), 5), "turn drops the old prediction");
+        check(lead.observe(new Location(null, .6, 64, .4), 6), "two steps in the new direction");
+        check(!lead.observe(new Location(null, .6, 64, .2), 7), "never extrapolate through a reversal");
+        check(!lead.observe(new Location(null, .6, 64, .2), 8), "stop immediately");
+        check(!lead.observe(new Location(null, 4, 64, .2), 9), "teleport or large knockback");
+        check(!lead.observe(new Location(null, 4.3, 64, .2), 10), "a teleport cannot seed a direction");
+        Location sprint = new Location(null, 4.6, 64, .2);
+        check(lead.observe(sprint, 11) && lead.forecast(sprint).getX() <= 6.1, "cap the sprint lead");
+        check(!lead.observe(new Location(null, 4.64, 64, .2), 12), "eating slows the owner down immediately");
+        check(lead.observe(new Location(null, 4.68, 64, .2), 13), "slow walking works too");
+        check(!lead.observe(new Location(null, 4.72, 64.4, .2), 14), "do not predict airborne steps");
+        check(!lead.observe(new Location(null, 4.84, 64.4, .2), 17), "a stale sighting is lost");
+        Location attacker = new Location(null, 4, 64, 0);
+        check(Ward.intercept(attacker, start, next, false, 0) == 0, "do not delay a ready bite");
+        check(Ward.intercept(attacker, start, null, true, 10) == 0, "no path means classic Ward");
+        check(Ward.intercept(attacker, start, new Location(null, 6, 64, 0), false, 10) == 0,
+                "never turn the line through the attacker");
+        double far = Ward.intercept(attacker, start, start, false, 18);
+        double near = Ward.intercept(attacker, start, start, false, 2);
+        check(near > 0 && near < far && far <= 3.5, "come back in as the next bite draws near");
+        check(Ward.intercept(attacker, start, next, true, 0) <= attacker.getX() - next.getX(),
+                "even after a shove, never aim beyond the owner");
+    }
+
+    private static Location loop(double angle, double radius) {
+        return new Location(null, 2 + radius * Math.sin(angle), 64, -1 - radius * Math.cos(angle));
+    }
+
+    private static void turns() {
+        for (double w : new double[]{.065, -.065, .12, -.12}) {
+            double r = .21 / Math.abs(w);
+            for (int[] ticks : new int[][]{{1,2,3,4,5,6}, {1,3,5,7,9,11}, {1,3,4,6,7,9}}) {
+                OwnerLead lead = new OwnerLead();
+                for (int i=0; i<ticks.length; i++) {
+                    boolean ok = lead.observe(loop(w*ticks[i], r), ticks[i]);
+                    check(ok == (i >= 2), "two strides before leading");
+                    check(lead.turning() == (i >= 3), "two angular observations before bending");
+                }
+                int now = ticks[ticks.length-1];
+                Location here = loop(w*now, r), truth = loop(w*(now+6), r);
+                Location forecast = lead.forecast(here);
+                check(OwnerIntent.horizontalSquared(forecast, truth) < 1e-12, "recover the arc and horizon");
+                check(OwnerIntent.horizontalSquared(lead.forecast(here, OwnerLead.Trajectory.LINEAR), truth) > .01,
+                        "linear baseline uses the last chord");
+                check(lead.forecast(here, OwnerLead.Trajectory.CURRENT) == here, "current baseline");
+                check(!lead.observe(here, now+1) && !lead.turning(), "pause drops angular history");
+            }
+        }
+        OwnerLead sprint = new OwnerLead();
+        for (int i=0; i<9; i++) sprint.observe(loop(.1*i, 3), i);
+        Location start = loop(.8, 3), capped = sprint.forecast(start);
+        check(OwnerIntent.horizontalSquared(start, capped) < 2.25 &&
+                OwnerIntent.horizontalSquared(capped, loop(1.3, 3)) < 1e-12, "cap the arc length, not the chord");
+        check(!sprint.observe(loop(1.3, 3), 10) && !sprint.turning(), "a large displacement cancels the bend");
+        OwnerLead zig = new OwnerLead();
+        Location p = new Location(null,0,64,0);
+        zig.observe(p, 0);
+        for (int i=1; i<20; i++) {
+            p = p.clone().add(.2, 0, (i & 1)==0 ? .008 : -.008);
+            zig.observe(p, i);
+            check(!zig.turning(), "alternating sidesteps must not seed a circle");
+        }
+    }
+
+    private static void intent() {
+        Campaign.Approach a = new Campaign.Approach();
+        check(!a.press(true,true,false,false,1,.8,.75), "one step is a possible feint");
+        check(a.press(true,true,false,false,1,.8,.75), "confirmed closing");
+        check(!a.press(true,true,false,false,1,.8,.39), "sideways, still looking");
+        check(!a.press(true,true,false,false,1,.8,.75), "first step after the turn");
+        check(!a.press(true,true,true,false,1,.8,.75), "food or shield takes precedence");
+        check(!a.press(true,true,false,true,1,.8,.75), "a recent blow may move the owner");
+        check(!a.press(false,true,false,false,1,.8,.75), "stale sighting, fall or new opponent");
+        check(!a.press(true,false,false,false,1,.8,.75), "no sight through walls");
+        check(!a.press(true,true,false,false,.4,.8,.75), "not looking at this enemy");
+    }
+
     public static void main(String[] args) {
+        turns();
+        intent();
+        movingOwner();
         check(Ward.place(0, 1) == 0, "one wolf stands on the line to the owner");
         for (int n = 1; n <= 4; n++) for (int i = 0; i < n; i++) {
             check(Math.abs(Ward.place(i, n) + Ward.place(n - 1 - i, n)) < 1e-9, "as many on one side as on the other");

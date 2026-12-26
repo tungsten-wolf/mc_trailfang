@@ -35,6 +35,7 @@ import org.bukkit.block.Block;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.file.FileConfiguration;
+import org.bukkit.entity.Player;
 import org.bukkit.entity.Wolf;
 import org.bukkit.util.BoundingBox;
 import org.bukkit.util.VoxelShape;
@@ -218,7 +219,19 @@ public final class RefactoredSuiteTest {
         Settings split = new Settings(loadYaml("compatibility:\n  hitbox-mesh-follow: true\n  hitbox-mesh-combat: false\n"));
         check(split.hitboxMeshFollow && !split.hitboxMeshCombat, "follow only without legacy key");
 
-        check(yaml.getInt("settings-version") == 49, "settings-version is 49");
+        check(yaml.getInt("settings-version") == 51, "settings-version is 51");
+        check(s.wardPrediction && new Settings(loadYaml("settings-version: 49\n")).wardPrediction,
+                "moving owner protection for new and existing configurations");
+        Settings fixed = new Settings(loadYaml("combat:\n  ward-prediction: false\n"));
+        check(fixed.ward && !fixed.wardPrediction, "can restore classic Ward independently");
+        check(!new Settings(loadYaml("combat:\n  ward: false\n")).wardPrediction, "no prediction without Ward");
+        check(s.wardTrajectory == OwnerLead.Trajectory.CURVE && s.wardIntent, "default curved escort and intent");
+        Settings previous = new Settings(loadYaml("settings-version: 50\ncombat:\n  ward-trajectory: linear\n  ward-intent: false\n"));
+        check(previous.wardTrajectory == OwnerLead.Trajectory.LINEAR && !previous.wardIntent && previous.wardPrediction,
+                "restore the moving screen from 3.75.0");
+        check(new Settings(loadYaml("combat:\n  ward-trajectory: current\n")).wardTrajectory == OwnerLead.Trajectory.CURRENT,
+                "aim-only control");
+        check(!new Settings(loadYaml("combat:\n  ward: false\n")).wardIntent, "ward master switch");
         check(s.pathBudget == 14, "default pathBudget=14");
         checkClose(s.followDistance, 8.0, 1e-9, "default followDistance");
         checkClose(s.followSpeed, 1.0, 1e-9, "default followSpeed");
@@ -337,6 +350,38 @@ public final class RefactoredSuiteTest {
 
         PlatformBridge.resetDefaults();
         System.out.println("[PASS] testPlatformBridgeIsolation");
+    }
+
+    private static void checkWardSight(TrailFang app, World world) throws Exception {
+        boolean[] visible = {true};
+        Companion c = OBJENESIS.newInstance(Companion.class);
+        setField(c, "app", app);
+        setField(c, "wolf", proxy(Wolf.class, (m, a) -> m.equals("hasLineOfSight") && visible[0]));
+        Player owner = proxy(Player.class, (m, a) -> switch (m) {
+            case "isOnGround" -> true;
+            case "getWidth" -> .6;
+            default -> null;
+        });
+        OwnerLead motion = new OwnerLead();
+        for (int t = 1; t <= 3; t++) {
+            app.time = t;
+            check(motion.predict(c, owner, new Location(world, t * .2, 64, .5), t, false) == null,
+                    "a wolf ready to bite needs no forecast");
+        }
+        CollisionPlane.beginTick(3);
+        Location at = new Location(world, .6, 64, .5);
+        Location lead = motion.predict(c, owner, at, 3, true);
+        check(lead != null && lead.getX() > at.getX(), "turn consistent observations into a target");
+        check(motion.predict(c, owner, at, 3, true) == lead && CollisionPlane.scansThisTick() == 1,
+                "one ground scan per pack, attacker and tick");
+        visible[0] = false;
+        check(motion.predict(c, owner, at.clone().add(.2, 0, 0), 4, true) == null, "no prediction without a witness");
+        visible[0] = true;
+        app.time = 5;
+        CollisionPlane.beginTick(5);
+        for (int i = 0; i < 5; i++) CollisionPlane.reserveLocalScan(app);
+        check(motion.predict(c, owner, at.clone().add(.4, 0, 0), 5, true) == null, "no terrain budget means fallback");
+        check(new OwnerLead().predict(c, owner, at, 5, true) == null, "no history shared with another fight");
     }
 
     private static void testCollisionPlaneAndBenchmark() throws Exception {
@@ -510,6 +555,47 @@ public final class RefactoredSuiteTest {
             System.out.printf(Locale.ROOT,
                     "[PASS] testCollisionPlaneAndBenchmark | lookups: %d -> %d (%.2f%% hit) | time: %.2f ms -> %.2f ms (%.1fx speedup)%n",
                     lookupsOff, lookupsOn, CollisionPlane.hitRate(), nsOff / 1e6, nsOn / 1e6, speedup);
+            Location feet = new Location(w, .5, 64, .5);
+            checkWardSight(app, w);
+            check(OwnerLead.clear(feet, feet.clone().add(1.5, 0, 0), .3), "level ground supports a lead");
+            check(!OwnerLead.clear(feet, feet.clone().add(1, 0, 1), .3), "diagonal wall blocks the owner's way");
+            grid.put("1,63,0", Material.AIR);
+            CollisionPlane.invalidate(w);
+            check(!OwnerLead.clear(feet, feet.clone().add(1.5, 0, 0), .3), "a hole before the destination cancels the lead");
+            grid.put("1,63,0", Material.STONE);
+            grid.put("1,65,0", Material.STONE);
+            CollisionPlane.invalidate(w);
+            check(!OwnerLead.clear(feet, feet.clone().add(1.5, 0, 0), .3), "a wolf-sized opening cannot admit the owner");
+            OwnerLead arc = new OwnerLead();
+            Location here = null;
+            for (int i=-5; i<=0; i++) {
+                double angle = (i-3)*.12;
+                here = new Location(w, .5+2*Math.sin(angle), 64, 8.8+2*Math.cos(angle));
+                arc.observe(here, i+6);
+            }
+            Location end = arc.forecast(here);
+            check(arc.turning() && arc.clearArc(here, end, .3), "flat bend is clear");
+            grid.put("0,64,11", Material.STONE);
+            CollisionPlane.invalidate(w);
+            check(OwnerLead.clear(here, end, .3) && !arc.clearArc(here, end, .3),
+                    "chord is clear but the arc meets a wall");
+            grid.remove("0,64,11");
+            grid.put("0,63,11", Material.AIR);
+            CollisionPlane.invalidate(w);
+            check(!arc.clearArc(here, end, .3), "a hole only under the curved path");
+            grid.put("0,63,11", Material.STONE);
+            grid.put("0,64,11", Material.WATER);
+            CollisionPlane.invalidate(w);
+            check(!arc.clearArc(here, end, .3), "water on the curved path");
+            World unloaded = proxy(World.class, (m, a) -> switch (m) {
+                case "isChunkLoaded" -> false;
+                case "getMinHeight" -> -64;
+                case "getMaxHeight" -> 320;
+                case "getBlockAt" -> throw new AssertionError("prediction read an unloaded chunk");
+                default -> null;
+            });
+            Location edge = new Location(unloaded, 15.7, 64, .5);
+            check(!OwnerLead.clear(edge, edge.clone().add(1, 0, 0), .3), "do not load terrain to predict a step");
         } finally {
             CollisionPlane.forceEnableForTests(false);
             CollisionPlane.cacheEnabled = true;

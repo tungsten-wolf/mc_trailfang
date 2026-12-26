@@ -57,6 +57,9 @@ final class Settings {
     final boolean doorway;
     final boolean cling;
     final boolean ward;
+    final boolean wardPrediction;
+    final OwnerLead.Trajectory wardTrajectory;
+    final boolean wardIntent;
     final boolean lure;
     final boolean squads;
     final boolean edgeKnockback;
@@ -240,6 +243,13 @@ final class Settings {
         this.juke = flag(c, "combat.juke", true);
         this.cling = flag(c, "combat.cling", true);
         this.ward = flag(c, "combat.ward", true);
+        this.wardPrediction = flag(c, "combat.ward-prediction", true) && this.ward;
+        this.wardTrajectory = switch (choice(c, "combat.ward-trajectory", "curve", "linear", "current").trim().toLowerCase(Locale.ROOT)) {
+            case "current" -> OwnerLead.Trajectory.CURRENT;
+            case "linear" -> OwnerLead.Trajectory.LINEAR;
+            default -> OwnerLead.Trajectory.CURVE;
+        };
+        this.wardIntent = flag(c, "combat.ward-intent", true) && this.ward;
         this.lure = flag(c, "combat.lure", true);
         this.squads = flag(c, "combat.squads", true);
         this.sweepSpacing = flag(c, "combat.sweep-spacing", true);

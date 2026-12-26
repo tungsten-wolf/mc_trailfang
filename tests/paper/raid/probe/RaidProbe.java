@@ -25,7 +25,7 @@ public final class RaidProbe extends JavaPlugin implements Listener {
     /** Raiders, wolves, what the owner does and what the raiders wear. */
     private record Round(int raiders, int wolves, String owner, boolean diamond) {}
     private static final boolean FLAT = "flat".equals(System.getProperty("arena"));
-    private static final int LONGEST = 2400;
+    private static final int LONGEST = Integer.getInteger("raidTimeout", 2400);
     private final List<Round> rounds = new ArrayList<>();
     private World world;
     private Fake owner;

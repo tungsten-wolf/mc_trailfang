@@ -2,7 +2,9 @@ package probe;
 
 import io.papermc.paper.event.entity.EntityKnockbackEvent;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Random;
 import java.util.UUID;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -11,6 +13,7 @@ import org.bukkit.entity.Wolf;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.util.Vector;
 
 /** Keeping an attacker off the owner when a bite pushes it, as it pushes a player.
@@ -22,14 +25,116 @@ public final class WardChecks extends DuelChecks {
     private static final double WALK = .2159, GROUND = .546, AIR = .91;
     private static final int END = 400;
     private int run, ownerHits, wolfHits, blocked, bites, swing, busy, firstBite, firstHit, since, pushes;
-    private double x, y, z, vx, vy, vz, gaps, away, ox;
+    private static final boolean ESCORT = Boolean.getBoolean("escort");
+    private double x, y, z, vx, vy, vz, gaps, away, ox, oz, speed, side;
+    private int pattern, bend, close;
+    private String path;
+    private boolean hasLead, current;
+    private long lastTrace = -1;
+
+    // Read an already computed candidate once per pack sighting. Do not call the predictor
+    // from the probe or create a new combat role. Steering can still reject this candidate.
+    private void traceLead() throws Exception {
+        if (!hasLead) return;
+        var roles = (Map<?, ?>) field(type("Pack"), "roles");
+        if (!(roles.get(enemy.bukkit) instanceof Map<?, ?> owners)) return;
+        Object role = owners.get(owner.bukkit.getUniqueId());
+        if (role == null) return;
+        Object lead = field(role, "ownerLead");
+        long seen = (long) field(lead, "seen");
+        if (seen <= lastTrace || (long) field(fang, "time") - seen > 2) return;
+        lastTrace = seen;
+        Location ahead = (Location) field(lead, "ahead");
+        if (ahead == null) return;
+        Location here = (Location) field(lead, "last");
+        double distance = here.distance(ahead);
+        if (!(current ? distance == 0 : distance > 0 && distance <= 1.5 + 1e-6)) throw new AssertionError("lead distance " + distance);
+        log(String.format(Locale.ROOT, "lead %s %d %d %.4f %.4f %.4f %.4f %.4f",
+                scene, pattern, t, here.getX(), here.getZ(), ahead.getX(), ahead.getZ(), distance));
+    }
     private Wolf biter;
+
+    // The owner's itinerary never depends on the attacker's or the wolves' success.
+    private void walk(int tick) {
+        double steps = Math.max(0, tick - 5);
+        ox = -15.5 + speed * steps;
+        oz = .5;
+        switch (path) {
+            case "bend" -> {
+                ox = -15.5 + speed * Math.min(steps, bend);
+                oz += side * speed * Math.max(0, steps - bend);
+            }
+            case "arc" -> {
+                double angle = speed * steps / 7;
+                ox = 7 * Math.sin(angle);
+                oz -= side * 7 * Math.cos(angle);
+            }
+            case "tight", "sweep", "figure", "kite", "snack", "shield" -> {
+                double radius = switch (path) {
+                    case "tight" -> 2.1 + (pattern % 7) * .17;
+                    case "sweep" -> 4.5 + (pattern % 9) * .3;
+                    default -> 3.6 + (pattern % 6) * .27;
+                };
+                boolean food = path.equals("snack"), blocking = path.equals("shield");
+                double pace = path.equals("sweep") ? .2806 : speed;
+                int start = 25 + pattern % 16, duration = food ? 32 : 42;
+                double distance = pace * steps;
+                if (food || blocking) {
+                    distance -= (pace - .043) * Math.clamp(tick - start, 0, duration);
+                    if (tick == start) {
+                        if (food) owner.bukkit.setFoodLevel(12);
+                        owner.bukkit.getInventory().setItemInMainHand(new ItemStack(food ? Material.COOKED_BEEF : Material.SHIELD));
+                        owner.draw();
+                    }
+                    if (tick == start + duration && owner.bukkit.hasActiveItem()) owner.loose();
+                }
+                double angle = distance / radius;
+                double sign = path.equals("figure") && ((int) (angle / (2 * Math.PI)) & 1) == 1 ? -1 : 1;
+                ox = radius * Math.sin(angle);
+                oz += side * sign * radius * (1 - Math.cos(angle));
+            }
+            case "reverse" -> ox -= 2 * speed * Math.max(0, steps - bend);
+            case "sprint" -> ox = -24 + .2806 * steps;
+            case "meal" -> {
+                ox -= (speed - .043) * Math.clamp(tick - 20, 0, 32);
+                if (tick == 20) {
+                    owner.bukkit.setFoodLevel(12);
+                    owner.bukkit.getInventory().setItemInMainHand(new ItemStack(Material.COOKED_BEEF));
+                    owner.draw();
+                }
+            }
+        }
+        owner.place(ox, FLOOR, oz, true);
+        owner.bukkit.setSprinting((path.equals("sprint") || path.equals("sweep")) && steps > 0);
+        if (path.equals("meal") || path.equals("kite") || path.equals("shield") || path.equals("snack"))
+            owner.look(enemy.bukkit.getEyeLocation());
+    }
 
     @Override void prepare() {
         resetScene();
         if (++run == 1) {
-            fill(-31, 31, FLOOR, FLOOR + 4, -14, 14, Material.AIR);
-            fill(-31, 31, FLOOR - 2, FLOOR - 1, -14, 14, Material.GRASS_BLOCK);
+            if (ESCORT) {
+                try {
+                    Object config = field(fang, "cfg");
+                    Object prediction = field(config, "wardPrediction");
+                    hasLead = true;
+                    log("ward " + field(config, "ward") + " prediction " + prediction);
+                    try {
+                        String mode = field(config, "wardTrajectory").toString();
+                        current = mode.equals("CURRENT");
+                        log("trajectory " + mode + " intent " + field(config, "wardIntent"));
+                    } catch (NoSuchFieldException previous) {
+                        log("trajectory LINEAR legacy");
+                    }
+                } catch (NoSuchFieldException legacy) {
+                    log("classic Ward");
+                } catch (Exception failure) {
+                    throw new IllegalStateException(failure);
+                }
+            }
+            int edge = ESCORT ? 31 : 14;
+            fill(-31, 31, FLOOR, FLOOR + 4, -edge, edge, Material.AIR);
+            fill(-31, 31, FLOOR - 2, FLOOR - 1, -edge, edge, Material.GRASS_BLOCK);
         }
         ownerHits = wolfHits = blocked = bites = swing = busy = since = pushes = 0;
         firstBite = firstHit = -1;
@@ -40,21 +145,48 @@ public final class WardChecks extends DuelChecks {
         y = FLOOR;
         z = .5 + (run * 7 % 11 - 5);
         ox = .5;
-        owner.place(ox, FLOOR, .5, true);
+        oz = .5;
+        double wx = -3.5;
+        if (ESCORT) {
+            close = 0;
+            path = scene.substring(0, scene.length() - 1);
+            pattern = Integer.getInteger("offset", 0) + 1 + (run - 1) % Integer.getInteger("repeat");
+            var random = new Random(7919L * pattern + path.hashCode());
+            side = pattern % 2 == 0 ? 1 : -1;
+            speed = .16 + random.nextDouble() * .055;
+            bend = path.equals("bend") ? 55 + random.nextInt(40) : 77 + random.nextInt(24);
+            if (owner.bukkit.hasActiveItem()) owner.loose();
+            owner.fed = !path.equals("meal") && !path.equals("snack");
+            owner.bukkit.getInventory().setItemInMainHand(null);
+            enemy.bukkit.getInventory().setItemInMainHand(new ItemStack(Material.IRON_SWORD));
+            // Alternate a full and a partial push, independently of which side the attacker comes from.
+            enemy.bukkit.getAttribute(Attribute.KNOCKBACK_RESISTANCE).setBaseValue(pattern % 4 < 2 ? .4 : 0);
+            walk(0);
+            double angle = switch (path) {
+                case "flee" -> Math.PI;
+                case "sprint" -> Math.PI / 4;
+                default -> Math.PI / 2;
+            } + random.nextDouble() - .5;
+            double range = 4.2 + random.nextDouble() * 3;
+            x = ox + range * Math.cos(angle);
+            z = oz + side * range * Math.sin(angle);
+            wx = ox - 1 - random.nextDouble() * 3;
+        } else owner.place(ox, FLOOR, oz, true);
         enemy.place(x, y, z, true);
         int count = scene.charAt(scene.length() - 1) - '0';
-        for (int i = 0; i < count; i++) pack.add(world.spawn(new Location(world, -3.5 - i * .6, FLOOR, .5 + new double[]{0, 2, -2, 3.5}[i]), Wolf.class, w -> {
+        for (int i = 0; i < count; i++) pack.add(world.spawn(new Location(world, wx - i * .6, FLOOR, oz + new double[]{0, 2, -2, 3.5}[i]), Wolf.class, w -> {
             w.setAdult();
             w.setTamed(true);
             w.setOwner(owner.bukkit);
-            w.getAttribute(Attribute.MAX_HEALTH).setBaseValue(400);
-            w.setHealth(400);
+            w.getAttribute(Attribute.MAX_HEALTH).setBaseValue(ESCORT ? 40 : 400);
+            w.setHealth(ESCORT ? 40 : 400);
         }));
     }
 
     @Override void play() throws Exception {
         if (scene.startsWith("step")) ox = Math.max(-24, .5 - .1 * Math.max(0, t - 60));
-        owner.place(ox, FLOOR, .5, true);
+        if (ESCORT) walk(t);
+        else owner.place(ox, FLOOR, oz, true);
         if (t == 5) for (Wolf w : pack) {
             Object c = Objects.requireNonNull(pet(w));
             var foe = c.getClass().getDeclaredMethod("makeHostile", UUID.class);
@@ -62,10 +194,11 @@ public final class WardChecks extends DuelChecks {
             foe.invoke(c, enemy.bukkit.getUniqueId());
         }
         // A player's own legs: full speed on the ground, almost no control while pushed through the air.
-        double dx = ox - x, dz = .5 - z, d = Math.max(.01, Math.hypot(dx, dz));
-        boolean ground = y <= FLOOR + 1e-6 && vy <= 0, turned = scene.startsWith("turn") && busy > 0;
+        double dx = ox - x, dz = oz - z, d = Math.max(.01, Math.hypot(dx, dz));
+        boolean ground = y <= FLOOR + 1e-6 && vy <= 0, turned = (scene.startsWith("turn") || ESCORT && pattern % 3 == 0) && busy > 0;
         if (t > 5 && d > 2 && !turned) {
             double legs = ground ? WALK * (1 - GROUND) : .02;
+            if (ESCORT && ground) legs *= 1.3;
             if (scene.startsWith("dodge")) {
                 legs *= 1.3;
                 Wolf in = null;
@@ -85,7 +218,7 @@ public final class WardChecks extends DuelChecks {
             vz += dz / d * legs;
         }
         x += vx;
-        z = Math.clamp(z + vz, -12, 13);
+        z = ESCORT ? z + vz : Math.clamp(z + vz, -12, 13);
         y = Math.max(FLOOR, y + vy);
         vx *= ground ? GROUND : AIR;
         vz *= ground ? GROUND : AIR;
@@ -101,13 +234,14 @@ public final class WardChecks extends DuelChecks {
             }
         } else {
             enemy.look(owner.bukkit.getLocation().add(0, 1.1, 0));
-            if (swing == 0 && Math.hypot(ox - x, .5 - z) < 3.2) {
+            if (swing == 0 && Math.hypot(ox - x, oz - z) < 3.2) {
                 swing = 13;
                 var eye = enemy.bukkit.getEyeLocation();
                 Vector to = owner.bukkit.getLocation().add(0, 1.1, 0).toVector().subtract(eye.toVector());
                 Wolf in = null;
                 double near = to.length() - .3;
                 for (Wolf w : pack) {
+                    if (w.isDead()) continue;
                     var hit = w.getBoundingBox().rayTrace(eye.toVector(), to.clone().normalize(), near);
                     if (hit != null) { in = w; near = hit.getHitPosition().distance(eye.toVector()); }
                 }
@@ -115,22 +249,39 @@ public final class WardChecks extends DuelChecks {
                     blocked++;
                     enemy.bukkit.attack(in);
                 } else {
-                    if (firstHit < 0) firstHit = t;
+                    if (!ESCORT) {
+                        if (firstHit < 0) firstHit = t;
+                        ownerHits++;
+                    }
                     owner.bukkit.setNoDamageTicks(0);
                     owner.bukkit.damage(1, enemy.bukkit);
-                    ownerHits++;
                 }
             }
         }
-        if (firstBite >= 0) { since++; gaps += Math.hypot(ox - x, .5 - z); }
-        if (Boolean.getBoolean("trace") && t % 5 == 0) {
+        if (Math.hypot(ox - x, oz - z) < 3.2) close++;
+        if (firstBite >= 0) { since++; gaps += Math.hypot(ox - x, oz - z); }
+        if (Boolean.getBoolean("trace") && ESCORT) {
+            traceLead();
+            for (Wolf w : pack) {
+                Object c = pet(w);
+                if (c == null) continue;
+                var state = type("Pack").getDeclaredMethod("state", c.getClass());
+                state.setAccessible(true);
+                Object s = state.invoke(null, c);
+                Location goal = (Location) field(s, "goal");
+                log(String.format(Locale.ROOT, "escort %s %d %d owner %.2f %.2f foe %.2f %.2f wolf %.2f %.2f %s %s hits %d bites %d",
+                    scene, pattern, t, ox, oz, x, z, w.getX(), w.getZ(), field(field(s, "motive"), "why"),
+                    goal == null ? "-" : f(goal.getX()) + " " + f(goal.getZ()), ownerHits, bites));
+            }
+        } else if (Boolean.getBoolean("trace") && t % 5 == 0) {
             var s = new StringBuilder(String.format(Locale.ROOT, "track %s %d %d foe %.2f %.2f", scene, run, t, x, z));
             for (Wolf w : pack) s.append(String.format(Locale.ROOT, " w %.2f %.2f", w.getX(), w.getZ()));
             log(s.toString());
         }
-        if (t >= END) {
-            log("result " + String.join(",", scene, "" + run, "" + firstHit, "" + firstBite, "" + ownerHits, "" + blocked, "" + wolfHits,
-                    "" + bites, f(since == 0 ? -1 : gaps / since), f(pushes == 0 ? 0 : away / pushes), "" + ports));
+        if (t >= (ESCORT ? 180 : END)) {
+            log("result " + String.join(",", scene, "" + (ESCORT ? pattern : run), "" + firstHit, "" + firstBite, "" + ownerHits, "" + blocked, "" + wolfHits,
+                    "" + bites, f(since == 0 ? -1 : gaps / since), f(pushes == 0 ? 0 : away / pushes), "" + ports)
+                    + (ESCORT ? "," + pack.stream().filter(w -> !w.isDead()).count() + "," + close : ""));
             cleanUp();
         }
     }
@@ -139,6 +290,10 @@ public final class WardChecks extends DuelChecks {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void struck(EntityDamageByEntityEvent e) {
         if (scene == null || e.getFinalDamage() <= 0) return;
+        if (ESCORT && e.getDamager() == enemy.bukkit && e.getEntity() == owner.bukkit) {
+            if (firstHit < 0) firstHit = t;
+            ownerHits++;
+        }
         if (e.getDamager() == enemy.bukkit && pack.contains(e.getEntity())) wolfHits++;
         if (e.getEntity() == enemy.bukkit && pack.contains(e.getDamager())) {
             bites++;
@@ -157,7 +312,7 @@ public final class WardChecks extends DuelChecks {
         vx = vx / 2 + k.getX();
         vz = vz / 2 + k.getZ();
         if (y <= FLOOR) vy = .36;
-        double dx = x - ox, dz = z - .5;
+        double dx = x - ox, dz = z - oz;
         pushes++;
         // 1: straight away from the owner. -1: into the arms of the owner.
         away += (k.getX() * dx + k.getZ() * dz) / size / Math.max(.01, Math.hypot(dx, dz));
