@@ -233,9 +233,12 @@ final class Yield implements Listener {
         Player p = event.getPlayer();
         Entity vehicle = event.getRightClicked();
         int seats = seats(vehicle);
-        if (seats == 0 || p.isSneaking() || p.isInsideVehicle() || vehicle.getPassengers().size() < seats) return;
+        if (seats == 0 || p.isSneaking() || p.isInsideVehicle()) return;
+        // Wolves no longer board boats, but one may still be aboard from an older version.
+        boolean boat = vehicle instanceof Boat;
+        if (!boat && vehicle.getPassengers().size() < seats) return;
         for (Entity rider : vehicle.getPassengers().reversed()) {
-            if (this.own(p, rider) != null && rider.leaveVehicle()) return;
+            if (this.own(p, rider) != null && rider.leaveVehicle() && !boat) return;
         }
     }
 }

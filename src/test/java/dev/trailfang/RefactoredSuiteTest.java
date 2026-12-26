@@ -1717,21 +1717,39 @@ public final class RefactoredSuiteTest {
             default -> null;
         });
         var boat = proxy(org.bukkit.entity.Boat.class, (m, a) -> null);
+        var cart = proxy(org.bukkit.entity.minecart.RideableMinecart.class, (m, a) -> null);
         Field serverField = Bukkit.class.getDeclaredField("server");
         serverField.setAccessible(true);
         Object prevServer = serverField.get(null);
         serverField.set(null, proxy(Server.class, (m, a) -> "getPlayer".equals(m) && ownerId.equals(a[0]) ? owner : null));
         try {
             Pack pack = new Pack();
-            var near = new org.bukkit.event.entity.EntityMountEvent(seated, boat);
+            var near = new org.bukkit.event.entity.EntityMountEvent(seated, cart);
             pack.mount(near);
             check(!near.isCancelled(), "A sitting wolf can board while its owner stands beside it");
             distance[0] = 9.0;
-            var away = new org.bukkit.event.entity.EntityMountEvent(seated, boat);
+            var away = new org.bukkit.event.entity.EntityMountEvent(seated, cart);
             pack.mount(away);
             check(away.isCancelled(), "A cart cannot carry a guard off while its owner is away");
         } finally {
             serverField.set(null, prevServer);
+        }
+
+        TrailFang app = OBJENESIS.newInstance(TrailFang.class);
+        setField(app, "pets", new HashMap<UUID, Companion>());
+        CombatEvents events = new CombatEvents(app, null);
+        for (boolean tamed : new boolean[]{true, false}) {
+            Wolf wolf = proxy(Wolf.class, (m, a) -> switch (m) {
+                case "isTamed" -> tamed;
+                case "getUniqueId" -> new UUID(60, 5);
+                default -> null;
+            });
+            var aboard = new org.bukkit.event.entity.EntityMountEvent(wolf, boat);
+            events.mount(aboard);
+            check(aboard.isCancelled() == tamed, tamed ? "A tamed wolf stays out of boats" : "A wild wolf still boards boats");
+            var rails = new org.bukkit.event.entity.EntityMountEvent(wolf, cart);
+            events.mount(rails);
+            check(!rails.isCancelled(), "Minecarts still carry wolves");
         }
         System.out.println("[PASS] testTravelAndRosterRows");
     }
