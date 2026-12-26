@@ -9,7 +9,11 @@ import java.util.Map;
 import java.util.UUID;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.enchantments.Enchantment;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.util.Vector;
 
 /**
@@ -30,9 +34,11 @@ final class Siege {
     private static final double MARGIN = 1.0, CLOSE = 0.6, BULGE = 1.5;
     /** Room for a wounded wolf. */
     private static final double SPARED = 1.5;
+    /** So many times harder to kill than the pack is no fight any more. */
+    private static final double LEAGUE = 2.2, OWNER = 24;
     private static final double RANGE = 13, HIGH = 2.5;
     /** Directions around the opponent out of eight that have to be bad. */
-    private static final int BAD = 5, ROOM = 7;
+    private static final int BAD = 5, ROOM = 7, NOOK = 3;
     private static final int LOOK = 10;
     /** Once on, it stays on for this long after its last reason. */
     private static final int KEEP = 60, BRIDGE = 100;
@@ -110,6 +116,36 @@ final class Siege {
         }
     }
 
+    /**
+     * Whether this opponent is out of the pack's league: bites it survives for each blow the pack survives.
+     * About even is a fight. Someone in the best armor needs many times as many bites.
+     */
+    static boolean hopeless(boolean before, double bites, double blows) {
+        return bites > Math.max(1, blows) * (before ? LEAGUE * 0.7 : LEAGUE);
+    }
+
+    private boolean hopeless(Companion c, Player p, double health) {
+        double guard = 0;
+        for (ItemStack piece : p.getInventory().getArmorContents()) if (piece != null) guard += piece.getEnchantmentLevel(Enchantment.PROTECTION);
+        double bite = Armor.afterArmor(CombatRules.estimatedHit(c), stat(p, Attribute.ARMOR), stat(p, Attribute.ARMOR_TOUGHNESS)) * (1 - 0.04 * Math.min(20, guard));
+        int edge = p.getInventory().getItemInMainHand().getEnchantmentLevel(Enchantment.SHARPNESS);
+        double blow = Armor.afterArmor(Math.max(1, stat(p, Attribute.ATTACK_DAMAGE)) + (edge > 0 ? 0.5 * edge + 0.5 : 0),
+            stat(c.wolf, Attribute.ARMOR), stat(c.wolf, Attribute.ARMOR_TOUGHNESS));
+        // A pickaxe in the hand does not make anyone weaker for long.
+        this.blow = Math.max(this.blow, blow);
+        return hopeless(this.nag, (p.getHealth() + p.getAbsorptionAmount()) / Math.max(0.05, bite), health / Math.max(0.5, this.blow));
+    }
+
+    private static boolean shields(Companion c, Location at) {
+        Player owner = c.owner();
+        return owner != null && !owner.isDead() && owner.getWorld() == at.getWorld() && owner.getLocation().distance(at) < OWNER;
+    }
+
+    private static double stat(LivingEntity e, Attribute type) {
+        var value = e.getAttribute(type);
+        return value == null ? 0 : value.getValue();
+    }
+
     final Toll toll = new Toll();
     private final Map<UUID, Unit> units = new HashMap<>();
     private final Drift drift;
@@ -117,6 +153,11 @@ final class Siege {
     private Vector front = new Vector(1, 0, 0);
     private long planned = -1000, looked = -100, until = -1, bridge = -1, cramped = -1, swam = -1000, fed;
     private boolean hard;
+    /** Nothing to win here. The pack stays alive and in the way. */
+    private boolean nag;
+    /** The hardest blow of this fight so far. */
+    private double blow;
+    private long weighed = -100;
     private double lead;
     /** Bearings around the opponent from which a wolf can walk straight in. */
     private static final int BEARINGS = 16;
@@ -183,8 +224,8 @@ final class Siege {
         return bad >= BAD;
     }
 
-    /** Whether there is a circle to keep at all. Between walls the wolves would only wait within reach. */
-    static boolean room(Companion c, Location at, double ring) {
+    /** On how many of eight sides there is a circle to keep. Between walls the wolves would only wait within reach. */
+    static int room(Companion c, Location at, double ring) {
         int free = 0;
         for (int i = 0; i < 8; i++) {
             double x = Math.cos(i * Math.PI / 4), z = Math.sin(i * Math.PI / 4);
@@ -198,7 +239,7 @@ final class Siege {
                 break;
             }
         }
-        return free >= ROOM;
+        return free;
     }
 
     /** Water in which a wolf loses its footing. */
@@ -232,6 +273,7 @@ final class Siege {
     void plan(List<Companion> group, Player p, Location at, Vector front, long now) {
         if (now == this.planned) return;
         if (now - this.planned > 20) this.end();
+        if (now - this.planned > 600) this.blow = 0;
         this.planned = now;
         this.front = front;
         // A swimmer who keeps going is faster, and the bank has its own rules for that.
@@ -243,22 +285,30 @@ final class Siege {
             return;
         }
         Companion first = group.getFirst();
+        double health = 0;
+        for (Companion c : group) health += c.wolf.getHealth() + c.wolf.getAbsorptionAmount();
+        // Whoever works holds a tool. That says nothing about the sword.
+        if (now - this.weighed >= 20 && !WorkSpace.busy(p, now) && !Evasion.consuming(p)) {
+            this.weighed = now;
+            this.nag = hopeless(first, p, health);
+        }
+        // An owner nearby is worth more than the wolves.
+        if (this.nag && shields(first, at)) this.nag = false;
         if (now - this.looked >= LOOK) {
             this.looked = now;
             // A bridge has its own rules, also for someone who hops between it and the water.
             if (Puddle.narrow(first, at)) this.bridge = now + BRIDGE;
-            if (!room(first, at, BiteWindow.reach(p) + MARGIN)) this.cramped = now + BRIDGE;
+            // Where nothing can be won, half a circle is better than a fight.
+            if (room(first, at, BiteWindow.reach(p) + MARGIN) < (this.nag ? NOOK : ROOM)) this.cramped = now + BRIDGE;
             this.hard = now >= this.bridge && !(afloat && now - this.swam < STROKE) && hard(first, at);
         }
         if (now < this.bridge || now < this.cramped) {
             this.end();
             return;
         }
-        double health = 0;
-        for (Companion c : group) health += c.wolf.getHealth() + c.wolf.getAbsorptionAmount();
         boolean losing = this.toll.losing(health, p.getHealth() + p.getAbsorptionAmount(), now) && group.size() > 1;
         this.lead = this.toll.lead(health, p.getHealth() + p.getAbsorptionAmount());
-        if (this.hard || losing) {
+        if (this.hard || losing || this.nag) {
             if (now >= this.until) this.fed = now;
             this.until = now + KEEP;
         }
@@ -403,12 +453,19 @@ final class Siege {
         double window = seen < -0.3 ? BEHIND : seen < 0.3 ? BESIDE : 0;
         // It turns towards this wolf already.
         if (seen < 0.3 && this.closing(from, at)) window *= 0.5;
-        if (Evasion.consuming(p)) window += MEAL;
+        boolean busy = Evasion.consuming(p) || WorkSpace.busy(p, now);
+        if (busy) window += MEAL;
+        if (this.nag && this.frail(c) && seen > 0) return false;
+        if (this.nag && !busy) {
+            // A bite changes nothing by itself. It has to spoil something, or cost nothing at all.
+            if (this.wounded(c) || seen > -0.3) return false;
+            window *= 0.7;
+        }
         // Hurt wolves take no risks at all.
-        double urge = wounded(c) ? 0 : Math.clamp((now - this.fed - CALM) / 20.0, 0, URGE) + LEAD * this.lead;
+        double urge = wounded(c) || this.nag ? 0 : Math.clamp((now - this.fed - CALM) / 20.0, 0, URGE) + LEAD * this.lead;
         // Nobody runs into the point of a sword, unless there is no other side to come from.
         if (seen > 0.5 && !this.backed()) urge = 0;
-        return eta <= Math.max(window, ready - 3) + slack + urge;
+        return eta <= Math.max(window, this.nag ? 0 : ready - 3) + slack + urge;
     }
 
     private boolean unseen(Location from, Location at) {
@@ -420,8 +477,13 @@ final class Siege {
         return Math.abs(this.drift.turn) > 0.08 && left * this.drift.turn > 0;
     }
 
-    private static boolean wounded(Companion c) {
-        return c.wolf.getHealth() < c.maxHP() * 0.35;
+    /** The next blow kills it. */
+    private boolean frail(Companion c) {
+        return c.wolf.getHealth() <= this.blow;
+    }
+
+    private boolean wounded(Companion c) {
+        return c.wolf.getHealth() < c.maxHP() * (this.nag ? 0.6 : 0.35);
     }
 
     private void choose(List<Companion> wolves, Player p, Location at, long now) {
@@ -442,7 +504,7 @@ final class Siege {
                     || flat(c.wolf.getLocation(), at) > 2.2 && !this.chance(c, unit, p, at, now, 2)) unit.go = -1;
             else busy.add(c.wolf.getLocation());
         }
-        while (busy.size() < 2) {
+        while (busy.size() < (this.nag ? 1 : 2)) {
             Companion best = null;
             double least = 99;
             for (Companion c : wolves) {
@@ -466,7 +528,7 @@ final class Siege {
     private double ring(Companion c, Player p, Location from, Location at) {
         double d = Math.max(0.1, flat(from, at));
         double coming = (this.drift.vx * (from.getX() - at.getX()) + this.drift.vz * (from.getZ() - at.getZ())) / d;
-        return BiteWindow.reach(p) + (this.facing(from, at) < -0.3 ? CLOSE : MARGIN) + BULGE * Math.max(0, this.facing(from, at)) + Math.clamp(coming * 10, 0, 2.5) + (wounded(c) ? SPARED : 0);
+        return BiteWindow.reach(p) + (this.facing(from, at) < -0.3 ? CLOSE : MARGIN) + (this.nag ? 2 : 1) * BULGE * Math.max(0, this.facing(from, at)) + Math.clamp(coming * 10, 0, 2.5) + (wounded(c) ? SPARED : 0);
     }
 
     /** A place on the circle near this bearing. On good ground if there is any. */
@@ -607,7 +669,7 @@ final class Siege {
 
     Motive.Why motive(UUID id) {
         Unit unit = this.units.get(id);
-        return unit != null && unit.go >= 0 ? Motive.Why.STRIKE : Motive.Why.SIEGE;
+        return unit != null && unit.go >= 0 ? Motive.Why.STRIKE : this.nag ? Motive.Why.NAG : Motive.Why.SIEGE;
     }
 
     /** The server asks a goal for a new order only every other tick. Repeat the last one in between. */

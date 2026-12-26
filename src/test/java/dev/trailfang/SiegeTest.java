@@ -52,10 +52,21 @@ public final class SiegeTest {
         check(toll.lead(132, 5) > 0, "bites pay for new risks");
     }
 
+    private static void league() {
+        // Four wolves with 160 health. Iron takes about 11 bites and gives 23 blows, diamond 21 and 20.
+        check(!Siege.hopeless(false, 11, 23), "iron armor is a fight");
+        check(!Siege.hopeless(false, 21, 20), "so is plain diamond");
+        check(Siege.hopeless(false, 59, 14), "netherite with Protection IV and Sharpness V is not");
+        check(!Siege.hopeless(false, 12, 14), "unless there is little left of whoever wears it");
+        check(Siege.hopeless(false, 21, 5), "a pack that has nearly bled out does not finish diamond either");
+        check(Siege.hopeless(true, 36, 20) && !Siege.hopeless(false, 36, 20), "it does not change its mind back and forth");
+    }
+
     public static void main(String[] args) {
         exchange();
         memory();
         risk();
+        league();
         System.out.println("SiegeTest PASSED (" + checks + " checks)");
     }
 }

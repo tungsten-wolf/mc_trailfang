@@ -1,5 +1,6 @@
 package probe;
 
+import io.papermc.paper.event.block.BlockBreakProgressUpdateEvent;
 import io.papermc.paper.event.player.PlayerArmSwingEvent;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -10,10 +11,14 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.attribute.Attribute;
+import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Wolf;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockDamageEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
@@ -36,6 +41,9 @@ import org.bukkit.util.Vector;
  * In "marsh", "lake", "webs" and "honey" it never leaves its bad ground: shallow water, deep water, cobwebs with soul sand, honey.
  * With -Dmortal=iron (or diamond, leather, none) the wolves have 40 health and the swordsman wears that armor, heals as
  * the game does and eats when it is left alone. Such a round ends when one side is dead, or after 80 seconds.
+ * "best" is netherite with Protection IV and a netherite sword with Sharpness V.
+ * In "work" it has come to dig through ore, three seconds for each piece. It turns to the wolves only when one bites or
+ * stands in front of it, and goes back to work as soon as they leave it alone.
  * In "rescue" one wolf is caught in a web at its feet, with holes and cobwebs between it and the others. */
 public final class ConcertChecks extends DuelChecks {
     private static final int COUNT = Integer.getInteger("wolves", 1), LENGTH = System.getProperty("mortal") == null ? 600 : 1600, LEAVE = 300, MEMORY = 15;
@@ -57,8 +65,11 @@ public final class ConcertChecks extends DuelChecks {
     private final int[] gone = new int[COUNT];
     private Random rng;
     private static final String ARMOR = System.getProperty("mortal");
+    private static final boolean BEST = "best".equals(ARMOR);
     private int meals, eaten, sore;
     private boolean beaten;
+    /** Pieces it has dug, how far it is with this one, and until when it looks at the wolves instead. */
+    private int dug, digging, alarm;
 
     @Override boolean mortal() { return ARMOR != null; }
     private boolean alive(int i) { return wolves[i].isValid() && !wolves[i].isDead(); }
@@ -121,6 +132,7 @@ public final class ConcertChecks extends DuelChecks {
             if (rng.nextDouble() < .3) fill(i, i, FLOOR, FLOOR, k, k, Material.COBWEB);
             else if (rng.nextDouble() < .4) fill(i, i, FLOOR - 1, FLOOR - 1, k, k, Material.SOUL_SAND);
         }
+        if (kind.equals("work")) fill(-1, 1, FLOOR, FLOOR + 1, -2, -2, Material.DEEPSLATE_DIAMOND_ORE);
         if (kind.equals("rescue")) {
             for (int i = -5; i <= 5; i++) for (int k = -5; k <= 5; k++) {
                 int ring = Math.max(Math.abs(i), Math.abs(k));
@@ -179,6 +191,7 @@ public final class ConcertChecks extends DuelChecks {
         meals = eaten = 0;
         sore = -100;
         beaten = false;
+        dug = digging = alarm = 0;
         if (mortal()) {
             enemy.bukkit.setHealth(20);
             enemy.fed = false;
@@ -187,7 +200,8 @@ public final class ConcertChecks extends DuelChecks {
             enemy.bukkit.setExhaustion(0);
             var parts = new String[] {"BOOTS", "LEGGINGS", "CHESTPLATE", "HELMET"};
             var suit = new ItemStack[4];
-            for (int i = 0; i < 4; i++) suit[i] = ARMOR.equals("none") ? null : ItemStack.of(Material.valueOf(ARMOR.toUpperCase(Locale.ROOT) + "_" + parts[i]));
+            for (int i = 0; i < 4; i++) suit[i] = ARMOR.equals("none") ? null : ItemStack.of(Material.valueOf((BEST ? "NETHERITE" : ARMOR.toUpperCase(Locale.ROOT)) + "_" + parts[i]));
+            if (BEST) for (var piece : suit) piece.addUnsafeEnchantment(Enchantment.PROTECTION, 4);
             enemy.bukkit.getInventory().setArmorContents(suit);
         }
         double side = rng.nextDouble() * Math.PI * 2;
@@ -223,7 +237,8 @@ public final class ConcertChecks extends DuelChecks {
     }
 
     private static ItemStack sword() {
-        var sword = ItemStack.of(Material.DIAMOND_SWORD);
+        var sword = ItemStack.of(BEST ? Material.NETHERITE_SWORD : Material.DIAMOND_SWORD);
+        if (BEST) sword.addUnsafeEnchantment(Enchantment.SHARPNESS, 5);
         int edge = Integer.getInteger("edge", 0), knock = Integer.getInteger("knock", 0);
         if (edge > 0) sword.addUnsafeEnchantment(Enchantment.SWEEPING_EDGE, edge);
         if (knock > 0) sword.addUnsafeEnchantment(Enchantment.KNOCKBACK, knock);
@@ -257,7 +272,7 @@ public final class ConcertChecks extends DuelChecks {
             case "rescue" -> .8;
             case "marsh" -> 4;
             case "lake", "honey" -> 2.5;
-            case "webs" -> 1;
+            case "webs", "work" -> 1;
             case "isle" -> 4.5;
             case "fort" -> .3;
             default -> inside() ? 1.2 : 19;
@@ -282,9 +297,10 @@ public final class ConcertChecks extends DuelChecks {
     }
 
     @Override void play() throws Exception {
-        if (t >= LENGTH || beaten || left() == 0) {
+        // Once the wolves are dead it digs on in peace, and that counts.
+        if (t >= LENGTH || beaten || left() == 0 && !kind.equals("work")) {
             if (mortal()) log("mortal " + String.join(",", scene, kind, "" + COUNT, "" + seed, beaten ? "wolves" : left() == 0 ? "player" : "none", "" + t, "" + left(),
-                    String.format(Locale.ROOT, "%.1f", beaten ? 0 : enemy.bukkit.getHealth()), "" + meals));
+                    String.format(Locale.ROOT, "%.1f", beaten ? 0 : enemy.bukkit.getHealth()), "" + (kind.equals("work") ? dug : meals)));
             log("result " + String.join(",", scene, "" + seed, kind, "" + COUNT, "" + hits[0], "" + cuts[0], "" + bitten[0],
                     "" + hits[1], "" + cuts[1], "" + bitten[1], "" + rear, "" + entries, "" + soloFront, "" + stuck,
                     String.format(Locale.ROOT, "%.2f", total / LENGTH), "" + away, "" + ports, "" + (first < 0 ? LENGTH : first), "" + burns, "" + falls));
@@ -361,8 +377,14 @@ public final class ConcertChecks extends DuelChecks {
             double a = Math.toRadians(yaw + strafe * 60);
             seen = new Location(world, x - 4 * Math.sin(a), FLOOR, z + 4 * Math.cos(a));
         }
+        boolean busy = kind.equals("work") && t > 5 && eaten == 0 && works(lost ? 99 : gap(path[near][t]));
+        if (busy) seen = ore().getLocation().add(.5, .07, .5);
         aim(seen);
         watch();
+        if (busy) {
+            mine();
+            return;
+        }
         if (mortal() && eats(gap(path[near][t]))) return;
         if (swing > 0 || t <= 5) return;
         var eye = enemy.bukkit.getEyeLocation();
@@ -388,6 +410,33 @@ public final class ConcertChecks extends DuelChecks {
         charge = t + 8 + rng.nextInt(12);
         new PlayerArmSwingEvent(enemy.bukkit, EquipmentSlot.HAND).callEvent();
         enemy.bukkit.attack(victim);
+    }
+
+    private Block ore() { return world.getBlockAt(0, (int) FLOOR + 1, -2); }
+
+    private boolean works(double seen) {
+        if (t - sore < 2) alarm = t + 30;
+        else if (seen < 3.4) alarm = Math.max(alarm, t + 10);
+        if (t >= alarm) return true;
+        if (digging > 0) enemy.bukkit.getInventory().setItemInMainHand(sword());
+        // The crack in the block is gone, and the sword is not ready at once.
+        if (digging > 0) swing = Math.max(swing, cooldown);
+        digging = 0;
+        return false;
+    }
+
+    private void mine() {
+        var tool = enemy.bukkit.getInventory().getItemInMainHand();
+        if (digging++ == 0) {
+            tool = ItemStack.of(Material.NETHERITE_PICKAXE);
+            enemy.bukkit.getInventory().setItemInMainHand(tool);
+            new BlockDamageEvent(enemy.bukkit, ore(), BlockFace.SOUTH, tool, false).callEvent();
+        }
+        new BlockBreakProgressUpdateEvent(ore(), digging / 60f, enemy.bukkit).callEvent();
+        if (digging < 60) return;
+        new BlockBreakEvent(ore(), enemy.bukkit).callEvent();
+        dug++;
+        digging = 0;
     }
 
     /** Eats when hurt and left alone for a moment. It cannot strike meanwhile. */

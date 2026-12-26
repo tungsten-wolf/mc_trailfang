@@ -54,7 +54,7 @@ def main():
     parser.add_argument("--kinds", default="open,pool,trap")
     parser.add_argument("--arms", default="off,new")
     parser.add_argument("--trace", action="store_true")
-    parser.add_argument("--mortal", choices="none leather iron diamond netherite".split(),
+    parser.add_argument("--mortal", choices="none leather iron diamond netherite best".split(),
                         help="wolves with 40 health against a swordsman in this armor, until one side is dead")
     parser.add_argument("--jobs", type=int, default=3)
     args = parser.parse_args()
