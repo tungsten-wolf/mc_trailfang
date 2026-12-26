@@ -496,7 +496,7 @@ final class PvpTrackGoal extends WolfGoal {
         boolean below = from.getY() - end.getY() > 2.5;
         boolean unseen = below || !this.w.hasLineOfSight(foe);
         boolean waits = unseen && avoidAim == null && !PvpTactics.holdingRanged(foe) && !this.pet.pvpCover
-            && motive.why != Motive.Why.STALK && motive.why != Motive.Why.DECOY && motive.why != Motive.Why.ARROW;
+            && motive.why != Motive.Why.STALK && motive.why != Motive.Why.DECOY && motive.why != Motive.Why.ARROW && motive.why != Motive.Why.SIEGE;
         if (!waits) this.strideUntil = 0;
         if (!waits || this.stood == null || this.stood.getWorld() != from.getWorld() || this.stood.distanceSquared(from) > 0.36) {
             this.stood = from;

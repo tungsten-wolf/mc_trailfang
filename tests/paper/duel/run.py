@@ -185,6 +185,8 @@ def run(args):
             extra.append("-Dwolves=" + str(args.wolves))
             if args.solo:
                 extra.append("-Dsolo=true")
+        if getattr(args, "mortal", None):
+            extra.append("-Dmortal=" + args.mortal)
         if getattr(args, "bare", False):
             extra.append("-Dbare=true")
         if getattr(args, "cover", False):

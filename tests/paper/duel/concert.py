@@ -32,6 +32,17 @@ def report(rows):
             print(f"  {name:10} {statistics.mean(before):7.2f} -> {statistics.mean(after):7.2f}  ({statistics.mean(gap):+.2f} +- {margin:.2f})")
 
 
+def fates(ends):
+    """Who was left standing in the rounds with real health."""
+    groups = {}
+    for scene, kind, wolves, _, winner, ticks, left, health, _ in ends:
+        groups.setdefault((scene[:3], kind, wolves), []).append((winner, int(ticks), int(left), float(health)))
+    for key, group in sorted(groups.items()):
+        won = {name: sum(g[0] == name for g in group) for name in ("wolves", "player", "none")}
+        ticks, left, health = (statistics.mean(g[i] for g in group) for i in (1, 2, 3))
+        print(*key, won, f"after {ticks / 20:.0f}s, wolves left {left:.2f}, player health {health:.1f}")
+
+
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("paper", type=Path)
@@ -43,9 +54,13 @@ def main():
     parser.add_argument("--kinds", default="open,pool,trap")
     parser.add_argument("--arms", default="off,new")
     parser.add_argument("--trace", action="store_true")
+    parser.add_argument("--mortal", choices="none leather iron diamond netherite".split(),
+                        help="wolves with 40 health against a swordsman in this armor, until one side is dead")
     parser.add_argument("--jobs", type=int, default=3)
     args = parser.parse_args()
     args.out.mkdir(parents=True)
+
+    ends = []
 
     def one(job):
         kind, wolves = job
@@ -55,12 +70,13 @@ def main():
         out = args.out / f"{kind}-{wolves}"
         try:
             run.run(Namespace(paper=args.paper, jar=args.jar, out=out, scenes=scenes, repeat=1, plan=None, concert=True,
-                              realtime=False, trace=args.trace, guard=False, wolves=wolves, solo=False,
+                              realtime=False, trace=args.trace, guard=False, wolves=wolves, solo=False, mortal=args.mortal,
                               rush=False, tracking=False, recovery=False, pressure=False, corners=False, piles=False))
         except RuntimeError as problem:
             # A server without network access logs a failed version check as an error.
             print(problem)
         text = (out / "server.log").read_text(encoding="utf8", errors="replace")
+        ends.extend(line.split("DUELCHECK mortal ")[1].split(",") for line in text.splitlines() if "DUELCHECK mortal " in line)
         header = "scene seed kind wolves".split() + MEASURES
         return [dict(zip(header, line.split("DUELCHECK result ")[1].split(","))) for line in text.splitlines()
                 if "DUELCHECK result " in line]
@@ -74,6 +90,7 @@ def main():
         writer = csv.DictWriter(f, rows[0].keys())
         writer.writeheader()
         writer.writerows(rows)
+    fates(ends)
     if len(args.arms.split(",")) == 2:
         report(rows)
     else:

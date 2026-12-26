@@ -1,8 +1,8 @@
-# TrailFang 3.68.2
+# TrailFang 3.69.0
 
 Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와 평판을 다루는 플러그인입니다. 3.44.0의 공유 지형 지도를 바탕으로 늑대가 지나갈 수 있는 길과 싸우기 좋은 자리를 구분합니다. 이동에는 바닐라 길찾기와 보행을 사용합니다.
 
-[설치용 JAR](releases/TrailFang-3.68.2.jar) · [SHA-256](releases/TrailFang-3.68.2.jar.sha256) · [대련 서버와 분석 도구](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-duel.zip) · [3.50.0 전체 ZIP](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-full.zip) · [변경 내역과 확인 결과](docs/RELEASE-3.68.2.md) · [검사 방법](tests/paper/README.md)
+[설치용 JAR](releases/TrailFang-3.69.0.jar) · [SHA-256](releases/TrailFang-3.69.0.jar.sha256) · [대련 서버와 분석 도구](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-duel.zip) · [3.50.0 전체 ZIP](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-full.zip) · [변경 내역과 확인 결과](docs/RELEASE-3.69.0.md) · [검사 방법](tests/paper/README.md)
 
 [대련 기록 1~488회와 재생 방법](data/duels/README.md) · [회차별 색인](data/duels/index.csv) · [대련 데이터 ZIP](https://raw.githubusercontent.com/tungsten-wolf/mc_trailfang/main/data/duels/TrailFang-duels-0001-0488.zip)
 
@@ -20,10 +20,18 @@ Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와
 ## 설치
 
 1. 서버를 저장하고 종료합니다. 월드와 `plugins/TrailFang/`을 백업합니다.
-2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.68.2.jar` 한 개를 넣습니다.
-3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.68.2`가 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
+2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.69.0.jar` 한 개를 넣습니다.
+3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.69.0`가 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
 
 3.43.0 이하에서 올릴 때는 아래의 광물 갑옷 전환 안내를 먼저 읽어 주세요. 예전 버전으로 되돌릴 때는 월드와 플러그인 데이터도 함께 복원해야 합니다. `/guard`는 대련 도구 GuardLab의 명령입니다. TrailFang 자체를 설치할 때 GuardLab은 필요하지 않습니다.
+
+## 3.69.0 변경 사항
+
+- **불리하면 맞지 않는 것을 먼저 생각하며 포위해 말려 죽입니다.** 상대가 물웅덩이, 거미줄, 꿀, 함정 한가운데 서 있어 빨리 다가갈 수 없거나, 이대로 싸우면 무리가 먼저 죽을 때입니다.
+- 늑대들은 칼이 닿지 않는 거리에서 상대를 둘러쌉니다. 다가오면 물러나고, 등 뒤가 비었을 때, 칼을 휘두른 직후, 먹거나 마실 때만 물고 바로 빠집니다. 전세가 뒤집히면 평소처럼 싸웁니다.
+- 상대가 주인 가까이 있거나 활을 들었거나 달아날 때는 쓰지 않습니다. `combat.siege`로 끌 수 있습니다.
+
+[3.69.0 변경 내역과 남은 한계](docs/RELEASE-3.69.0.md) · [전후 측정값](tests/results/3.69.0/README.md)
 
 ## 3.68.2 변경 사항
 
@@ -163,7 +171,7 @@ Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와
 ## 3.55.0 변경 사항
 
 - **세 마리 이상**이면 칼이 닿지 않는 거리에 둘러선 뒤, 상대가 돌아보거나 다시 휘두르기 전에 물 수 있는 늑대만 들어갑니다. 한 마리씩, 양쪽에서 둘이, 한꺼번에, 속임 동작을 불규칙하게 섞어 읽히기 어렵게 했습니다.
-- **함정으로 둘러싸인 상대**에게는 들어가지 않고 밖에서 에워싼 채 기다립니다.
+- **함정으로 둘러싸인 상대**에게는 들어가지 않고 밖에서 에워싼 채 기다립니다. 3.69.0부터는 이때도 안전한 틈이 나면 뭅니다.
 - 상대가 주인 가까이 있거나 주인에게 다가오면 쓰지 않고 바로 덤빕니다. `combat.concert`를 `false`로 하면 꺼집니다.
 
 [3.55.0 변경 내역과 남은 문제](docs/RELEASE-3.55.0.md) · [전후 측정값](tests/results/3.55.0/README.md)
@@ -625,6 +633,7 @@ python scripts/test.py
 | `PackRouteTest` | 외길 입구, 외길에서 달아나는 상대 쫓기, 연속 계단과 가려진 시야, 느린 바닥, 사격 엄폐와 추격 전환, 무리 경고, 실제 경로 탐색 횟수와 목표 발판 검사 |
 | `ForesightTest` | 치고 빠지는 습관과 뒷걸음질 알아보기, 암살자 늑대가 칼 사거리를 피하고 벽 뒤로 도는지, 외길에서는 보내지 않는지 |
 | `ConcertTest` | 무리가 상대를 고르게 둘러싸는지, 같은 공격을 세 번 연속 쓰지 않는지 |
+| `SiegeTest` | 언제 불리하다고 보고 언제 잊는지, 앞설수록 과감해지고 맞을수록 조심하는지 |
 | `ClingTest` | 붙은 늑대가 상대를 뚫지 않고 등 뒤로 도는지, 언제 놓는지, 달려드는 상대와 맞고만 있는 동료를 알아보는지 |
 | `VergeTest` | 낭떠러지와 용암이 어느 쪽에 있는지 알아보고 안전한 쪽을 고르는지, 휩쓸기 한 번에 두 마리가 함께 닿지 않게 벌어지는지, 밀려나는 동안을 언제까지로 보는지 |
 | `GuardLogTest` | 경비 기록의 저장과 읽기, 같은 방문을 하나로 합치는지, 한 번만 알리는지 |

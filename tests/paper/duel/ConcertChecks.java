@@ -33,9 +33,12 @@ import org.bukkit.util.Vector;
  * In "cliff" there is a long drop three blocks beside it, "isle" is a round rock with the drop all round, and "lava" has
  * pools of it at two sides. "falls" counts the wolves that ended up there. They are put back after a while.
  * With -Dedge=3 the sword has that level of Sweeping Edge.
+ * In "marsh", "lake", "webs" and "honey" it never leaves its bad ground: shallow water, deep water, cobwebs with soul sand, honey.
+ * With -Dmortal=iron (or diamond, leather, none) the wolves have 40 health and the swordsman wears that armor, heals as
+ * the game does and eats when it is left alone. Such a round ends when one side is dead, or after 80 seconds.
  * In "rescue" one wolf is caught in a web at its feet, with holes and cobwebs between it and the others. */
 public final class ConcertChecks extends DuelChecks {
-    private static final int COUNT = Integer.getInteger("wolves", 1), LENGTH = 600, LEAVE = 300, MEMORY = 15;
+    private static final int COUNT = Integer.getInteger("wolves", 1), LENGTH = System.getProperty("mortal") == null ? 600 : 1600, LEAVE = 300, MEMORY = 15;
     private static final double WALK = .2159, SPRINT = .2806;
     /** Ticks by which a client draws the wolves late, without counting the connection. */
     private static final int DRAWN = 3;
@@ -53,6 +56,13 @@ public final class ConcertChecks extends DuelChecks {
     private int[] entered = new int[COUNT], known = new int[COUNT], notice = new int[COUNT];
     private final int[] gone = new int[COUNT];
     private Random rng;
+    private static final String ARMOR = System.getProperty("mortal");
+    private int meals, eaten, sore;
+    private boolean beaten;
+
+    @Override boolean mortal() { return ARMOR != null; }
+    private boolean alive(int i) { return wolves[i].isValid() && !wolves[i].isDead(); }
+    private int left() { int n = 0; for (int i = 0; i < COUNT; i++) if (alive(i)) n++; return n; }
 
     @Override boolean guarding() { return true; }
 
@@ -101,6 +111,15 @@ public final class ConcertChecks extends DuelChecks {
                 fill(i, i, FLOOR - 13, FLOOR - 5, k, k, Material.STONE);
                 if (out) fill(i, i, lava ? FLOOR - 2 : FLOOR - 12, FLOOR - 1, k, k, lava ? Material.LAVA : Material.AIR);
             }
+        }
+        if (kind.equals("marsh")) fill(-9, 9, FLOOR - 1, FLOOR - 1, -9, 9, Material.WATER);
+        if (kind.equals("lake")) fill(-5, 5, FLOOR - 3, FLOOR - 1, -5, 5, Material.WATER);
+        if (kind.equals("honey")) fill(-5, 5, FLOOR - 1, FLOOR - 1, -5, 5, Material.HONEY_BLOCK);
+        if (kind.equals("webs")) for (int i = -5; i <= 5; i++) for (int k = -5; k <= 5; k++) {
+            int ring = Math.max(Math.abs(i), Math.abs(k));
+            if (ring < 2) continue;
+            if (rng.nextDouble() < .3) fill(i, i, FLOOR, FLOOR, k, k, Material.COBWEB);
+            else if (rng.nextDouble() < .4) fill(i, i, FLOOR - 1, FLOOR - 1, k, k, Material.SOUL_SAND);
         }
         if (kind.equals("rescue")) {
             for (int i = -5; i <= 5; i++) for (int k = -5; k <= 5; k++) {
@@ -157,6 +176,20 @@ public final class ConcertChecks extends DuelChecks {
         owner.place(-23, FLOOR, -23, true);
         enemy.place(x, height(), z, true);
         enemy.bukkit.getInventory().setItemInMainHand(sword());
+        meals = eaten = 0;
+        sore = -100;
+        beaten = false;
+        if (mortal()) {
+            enemy.bukkit.setHealth(20);
+            enemy.fed = false;
+            enemy.bukkit.setFoodLevel(20);
+            enemy.bukkit.setSaturation(5);
+            enemy.bukkit.setExhaustion(0);
+            var parts = new String[] {"BOOTS", "LEGGINGS", "CHESTPLATE", "HELMET"};
+            var suit = new ItemStack[4];
+            for (int i = 0; i < 4; i++) suit[i] = ARMOR.equals("none") ? null : ItemStack.of(Material.valueOf(ARMOR.toUpperCase(Locale.ROOT) + "_" + parts[i]));
+            enemy.bukkit.getInventory().setArmorContents(suit);
+        }
         double side = rng.nextDouble() * Math.PI * 2;
         for (int i = 0; i < COUNT; i++) {
             double from = kind.equals("magma") || kind.equals("gap") ? 12.5 : 8;
@@ -173,8 +206,8 @@ public final class ConcertChecks extends DuelChecks {
                 w.setTamed(true);
                 w.setOwner(Bukkit.getOfflinePlayer(guardOwner));
                 w.setSitting(true);
-                w.getAttribute(Attribute.MAX_HEALTH).setBaseValue(400);
-                w.setHealth(400);
+                w.getAttribute(Attribute.MAX_HEALTH).setBaseValue(mortal() ? 40 : 400);
+                w.setHealth(mortal() ? 40 : 400);
             });
             pack.add(wolves[i]);
         }
@@ -222,6 +255,9 @@ public final class ConcertChecks extends DuelChecks {
         return switch (kind) {
             case "magma", "gap" -> 3;
             case "rescue" -> .8;
+            case "marsh" -> 4;
+            case "lake", "honey" -> 2.5;
+            case "webs" -> 1;
             case "isle" -> 4.5;
             case "fort" -> .3;
             default -> inside() ? 1.2 : 19;
@@ -229,6 +265,8 @@ public final class ConcertChecks extends DuelChecks {
     }
     private double height() {
         if (kind.equals("rim")) return FLOOR + 4;
+        if (kind.equals("marsh")) return FLOOR - 1;
+        if (kind.equals("lake")) return FLOOR - 1.2;
         return kind.equals("pool") && Math.abs(x - .5) < 4.4 && Math.abs(z - .5) < 4.4 ? FLOOR - 1.2 : FLOOR;
     }
     private double gap(Location at) { return Math.hypot(at.getX() - x, at.getZ() - z); }
@@ -244,14 +282,16 @@ public final class ConcertChecks extends DuelChecks {
     }
 
     @Override void play() throws Exception {
-        if (t >= LENGTH) {
+        if (t >= LENGTH || beaten || left() == 0) {
+            if (mortal()) log("mortal " + String.join(",", scene, kind, "" + COUNT, "" + seed, beaten ? "wolves" : left() == 0 ? "player" : "none", "" + t, "" + left(),
+                    String.format(Locale.ROOT, "%.1f", beaten ? 0 : enemy.bukkit.getHealth()), "" + meals));
             log("result " + String.join(",", scene, "" + seed, kind, "" + COUNT, "" + hits[0], "" + cuts[0], "" + bitten[0],
                     "" + hits[1], "" + cuts[1], "" + bitten[1], "" + rear, "" + entries, "" + soloFront, "" + stuck,
                     String.format(Locale.ROOT, "%.2f", total / LENGTH), "" + away, "" + ports, "" + (first < 0 ? LENGTH : first), "" + burns, "" + falls));
             cleanUp();
             return;
         }
-        for (int i = 0; i < COUNT; i++) path[i][t] = wolves[i].getLocation();
+        for (int i = 0; i < COUNT; i++) path[i][t] = alive(i) ? wolves[i].getLocation() : new Location(world, 90 + i, FLOOR, 90);
         if (verge()) overboard();
         if (t == 5) for (Wolf w : wolves) engage(w);
         if (swing > 0) swing--;
@@ -303,7 +343,7 @@ public final class ConcertChecks extends DuelChecks {
             if (in && t - charge > 40) charge = t + 10 + rng.nextInt(25);
         }
         // It stays inside a patch of about three blocks while it uses the ground.
-        double bound = bound(), slow = kind.equals("pool") && height() < FLOOR ? .5 : 1;
+        double bound = bound(), slow = height() < FLOOR ? .5 : kind.equals("honey") || kind.equals("webs") ? .5 : eaten > 0 ? .2 : 1;
         double sides = kind.equals("cliff") ? 2.8 : kind.equals("lava") ? 2 : bound;
         x = kind.equals("rim") ? .5 : Math.clamp(x + mx * slow + kx, .5 - bound, .5 + sides);
         z = Math.clamp(z + mz * slow + kz, .5 - Math.min(bound, 15), .5 + Math.min(bound, 15));
@@ -323,11 +363,13 @@ public final class ConcertChecks extends DuelChecks {
         }
         aim(seen);
         watch();
+        if (mortal() && eats(gap(path[near][t]))) return;
         if (swing > 0 || t <= 5) return;
         var eye = enemy.bukkit.getEyeLocation();
         double best = Double.POSITIVE_INFINITY;
         Wolf victim = null;
         for (Wolf w : wolves) {
+            if (!w.isValid() || w.isDead()) continue;
             var body = w.getBoundingBox();
             if (human()) {
                 var drawn = path[pack.indexOf(w)][Math.max(0, t - DRAWN)];
@@ -346,6 +388,32 @@ public final class ConcertChecks extends DuelChecks {
         charge = t + 8 + rng.nextInt(12);
         new PlayerArmSwingEvent(enemy.bukkit, EquipmentSlot.HAND).callEvent();
         enemy.bukkit.attack(victim);
+    }
+
+    /** Eats when hurt and left alone for a moment. It cannot strike meanwhile. */
+    private boolean eats(double nearest) {
+        if (eaten > 0) {
+            if (--eaten > 0 && enemy.bukkit.hasActiveItem()) return true;
+            if (eaten <= 1) meals++;
+            eaten = 0;
+            enemy.bukkit.clearActiveItem();
+            enemy.bukkit.getInventory().setItemInMainHand(sword());
+            return true;
+        }
+        if (enemy.bukkit.getHealth() > 13 || enemy.bukkit.getFoodLevel() > 19 || t - sore < 30 || nearest < 3.8 || meals >= 12) return false;
+        enemy.bukkit.getInventory().setItemInMainHand(ItemStack.of(Material.COOKED_BEEF, 8));
+        enemy.draw();
+        eaten = 40;
+        return true;
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void last(EntityDamageEvent e) {
+        if (!mortal() || scene == null || e.getEntity() != enemy.bukkit) return;
+        sore = t;
+        if (e.getFinalDamage() < enemy.bukkit.getHealth()) return;
+        e.setDamage(0);
+        beaten = true;
     }
 
     private void aim(Location seen) {

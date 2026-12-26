@@ -23,7 +23,7 @@ TEST_CLASSES = ROOT / "build" / "test-classes"
 DEPS = ROOT / "deps"
 TEST_LIB = ROOT / "tests" / "lib"
 # build.gradle runs the same list.
-TESTS = ["RefactoredSuiteTest", "CombatScenarioTest", "WolfBehaviorTest", "YieldTest", "RuntimeGuardTest", "PackRouteTest", "HitboxMeshTest", "ForesightTest", "ConcertTest", "ClingTest", "VergeTest", "GuardLogTest", "WardTest", "DefenseTest", "AdventureTest", "SquadTest"]
+TESTS = ["RefactoredSuiteTest", "CombatScenarioTest", "WolfBehaviorTest", "YieldTest", "RuntimeGuardTest", "PackRouteTest", "HitboxMeshTest", "ForesightTest", "ConcertTest", "SiegeTest", "ClingTest", "VergeTest", "GuardLogTest", "WardTest", "DefenseTest", "AdventureTest", "SquadTest"]
 
 
 def main() -> int:

@@ -200,6 +200,7 @@ final class Pack implements Listener {
    History recent=s.enemies.get(opponent.getUniqueId());
    if(recent!=null)recent.disengage.carryContact(c,s,opponent,t);
    s.rushTrial.carry(c,s,opponent,t);
+   if(c.app.cfg.siege)role(opponent,c.ownerId).siege.carry(c,s,opponent,t);
    if(c.app.cfg.concert)role(opponent,c.ownerId).concert.carry(c,s,opponent,t);
    s.cling.carry(c,s,opponent,t);
    s.ward.carry(c,s,opponent,t);
@@ -316,6 +317,7 @@ final class Pack implements Listener {
   final Verge verge=new Verge();
   final Berth berth=new Berth();
   final Concert concert=new Concert(drift,verge,berth);
+  final Siege siege=new Siege(drift,concert);
   // Wolves that have a hold on the opponent, and the last tick at which one of them was being beaten.
   int holds,count;
   UUID victim;
@@ -409,6 +411,8 @@ final class Pack implements Listener {
     if(holds>Berth.MOST && berth.on(t))holds=Berth.clear(group,t);
     if(holds>0)spread(group,center,front,t);
    }
+   if(c.app.cfg.siege)siege.plan(group,p,center,front,t);
+   if(siege.on(t))concert.end(t+10);
    if(c.app.cfg.concert)concert.plan(group,p,center,front,t);
    relay.select(group,p,center,front,habits,t);
    pincer.plan(group,c,p,center,front,habits,t);
@@ -531,6 +535,8 @@ final class Pack implements Listener {
    if(s.rally==null)s.rally=new Rally();
    if(s.rally.move(c,s,p,here,center,pf,t,bite,dot))return s.motive.set(Motive.Why.JOIN,t);
   }
+  if(!urgent && hazard==null && !bow && c.app.cfg.siege && !w.getScoreboardTags().contains(RushTrial.TAG)
+      && role.siege.move(c,s,p,here,center,pf,t))return s.motive.set(role.siege.motive(w.getUniqueId()),t);
   if(hazard==null && !wet && !bow && s.vault.move(c,s,p,here,center,pf,t,d,bite,dot,visible,WayDown.beaten(s,h,t)))return s.motive.set(Motive.Why.VAULT,t);
   if(!urgent && hazard==null && !wet && d<9 && NarrowLane.guardBar(c,s,p,here,center,pf,t))return s.motive.set(Motive.Why.STEP,t);
   if(!urgent && hazard==null && visible && !wet && d<=9 && RushTrial.active(c) &&
@@ -541,7 +547,9 @@ final class Pack implements Listener {
    s.swimmer.dare(t);
    if(s.swimmer.pursue(c,s,p,here,center,front,pf,t,bite,true))return s.motive.set(Motive.Why.SWIM,t);
   }
-  if(!urgent && !bow && hazard==null && visible && (wet || ford && ShoreApproach.water(center)) &&
+  boolean spares=!urgent && !bow && c.app.cfg.siege && role.siege.spares(t);
+  if(spares && hazard==null && d>bite && Puddle.deep(w) && s.surf.leave(c,s,p,here,pf,null,bite))return s.motive.set(Motive.Why.SIEGE,t);
+  if(!urgent && !bow && !spares && hazard==null && visible && (wet || ford && ShoreApproach.water(center)) &&
       role.shoal.close(c,s,h,p,here,center,front,pf,t,d,bite,dot))return s.motive.set(Motive.Why.SHOAL,t);
   if(!urgent && !bow && hazard==null && !wet && c.app.cfg.cornerLeap && Breakout.leap(c,s,h,p,here,center,t)){hold(s,pf);return s.motive.set(Motive.Why.LEAP,t);}
   if(!urgent && !bow && hazard==null && !wet && c.app.cfg.breakStalemate && !RushTrial.active(c) &&
@@ -829,6 +837,7 @@ final class Pack implements Listener {
      h.direct=c.app.time;
      entry.getValue().survey.strike(p,w.getLocation(),c.app.time,h.ownBite);
     }
+    if(c.grudge.foes.contains(p.getUniqueId()))role(p,c.ownerId).siege.toll.hurt(e.getFinalDamage(),c.app.time);
     h.hurt=Math.max(e.getFinalDamage(),h.caution(c.app.time)*6);h.hurtAt=c.app.time;return;
    }
   }
@@ -839,6 +848,7 @@ final class Pack implements Listener {
     GuardLog.met(c,p,GuardLog.Kind.BITTEN);
     if(e.getCause()==EntityDamageEvent.DamageCause.ENTITY_ATTACK){
      h.disengage.bite(c.app.time);
+     role(p,c.ownerId).siege.toll.bite(e.getFinalDamage(),c.app.time);
      role(p,c.ownerId).lane.bite(c.app.time);
      role(p,c.ownerId).concert.bite(w.getUniqueId(),c.app.time);
      role(p,c.ownerId).shore.bite(c.app.time);

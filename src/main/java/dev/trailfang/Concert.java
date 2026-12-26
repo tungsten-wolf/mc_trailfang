@@ -184,12 +184,12 @@ final class Concert {
     }
 
     /** Someone close to the owner, or on the way there, has to be stopped now. */
-    private boolean threatens(List<Companion> group, Location at) {
+    static boolean threatens(Drift drift, List<Companion> group, Location at) {
         Player owner = group.isEmpty() ? null : group.getFirst().owner();
         if (owner == null || owner.getWorld() != at.getWorld()) return false;
         Location home = owner.getLocation();
         double d = at.distance(home);
-        return d < OWNER || d < APPROACH && this.drift.x * (home.getX() - at.getX()) + this.drift.z * (home.getZ() - at.getZ()) > 0.05 * d;
+        return d < OWNER || d < APPROACH && drift.x * (home.getX() - at.getX()) + drift.z * (home.getZ() - at.getZ()) > 0.05 * d;
     }
 
     private static boolean able(Companion c, Player p, Location at, long now) {
@@ -208,12 +208,12 @@ final class Concert {
         this.front = front;
         if (now < this.offUntil || now - this.met < LOOK) return;
         List<Companion> wolves = new ArrayList<>();
-        if (blade(p) && (!ShoreApproach.water(at) || group.stream().anyMatch(Companion::wades)) && !this.threatens(group, at)) for (Companion c : group) if (able(c, p, at, now)) wolves.add(c);
+        if (blade(p) && (!ShoreApproach.water(at) || group.stream().anyMatch(Companion::wades)) && !threatens(this.drift, group, at)) for (Companion c : group) if (able(c, p, at, now)) wolves.add(c);
         if (wolves.size() < LEAST) {
             if (!this.units.isEmpty()) this.end(now + 10);
             return;
         }
-        if (this.leaving(wolves, at)) {
+        if (leaving(this.drift, wolves, at)) {
             this.end(now + 12);
             return;
         }
@@ -292,19 +292,19 @@ final class Concert {
     }
 
     /** Running, or walking off with every wolf behind. Going round would only cost ground then. */
-    private boolean leaving(List<Companion> wolves, Location at) {
-        double pace = Math.hypot(this.drift.x, this.drift.z);
+    static boolean leaving(Drift drift, List<Companion> wolves, Location at) {
+        double pace = Math.hypot(drift.x, drift.z);
         if (pace <= WALKING) return false;
         if (pace > RUNNING) return true;
         for (Companion c : wolves) {
             Location from = c.wolf.getLocation();
-            if (this.drift.x * (from.getX() - at.getX()) + this.drift.z * (from.getZ() - at.getZ()) > 0) return false;
+            if (drift.x * (from.getX() - at.getX()) + drift.z * (from.getZ() - at.getZ()) > 0) return false;
         }
         return true;
     }
 
     /** Whether the wolf can walk straight at the opponent without falling into, or sticking in, anything. */
-    private static boolean lane(Companion c, Player p, Location from, Location at, long now) {
+    static boolean lane(Companion c, Player p, Location from, Location at, long now) {
         double d = flat(from, at);
         if (d < 1.7) return true;
         double ux = (at.getX() - from.getX()) / d, uz = (at.getZ() - from.getZ()) / d;
