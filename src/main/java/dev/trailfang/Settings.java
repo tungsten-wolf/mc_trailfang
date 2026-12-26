@@ -46,6 +46,7 @@ final class Settings {
     final boolean cling;
     final boolean ward;
     final boolean lure;
+    final boolean squads;
     final boolean edgeKnockback;
     /** Whether one blow with a weapon on the owner is enough to fight back. */
     final boolean firstBlow;
@@ -220,6 +221,7 @@ final class Settings {
         this.cling = flag(c, "combat.cling", true);
         this.ward = flag(c, "combat.ward", true);
         this.lure = flag(c, "combat.lure", true);
+        this.squads = flag(c, "combat.squads", true);
         this.sweepSpacing = flag(c, "combat.sweep-spacing", true);
         this.edgeKnockback = flag(c, "combat.edge-knockback", true);
         this.firstBlow = flag(c, "combat.first-blow", true);

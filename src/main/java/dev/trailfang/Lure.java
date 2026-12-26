@@ -12,7 +12,8 @@ import org.bukkit.entity.Player;
 /**
  * Everybody goes after an opponent for the first forty blocks. Someone who only keeps running from
  * there is no danger to the post any more, but the guards that run after it leave the post open to
- * the next one. So one of them sees it off, and the others go back.
+ * the next one. So one team sees it off if another team guards the same place, and everybody else goes back.
+ * Nobody is sent out alone: with a single team, all of it goes back. (Without teams, one wolf sees it off.)
  * A guard that is alone goes no farther either. Someone who strikes on the way back is fighting, not
  * running: then they stay together, and nobody is left alone with the weapon.
  * They also stay together after someone with only a few hearts left.
@@ -36,7 +37,7 @@ final class Lure {
     private int filled;
     private long sampled = -9999, seen = -9999;
     private boolean on;
-    /** The one that goes after it. */
+    /** The one that goes after it, and with it the team of that wolf. */
     private UUID follower;
 
     static void clear() {
@@ -48,7 +49,12 @@ final class Lure {
         if (c.sitHome == null || !c.app.cfg.lure) return false;
         var byOwner = known.get(p);
         Lure lure = byOwner == null ? null : byOwner.get(c.ownerId);
-        return lure != null && lure.on && !c.wolf.getUniqueId().equals(lure.follower) && !beaten(p.getHealth(), c.wolf.getLocation(), p.getLocation());
+        if (lure == null || !lure.on || lure.follower != null && (c.app.cfg.squads ? Squad.of(c).has(lure.follower) : c.wolf.getUniqueId().equals(lure.follower))) return false;
+        if (beaten(p.getHealth(), c.wolf.getLocation(), p.getLocation())) return false;
+        if (c.app.cfg.squads)
+            for (Companion m : Squad.of(c).members)
+                if (m != c && PursuitPolicy.chasing(m, p) && beaten(p.getHealth(), m.wolf.getLocation(), p.getLocation())) return false;
+        return true;
     }
 
     /** Someone who runs off with his last hearts eats behind the next hill and comes back whole. Whoever is close to him stays close. */
@@ -122,11 +128,18 @@ final class Lure {
         for (Companion c : guards)
             if (first == null || c.wolf.getLocation().distanceSquared(at) < first.wolf.getLocation().distanceSquared(at)) first = c;
         for (Companion c : app.pets.values())
-            if (c != first && c.sitHome != null && c.ownerId.equals(first.ownerId) && c.sitHome.getWorld() == first.sitHome.getWorld()
-                && c.sitHome.distanceSquared(first.sitHome) <= NEAR * NEAR && c.canFight()) {
+            if (c != first && c.ownerId.equals(first.ownerId) && remains(c, first.sitHome)
+                && (!app.cfg.squads || !Squad.of(first).members.contains(c))) {
                 this.follower = first.wolf.getUniqueId();
                 break;
             }
+    }
+
+    /** Whether this guard can look after the place. Another team may still be sitting there, one of the same team is up. */
+    private static boolean remains(Companion c, Location home) {
+        Location post = c.app.cfg.squads ? Reputation.station(c) : c.sitHome;
+        return post != null && post.getWorld() == home.getWorld() && post.distanceSquared(home) <= NEAR * NEAR
+            && (c.canFight() || c.app.cfg.squads && c.wolf.isSitting());
     }
 
     private boolean over(TrailFang app, Player p, UUID owner, long now) {

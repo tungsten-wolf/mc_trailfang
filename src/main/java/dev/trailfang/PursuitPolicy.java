@@ -117,15 +117,18 @@ final class PursuitPolicy {
             if(s.returning || dist<=.7225){c.sitAlertUntil=0;return null;}
         }
         Player best=null;double bestGap=Double.NEGATIVE_INFINITY;
+        List<Player> legal=new ArrayList<>();
         for(UUID id:c.grudge.foes){
             Player p=Bukkit.getPlayer(id);
             if(!opponent(c,p,home))continue;
             double r=limit(c,p);
             if(dist>r*r || home.distanceSquared(p.getLocation())>r*r || !Cohesion.posts(c,p,home))continue;
+            legal.add(p);
             double gap=here.distanceSquared(p.getLocation());
             gap=Pack.score(c,p,Math.sqrt(gap));
             if(gap>bestGap){bestGap=gap;best=p;}
         }
+        best=Squad.choose(c,legal,best);
         if(best==null && !Reputation.intervening(c) && !RestingPost.walking(c)){
             c.sitAlertUntil=0;
             int far=range(false);

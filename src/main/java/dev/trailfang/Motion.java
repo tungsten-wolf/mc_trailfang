@@ -189,7 +189,7 @@ final class Motion {
     // Every movement order stays at vanilla's 1.0. The bonus is one attribute
     // modifier, so no order can multiply it and it never reaches the water.
     void stride() {
-        double bonus = !Pace.working(this.pet) ? 0 : this.app.cfg.combatSpeed;
+        double bonus = !Pace.working(this.pet) ? 0 : Squad.waits(this.pet) ? Squad.TROT : this.app.cfg.combatSpeed;
         if (Pace.working(this.pet) && this.evadingMobs()) {
             // On the way to the owner the order itself is faster. The two together stay within the evading speed.
             double order = this.pet.goal == null ? 1 : Math.max(1, this.pet.goal.order());

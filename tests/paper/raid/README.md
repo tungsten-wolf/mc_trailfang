@@ -4,7 +4,7 @@
 
 ```text
 python tools/duel/compile_lab.py
-bash tests/paper/raid/run.sh PAPER_DIR releases/TrailFang-3.67.1.jar build/GuardLab-1.14.0.jar raid.log
+bash tests/paper/raid/run.sh PAPER_DIR releases/TrailFang-3.68.0.jar build/GuardLab-1.14.0.jar raid.log
 JAVA_OPTS="-Drate=400 -Dtimes=10 -Drounds=1:3:stand" KEEP=기록폴더 bash tests/paper/raid/run.sh …
 ```
 
@@ -18,7 +18,7 @@ JAVA_OPTS="-Drate=400 -Dtimes=10 -Drounds=1:3:stand" KEEP=기록폴더 bash test
 ## 마주 서 있기 확인 (`StandProbe`)
 
 ```text
-JAVA_OPTS="-Dtimes=4" bash tests/paper/raid/run.sh PAPER_DIR releases/TrailFang-3.67.1.jar build/GuardLab-1.14.0.jar stand.log StandProbe
+JAVA_OPTS="-Dtimes=4" bash tests/paper/raid/run.sh PAPER_DIR releases/TrailFang-3.68.0.jar build/GuardLab-1.14.0.jar stand.log StandProbe
 ```
 
 실제 플레이어가 이긴 판에서 늑대가 가만히 서 있거나 맞기만 하던 자리를 야생 대련장에 다시 만듭니다. 상대는 그 자리에 서서 가장 가까운 늑대를 쿨타임마다 칩니다.
@@ -30,7 +30,7 @@ JAVA_OPTS="-Dtimes=4" bash tests/paper/raid/run.sh PAPER_DIR releases/TrailFang-
 ## 야생집에서 당하기 (`HouseProbe`)
 
 ```text
-JAVA_OPTS="-Drate=400 -Dtimes=4" bash tests/paper/raid/run.sh PAPER_DIR releases/TrailFang-3.67.1.jar build/GuardLab-1.14.0.jar house.log HouseProbe
+JAVA_OPTS="-Drate=400 -Dtimes=4" bash tests/paper/raid/run.sh PAPER_DIR releases/TrailFang-3.68.0.jar build/GuardLab-1.14.0.jar house.log HouseProbe
 ```
 
 실제 판에서 플레이어가 야생집의 경비 네 마리에게 한 일을 되풀이합니다. `-Dscenes`로 고릅니다.

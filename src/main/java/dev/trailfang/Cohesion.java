@@ -148,8 +148,8 @@ final class Cohesion {
         Location enemy=p.getLocation();
         for(Companion m:c.app.pets.values()) {
             Location post=m.sitHome;
-            if(m==c || post==null || post.getWorld()!=home.getWorld() || post.distanceSquared(home)>64 ||
-                    !m.ownerId.equals(c.ownerId) || m.wolf.getWorld()!=home.getWorld() ||
+            if(m==c || post==null || !m.ownerId.equals(c.ownerId) || !Squad.together(c,home,m,post) ||
+                    m.wolf.getWorld()!=home.getWorld() ||
                     !m.grudge.foes.contains(p.getUniqueId()) || !m.canFight() || m.wolf.isAlliedTo(p))continue;
             PvpManeuvers state=PvpManeuvers.state(m);
             // One that is on its way home has left the fight. The others go on without it.
