@@ -1,5 +1,7 @@
 package dev.trailfang;
 
+import org.bukkit.Material;
+
 /** When a pack stops trading blows, and how much it risks after that. */
 public final class SiegeTest {
     private static int checks;
@@ -62,11 +64,56 @@ public final class SiegeTest {
         check(Siege.hopeless(true, 36, 20) && !Siege.hopeless(false, 36, 20), "it does not change its mind back and forth");
     }
 
+    private static void worth() {
+        // Iron against four wolves takes half as many bites as the pack can take blows.
+        check(!Siege.pointless(false, 0.5, false), "iron armor is a fight");
+        check(Siege.pointless(false, 0.5, true), "but not one to have again and again, or among traps");
+        check(!Siege.pointless(false, 0.2, true), "someone who comes back with empty hands or is nearly dead is finished off");
+        check(Siege.pointless(true, 0.25, true) && !Siege.pointless(false, 0.25, true), "it does not change its mind back and forth here either");
+    }
+
+    private static void returns() {
+        var r = new Comeback.Record();
+        r.died(100, true);
+        r.fights(200);
+        check(!r.stubborn(), "it died of something else, before the first fight");
+        r.died(300, true);
+        check(!r.stubborn(), "dead and not back yet");
+        r.fights(900);
+        check(r.stubborn(), "back from a bed next to the fight");
+        r.fights(901);
+        check(r.stubborn(), "and so for the rest of this fight");
+        r.fights(901 + Comeback.REST + 1);
+        check(!r.stubborn(), "forgotten after a long rest");
+
+        var far = new Comeback.Record();
+        far.fights(0);
+        far.died(100, false);
+        far.fights(500);
+        check(!far.stubborn(), "once can be a coincidence without a bed nearby");
+        far.died(600, false);
+        far.fights(1000);
+        check(far.stubborn(), "twice is not");
+        far.died(1100, false);
+        far.fights(1100 + Comeback.BACK + 1);
+        check(!far.stubborn(), "someone who took its time has something else in mind");
+    }
+
+    private static void traps() {
+        for (Material m : new Material[] {Material.COBWEB, Material.LAVA, Material.TNT, Material.STONE_PRESSURE_PLATE, Material.OAK_TRAPDOOR, Material.TRIPWIRE})
+            check(Snares.trap(m), m + " is a trap");
+        for (Material m : new Material[] {Material.STONE, Material.OAK_PLANKS, Material.TORCH, Material.CHEST, Material.OAK_DOOR, Material.WATER})
+            check(!Snares.trap(m), m + " is not");
+    }
+
     public static void main(String[] args) {
         exchange();
         memory();
         risk();
         league();
+        worth();
+        returns();
+        traps();
         System.out.println("SiegeTest PASSED (" + checks + " checks)");
     }
 }
