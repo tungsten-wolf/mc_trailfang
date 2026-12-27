@@ -14,6 +14,9 @@ public final class SwitchProbe extends JavaPlugin {
     void check(boolean b, String s) { if (b) ok++; else bad++; getLogger().info("PROBE " + (b ? "ok   " : "FAIL ") + s); }
     Object call(String n, Class<?> t, Object a) throws Exception { var m = armor.getClass().getDeclaredMethod(n, t); m.setAccessible(true); return m.invoke(armor, a); }
     ItemStack make(String k, Object... e) throws Exception { ItemStack i = (ItemStack) call("createByKey", String.class, k); for (int n = 0; n < e.length; n += 2) i.addUnsafeEnchantment((Enchantment) e[n], (int) e[n + 1]); return i; }
+    /** The lines a player reads, with and without advanced tooltips (F3+H). */
+    boolean showsColor(ItemStack i) { boolean[] shown = {false}; for (boolean advanced : new boolean[]{false, true}) for (var line : i.computeTooltipLines(io.papermc.paper.inventory.tooltip.TooltipContext.create(advanced, false), owner.bukkit)) if (net.kyori.adventure.text.serializer.gson.GsonComponentSerializer.gson().serialize(line).matches(".*item\\.(dyed|color).*")) shown[0] = true; return shown[0]; }
+    ItemStack old(String k) throws Exception { ItemStack i = make(k); i.unsetData(DataComponentTypes.TOOLTIP_DISPLAY); return i; }
     static Enchantment trait(String k) { return io.papermc.paper.registry.RegistryAccess.registryAccess().getRegistry(io.papermc.paper.registry.RegistryKey.ENCHANTMENT).get(new NamespacedKey("trailfang", k)); }
     static double at(LivingEntity e, Attribute a) { return Math.round(e.getAttribute(a).getValue() * 1000) / 1000.0; }
     static ItemStack worn(Wolf w) { return w.getEquipment().getItem(EquipmentSlot.BODY); }
@@ -103,6 +106,12 @@ public final class SwitchProbe extends JavaPlugin {
             step(40, () -> check(true, "stored")); step(5, () -> { world.save(); }); return;
         }
         Wolf bite = wolf(4, 4, make("iron", trait("bite"), 3, P, 4), "bite"), res = wolf(6, 4, make("diamond", trait("resistance"), 2), "resist"), van = wolf(8, 4, make("vanilla", trait("sprint"), 2), "sprint"), bare = wolf(2, 2, null, "bare");
+        Wolf former = wolf(10, 4, old("gold"), "former"); chest.setType(Material.CHEST);
+        step(30, () -> {
+            for (String k : List.of("leather", "copper", "gold", "chainmail", "iron", "diamond", "netherite")) check(!showsColor(make(k)) && make(k).hasData(DataComponentTypes.DYED_COLOR), k + ": no color in the tooltip, still colored");
+            check(showsColor(old("iron")), "armor from an older version shows its color"); check(!showsColor(worn(former)), "until a wolf wears it"); former.remove();
+            var inv = ((Chest) chest.getState()).getInventory(); inv.setItem(4, old("iron")); owner.bukkit.getInventory().setItem(20, old("diamond")); owner.bukkit.openInventory(inv);
+            check(!showsColor(inv.getItem(4)) && !showsColor(owner.bukkit.getInventory().getItem(20)), "or somebody opens the chest, there and in the pack"); owner.bukkit.closeInventory(); owner.bukkit.getInventory().clear(); });
         double[] on = new double[8];
         step(50, () -> { on[0] = at(bite, Attribute.ARMOR); on[1] = at(res, Attribute.ARMOR_TOUGHNESS); on[2] = boost(bite); on[3] = at(van, Attribute.MOVEMENT_SPEED); on[4] = at(bare, Attribute.MOVEMENT_SPEED);
             on[5] = hit(bite, 10, DamageType.MOB_ATTACK); on[6] = hit(bite, 10, DamageType.MAGIC);
