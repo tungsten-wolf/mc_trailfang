@@ -35,6 +35,63 @@ public final class AdventureTest {
         check(Takeoff.slipperiness(Material.STONE) == 0.6 && Takeoff.slipperiness(Material.PACKED_ICE) > 0.9, "ice is slippery");
     }
 
+    private static void field() {
+        check(Heat.burns(Material.FIRE) && Heat.burns(Material.SOUL_FIRE)
+            && Heat.burns(Material.LAVA) && Heat.burns(Material.LAVA_CAULDRON), "unconditional heat includes all lava levels");
+        check(!Heat.burns(Material.WATER) && !Heat.burns(Material.MAGMA_BLOCK), "weak-ground policy remains separate");
+        check(Heat.clearingBank(1,0,.25,new Vector(0,0,.14)), "walking parallel to a bank is safe");
+        check(Heat.clearingBank(-1,0,.25,new Vector(.14,0,0)), "leaving the bank is safe");
+        check(!Heat.clearingBank(-1,0,.25,new Vector(-.14,0,0)), "approaching from negative coordinates");
+        check(!Heat.clearingBank(1,1,.50,new Vector(.12,0,.12)), "the near corner can catch a shoulder");
+        check(!Heat.clearingBank(2,0,2.25,new Vector()), "warn before the first flow update");
+        check(!Heat.clearingBank(.9,0,.16,new Vector(-.1,0,0)), "a wet edge leaves too little room to coast");
+        check(Crossing.flight(0)==12 && Crossing.flight(.5)==10 && Crossing.flight(1)==9, "intersect the lip on descent");
+        check(Crossing.flight(-1)==14 && Crossing.flight(-.5)==13, "extra time when landing lower");
+        check(Crossing.flight(1.2)==0 && Crossing.flight(-2)==0 && Crossing.flight(Double.NaN)==0, "reject blind drops and impossible rises");
+        Vector flight = new Vector(.2,.333,0);
+        Vector turn = Motion.steerAir(flight,new Vector(-.3,1,.25),.065);
+        check(near(turn.getY(),flight.getY()) && near(turn.distance(flight),.065), "changing pads never restarts a jump");
+
+        double naked = Triage.reserve(10,20,0);
+        double plated = Triage.reserve(10,20,.54);
+        double injured = Triage.reserve(14,40,0);
+        double protectedMate = Triage.reserve(14,40,.54*.48);
+        check(!Triage.canSpare(naked,injured,1,1) && Triage.canSpare(plated,injured,1,1), "a protected owner can spare one wolf");
+        check(!Triage.canSpare(plated,protectedMate,1,1) && Triage.canSpare(plated,protectedMate,2,1), "an intact coat buys time");
+        check(!Triage.canSpare(plated,injured,2,2), "keep coverage under simultaneous pressure");
+        check(Triage.canSpare(naked,injured,1,0), "a quiet flank frees the helper");
+        check(Triage.coverScore(4,16,false) > Triage.coverScore(25,9,true)
+            && Triage.coverScore(9,9,true) > Triage.coverScore(9,9,false), "nearest danger without constant retargeting");
+        check(Triage.closeEnough(16, 36, 6) && Triage.closeEnough(2,9,-7), "time to stay on the attacker");
+        check(!Triage.closeEnough(16.01, 9, 0) && !Triage.closeEnough(1, 36.01, 0)
+            && !Triage.closeEnough(1,9,7), "no cover commitment for a distant enemy or a long wait");
+        check(Triage.reserve(18,40,.54*.48) > Triage.reserve(18,40,.05), "a nearly broken coat counts less");
+
+        var arrow = new Missiles.Flight(new Location(null,7,.5,0),.78);
+        var wolf = new Location(null,0,0,0);
+        for (int i=1; i<=9; i++) arrow.add(new Vector(7-i,.5,0));
+        check(arrow.approaching(wolf) && !arrow.approaching(new Location(null,9,0,0)), "ignore a passing shot");
+        check(arrow.clearance(wolf,.85,new Vector(),0,0)<0, "incoming projectile intersects a stationary body");
+        check(arrow.clearance(wolf,.85,new Vector(),0,.11)>0, "sideways steps can clear the path");
+        check(arrow.clearance(new Location(null,0,-2,0),.85,new Vector(),0,0)>0, "ignore overhead shots");
+        var blocked = new Missiles.Flight(new Location(null,4,.55,0),.78);
+        blocked.add(new Vector(2,.55,0));
+        check(blocked.clearance(wolf,.85,new Vector(),0,0)>0, "the shot ends at the wall");
+        check(!Distress.reachable(2,false) && !Distress.reachable(4,true) && Distress.reachable(2,true),
+            "a nearby endpoint separated by a solid wall does not reach the owner");
+
+        var clock = new RecallClock();
+        for (int i=0; i<14; i++) check(!clock.due(i,RecallClock.Cause.WINGS,0), "allow some walking time with wings");
+        check(clock.due(14,RecallClock.Cause.WINGS,0), "equipped wings allow a prompt safe landing");
+        clock.landed(14);
+        for (int i=15; i<44; i++) check(!clock.due(i,RecallClock.Cause.WINGS,0), "avoid repeated wing recalls");
+        check(clock.due(44,RecallClock.Cause.WINGS,0), "a long flight can continue");
+        clock.landed(44);
+        check(clock.due(45,RecallClock.Cause.HELP,0), "confirmed distress is not ordinary travel");
+        for (int i=46; i<144; i++) check(!clock.due(i,RecallClock.Cause.FOLLOW,0), "ordinary recall retains its cooldown");
+        check(clock.due(144,RecallClock.Cause.FOLLOW,0), "normal follow cooldown expires on schedule");
+    }
+
     private static void pace() throws Exception {
         Settings cfg = new Settings(CombatScenarioTest.emptyConfig());
         check(near(3.96 * cfg.followTopSpeed * cfg.followTopSpeed, 7.2), "catching up reaches 7.2 blocks a second");
@@ -127,6 +184,7 @@ public final class AdventureTest {
 
     public static void main(String[] args) throws Exception {
         jumps();
+        field();
         pace();
         columns();
         views();

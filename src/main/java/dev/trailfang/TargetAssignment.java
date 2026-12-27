@@ -99,6 +99,9 @@ final class TargetAssignment {
 
         private Coverage coverage;
         private Companion guard;
+        private Triage.Aid relief;
+        private boolean volley, exposedOwner;
+        private boolean commanded;
         private boolean defendingPack;
         private int[] load;
         private int[] sides;
@@ -515,10 +518,28 @@ final class TargetAssignment {
             }
 
             defendingPack = targets.stream().anyMatch(threat -> threat.ally == null);
-            available.sort(Comparator.comparingInt(pet -> pet == guard ? -1 : (pet.focus != null ? 0 : 1)));
             if (targets.isEmpty()) {
                 return;
             }
+            commanded = targets.stream().anyMatch(t -> t.entity instanceof Player
+                || now < ctx.markUntil && t.entity.getUniqueId().equals(ctx.mark));
+            volley = !commanded && !nearbyBomb && !alert && targets.size() > 1
+                && targets.stream().filter(t -> t.ranged && t.ally == null).limit(2).count() == 2;
+            if (!commanded && !nearbyBomb && pack.size() > 1) {
+                exposedOwner = ownerHunters > 0 && targets.size() > 1 && Triage.ownerReserve(owner) < .62;
+                // Some mobs land a hit while their navigation reports no path.
+                int pressure = ownerHunters;
+                if (now - ctx.hurtAt <= 24 && pressure == 0 && targets.stream().anyMatch(t ->
+                        t.entity instanceof Mob m && m.getTarget() == owner && m.getUniqueId().equals(ctx.attacker))) {
+                    pressure = 1;
+                }
+                boolean exposed = targets.stream().anyMatch(t -> t.entity instanceof Mob m
+                    && m.getTarget() == owner && t.loc.distanceSquared(center) <= 4);
+                relief = Triage.choose(owner, available, targets, hunts.keySet(), pressure,
+                    critical || alert || fastHunters > 0 || exposed, now);
+            }
+            available.sort(Comparator.comparingInt(pet -> pet == guard ? -2
+                : relief != null && relief.helper() == pet ? -1 : pet.focus != null ? 0 : 1));
 
             for (Companion pet : available) {
                 Integer best = new Choice(pet).best();
@@ -728,6 +749,10 @@ final class TargetAssignment {
                 if (self && (!hunted || hunts.get(pet).closest() != t.entity)) {
                     return false;
                 }
+                // Do not send the owner's remaining cover after the helper when its
+                // own opponent turns on it. If the helper could not go, keep the slot open.
+                if (!self && relief != null && t.entity == relief.enemy() && load[i] > 0
+                        && (ownerHunters > 0 || hunted)) return false;
                 boolean room = self
                     || t.entity instanceof Player
                     || priority
@@ -810,6 +835,28 @@ final class TargetAssignment {
                     t.loc.getX() - center.getX(),
                     t.loc.getZ() - center.getZ()
                 );
+                // Do not chase one retreating archer while another has a clear shot at
+                // the owner. Choose just one fit responder, still subject to the normal checks.
+                if (volley && t.ranged && !self && load[i] == 0 && t.entity instanceof Mob archer
+                        && archer.getTarget() == owner && !pet.restricted && Triage.reserve(pet) >= .55
+                        && pet.wolf.hasLineOfSight(archer) && archer.hasLineOfSight(owner)) {
+                    tier = 4;
+                    score += 30;
+                }
+                // The wolf still has to reach the attacker. Recheck a close threat before
+                // chasing the mob that last hurt a packmate after it has changed targets.
+                if (exposedOwner && !self && load[i] == 0 && charging(t) && ownerSq <= 36
+                        && !pet.restricted && Triage.reserve(pet) >= .55 && pet.wolf.hasLineOfSight(t.entity)
+                        && t.entity.hasLineOfSight(owner)) {
+                    tier = 5;
+                    score = Triage.coverScore(ownerSq, distance, current);
+                }
+                if (relief != null && relief.helper() == pet && relief.enemy() == t.entity) {
+                    tier = 5;
+                } else if (self && !commanded && !critical && !alert && t.entity instanceof Mob hunter
+                        && Triage.protectSelf(pet, hunter, now)) {
+                    tier = 5;
+                }
                 pick.offer(i, tier, score, current, t.blind, distance, t.entity.getEntityId());
             }
         }
@@ -842,7 +889,7 @@ final class TargetAssignment {
         return false;
     }
 
-    private record Threat(
+    record Threat(
         LivingEntity entity,
         Location loc,
         int base,

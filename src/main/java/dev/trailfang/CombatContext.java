@@ -12,6 +12,9 @@ final class CombatContext {
     static final long MELEE_MARK_TICKS = 360L;
     static final long RANGED_MARK_TICKS = 600L;
     UUID mark;
+    UUID attacker;
+    long hurtAt = -100;
+    long nextPlea;
     final Set<UUID> attackers = new HashSet<>();
     final Alarm alarm = new Alarm();
     boolean ranged;

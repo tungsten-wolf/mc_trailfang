@@ -580,6 +580,8 @@ if __name__ == "__main__":
     extra.add_argument("--piles", action="store_true")
     parser.add_argument("--trace", action="store_true")
     parser.add_argument("--guard", action="store_true")
+    parser.add_argument("--bucket-follow", action="store_true",
+                        help="Start the bucket pressure test with four standing wolves and a nearby owner")
     parser.add_argument("--plan", choices=["strict", "visibility", "switch"])
     parser.add_argument("--realtime", action="store_true")
     options = parser.parse_args()
@@ -636,6 +638,9 @@ if __name__ == "__main__":
         parser.error("Escort settings require --escort")
     if options.no_prediction and options.trajectory:
         parser.error("Choose either --no-prediction or a trajectory")
+    if options.bucket_follow and (not options.pressure or options.guard
+            or not set(options.scenes.split(",")).issubset({"pour", "splash", "bluff"})):
+        parser.error("--bucket-follow requires --pressure --scenes pour,splash,bluff or a subset, without --guard")
     if options.kit and (options.plan or options.guard or options.scenes != SCENES):
         parser.error("--kit uses a fixed set of player commands")
     if options.rush_motion:
@@ -738,5 +743,5 @@ if __name__ == "__main__":
             scenes += "," + CONFINED + "," + CHASE + "," + COVER
         if not set(options.scenes.split(",")).issubset(scenes.split(",")):
             parser.error("Unknown scene for this suite")
-        options.guard = True
+        options.guard = not options.bucket_follow
     run(options)

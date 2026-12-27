@@ -53,6 +53,7 @@ public class DuelChecks extends JavaPlugin implements Listener {
                 for (int x = -2; x <= 1; x++) for (int z = -2; z <= 1; z++)
                     world.addPluginChunkTicket(x, z, this);
                 world.setDifficulty(Difficulty.NORMAL);
+                world.setGameRule(org.bukkit.GameRules.SPAWN_MOBS, false);
                 for (String name : System.getProperty("scenes").split(","))
                     for (int i = 0; i < Integer.getInteger("repeat"); i++) plans.add(name);
                 log("version " + (fang == null ? "standalone" : fang.getPluginMeta().getVersion()));

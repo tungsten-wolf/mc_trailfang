@@ -65,7 +65,7 @@ final class TrackGoal extends WolfGoal {
         Decision.refresh(this.pet);
         if (!this.pet.free()) {
             return null;
-        } else if (this.pet.escape != null || this.pet.motion.airborne()) {
+        } else if (this.pet.escape != null || this.pet.motion.airborne() || this.pet.sidestep.leads(this.app.time)) {
             return this.w;
         } else if (this.pet.sitHome == null) {
             Player owner = this.pet.owner();
@@ -216,6 +216,7 @@ final class TrackGoal extends WolfGoal {
 
     @Override
     void run() {
+        if (this.pet.sidestep.leads(this.app.time)) return;
         if (!this.pet.motion.airborne() && !this.pet.diving.active) {
             Entity to = this.destination();
             PvpManeuvers.respond(this.pet, to);
@@ -481,6 +482,13 @@ final class TrackGoal extends WolfGoal {
                                             path = Routes.pick(nav, aim, this.pet);
                                         }
                                         boolean direct = this.usable(path, escaping && this.pet.escape != null);
+                                        if ((fighting || this.following && own) && !rushing && !resting && !escaping && !kiting
+                                                && (!direct || !path.canReachFinalPoint()) && (stall >= 2 || !nav.hasPath())
+                                                && this.pet.motion.cross(end)) {
+                                            this.previous = null;
+                                            this.nextPath = now + 3;
+                                            return;
+                                        }
                                         if (!parkour(
                                                 stall,
                                                 direct && path.canReachFinalPoint(),
@@ -597,7 +605,7 @@ final class TrackGoal extends WolfGoal {
         return targetShiftSq < (distantFollow ? 0.64 : 0.25);
     }
 
-    private boolean usable(PathResult path, boolean escaping) {
+    boolean usable(PathResult path, boolean escaping) {
         if (path != null && path.getFinalPoint() != null) {
             List<Location> points = PathNodes.steps(this.pet, path);
             int start = Math.max(0, path.getNextPointIndex());
@@ -627,7 +635,7 @@ final class TrackGoal extends WolfGoal {
                             || (escaping ? !this.pet.motion.safeCombatPath(last, point) : !this.pet.motion.safePath(last, point))) {
                             return false;
                         }
-                    } else if (point.getBlock().getType() == Material.LAVA && !this.w.isInLava()) {
+                    } else if (Heat.entering(last, point, this.w.getWidth() * .5 + .035)) {
                         return false;
                     }
 

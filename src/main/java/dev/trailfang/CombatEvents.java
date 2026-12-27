@@ -229,6 +229,10 @@ final class CombatEvents implements Listener {
                     }
 
                     boolean pvpHit = CombatRules.directPlayerAttack(e.getCause(), attacker instanceof Player, CombatRules.pvpAllowed(p.getWorld()));
+                    if (finalDamage > 0 && (pvpHit || attacker instanceof Mob m && CombatRules.validMob(m))) {
+                        state.attacker = attacker.getUniqueId();
+                        state.hurtAt = this.app.time;
+                    }
                     if (pvpHit) {
                         PvpIntent.receive(this.combat, p.getUniqueId(), p.getWorld(), p.getLocation(), (Player)attacker, finalDamage, e, this.app);
                     } else {
@@ -450,7 +454,7 @@ final class CombatEvents implements Listener {
                             Location here = w.getLocation();
                             boolean known = foe instanceof LivingEntity && foe != w && foe.getWorld() == w.getWorld();
                             c.pressure.force(known ? foe.getUniqueId() : null, this.app.time, here.toVector(), known ? here.distance(foe.getLocation()) : 0.0);
-                            c.cueWhine(this.app.time);
+                            if (hpAfter > 0) c.cueWhine(this.app.time, hpAfter);
                             c.intercept = null;
                             Vitals.burstWithdrawal(c, this.app.time + 60L);
                             this.combat.request(c.ownerId);

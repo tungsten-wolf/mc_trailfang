@@ -1103,6 +1103,7 @@ public final class CombatScenarioTest {
             System.out.println("Error during simulation: " + where + ": " + cause.getMessage());
             if (options.contains("--stack")) cause.printStackTrace(System.out);
         });
+        if (!FAILURES.isEmpty()) throw new AssertionError("Simulation errors in " + FAILURES.keySet());
         if (dump != null) return;
         if (options.contains("--update")) {
             Files.createDirectories(GOLDEN.getParent());
@@ -1110,14 +1111,16 @@ public final class CombatScenarioTest {
             System.out.println("Updated " + GOLDEN);
             return;
         }
-        List<String> expected = Files.readAllLines(oldWard ? GOLDEN.resolveSibling("combat-golden-3.75.0.txt") : GOLDEN);
+        // --legacy-ward rolls back escort decisions only. The 3.79.0 safety and sound rules
+        // still apply. Keep the historical combat-golden-3.75.0.txt unchanged.
+        List<String> expected = Files.readAllLines(oldWard ? GOLDEN.resolveSibling("combat-golden-3.79.0-legacy-ward.txt") : GOLDEN);
         List<String> changed = new ArrayList<>();
         for (int i = 0; i < digests.size(); i++) {
             if (i >= expected.size() || !digests.get(i).equals(expected.get(i))) changed.add(digests.get(i).split(" ")[0]);
         }
         if (!changed.isEmpty() || expected.size() != digests.size()) {
             throw new AssertionError("FAILED: wolf decisions changed in fights " + changed
-                + ". If this is intended, rerun with --update; use --dump DIR to compare traces.");
+                + ". Use --dump DIR to review the traces before updating a reference.");
         }
         System.out.println("[PASS] " + digests.size() + " simulated fights match the recorded decisions");
     }

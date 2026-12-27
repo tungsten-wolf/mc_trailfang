@@ -230,6 +230,7 @@ final class Shortcut {
         double aside = Math.abs((edge.getX() - from.getX()) * z - (edge.getZ() - from.getZ()) * x);
         if (left < -0.35 || aside > 0.5 && left < 0.6) return false;
         if (left <= STEP) {
+            if (!Heat.arc(c, from, landing)) return false;
             if (this.gap.wide) {
                 c.wolf.setVelocity(Leap.velocity(c.wolf.getVelocity(), x, z));
             } else {

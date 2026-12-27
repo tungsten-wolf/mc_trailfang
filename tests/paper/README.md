@@ -4,6 +4,16 @@ TrailFang의 [기본 대련](duel/README.md), [폭발물·붕괴·연속 피격�
 
 TrailFang 자체의 빌드와 오프라인 검사는 저장소 루트에서 `python scripts/test.py`로 실행합니다. 처음에는 [빌드 안내](../../README.md#빌드)를 따라 의존성을 준비하세요. 이 폴더는 실제 Paper의 충돌과 경로, 피해 이벤트를 보는 별도 실험입니다.
 
+## 3.79.0 이동, 투사체와 구조
+
+`python -B tests/paper/field/compare.py PAPER OUT --only Heat,Park,Change,Broken`으로 이전 배포본과 새 JAR을 같은 조건에서 비교합니다. `PAPER`는 Java 25로 초기화한 Paper 26.4 폴더이고 `OUT`에는 새 하위 폴더가 생깁니다. 서버 프로그램과 라이브러리, EULA 확인 파일만 읽습니다. 운영 중인 서버에는 시험 도구를 설치하지 마세요.
+
+- `Surge,Sudden`은 용암의 실제 전파와 달리는 도중 불·용암을 놓는 시점을 나눠 봅니다. `bucket,bucket-follow`는 경비와 주인 추종 상태에서 상대가 직접 붓는 용암을 검사합니다. `duel/run.py`로 추종 상태를 따로 재현할 때는 `--pressure --bucket-follow --scenes pour,splash,bluff --repeat 24`를 붙입니다.
+- `Wings,Glide,More`는 겉날개와 실제 청크 언로드, 경로가 끊겼을 때의 구조와 대조 조건입니다. `Pack,Sound`는 장비별 지원 대상과 주인에게 실제로 도착한 소리 패킷을 기록합니다.
+- `Aim`은 시작 위치와 속도를 지정한 투사체입니다. `Live0,Live1,Live2`는 몬스터가 직접 조준하고 쏩니다. `Followup`은 약탈자와 교차 사격을 각각 300판 더 관찰합니다. `Normal`은 20 TPS 반복, `Skirmish`는 20 TPS에서 일반 체력과 실제 피해로 6개 상황을 각각 96번 관찰합니다. `Holdout`은 새 시작 배치와 체력에 갑옷 세 종류를 적용합니다. `Relief`는 다친 동료만 노리는 좀비 두 마리를 고정 배치와 회전 배치에서 다시 시험합니다. `Off`는 기존 설정 세 가지를 끈 추가 대조군입니다. `again-`으로 시작하는 대련은 첫 실험 뒤에 반복한 별도 표본입니다.
+- 행동 검사와 별도로 `python -B tests/results/3.79.0/cost.py --run PAPER COST`를 실행하면 두 버전의 기존 틱 진단값을 같은 조건에서 차례로 읽습니다. `COST`에는 새 디렉터리를 지정합니다.
+- `python -B tests/paper/field/compare.py PAPER OUT --dry-run`으로 묶음 이름을 모두 볼 수 있습니다. [실험 결과](../results/3.79.0/README.md) · [실행 방법과 열 설명](../results/3.79.0/METHODS.md)
+
 ## 3.78.0 방패 해제와 재진입
 
 [판별 기록 및 비교표](../results/3.78.0/README.md)와 [시작 조건 및 검산 방법](../results/3.78.0/METHODS.md)을 참고하세요. `duel/compare_turns.py`가 3.75.0, 3.77.0, 3.78.0을 격리 실행합니다. `--escort --windows`는 고정 시간 검사의 방패 상태, 상대 행동, 주인·늑대 피격과 물기를 틱별로 기록합니다. `--pack-exposure`로 물기 거리와 밀치는 방향도 기록할 수 있습니다.

@@ -291,6 +291,7 @@ final class Roster implements Listener {
             Set<UUID> owned = this.byOwner.get(p.getUniqueId());
             if (owned != null && !owned.isEmpty()) {
                 UUID ownerWorld = p.getWorld().getUID();
+                Boolean glideLanding = null;
 
                 for (UUID id : new ArrayList<>(owned)) {
                     Roster.Entry entry = this.index.get(id);
@@ -311,10 +312,14 @@ final class Roster implements Listener {
                                     this.note(w);
                                 }
                             }
-                        } else if (entry.follows
-                            && !this.app.failed.contains(id)
-                            && canLoadFor(entry.region.world.equals(ownerWorld), p.isGliding(), p.isFlying(), p.isInLava())) {
-                            this.request(entry.region, urgent);
+                        } else if (entry.follows && !this.app.failed.contains(id)) {
+                            boolean same = entry.region.world.equals(ownerWorld);
+                            if (canLoadFor(same, p.isGliding(), p.isFlying(), p.isInLava())) {
+                                this.request(entry.region, urgent);
+                            } else if (this.app.cfg.adaptive && same && p.isGliding() && !p.isFlying() && !p.isInLava() && WingLanding.worn(p)) {
+                                if (glideLanding == null) glideLanding = WingLanding.possible(p, this.app.time);
+                                if (glideLanding) this.request(entry.region, urgent);
+                            }
                         }
                     }
                 }

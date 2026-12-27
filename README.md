@@ -1,8 +1,8 @@
-# TrailFang 3.78.0
+# TrailFang 3.79.0
 
 Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와 평판을 다루는 플러그인입니다. 3.44.0의 공유 지형 지도를 바탕으로 늑대가 지나갈 수 있는 길과 싸우기 좋은 자리를 구분합니다. 이동에는 바닐라 길찾기와 보행을 사용합니다.
 
-[설치용 JAR](releases/TrailFang-3.78.0.jar) · [SHA-256](releases/TrailFang-3.78.0.jar.sha256) · [3.50.0 대련 서버와 분석 도구](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-duel.zip) · [3.50.0 전체 ZIP](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-full.zip) · [변경 내역과 확인 결과](docs/RELEASE-3.78.0.md) · [검사 방법](tests/paper/README.md)
+[설치용 JAR](releases/TrailFang-3.79.0.jar) · [SHA-256](releases/TrailFang-3.79.0.jar.sha256) · [3.50.0 대련 서버와 분석 도구](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-duel.zip) · [3.50.0 전체 ZIP](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-full.zip) · [변경 내역과 확인 결과](docs/RELEASE-3.79.0.md) · [검사 방법](tests/paper/README.md)
 
 [대련 기록 1~488회와 재생 방법](data/duels/README.md) · [회차별 색인](data/duels/index.csv) · [대련 데이터 ZIP](https://raw.githubusercontent.com/tungsten-wolf/mc_trailfang/main/data/duels/TrailFang-duels-0001-0488.zip)
 
@@ -20,10 +20,20 @@ Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와
 ## 설치
 
 1. 서버를 저장하고 종료합니다. 월드와 `plugins/TrailFang/`을 백업합니다.
-2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.78.0.jar` 한 개를 넣습니다.
-3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.78.0`가 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
+2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.79.0.jar` 한 개를 넣습니다.
+3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.79.0`가 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
 
 3.43.0 이하에서 올릴 때는 아래의 광물 갑옷 전환 안내를 먼저 읽어 주세요. 예전 버전으로 되돌릴 때는 월드와 플러그인 데이터도 함께 복원해야 합니다. `/guard`는 대련 도구 GuardLab의 명령입니다. TrailFang 자체를 설치할 때 GuardLab은 필요하지 않습니다.
+
+## 3.79.0 변경 사항
+
+- **불과 용암**이 늑대 발끝에 닿는 경로와 틈 아래 보이는 용암을 피합니다. 점프 중 착지점이 타거나 무너지면 원래 도약으로 닿을 수 있는 다른 발판을 찾습니다. 적이 용암을 부은 외길에는 곧장 다시 들어가지 않습니다.
+- **눈과 반 블록 턱**은 실제 높이를 보고 넘습니다. 주인을 따를 때 한두 칸 틈 양쪽의 높이가 다르거나 발판이 비스듬히 이어져도 머리와 착지 공간이 충분하면 건넙니다.
+- **몬스터의 투사체**가 몸과 교차할 때 안전한 쪽으로 걷습니다. 스켈레톤이 활을 당기거나 약탈자의 쇠뇌가 장전된 모습도 살핍니다. 옆에 용암이나 절벽이 있으면 그쪽은 피합니다. 사수가 여럿이면 여력이 있는 늑대가 주인을 겨눈 사수를 먼저 압박합니다.
+- **동료를 돕는 한 마리**를 고를 때 주인과 늑대들의 현재 체력, 갑옷과 내구도, 흡수 체력, 도울 거리와 남는 호위를 고려합니다. 주인이 다쳐 위험하면 가까운 근접 공격자부터 막고, 곧 물 수 있다면 피하느라 호위를 놓치지 않게 합니다. 주인의 지시와 위급한 방어가 우선입니다.
+- **갑옷이 깨지거나 체력이 낮을 때** 같은 세계 64칸 안에 있는 주인에게 소리를 늑대 방향에서 더 가깝게 들려줍니다. 여러 마리가 동시에 낑낑거리지 않게 간격을 둡니다.
+- **겉날개를 입은 주인**에게 뒤처지면 14틱 뒤부터 멀어도 안전한 3×3 발판을 찾습니다. 주인이 피해를 입은 뒤 길이 두 번 막히면 주인 쪽으로 건너와 방어합니다. 앉기와 목줄은 유지합니다.
+- [적용 방법과 제한](docs/RELEASE-3.79.0.md) · [3.78.0과 비교](tests/results/3.79.0/README.md) · [실험 재현](tests/results/3.79.0/METHODS.md)
 
 ## 3.78.0 변경 사항
 

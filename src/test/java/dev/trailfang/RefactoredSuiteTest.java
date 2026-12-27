@@ -1259,6 +1259,8 @@ public final class RefactoredSuiteTest {
         setField(vis, "overrides", new HashMap<>());
         setField(app, "visuals", vis);
         setField(app, "logger", java.util.logging.Logger.getAnonymousLogger());
+        setField(app, "dataFolder", tmpDir.toFile());
+        app.wild = new Wild(app);
         app.grudgeKey = NamespacedKey.fromString("trailfang:grudge");
         app.waryKey = NamespacedKey.fromString("trailfang:wary");
         app.sitHomeKey = NamespacedKey.fromString("trailfang:sit_home");
@@ -1593,6 +1595,9 @@ public final class RefactoredSuiteTest {
             Companion transferred = app.pet(wolves[0]);
             check(w1Owner[0].equals(friendId) && transferred != null && friendId.equals(transferred.ownerId),
                     "2nd /tf transfer transfers ownership to BestFriend and re-tracks under new owner");
+            check(!transferred.paused && !app.failed.contains(wolves[0].getUniqueId())
+                    && transferred.ownedBy(friend) && !transferred.ownedBy(owner),
+                    "Transfer completes tracking and only the new owner can direct this wolf");
             check(pdcRemoved.contains(app.grudgeKey) && pdcRemoved.contains(app.waryKey)
                     && pdcRemoved.contains(app.sitHomeKey) && !pdcRemoved.contains(app.bagKey),
                     "Transfer clears old grudge/wary/sitHome keys while keeping pantry bagKey intact");

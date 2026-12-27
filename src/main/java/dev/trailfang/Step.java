@@ -81,7 +81,7 @@ final class Step {
         if (world.isChunkLoaded(x >> 4, z >> 4) && y > world.getMinHeight() && y + 2 < world.getMaxHeight()) {
             for (int up = 1; up <= 2; up++) {
                 Block block = world.getBlockAt(x, y + up, z);
-                if (!block.isPassable() || block.getType() == Material.WATER || block.getType() == Material.LAVA) {
+                if (!block.isPassable() || block.isLiquid() || Heat.burns(block.getType())) {
                     return false;
                 }
             }
@@ -192,6 +192,7 @@ final class Step {
                         if (blockX != lastX || blockZ != lastZ) {
                             lastX = blockX;
                             lastZ = blockZ;
+                            if (striding && Takeoff.partial(pet, from, blockX, blockZ, dirX, dirZ, run)) return;
                             if (!clear(world, blockX, y, blockZ)) {
                                 blocked = true;
                                 break;
@@ -252,7 +253,8 @@ final class Step {
             && clear(world, blockX, y, from.getBlockZ())
             && clear(world, from.getBlockX(), y, blockZ)) {
             Location top = new Location(world, blockX + 0.5, y + 1, blockZ + 0.5);
-            if (LowStep.platform(top, pet, from, target) && !pet.hazardAt(top)) {
+            if (LowStep.platform(top, pet, from, target) && !pet.hazardAt(top)
+                    && !Heat.entering(from, top, half + .035)) {
                 double rise = world.getBlockAt(blockX, y, blockZ).getBoundingBox().getMaxY() - from.getY();
                 if (!(rise <= 0.6) && !(rise > 1.01)) {
                     double gap = Math.hypot(

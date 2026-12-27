@@ -495,12 +495,12 @@ public final class TrailFang extends JavaPlugin implements Listener {
                     if (!(dx * dx + dz * dz < 1.0E-7)) {
                         World world = from.getWorld();
                         double half = w.getWidth() * 0.5 + 0.035;
-                        boolean burn = c.escape == null
-                            && !Footing.sameBox(from.getX(), from.getY(), from.getZ(), to.getX(), to.getY(), to.getZ(), half)
-                            && Footing.heat(world, to.getX(), to.getY(), to.getZ(), half)
-                            && !Footing.heat(world, from.getX(), from.getY(), from.getZ(), half)
-                            && !WeakGround.settled(c, to)
-                            && !WeakGround.falls(c, from, to);
+                        boolean changed = !Footing.sameBox(from.getX(), from.getY(), from.getZ(), to.getX(), to.getY(), to.getZ(), half);
+                        boolean burn = changed && Footing.heat(world, to.getX(), to.getY(), to.getZ(), half)
+                            && (Heat.entering(from, to, half) || c.escape == null
+                                && !Footing.heat(world, from.getX(), from.getY(), from.getZ(), half)
+                                && !WeakGround.settled(c, to)
+                                && !WeakGround.falls(c, from, to));
                         boolean edge = !c.motion.airborne()
                             && !w.isInWater()
                             && w.getFallDistance() < 0.8

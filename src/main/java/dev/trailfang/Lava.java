@@ -80,8 +80,16 @@ final class Lava {
 
     private static boolean scorched(Companion c,Pack.State s,Player p,Location a,Location b,Pathfinder nav,long t) {
         var role=Pack.role(p,c.ownerId);
-        var hot=role.scorched;
-        if(hot==null || t>role.scorchedUntil || hot.getWorld()!=a.getWorld() ||
+        Location hot = t <= role.scorchedUntil ? role.scorched : null;
+        // Even if nobody stepped in it, don't rush straight back onto a
+        // crossing we can see this foe just flooded. A feint leaves no mark.
+        var hazards = c.app.hazards;
+        if (hazards.pouredNearby(p.getUniqueId(), a, t, 32)) {
+            var spot = hazards.recentPlayerHazard(p.getUniqueId(), t).clone().subtract(0, .5, 0);
+            if (Traversal.loaded(spot) && NarrowLane.unsafe(spot)
+                    && c.wolf.hasLineOfSight(spot.clone().add(0, .4, 0))) hot = spot;
+        }
+        if(hot==null || hot.getWorld()!=a.getWorld() ||
                 Math.abs(hot.getY()-a.getY())>.12 || hot.distanceSquared(b)>23 ||
                 !Traversal.loaded(hot) || !NarrowLane.unsafe(hot) ||
                 c.resolve.showingBack(p.getUniqueId(),a,t))return false;
@@ -203,28 +211,39 @@ final class Lava {
                 d<=Tactics.meleeReach(w,p) && t>=c.nextAttack)return false;
         boolean under=aim!=null && Math.abs(a.getY()-aim.getY())<=.8 && a.distanceSquared(aim)<2.56;
         double heading=Math.toRadians(b.getYaw());
-        if(!under && (b.getPitch()<8 || z*Math.cos(heading)-x*Math.sin(heading)<.72*d))return false;
+        if(!under && (b.getPitch()<8 || z*Math.cos(heading)-x*Math.sin(heading)<.87*d))return false;
         var s=Pack.state(c);
         if(!AfterRetreat.ready(c,s,p,a,t,true,true) || !Evasion.visible(c,p) || Reputation.intervening(c) ||
                 Pack.protectOwner(c,s.enemy(p.getUniqueId()),c.owner(),b,s.intent,t))return false;
         if(scorched(c,s,p,a,b,nav,t))return true;
-        if(!loaded || d>5.1)return false;
-        double best=Double.NEGATIVE_INFINITY;
-        Location chosen=null;
-        int sign=s.side<0?-1:1;
-        x/=d;z/=d;
-        for(double side:new double[]{sign,-sign,0}){
-            double out=side==0?1.85:Math.clamp(4.5-d,.06,1.3);
-            double dx=x*out-z*side*1.78,dz=z*out+x*side*1.78;
-            double gain=under ? dx*(a.getX()-aim.getX())+dz*(a.getZ()-aim.getZ()) : 0;
-            if(gain<-.15)continue;
-            var exit=a.clone().add(dx,0,dz);
-            double value=gain+Math.max(Math.abs(dx),Math.abs(dz))*.45+(side==0?-.95:.1)
-                    -1.25*Evasion.crowd(c,exit,t);
-            if(value<=best || !Stride.clear(c,p,a,exit) || !AfterRetreat.pad(c,s,p,a,exit,t) ||
-                    NarrowLane.unsafe(exit) || Traversal.across(c,a,exit)==null ||
-                    Traversal.across(c,exit,exit.clone().add(dx*.3,0,dz*.3))==null)continue;
-            chosen=exit;best=value;
+        if(!loaded || d>5.35)return false;
+        // Leave the threatened block on whichever axis can clear it first.
+        // Keep useful momentum. Cut across the aim at close range and favour
+        // getting out of pouring range if the opponent is already farther away.
+        double best = Double.NEGATIVE_INFINITY;
+        Location chosen = null;
+        x /= d;
+        z /= d;
+        var velocity = w.getVelocity();
+        double ax = under ? a.getX() - aim.getX() : 0;
+        double az = under ? a.getZ() - aim.getZ() : 0;
+        for (int i = 0; i < 8; i++) {
+            double dx = Math.cos(i * Math.PI / 4) * 1.9;
+            double dz = Math.sin(i * Math.PI / 4) * 1.9;
+            double outward = dx * x + dz * z;
+            double lateral = dz * x - dx * z;
+            if (Math.hypot(d * x + dx, d * z + dz) < 1.05 || outward < -1.2 && d < 2) continue;
+            var exit = a.clone().add(dx, 0, dz);
+            double momentum = dx * velocity.getX() + dz * velocity.getZ();
+            double clearance = Math.max(Math.abs(ax + velocity.getX() + dx * .42),
+                                        Math.abs(az + velocity.getZ() + dz * .42));
+            double value = 7 * momentum + 3 * clearance + outward * (d >= 3.5 ? 1.6 : .3)
+                    + .72 * Math.abs(lateral) - .75 * Evasion.crowd(c, exit, t);
+            if (value <= best || !Stride.clear(c, p, a, exit) || !AfterRetreat.pad(c, s, p, a, exit, t)
+                    || NarrowLane.unsafe(exit) || Traversal.across(c, a, exit) == null
+                    || Traversal.across(c, exit, exit.clone().add(dx * .3, 0, dz * .3)) == null) continue;
+            chosen = exit;
+            best = value;
         }
         if(chosen!=null)return s.support.guard(c,s,p,a,chosen,nav,t);
         // On a hillside no such step is level enough. Walk to the side of where the bucket points.

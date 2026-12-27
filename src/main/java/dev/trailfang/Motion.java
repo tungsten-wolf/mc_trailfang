@@ -43,9 +43,11 @@ final class Motion {
     private float[] dearWater;
     /** The ground bonus on the wolf now, 0 while it follows, swims, sits or idles. */
     double stride;
-    private Location landing;
+    private Location landing, takeoff;
     final Fall fall = new Fall();
     private long launched;
+    private int flightTicks = 12;
+    private long nextCross;
     private long cooldown;
     private long fleeUntil;
     private long nextEscape;
@@ -239,6 +241,7 @@ final class Motion {
         this.contact = null;
         this.cooldown = this.app.time + 10L;
         this.launched = 0L;
+        this.takeoff = null;
         this.bombing = false;
         this.needsRescue = this.evading = this.blastRescue = this.persistentDanger = false;
         this.zones = List.of();
@@ -384,7 +387,8 @@ final class Motion {
 
                 Vector toward = target.toVector().subtract(here.toVector()).setY(0);
                 Vector outward = here.toVector().subtract(enemy.toVector()).setY(0);
-                if (Tactics.commitCross(healthy, here.distanceSquared(target), distance, target.distanceSquared(enemy), toward.dot(outward))) {
+                if (Tactics.commitCross(healthy, here.distanceSquared(target), distance, target.distanceSquared(enemy), toward.dot(outward))
+                        || Triage.cover(this.pet, this.w.getTarget(), here, target)) {
                     return;
                 }
             }
@@ -512,6 +516,14 @@ final class Motion {
             }
         }
 
+        if (immediate == null) {
+            immediate = Heat.incoming(this.pet, at);
+            if (immediate != null) {
+                var danger = new ArrayList<>(this.zones);
+                danger.add(immediate);
+                this.zones = danger;
+            }
+        }
         if (immediate != null) {
             this.dodge(at, immediate);
         } else {
@@ -845,7 +857,8 @@ final class Motion {
                             }
                         }
 
-                        if (clear && gap) {
+                        if (clear && gap && Heat.arc(this.pet, here, pad)) {
+                            this.takeoff = here;
                             this.landing = pad;
                             this.descending = false;
                             this.launched = this.app.time;
@@ -864,10 +877,34 @@ final class Motion {
         return false;
     }
 
+    /** Use the same vertical impulse and air steering as a level jump, with the actual time to touchdown. */
+    boolean cross(Location goal) {
+        long now = this.app.time;
+        if (!this.app.cfg.jump || now < this.cooldown || now < this.nextCross || this.airborne()
+                || !this.w.isOnGround() || this.w.isInLava() || this.w.getWidth() > .95 || this.w.getHeight() > 1.15)
+            return false;
+        this.nextCross = now + 2;
+        Location from = this.w.getLocation();
+        Crossing.Plan plan = Crossing.choose(this.pet, from, goal);
+        if (plan == null) return false;
+        this.takeoff = from;
+        this.landing = plan.landing();
+        this.descending = false;
+        this.launched = now;
+        this.flightTicks = plan.ticks();
+        this.cooldown = now + Math.max(12, this.flightTicks + 1);
+        this.w.getPathfinder().stopPathfinding();
+        this.w.lookAt(this.landing.clone().add(0,.35,0), 60F, 35F);
+        Vector launch = this.landing.toVector().subtract(from.toVector()).multiply(1.0 / this.flightTicks);
+        this.w.setVelocity(launch.setY(.42));
+        return true;
+    }
+
     boolean jump(Location goal) {
-        if (this.airborne()) {
-            return true;
-        } else if (this.app.cfg.jump
+        if (this.airborne()) return true;
+        if (this.pet.shoved.on(this.w, this.app.time)) return false;
+        this.flightTicks = 12;
+        if (this.app.cfg.jump
             && this.app.time >= this.cooldown
             && this.w.isOnGround()
             && !this.w.isInWater()
@@ -908,7 +945,7 @@ final class Motion {
                             Location pos = center.clone().add(x * offset, 0.0, z * offset);
                             if (airColumn(pos) && pos.getWorld().getWorldBorder().isInside(pos)) {
                                 if (Landing.platform(pos)) {
-                                    if (!this.safePath(here, pos)) {
+                                    if (!this.safePath(here, pos) || !Heat.arc(this.pet, here, pos)) {
                                         return false;
                                     }
 
@@ -933,6 +970,7 @@ final class Motion {
                                             }
 
                                             Vector launch = pos.toVector().subtract(here.toVector()).setY(0).normalize().multiply(Rules.gapSpeed(distance, 12));
+                                            this.takeoff = here;
                                             this.landing = pos;
                                             this.descending = false;
                                             this.launched = this.app.time;
@@ -978,16 +1016,25 @@ final class Motion {
     private void guide() {
         long age = this.app.time - this.launched;
         if (this.landing.getWorld() != this.w.getWorld()
+            || this.pet.shoved.on(this.w, this.app.time)
             || age > (this.descending ? 24 : 16)
             || age > (this.descending ? 7 : 2) && this.w.isOnGround()
             || this.w.isInWater()) {
             this.landing = null;
         } else if (age > 0L) {
+            if (!this.descending && this.takeoff != null && age < this.flightTicks
+                    && Crossing.changed(this.pet, this.landing)) {
+                Crossing.Plan escape = Crossing.redirect(this.pet, this.takeoff, this.landing, (int)age);
+                if (escape != null) {
+                    this.landing = escape.landing();
+                    this.flightTicks = escape.ticks();
+                }
+            }
             Vector diff = this.landing.toVector().subtract(this.w.getLocation().toVector()).setY(0);
             if (diff.length() > 4.5) {
                 this.landing = null;
             } else {
-                double speed = this.descending ? Math.min(0.28, diff.length() * 0.65) : Rules.gapSpeed(diff.length(), 12 - (int)age);
+                double speed = this.descending ? Math.min(0.28, diff.length() * 0.65) : Rules.gapSpeed(diff.length(), this.flightTicks - (int)age);
                 if (diff.lengthSquared() > 1.0E-4) {
                     diff.normalize().multiply(speed);
                 }

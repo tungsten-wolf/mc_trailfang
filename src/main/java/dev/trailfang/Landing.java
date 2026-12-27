@@ -198,7 +198,17 @@ final class Landing {
         return spot != null ? spot : find(c, p, hazards, OUTER, true, false);
     }
 
+    static Location help(Companion c, Player p, Hazards hazards) {
+        if (p.isGliding() || p.isFlying() || p.isInLava()) return null;
+        Location spot = find(c, p, hazards, OFFSETS, false, true, true);
+        return spot != null ? spot : find(c, p, hazards, CLOSE, true, false, true);
+    }
+
     private static Location find(Companion c, Player p, Hazards hazards, int[][] offsets, boolean fallback, boolean choosy) {
+        return find(c, p, hazards, offsets, fallback, choosy, false);
+    }
+
+    private static Location find(Companion c, Player p, Hazards hazards, int[][] offsets, boolean fallback, boolean choosy, boolean help) {
         Wolf wolf = c.wolf;
         Location facing = p.getLocation();
         Location origin = facing.toBlockLocation().add(0.5, 0.0, 0.5);
@@ -219,7 +229,11 @@ final class Landing {
                     candidate.setZ(facing.getZ());
                 }
 
-                if (allowed(facing, candidate, fallback)
+                // A wall can leave every rear square blocked. Allow a small rounding
+                // margin to the side in a rescue without jumping into the owner's swing.
+                boolean side = help && forward(facing, candidate) <= .5 && Step.horizontal(facing, candidate) >= 1;
+                if ((allowed(facing, candidate, fallback) || side)
+                    && Traversal.loaded(candidate) && WingLanding.loadedBetween(facing, candidate)
                     && (shared || p.hasLineOfSight(candidate.clone().add(0.0, 0.5, 0.0)))
                     && (zones.isEmpty() || !(Hazards.margin(zones, Hazards.body(candidate)) < 0.75))
                     && platform(candidate)
@@ -253,6 +267,7 @@ final class Landing {
             for (int z = -1; z <= 1; z++) {
                 if (x == 0 && z == 0) continue;
                 Location side = at.clone().add(x, 0, z);
+                if (!Traversal.loaded(side)) return false;
                 if (platform(side)) {
                     level++;
                     room++;
@@ -269,7 +284,8 @@ final class Landing {
     private static boolean safeNeighbours(Location at) {
         for (int x = -1; x <= 1; x++) {
             for (int z = -1; z <= 1; z++) {
-                if (Math.abs(x) + Math.abs(z) == 1 && !safeStep(at.clone().add(x, 0.0, z))) {
+                Location side = at.clone().add(x, 0, z);
+                if (Math.abs(x) + Math.abs(z) == 1 ? !safeStep(side) : Heat.touches(side, .34)) {
                     return false;
                 }
             }

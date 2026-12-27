@@ -120,6 +120,8 @@ public final class AdventureProbe extends JavaPlugin implements Listener {
         this.world = Bukkit.getWorlds().getFirst();
         this.world.setDifficulty(Difficulty.NORMAL);
         this.world.setTime(18000);
+        // Only mobs introduced by a scene may join its fight.
+        this.world.setGameRule(org.bukkit.GameRules.SPAWN_MOBS, false);
         for (Entity e : this.world.getEntities()) if (e instanceof Mob) e.remove();
         Bukkit.getPluginManager().registerEvents(this, this);
         Bukkit.getScheduler().runTaskTimer(this, this::step, 60, 1);
