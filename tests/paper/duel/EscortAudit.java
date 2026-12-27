@@ -15,6 +15,7 @@ import static probe.DuelChecks.field;
 final class EscortAudit {
     private final DuelChecks test;
     private final Method move, decisions;
+    private final Windows windows = Boolean.getBoolean("escortWindows") ? new Windows() : null;
     private final Footwork footwork;
     private final RangeAudit rangeAudit;
     private final Map<?,?> states;
@@ -42,13 +43,54 @@ final class EscortAudit {
         footwork = Boolean.getBoolean("packMotion") ? new Footwork(test.pack.size()) : null;
     }
 
-    void observe(Player owner, Player enemy, int ownerHits, int bites) throws Exception {
+    // This probe only reads the practice bot for offline scoring. The fighting
+    // plugin never has access to these states, the starting number or the itinerary.
+    private static final class Windows {
+        final StringBuilder guard = new StringBuilder(), plan = new StringBuilder(), foe = new StringBuilder(),
+                gap = new StringBuilder(), cover = new StringBuilder(), ward = new StringBuilder(),
+                pause = new StringBuilder(), hurt = new StringBuilder(), damage = new StringBuilder(), bite = new StringBuilder();
+        int lastHits, lastHurt, lastBites;
+        Method state;
+        String action(Object controller) throws Exception {
+            if (controller == null) return "S";
+            if (controller instanceof String phase) return phase;
+            if (state == null) {
+                state = controller.getClass().getDeclaredMethod("state");
+                state.setAccessible(true);
+            }
+            return state.invoke(controller).toString();
+        }
+        void record(Player owner, String intent, Object controller, double distance, boolean centered, boolean reaches,
+                    boolean ready, int steering, int holding, int ownerHits, int wolfHits, int bites) throws Exception {
+            guard.append(owner.isBlocking() ? 'B' : owner.hasActiveItem() ? 'U' : 'N');
+            plan.append(intent.charAt(0));
+            String step = action(controller);
+            foe.append(step.equals("REST") ? 'T' : step.charAt(0));
+            gap.append(distance < 3.2 ? 'C' : distance < 5.5 ? 'N' : distance <= 9 ? 'M' : 'F');
+            cover.append((centered ? 4 : 0) + (reaches ? 2 : 0) + (ready ? 1 : 0));
+            ward.append(steering);
+            pause.append(holding);
+            hurt.append(ownerHits - lastHits);
+            damage.append(wolfHits - lastHurt);
+            bite.append(bites - lastBites);
+            lastHits = ownerHits;
+            lastHurt = wolfHits;
+            lastBites = bites;
+        }
+        void report(DuelChecks test, int pattern) {
+            test.log("windows " + test.scene + "," + pattern + "," + String.join(",",
+                    guard, plan, foe, gap, cover, ward, pause, hurt, damage, bite));
+        }
+    }
+
+    void observe(Player owner, Player enemy, int ownerHits, int bites, int wolfHits, Object controller) throws Exception {
         int t = test.t;
         long now = (long) field(test.fang, "time");
         Location home = owner.getLocation(), at = enemy.getLocation();
         double dx = home.getX()-at.getX(), dz = home.getZ()-at.getZ(), gap = Math.hypot(dx, dz);
         ticks++;
-        switch (move.invoke(null, owner, now).toString()) {
+        String intent = move.invoke(null, owner, now).toString();
+        switch (intent) {
             case "SCREEN" -> screen++;
             case "ADVANCE" -> advance++;
         }
@@ -86,6 +128,23 @@ final class EscortAudit {
             ready |= can;
             if (wx*dx + wz*dz >= .6 * distance * gap) covers = true;
         }
+        if (windows != null)
+            windows.record(owner, intent, controller, gap, covers, reaches, ready, steering, holding, ownerHits, wolfHits, bites);
+        if (windows != null && Boolean.getBoolean("trace") && !Boolean.getBoolean("recorded")) {
+            StringBuilder line = new StringBuilder("frame ").append(test.scene).append(',').append(t);
+            line.append(',').append(windows.guard.charAt(t)).append(',').append(intent).append(',').append(windows.foe.charAt(t));
+            point(line, home);
+            point(line, at);
+            line.append(',').append(ownerHits).append(',').append(wolfHits).append(',').append(bites);
+            for (Wolf w : test.pack) {
+                point(line, w.getLocation());
+                Object c = test.pet(w), s = c == null ? null : states.get(c);
+                Object m = s == null ? null : field(s, "motive");
+                String why = m == null ? "NONE" : String.valueOf(field(m, "why"));
+                line.append(',').append(why).append(',').append(c == null ? -1 : Math.max(0L, (long) field(c, "nextAttack") - now));
+            }
+            test.log(line.toString());
+        }
         if (rangeAudit != null) rangeAudit.observe(test, enemy, at, now, bites);
         if (footwork != null) footwork.observe(test, holding, gap, bites);
         ward += steering;
@@ -118,6 +177,10 @@ final class EscortAudit {
         else afterBites = bites - beforeBites - currentBites;
     }
 
+    private static void point(StringBuilder line, Location at) {
+        line.append(',').append(Math.round(at.getX()*1000)).append(',').append(Math.round(at.getZ()*1000));
+    }
+
     void report(int pattern) throws Exception {
         int[] values = {ticks, screen, advance, ward, together, sameGoal, angle, grace, near, open, out,
             late, graceFree, timeToBite, centered, closePack, hits, first, active, after, beforeContact,
@@ -125,6 +188,7 @@ final class EscortAudit {
         StringBuilder s = new StringBuilder("escortaudit ").append(test.scene).append(',').append(pattern);
         for (int v : values) s.append(',').append(v);
         test.log(s.toString());
+        if (windows != null) windows.report(test, pattern);
         if (rangeAudit != null) rangeAudit.report(test, pattern);
         if (footwork != null) footwork.report(test, pattern);
         if (decisions != null) {

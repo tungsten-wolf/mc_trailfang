@@ -61,6 +61,8 @@ final class Settings {
     final OwnerLead.Trajectory wardTrajectory;
     final boolean wardIntent;
     final boolean wardCooperation;
+    final boolean wardShieldRelease;
+    final boolean wardRush;
     final boolean lure;
     final boolean squads;
     final boolean edgeKnockback;
@@ -252,6 +254,8 @@ final class Settings {
         };
         this.wardIntent = flag(c, "combat.ward-intent", true) && this.ward;
         this.wardCooperation = flag(c, "combat.ward-cooperation", true) && this.ward;
+        this.wardShieldRelease = flag(c, "combat.ward-shield-release", true) && this.ward;
+        this.wardRush = flag(c, "combat.ward-rush", true) && this.ward;
         this.lure = flag(c, "combat.lure", true);
         this.squads = flag(c, "combat.squads", true);
         this.sweepSpacing = flag(c, "combat.sweep-spacing", true);

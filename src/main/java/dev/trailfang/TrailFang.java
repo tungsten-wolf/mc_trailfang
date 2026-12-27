@@ -161,6 +161,7 @@ public final class TrailFang extends JavaPlugin implements Listener {
 
     int reloadPluginConfig() {
         boolean mineralArmor = WolfGear.mineralArmorEnabled;
+        Settings previous = this.cfg;
         this.reloadConfig();
         this.cfg = new Settings(this.getConfig());
         this.applySubsystemSettings(this.cfg);
@@ -169,6 +170,8 @@ public final class TrailFang extends JavaPlugin implements Listener {
         Reputation.onSettingsReload(this);
         if (!this.cfg.foresight) Pack.clearPredictions(this.time);
         if (!this.cfg.concert) Pack.clearConcerts();
+        if (previous.wardRush != this.cfg.wardRush || previous.wardShieldRelease != this.cfg.wardShieldRelease)
+            Pack.clearWardTurns();
         this.contact.markDirty();
         if (this.interactionGuard != null) {
             this.interactionGuard.restoreAll();

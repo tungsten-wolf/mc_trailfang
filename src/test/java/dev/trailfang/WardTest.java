@@ -18,6 +18,90 @@ public final class WardTest {
         return gaps;
     }
 
+    private static void escortTransitions() {
+        Location home = new Location(null, 0, 64, 0);
+        Location far = new Location(null, 0, 64, 6, 180, 0);
+        Location close = far.clone().subtract(0, 0, 1);
+        check(Ward.lookAhead(1, 0) && Ward.lookAhead(0, 5), "no partner to watch the owner's next step");
+        check(!Ward.lookAhead(2, 0) && !Ward.lookAhead(3, 5) && Ward.lookAhead(3, 6),
+                "companions keep a ready wolf facing the current contact");
+        WardTurn waiting = new WardTurn();
+        Location edge = far.clone().add(0, 0, 2);
+        check(waiting.observe(home, edge, true, true, false, 3), "prepare while the attacker waits out the shield");
+        check(!waiting.observe(home, edge.clone().add(0, 0, .01), true, true, false, 4),
+                "the raised shield cannot extend the eight-block screen");
+        check(waiting.observe(home, edge, false, true, false, 5), "actual shield release on the edge");
+        for (int i = 6; i < 65; i++)
+            check(waiting.observe(home, edge, false, true, false, i), "temporary screen after a block");
+        check(!waiting.observe(home, edge, false, true, false, 65), "no extra tick at the end of a block");
+        Location back = edge.clone();
+        back.setYaw(0);
+        check(!waiting.observe(home, back, true, true, false, 66), "ignore a distant player looking away");
+        check(!waiting.observe(home, edge, true, false, true, 67), "rush alone cannot infer a stationary charge");
+
+        WardTurn a = new WardTurn();
+        check(!a.observe(home, far, false, true, true, 10), "no direction on first sight");
+        check(!a.observe(home.clone().add(0, 0, .22), far, false, true, true, 11),
+                "the owner alone closed the gap");
+        a.observe(home, far, true, true, false, 12);
+        check(a.observe(home, far, false, true, false, 14), "actual end of block");
+        check(a.observe(home, far, false, true, false, 14), "share one reading within a tick");
+        check(!a.observe(home, far, false, false, false, 15), "off on reload");
+        check(!a.observe(home, far, false, true, false, 16), "no stale release after reload");
+        a.observe(home, far, true, true, false, 17);
+        check(!a.observe(home, far, false, true, false, 26), "no release after lost sight");
+        a.observe(home, far, true, true, false, 27);
+        check(!a.observe(home.clone().add(0, 0, 3), far, false, true, false, 28),
+                "owner jumped across the fight");
+        a.observe(home, far, true, true, false, 29);
+        check(!a.observe(home, close.clone().subtract(0, 0, 2), false, true, false, 30),
+                "do not predict after a discontinuity in enemy motion");
+        a.observe(home, far, true, true, false, 32);
+        for (int t = 33; t <= 155; t++) a.observe(home, far, false, true, false, t);
+        check(!a.observe(home, far, false, true, false, 156), "shield transition expires");
+
+        a.observe(home, close, true, true, false, 180);
+        check(a.observe(home, close, false, true, false, 180), "lowering between two observers is visible immediately");
+        check(a.vx == 0 && a.vz == 0, "no invented same-tick stride");
+        check(!a.observe(home.clone().add(4, 0, 0), close, false, true, false, 180),
+                "sudden movement between observers clears the turn");
+
+        WardTurn turn = new WardTurn();
+        Location away = far.clone();
+        away.setYaw(0);
+        turn.observe(home, far, true, true, true, 100);
+        check(!turn.observe(home, away, false, true, true, 101), "do not chase a distant back after release");
+        Location closer = far.clone().subtract(0, 0, .2);
+        check(turn.observe(home, closer, false, true, true, 102), "notice a new charge");
+        closer = closer.clone();
+        closer.setYaw(0);
+        for (int t = 103; t <= 110; t++)
+            check(turn.observe(home, closer, false, true, true, t), "a brief glance away during a charge");
+        check(!turn.observe(home, closer, false, true, true, 111), "let a turned opponent go");
+        WardTurn b = new WardTurn();
+        b.observe(home, close, false, true, true, 20);
+        Location step = close.clone().subtract(0, 0, .24);
+        check(b.observe(home, step, false, true, true, 21), "charge at the owner");
+        check(b.observe(home, close, false, true, true, 22), "brief backstep");
+        check(b.observe(home, step, false, true, true, 23), "second entry");
+        for (int t = 24; t < 90; t++) b.observe(home, step, false, true, true, t);
+        check(!b.observe(home, step, false, true, true, 90), "no permanent pressure from one attack");
+        Location lateral = step.clone().add(.23, 0, 0);
+        check(!b.observe(home, lateral, false, true, true, 91), "strafe across the owner's view");
+        Location other = lateral.clone().subtract(0, 0, .24);
+        other.setYaw(0);
+        check(!b.observe(home, other, false, true, true, 92), "foe facing away");
+        check(!b.observe(home, step, false, true, true, 8), "tick counter reset");
+        check(!a.observe(home, far, false, true, true, 157), "a second pack has its own memory");
+        check(WardTurn.distance(0, true) < WardTurn.distance(17, true) && WardTurn.distance(0, true) < 1.9,
+                "step back in as the bite comes ready");
+        check(WardTurn.distance(18, true) > WardTurn.distance(18, false)
+                && WardTurn.distance(5, true) == WardTurn.distance(5, false),
+                "give a ready companion room, close up when the owner is within reach");
+        check(WardTurn.distance(60, true) <= 3.5 && WardTurn.lead(20) == 3 && WardTurn.lead(1) == 0,
+                "bounded placement and no lead at contact");
+    }
+
     private static void movingOwner() {
         OwnerLead lead = new OwnerLead();
         Location start = new Location(null, 0, 64, 0);
@@ -132,6 +216,7 @@ public final class WardTest {
         turns();
         intent();
         movingOwner();
+        escortTransitions();
         check(Ward.place(0, 1) == 0, "one wolf stands on the line to the owner");
         for (int n = 1; n <= 4; n++) for (int i = 0; i < n; i++) {
             check(Math.abs(Ward.place(i, n) + Ward.place(n - 1 - i, n)) < 1e-9, "as many on one side as on the other");

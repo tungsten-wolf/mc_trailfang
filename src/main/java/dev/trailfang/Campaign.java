@@ -20,6 +20,7 @@ final class Campaign {
     /** Whoever hit the owner from farther away than this is an archer, or is already running.
      * Waiting beside the owner stops neither of them, so the pack goes after them. */
     static final double CLOSE=10;
+    static final int ORDER = 12;
     private Location last;
     private UUID focus;
     private boolean healing;
@@ -55,6 +56,13 @@ final class Campaign {
                 t<plan.until && t>=plan.sample ? plan.move : Move.NEUTRAL;
     }
 
+    /** A real attack outranks an inferred crossing or counter-step. */
+    static boolean ordered(Player owner, long now) {
+        Campaign a = active.get(owner);
+        return a != null && a.last != null && a.last.getWorld() == owner.getWorld()
+                && now >= a.order && now - a.order < ORDER;
+    }
+
     static void confirm(Player owner,Player enemy,boolean shot,long t) {
         Campaign a=active.get(owner);
         if(a==null || shot && (facing(owner.getLocation(),enemy.getLocation())<.69 ||
@@ -63,7 +71,7 @@ final class Campaign {
         a.leaving=0;
         a.order=t;
         a.move=Move.ADVANCE;
-        a.until=t+12;
+        a.until=t+ORDER;
         a.focus=enemy.getUniqueId();
     }
 

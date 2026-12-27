@@ -23,7 +23,7 @@ final class Ward {
     private static final double APART = 0.75;
     private static final int GRUDGE = 40;
     /** Check for a companion about to bite before giving up the owner's side. */
-    private static final double PRESSURE = 5.5;
+    static final double PRESSURE = 5.5;
     private static final int HANDOFF = 3;
     /** The last quarter-second of one's own cooldown. Stay just inside normal reach. */
     private static final int STEP_IN = 5;
@@ -143,19 +143,35 @@ final class Ward {
         return Math.min(gap, thrown ? AWAIT : Math.min(LIMIT, BACK + STRIDE * remaining));
     }
 
+    /** A lone escort cannot leave the next turn to a companion. In a pack,
+     * a ready wolf stays square to the real owner while the others look ahead. */
+    static boolean lookAhead(int present, long remaining) {
+        return present <= 1 || remaining > STEP_IN;
+    }
+
     private boolean steer(Companion c, Pack.State s, Player p, Location from, Location at, long now) {
         Player owner = c.owner();
-        if (owner == null || c.sitHome != null || owner.getWorld() != at.getWorld() || owner.isDead()
-            || Campaign.move(owner, now) == Campaign.Move.ADVANCE
-            || from.distanceSquared(at) > JOIN * JOIN || Math.abs(from.getY() - at.getY()) > 1.3
-            || !AfterRetreat.onFoot(c, p, from, now, true, false) || Puddle.deep(p) || p.isBlocking()
+        if (owner == null || c.sitHome != null || owner.getWorld() != at.getWorld() || owner.isDead()) return false;
+        Campaign.Move intent = Campaign.move(owner, now);
+        double range = from.distanceSquared(at);
+        boolean ordinary = intent != Campaign.Move.ADVANCE && range <= JOIN * JOIN;
+        boolean reactions = c.app.cfg.wardShieldRelease || c.app.cfg.wardRush;
+        if ((!ordinary && !reactions) || range > WardTurn.JOIN * WardTurn.JOIN
+            || Math.abs(from.getY() - at.getY()) > 1.3 || !AfterRetreat.onFoot(c, p, from, now, true, false)
+            || Puddle.deep(p) || p.isBlocking()
             || GuardDuty.webbed(from, c.wolf.getWidth() * 0.5)) return false;
         Pack.Role role = Pack.role(p, c.ownerId);
         Location home = owner.getLocation();
+        // Do not abandon the front just because both players step towards one another.
+        // A real order to attack still takes precedence over these short reactions.
+        Pack.History history = s.enemy(p.getUniqueId());
+        boolean guard = reactions && now - history.order >= Campaign.ORDER
+                && role.wardTurn.guard(c, owner, p, home, at, now);
+        if (!guard && !ordinary) return false;
         double ox = at.getX() - home.getX(), oz = at.getZ() - home.getZ();
         if (now <= role.bitten + 12 && role.drift.x * ox + role.drift.z * oz > FLUNG * Math.hypot(ox, oz)) role.flung = now;
         boolean thrown = false;
-        if (after(at, home, role.drift, now - s.enemy(p.getUniqueId()).ownerHit)) {
+        if (guard || after(at, home, role.drift, now - history.ownerHit)) {
             this.coming = p.getUniqueId();
             this.came = now;
         } else if (!p.getUniqueId().equals(this.coming) || now > this.came + RETURN || now > role.flung + THROWN
@@ -165,7 +181,7 @@ final class Ward {
         // a wolf behind the attacker can keep pressing if the front is covered.
         long remaining = c.nextAttack - now;
         boolean rear = c.app.cfg.wardIntent && !thrown && role.positions.size() >= 2 && now > role.bitten + HANDOFF
-                && Campaign.move(owner, now) == Campaign.Move.SCREEN
+                && intent == Campaign.Move.SCREEN
                 && OwnerIntent.horizontalSquared(at, home) < PRESSURE * PRESSURE
                 && push(from, at, home) < .1 && !owner.hasActiveItem();
         Support help = Support.NONE;
@@ -174,10 +190,23 @@ final class Ward {
             help = support(c, role, p, at, home, now);
             if (help == Support.COVERED) return false;
         }
-        // Take the first bite as usual. While the attacker is recoiling or this wolf
-        // cannot bite, get between it and where the owner is going, not where they were.
+        // Stay on the owner's side without spending or holding a bite here.
         Location stand = null;
-        if (c.app.cfg.wardPrediction) {
+        if (guard) {
+            double d = Math.sqrt(OwnerIntent.horizontalSquared(from, at));
+            // A long lead on a closing opponent leaves the waiting pack short when it brakes.
+            double lead = WardTurn.lead(d);
+            double px = at.getX() + role.wardTurn.vx * lead, pz = at.getZ() + role.wardTurn.vz * lead;
+            Location ahead = c.app.cfg.wardPrediction
+                    ? role.ownerLead.predict(c, owner, home, now, lookAhead(role.positions.size(), remaining)) : null;
+            double distance = WardTurn.distance(remaining, ox*ox + oz*oz > WardTurn.ROOM * WardTurn.ROOM);
+            Location goal = position(c, role, from, at, ahead == null ? home : ahead, px, pz, distance, false);
+            if (goal != null) stand = Cling.way(c, s, p, from, goal, now);
+        }
+        // If the interception was unsafe, only fall back to the old screen inside
+        // its own range and intent gate.
+        if (stand == null && !ordinary) return false;
+        if (stand == null && c.app.cfg.wardPrediction) {
             Location ahead = role.ownerLead.predict(c, owner, home, now, thrown || now < c.nextAttack);
             double distance = intercept(at, home, ahead, thrown, remaining);
             // Do not run a second line-of-sight check or crowd a stationary owner.
@@ -243,6 +272,9 @@ final class Ward {
     /** The server asks a goal for a new order only every other tick. */
     void carry(Companion c, Pack.State s, Player p, long now) {
         if (!c.app.cfg.ward || this.goal == null || now != this.sent + 1 || s.goal != this.goal || !s.controlling || s.avoiding || c.wolf.getPathfinder().hasPath()) return;
-        if (this.steer(c, s, p, c.wolf.getLocation(), p.getLocation(), now)) s.goal = this.goal;
+        Location from = c.wolf.getLocation(), at = p.getLocation();
+        if ((c.app.cfg.wardShieldRelease || c.app.cfg.wardRush)
+                && (NarrowLane.unsafe(from) || NarrowLane.unsafe(at) || BridgeApproach.narrow(from, at))) return;
+        if (this.steer(c, s, p, from, at, now)) s.goal = this.goal;
     }
 }

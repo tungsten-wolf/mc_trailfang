@@ -79,6 +79,68 @@ public final class WardChecks extends DuelChecks {
     private Wolf biter;
     private EscortAudit audit;
 
+    // Same two breaks in the attack even if the first contact never lands.
+    // This avoids conditioning the return metric on the previous damage.
+    private boolean backing() {
+        int a = 24 + pattern % 9, b = 88 + pattern % 11;
+        return t >= a && t < a + 13 + pattern % 10 || t >= b && t < b + 13 + pattern % 8;
+    }
+
+    private int releaseTick() { return 13 + pattern % 17; }
+
+    // Timing control for an isolated Paper test. Keep the same plugin and all
+    // earlier decisions. Switch only the two new flags at the scripted event.
+    // No server reload, disk write, movement, cooldown or target changes here.
+    private static final boolean UNTIL_TURN = Boolean.getBoolean("untilTurn");
+    private Object normal, disabled;
+
+    private void cutTurns() throws Exception {
+        int stop = switch (path) {
+            case "shield" -> 67 + pattern % 16;
+            case "release", "bait" -> releaseTick();
+            case "feint" -> 24 + pattern % 9;
+            default -> throw new IllegalArgumentException(path);
+        };
+        if (t != 0 && t != stop) return;
+        Object current = field(fang, "cfg");
+        if (normal == null) {
+            normal = current;
+            var ctor = type("Settings").getDeclaredConstructor(org.bukkit.configuration.file.FileConfiguration.class);
+            ctor.setAccessible(true);
+            var file = fang.getConfig();
+            String shield = "combat.ward-shield-release", rush = "combat.ward-rush";
+            Object a = file.isSet(shield) ? file.get(shield) : null;
+            Object b = file.isSet(rush) ? file.get(rush) : null;
+            try {
+                file.set(shield, false);
+                file.set(rush, false);
+                disabled = ctor.newInstance(file);
+            } finally {
+                file.set(shield, a);
+                file.set(rush, b);
+            }
+            for (String key : new String[]{"ward", "wardIntent", "wardPrediction", "wardCooperation"}) {
+                if (!Boolean.TRUE.equals(field(normal, key)) || !Boolean.TRUE.equals(field(disabled, key)))
+                    throw new AssertionError("Other escort settings must be on: " + key);
+            }
+        }
+        if (t == stop && current != normal) throw new AssertionError("Unexpected pre-turn settings");
+        Object next = t == 0 ? normal : disabled;
+        if (current != next) {
+            var cfg = fang.getClass().getDeclaredField("cfg");
+            cfg.setAccessible(true);
+            cfg.set(fang, next);
+            var clear = type("Pack").getDeclaredMethod("clearWardTurns");
+            clear.setAccessible(true);
+            clear.invoke(null);
+        }
+        var actual = field(fang, "cfg");
+        if (actual != next || (Boolean) field(actual, "wardRush") != (t == 0)
+                || (Boolean) field(actual, "wardShieldRelease") != (t == 0))
+            throw new AssertionError("Unexpected transition flags at " + t);
+        log("cut " + scene + "," + pattern + "," + t + "," + (t == 0 ? "on" : "off"));
+    }
+
     // The owner's itinerary never depends on the attacker's or the wolves' success.
     private void walk(int tick) {
         double steps = Math.max(0, tick - 5);
@@ -118,6 +180,27 @@ public final class WardChecks extends DuelChecks {
                 ox = radius * Math.sin(angle);
                 oz += side * sign * radius * (1 - Math.cos(angle));
             }
+            case "release", "bait" -> {
+                // The shield is already up at first contact. Short or long block, then
+                // stand still, cross, withdraw or advance without issuing an attack.
+                if (tick == 1) {
+                    owner.bukkit.getInventory().setItemInMainHand(new ItemStack(Material.SHIELD));
+                    owner.draw();
+                }
+                if (tick == releaseTick() && owner.bukkit.hasActiveItem()) owner.loose();
+                double walk = speed * Math.clamp(tick - releaseTick(), 0, 42);
+                ox = .043 * Math.min(steps, releaseTick() - 5);
+                switch ((pattern / 17) % 4) {
+                    case 1 -> ox += walk;
+                    case 2 -> oz -= side * walk;
+                    case 3 -> oz += side * walk;
+                }
+            }
+            case "feint" -> {
+                double angle = speed * steps / 4;
+                ox = 4 * Math.sin(angle);
+                oz += side * 4 * (1 - Math.cos(angle));
+            }
             case "brake" -> {
                 // Sprint, stop for three seconds, then turn sideways.
                 ox = -21.5 + .2806 * Math.min(steps, 55);
@@ -143,7 +226,7 @@ public final class WardChecks extends DuelChecks {
         owner.place(ox, FLOOR, oz, true);
         owner.bukkit.setSprinting((path.equals("sprint") || path.equals("sweep")
                 || path.equals("brake") && steps <= 55) && steps > 0);
-        if (path.equals("crawl") || path.equals("hold") || path.equals("restart")
+        if (path.equals("release") || path.equals("bait") || path.equals("feint") || path.equals("crawl") || path.equals("hold") || path.equals("restart")
                 || path.equals("meal") || path.equals("kite") || path.equals("shield") || path.equals("snack"))
             owner.look(enemy.bukkit.getEyeLocation());
     }
@@ -194,7 +277,9 @@ public final class WardChecks extends DuelChecks {
             close = 0;
             path = scene.substring(0, scene.length() - 1);
             pattern = Integer.getInteger("offset", 0) + 1 + (run - 1) % Integer.getInteger("repeat");
-            var random = new Random(7919L * pattern + path.hashCode());
+            // Bait reuses the owner's route and opening positions from release.
+            String opening = path.equals("bait") ? "release" : path;
+            var random = new Random(7919L * pattern + opening.hashCode());
             side = pattern % 2 == 0 ? 1 : -1;
             speed = .16 + random.nextDouble() * .055;
             bend = path.equals("bend") ? 55 + random.nextInt(40) : 77 + random.nextInt(24);
@@ -203,7 +288,10 @@ public final class WardChecks extends DuelChecks {
             owner.bukkit.getInventory().setItemInMainHand(null);
             enemy.bukkit.getInventory().setItemInMainHand(new ItemStack(Material.IRON_SWORD));
             // Alternate a full and a partial push, independently of which side the attacker comes from.
-            enemy.bukkit.getAttribute(Attribute.KNOCKBACK_RESISTANCE).setBaseValue(pattern % 4 < 2 ? .4 : 0);
+            boolean swap = Boolean.getBoolean("swapResistance");
+            var resistance = enemy.bukkit.getAttribute(Attribute.KNOCKBACK_RESISTANCE);
+            resistance.setBaseValue((pattern % 4 < 2) != swap ? .4 : 0);
+            if (swap) log("resistance " + scene + "," + pattern + "," + Math.round(100 * resistance.getValue()));
             walk(0);
             double angle = switch (path) {
                 case "flee" -> Math.PI;
@@ -231,16 +319,19 @@ public final class WardChecks extends DuelChecks {
         if (t == 0 && ESCORT && Boolean.getBoolean("escortAudit")) {
             int start = switch (path) {
                 case "meal" -> 20;
+                case "release", "bait" -> 1;
                 case "snack", "shield" -> 25 + pattern % 16;
                 default -> 0;
             };
             int length = switch (path) {
                 case "meal", "snack" -> 32;
                 case "shield" -> 42;
+                case "release", "bait" -> releaseTick() - 1;
                 default -> 0;
             };
             audit = new EscortAudit(this, start, start + length, 180);
         }
+        if (UNTIL_TURN) cutTurns();
         if (ESCORT) walk(t);
         else owner.place(ox, FLOOR, oz, true);
         if (t == 5) for (Wolf w : pack) {
@@ -251,8 +342,25 @@ public final class WardChecks extends DuelChecks {
         }
         // A player's own legs: full speed on the ground, almost no control while pushed through the air.
         double dx = ox - x, dz = oz - z, d = Math.max(.01, Math.hypot(dx, dz));
-        boolean ground = y <= FLOOR + 1e-6 && vy <= 0, turned = (scene.startsWith("turn") || ESCORT && pattern % 3 == 0) && busy > 0;
-        if (t > 5 && d > 2 && !turned) {
+        boolean wave = ESCORT && path.equals("feint"), back = wave && backing();
+        boolean patient = ESCORT && path.equals("bait");
+        boolean waiting = patient && t < releaseTick() + 2 + pattern % 5;
+        boolean ground = y <= FLOOR + 1e-6 && vy <= 0;
+        boolean turned = !waiting && (scene.startsWith("turn") || ESCORT && !wave && pattern % 3 == 0) && busy > 0;
+        if (waiting) {
+            // Walk sideways until two to six ticks after the opening, no sprint or swing.
+            if (t > 5) {
+                double v = (ground ? WALK * (1-GROUND) : .02) * side;
+                vx -= dz / d * v;
+                vz += dx / d * v;
+            }
+        } else if (back) {
+            // Walk backwards with a side step. Do not sprint backwards or cancel knockback.
+            double v = ground ? WALK * (1-GROUND) : .02;
+            double sideStep = (t < 80 ? side : -side) * .6;
+            vx += (-.8 * dx - sideStep * dz) / d * v;
+            vz += (-.8 * dz + sideStep * dx) / d * v;
+        } else if (t > 5 && d > 2 && !turned) {
             double legs = ground ? WALK * (1 - GROUND) : .02;
             if (ESCORT && ground) legs *= 1.3;
             if (scene.startsWith("dodge")) {
@@ -290,7 +398,7 @@ public final class WardChecks extends DuelChecks {
             }
         } else {
             enemy.look(owner.bukkit.getLocation().add(0, 1.1, 0));
-            if (swing == 0 && Math.hypot(ox - x, oz - z) < 3.2) {
+            if (!waiting && swing == 0 && Math.hypot(ox - x, oz - z) < 3.2) {
                 swing = 13;
                 var eye = enemy.bukkit.getEyeLocation();
                 Vector to = owner.bukkit.getLocation().add(0, 1.1, 0).toVector().subtract(eye.toVector());
@@ -317,7 +425,9 @@ public final class WardChecks extends DuelChecks {
                 }
             }
         }
-        if (audit != null) audit.observe(owner.bukkit, enemy.bukkit, ownerHits, bites);
+        if (audit != null) audit.observe(owner.bukkit, enemy.bukkit, ownerHits, bites, wolfHits,
+                wave ? (back ? "BACK" : "OWNER")
+                        : patient ? (waiting ? "PATIENCE" : turned ? "WOLF" : "OWNER") : null);
         if (Math.hypot(ox - x, oz - z) < 3.2) close++;
         if (firstBite >= 0) { since++; gaps += Math.hypot(ox - x, oz - z); }
         if (Boolean.getBoolean("trace") && ESCORT) {

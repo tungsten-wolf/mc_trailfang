@@ -47,6 +47,7 @@ public final class HumanChecks extends DuelChecks {
     }
     @Override boolean refillOwner() { return !BOUT; }
     private double[][] recorded;
+    private static final String OPPONENT = System.getProperty("opponent", "");
     private static final String PROFILE = System.getProperty("trackProfile", "");
     private static final List<String> STYLES = List.of("PUSH", "CLEAR", "DART");
 
@@ -54,6 +55,17 @@ public final class HumanChecks extends DuelChecks {
     // Re-sample that argument, never the player's route or the wolves' starting positions.
     // The actual style and observation delay are validated after each normal start.
     private static long opponent(long seed) {
+        if (!OPPONENT.isEmpty()) {
+            // Keep the original draw if its style already matches. Otherwise
+            // draw from an independent stream, using only the initial style.
+            int wanted = STYLES.indexOf(OPPONENT);
+            Random choices = new Random(seed ^ 0x64A712C9E1L);
+            for (int i=0; i<500; i++) {
+                long next = i == 0 ? seed : choices.nextLong();
+                if (new Random(next).nextInt(3) == wanted) return next;
+            }
+            throw new IllegalArgumentException("Unknown opponent " + OPPONENT);
+        }
         if (PROFILE.isEmpty()) return seed;
         String[] parts = PROFILE.split("-");
         int target = STYLES.indexOf(parts[0].toUpperCase(Locale.ROOT));
@@ -190,6 +202,7 @@ public final class HumanChecks extends DuelChecks {
                 log("bout " + scene + " " + pattern);
             }
             owner.bukkit.getInventory().clear();
+            if (route.equals("block")) owner.bukkit.setCooldown(Material.SHIELD, 0);
             owner.bukkit.setSprinting(false);
             owner.bukkit.setFoodLevel(20);
             owner.bukkit.setNoDamageTicks(0);
@@ -202,6 +215,7 @@ public final class HumanChecks extends DuelChecks {
             rival = Objects.requireNonNull(Bukkit.getPlayerExact("TrailSparBot"), "bot did not join");
             last = rival.getLocation();
             style = field(field(plugin, "bot"), "style").toString();
+            if (!OPPONENT.isEmpty() && !OPPONENT.equals(style)) throw new AssertionError("Unexpected style " + style);
             if (!PROFILE.isEmpty()) {
                 int delay = (int) field(field(plugin, "bot"), "delay");
                 String actual = style.toLowerCase(Locale.ROOT) + (delay <= 7 ? "-quick" : "-slow");
@@ -224,6 +238,8 @@ public final class HumanChecks extends DuelChecks {
         } catch (Exception e) { throw new IllegalStateException(e); }
     }
 
+    private int lowerShield() { return 30 + pattern % 24; }
+
     private void walk() {
         if (recorded != null) {
             // The track is independent of the current round. Supply only the current sample.
@@ -237,6 +253,10 @@ public final class HumanChecks extends DuelChecks {
             owner.bukkit.setSprinting(r[5] != 0);
             return;
         }
+        if (route.equals("block") && t == 15) {
+            owner.bukkit.getInventory().setItemInMainHand(ItemStack.of(Material.SHIELD));
+            owner.draw();
+        }
         if (route.equals("recover") && t == 40) {
             owner.bukkit.setFoodLevel(12);
             owner.bukkit.getInventory().setItemInMainHand(ItemStack.of(Material.COOKED_BEEF));
@@ -246,7 +266,9 @@ public final class HumanChecks extends DuelChecks {
             int steps = Math.max(0, t-15) % 120;
             x = -.5 + speed * Math.min(steps, 120-steps);
         } else if (t > 15) {
-            double step = route.equals("recover") && t >= 40 && t < 72 ? .043 : speed;
+            boolean slow = route.equals("recover") && t >= 40 && t < 72
+                    || route.equals("block") && t < lowerShield();
+            double step = slow ? .043 : speed;
             phase += step / radius;
             double heading = route.equals("switchback") ? 2.05 * Math.sin(phase * 1.65) : phase;
             x += step * Math.cos(heading);
@@ -311,9 +333,14 @@ public final class HumanChecks extends DuelChecks {
         distance += d;
         if (t == 0 && Boolean.getBoolean("escortAudit")) {
             boolean recovery = route.equals("recover");
-            audit = new EscortAudit(this, recovery ? 40 : 0, recovery ? 72 : 0, 220);
+            audit = route.equals("block") ? new EscortAudit(this, 15, lowerShield(), 220)
+                    : new EscortAudit(this, recovery ? 40 : 0, recovery ? 72 : 0, 220);
         }
-        if (audit != null) audit.observe(owner.bukkit, rival, ownerHits, hits);
+        if (audit != null) audit.observe(owner.bukkit, rival, ownerHits, hits, wolfHits,
+                Boolean.getBoolean("escortWindows") ? field(plugin, "bot") : null);
+        // TrailSpar acts before this sample. Lower after the sample, so the first
+        // unblocked sample includes the first swing after release. Axes may end it earlier.
+        if (route.equals("block") && t + 1 == lowerShield() && owner.bukkit.hasActiveItem()) owner.loose();
         if (d<3.2) close++;
         if (hazards()) {
             if (route.equals("ridge") && here.getY() < FLOOR-5.01)

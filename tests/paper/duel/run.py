@@ -26,7 +26,7 @@ WARD = "push1,push3,turn1,turn3,step1,step3,dodge1,dodge3"
 ESCORT = ",".join(path + size for path in ("cross", "bend", "arc", "reverse", "meal", "flee", "sprint") for size in "13")
 HUMAN = ",".join(path + size for path in ("orbit", "switchback", "recover") for size in "13")
 CURVES = ",".join(path + size for path in ("tight", "sweep", "figure", "kite", "snack", "shield") for size in "13")
-TRANSITIONS = "brake3,crawl3,restart3,hold3"
+TRANSITIONS = "brake3,crawl3,restart3,hold3,release3,feint3,bait3"
 MOBS = "zombie1,zombie3,mortal1,mortal3"
 MOBS_HEADER = "scene,run,ownerHits,wolfHits,bites,away,push,ports".split(",")
 WARD_HEADER = "scene,run,firstOwnerHit,firstBite,ownerHits,blocked,wolfHits,bites,gap,away,ports".split(",")
@@ -199,10 +199,18 @@ def run(args):
             extra += ["-Descort=true", "-Doffset=" + str(args.offset)]
             if getattr(args, "server_sword", False):
                 extra.append("-DserverSword=true")
+            if getattr(args, "until_turn", False):
+                extra.append("-DuntilTurn=true")
+            if getattr(args, "swap_resistance", False):
+                extra.append("-DswapResistance=true")
             if getattr(args, "pack_exposure", False):
                 extra.append("-DpackExposure=true")
             if getattr(args, "pack_events", False):
                 extra.append("-DpackDecisions=true")
+            if getattr(args, "windows", False):
+                extra.append("-DescortWindows=true")
+            if getattr(args, "opponent", None):
+                extra.append("-Dopponent=" + args.opponent.upper())
             if getattr(args, "fresh_pack", False):
                 extra.append("-DfreshPack=true")
             if getattr(args, "pack_audit", False):
@@ -222,7 +230,8 @@ def run(args):
                     extra.append("-DtrackProfile=" + args.track_profile)
                 if getattr(args, "motion", False):
                     extra.append("-DmeasureMotion=true")
-            if args.no_prediction or args.trajectory or args.legacy_intent or getattr(args, "no_pack_ward", False):
+            if (args.no_prediction or args.trajectory or args.legacy_intent or getattr(args, "no_pack_ward", False)
+                    or getattr(args, "no_release", False) or getattr(args, "no_ward_rush", False)):
                 cfg = plugins / "TrailFang" / "config.yml"
                 cfg.parent.mkdir(exist_ok=True)
                 with cfg.open("a", encoding="ascii") as f:
@@ -233,6 +242,10 @@ def run(args):
                         f.write(f"  ward-trajectory: {args.trajectory}\n")
                     if getattr(args, "no_pack_ward", False):
                         f.write("  ward-cooperation: false\n")
+                    if getattr(args, "no_release", False) or getattr(args, "no_pack_ward", False):
+                        f.write("  ward-shield-release: false\n")
+                    if getattr(args, "no_ward_rush", False) or getattr(args, "no_pack_ward", False):
+                        f.write("  ward-rush: false\n")
                     if args.legacy_intent:
                         f.write("  ward-intent: false\n")
         if getattr(args, "stubborn", False):
@@ -289,7 +302,7 @@ def run(args):
             header = "scene seed wolves pace meanDistance farthest insideTicks direct sweeps bites ports".split()
         elif getattr(args, "concert", False):
             header = ("scene seed kind wolves hits1 sweeps1 bites1 hits2 sweeps2 bites2 rear entries soloFront "
-                      "stuck nearest away ports").split()
+                      "stuck nearest away ports first burns falls").split()
         elif getattr(args, "pace", False):
             header = "scene run bites ports".split()
         elif kit:
@@ -343,6 +356,11 @@ def run(args):
             raise RuntimeError("Expected a standalone TrailSpar test")
         if getattr(args, "escort", False) and getattr(args, "no_pack_ward", False) and "DUELCHECK cooperation false" not in text:
             raise RuntimeError(f"Expected 3.76 Ward cooperation, see {log}")
+        if getattr(args, "no_release", False) or getattr(args, "no_ward_rush", False):
+            release = not (args.no_release or args.no_pack_ward)
+            rush = not (args.no_ward_rush or args.no_pack_ward)
+            if f"DUELCHECK release {release} rush {rush}".lower() not in text.lower():
+                raise RuntimeError(f"Check the two escort settings in {log}")
         if getattr(args, "escort", False) and args.no_prediction and "DUELCHECK ward true prediction false" not in text:
             raise RuntimeError(f"Expected Ward on and owner prediction off, see {log}")
         if getattr(args, "escort", False) and (args.trajectory or args.legacy_intent):
@@ -440,6 +458,22 @@ def run(args):
                 writer = csv.writer(f, lineterminator="\n")
                 writer.writerow(fields)
                 writer.writerows(strikes)
+        if getattr(args, "windows", False):
+            tag = "DUELCHECK windows "
+            phases = [line.split(tag, 1)[1].split(",") for line in text.splitlines() if tag in line]
+            keys = "scene run guard intent state proximity cover steering waiting ownerHurt packHurt bitesDone".split()
+            size = 221 if args.human else 181
+            for values, result in zip(phases, rows, strict=True):
+                a, b = dict(zip(keys, values, strict=True)), dict(zip(header, result, strict=True))
+                if (values[:2] != result[:2] or any(len(s) != size for s in values[2:])
+                        or any(sum(map(int, a[k])) != int(b[m]) for k, m in (
+                            ("ownerHurt", "ownerHits"), ("packHurt", "wolfHits"), ("bitesDone", "bites")))
+                        or a["proximity"].count("C") != int(b["closeTicks"])):
+                    raise RuntimeError(f"Inconsistent timeline in {log}: {values[:2]}")
+            with (out / "windows.csv").open("w", newline="", encoding="ascii") as f:
+                writer = csv.writer(f, lineterminator="\n")
+                writer.writerow(keys)
+                writer.writerows(phases)
         if getattr(args, "pack_events", False):
             tag = "DUELCHECK wardevents "
             samples = [line.split(tag, 1)[1].split(",") for line in text.splitlines() if tag in line]
@@ -484,7 +518,7 @@ if __name__ == "__main__":
     parser.add_argument("paper", type=Path)
     parser.add_argument("jar", type=Path)
     parser.add_argument("out", type=Path)
-    parser.add_argument("--repeat", type=int, default=3, help="Per scene, up to 30 (100 for --escort or --ward, or the available recorded tracks)")
+    parser.add_argument("--repeat", type=int, default=3, help="Per scene, up to 30 (100 for --escort/--ward, 400 for --windows, or the available recorded tracks)")
     parser.add_argument("--scenes", default=SCENES)
     extra = parser.add_mutually_exclusive_group()
     extra.add_argument("--pressure", action="store_true")
@@ -515,10 +549,16 @@ if __name__ == "__main__":
     parser.add_argument("--course", choices=["gate", "grove", "ridge", "embers", "silk"], help="An obstacle course for --escort --human")
     parser.add_argument("--fresh-pack", action="store_true", help="Wait for the scripted foe's last pack to expire")
     parser.add_argument("--pack-events", action="store_true", help="Only for observe.jar built with pack_controls.py")
+    parser.add_argument("--windows", action="store_true", help="Shield and enemy phase observations for fixed-duration escort trials")
+    parser.add_argument("--opponent", choices=("push", "clear", "dart"), help="Select just the opponent style in --human")
+    parser.add_argument("--swap-resistance", action="store_true", help="Switch 0 and 40 percent resistance at the same sword starts")
     parser.add_argument("--server-sword", action="store_true", help="Scripted escort with normal sword and hurt timer")
     parser.add_argument("--pack-motion", action="store_true", help="Also measure real wolf steps, turns and overlaps")
     parser.add_argument("--pack-exposure", action="store_true", help="Measure weapon reach and follow-up bites")
     parser.add_argument("--pack-audit", action="store_true", help="Save additional wolf coverage statistics")
+    parser.add_argument("--no-release", action="store_true", help="Disable the response to lowering a shield")
+    parser.add_argument("--no-ward-rush", action="store_true", help="Disable interception of a charge")
+    parser.add_argument("--until-turn", action="store_true", help="Switch off only the new reactions at the shield drop or first retreat")
     parser.add_argument("--no-pack-ward", action="store_true", help="Use 3.76 pack behavior in --escort")
     parser.add_argument("--legacy-intent", action="store_true", help="Use pre-3.76 owner intent in --escort")
     parser.add_argument("--no-prediction", action="store_true", help="Use classic Ward positioning with --escort")
@@ -543,7 +583,7 @@ if __name__ == "__main__":
     parser.add_argument("--plan", choices=["strict", "visibility", "switch"])
     parser.add_argument("--realtime", action="store_true")
     options = parser.parse_args()
-    maximum = 100 if options.escort or options.ward else 30
+    maximum = 400 if options.windows else 100 if options.escort or options.ward else 30
     if options.repeat < 1 or (not options.recorded and options.repeat > maximum):
         parser.error(f"--repeat must be 1 to {maximum} for generated scenes or positive for recorded tracks")
     if options.standalone and not options.spar_check:
@@ -556,6 +596,17 @@ if __name__ == "__main__":
         parser.error("--ridge-start requires --course ridge and a positive start number")
     if options.bout and options.course in ("ridge", "embers", "silk"):
         parser.error("Hazard measurements need fixed duration")
+    if options.opponent and (not options.human or options.track_profile):
+        parser.error("--opponent needs --human without --track-profile")
+    if options.windows:
+        options.pack_motion = True
+    if options.until_turn and (not options.windows or not options.server_sword or not options.fresh_pack
+                               or options.no_release or options.no_ward_rush or options.no_pack_ward
+                               or options.no_prediction or options.legacy_intent
+                               or not set(options.scenes.split(",")).issubset({"shield3", "release3", "bait3", "feint3"})):
+        parser.error("--until-turn requires default escort settings, --windows --server-sword --fresh-pack and planned turn scenes")
+    if options.swap_resistance and not options.server_sword:
+        parser.error("--swap-resistance needs --server-sword")
     if options.server_sword and (not options.escort or options.human):
         parser.error("--server-sword requires a scripted --escort")
     if options.fresh_pack and (not options.escort or options.human):
@@ -580,7 +631,8 @@ if __name__ == "__main__":
         parser.error("--track-profile requires fixed-duration --escort --human --recorded")
     if options.motion and (not options.recorded or options.bout):
         parser.error("--motion requires fixed-duration --escort --human --recorded")
-    if (options.no_prediction or options.offset or options.curves or options.human or options.trajectory or options.legacy_intent or options.no_pack_ward) and not options.escort:
+    if (options.no_prediction or options.offset or options.curves or options.human or options.trajectory or options.legacy_intent
+            or options.no_release or options.no_ward_rush or options.no_pack_ward) and not options.escort:
         parser.error("Escort settings require --escort")
     if options.no_prediction and options.trajectory:
         parser.error("Choose either --no-prediction or a trajectory")
@@ -646,11 +698,15 @@ if __name__ == "__main__":
             return [path + size for path in dict.fromkeys(s[:-1] for s in names.split(",")) for size in options.pack_sizes]
         # Keep the old default scene order. A diagnostic can request a subset across both path lists.
         allowed = routes if options.human or options.curves else ESCORT + "," + CURVES + "," + TRANSITIONS
+        if options.human and not options.recorded and not options.course:
+            allowed += ",block3"
         routes = ",".join(sizes(routes))
         if options.plan or (options.scenes != SCENES and not set(options.scenes.split(",")).issubset(sizes(allowed))):
             parser.error("Unknown escort scene")
         if options.scenes == SCENES:
             options.scenes = routes
+        if options.windows and not options.recorded and len(options.scenes.split(",")) * options.repeat > 1300:
+            parser.error("Limit generated --windows batches to at most 1,300 cases")
     elif options.mobs:
         if options.plan or options.scenes != SCENES:
             parser.error("--mobs uses its own scenes")

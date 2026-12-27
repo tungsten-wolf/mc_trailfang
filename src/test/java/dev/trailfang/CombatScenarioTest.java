@@ -919,6 +919,10 @@ public final class CombatScenarioTest {
         if (options.contains("--legacy-ward") || options.contains("--linear")) config.set("combat.ward-trajectory", "linear");
         if (options.contains("--legacy-ward") || options.contains("--legacy-intent")) config.set("combat.ward-intent", false);
         if (options.contains("--legacy-ward") || options.contains("--no-pack-ward")) config.set("combat.ward-cooperation", false);
+        if (options.contains("--legacy-ward") || options.contains("--no-pack-ward") || options.contains("--no-ward-turns")) {
+            config.set("combat.ward-shield-release", false);
+            config.set("combat.ward-rush", false);
+        }
         TrailFang app = this.boot(config);
         for (int i = this.random.nextInt(5) * 3; i > 0; i--) {
             int x = this.random.nextInt(-14, 15), z = this.random.nextInt(-14, 15);
@@ -1079,7 +1083,8 @@ public final class CombatScenarioTest {
         boolean oldWard = options.contains("--legacy-ward");
         if (dump == null && (options.contains("--linear") || options.contains("--legacy-intent")))
             throw new IllegalArgumentException("Partial ablations require --dump DIR");
-        if (oldWard && options.contains("--update")) throw new IllegalArgumentException("The 3.75.0 reference is frozen");
+        if ((oldWard || options.contains("--no-pack-ward") || options.contains("--no-ward-turns"))
+                && options.contains("--update")) throw new IllegalArgumentException("The earlier references are frozen");
         Field seed = Thread.class.getDeclaredField("threadLocalRandomSeed");
         seed.setAccessible(true);
         TreeMap<String, Integer> actions = new TreeMap<>();

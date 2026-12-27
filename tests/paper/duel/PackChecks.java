@@ -12,6 +12,7 @@ import org.bukkit.entity.Wolf;
 /** Real Paper wolves, controlled state changes in a single tick. No measurements from this fixture
  * enter the fight comparisons. A member in last tick's census is not a promise of help. */
 public final class PackChecks extends DuelChecks {
+    private boolean transitions;
     private long now;
     private int checks;
     private Object me, mate, role, ward;
@@ -24,6 +25,18 @@ public final class PackChecks extends DuelChecks {
         fill(-12, 12, FLOOR, FLOOR + 5, -12, 12, Material.AIR);
         fill(-12, 12, FLOOR - 2, FLOOR - 1, -12, 12, Material.GRASS_BLOCK);
         owner.place(.5, FLOOR, .5, true);
+        try {
+            field(field(fang, "cfg"), "wardShieldRelease");
+            transitions = true;
+        } catch (NoSuchFieldException older) {
+            transitions = false;
+        } catch (Exception failure) {
+            throw new IllegalStateException(failure);
+        }
+        if (transitions) {
+            owner.bukkit.getInventory().setItemInMainHand(org.bukkit.inventory.ItemStack.of(Material.SHIELD));
+            owner.draw();
+        }
         enemy.place(7.5, FLOOR, .5, true);
         for (int i=0; i<4; i++) {
             boolean other = i == 2;
@@ -64,15 +77,90 @@ public final class PackChecks extends DuelChecks {
 
     // The test owns this fresh server and its temporary config. Exercise the real reload path.
     private void reload(boolean master, boolean cooperation) throws Exception {
+        reload(master, cooperation, true, true);
+    }
+
+    private void reload(boolean master, boolean cooperation, boolean release, boolean rush) throws Exception {
         fang.getConfig().set("combat.ward", master);
         fang.getConfig().set("combat.ward-cooperation", cooperation);
+        if (transitions) {
+            fang.getConfig().set("combat.ward-shield-release", release);
+            fang.getConfig().set("combat.ward-rush", rush);
+        }
         fang.saveConfig();
         method("TrailFang", "reloadPluginConfig").invoke(fang);
         Object cfg = field(fang, "cfg");
         check((Boolean) field(cfg, "ward") == master, "Ward master switch");
+        if (transitions) {
+            check((Boolean) field(cfg, "wardShieldRelease") == (master && release), "shield release reload");
+            check((Boolean) field(cfg, "wardRush") == (master && rush), "rush reload");
+        }
         check((Boolean) field(cfg, "wardCooperation") == (master && cooperation), "cooperation reload");
         check((Boolean) field(cfg, "wardIntent") == master && (Boolean) field(cfg, "wardPrediction") == master,
                 "independent intent and prediction switches");
+    }
+
+    private boolean guard(long at) throws Exception {
+        Method guard = method("WardTurn", "guard", type("Companion"), Player.class, Player.class,
+                Location.class, Location.class, long.class);
+        return (Boolean) guard.invoke(field(role, "wardTurn"), me, owner.bukkit, enemy.bukkit,
+                owner.bukkit.getLocation(), enemy.bukkit.getLocation(), at);
+    }
+
+    private void guardChecks(Wolf self) throws Exception {
+        check(owner.bukkit.isBlocking(), "actual server shield, past warm-up");
+        reload(true, true, true, false);
+        guard(now);
+        long ready = (long) field(me, "nextAttack");
+        owner.loose();
+        check(!owner.bukkit.isBlocking() && guard(now+1), "release without requiring an enemy charge");
+        check(guard(now+1), "the next observer reads the same transition");
+        check((long) field(me, "nextAttack") == ready, "a transition cannot shorten the bite interval");
+        reload(true, true, false, false);
+        check(!guard(now+2), "disable both in combat");
+        reload(true, true, true, true);
+        check(!guard(now+2), "rapid re-enable cannot revive an old block");
+        reload(true, true, false, true);
+        Location start = self.getLocation();
+        double x = start.getX(), z = start.getZ();
+        owner.place(x-1, FLOOR, z, true);
+        enemy.place(x+4, FLOOR, z, true);
+        enemy.look(owner.bukkit.getEyeLocation());
+        check(!guard(now+10), "first fresh sighting");
+        enemy.place(x+3.76, FLOOR, z, true);
+        enemy.look(owner.bukkit.getEyeLocation());
+        check(guard(now+11), "visible approach");
+        int wall = start.getBlockX()+2;
+        int side = start.getBlockZ();
+        fill(wall, wall, FLOOR, FLOOR+2, side-1, side-1, Material.STONE);
+        check(guard(now+12), "a single post still leaves room");
+        fill(wall, wall, FLOOR, FLOOR+2, side+1, side+1, Material.STONE);
+        check(self.hasLineOfSight(enemy.bukkit) && !guard(now+13), "ordinary approach through a visible one-wide gap");
+        fill(wall, wall, FLOOR, FLOOR+2, side-1, side+1, Material.AIR);
+        check(guard(now+14), "spread again on open ground");
+        Method file = method("NarrowLane", "singleFile", Location.class, Location.class);
+        Location north = new Location(world, .5, FLOOR, -4.5);
+        Location south = new Location(world, .5, FLOOR, 2.5);
+        fill(-1, -1, FLOOR, FLOOR+2, -2, -2, Material.STONE);
+        fill(1, 1, FLOOR, FLOOR+2, -2, -2, Material.STONE);
+        check((Boolean) file.invoke(null, north, south) && (Boolean) file.invoke(null, south, north),
+                "one-wide opening on the other axis in either direction");
+        fill(-1, 1, FLOOR, FLOOR+2, -2, -2, Material.AIR);
+        fill(wall, wall, FLOOR, FLOOR+3, -6, 6, Material.STONE);
+        check(!guard(now+15), "wall blocks an ongoing reaction");
+        fill(wall, wall, FLOOR, FLOOR+3, -6, 6, Material.AIR);
+        check(!guard(now+20), "do not extrapolate the hidden steps");
+        enemy.place(x+3.52, FLOOR, z, true);
+        enemy.look(owner.bukkit.getEyeLocation());
+        check(guard(now+21), "reacquire the returning player");
+        method("Campaign", "update", Player.class, List.class).invoke(null, owner.bukkit, List.of(me));
+        method("Campaign", "confirm", Player.class, Player.class, boolean.class, long.class)
+                .invoke(null, owner.bukkit, enemy.bukkit, false, now+21);
+        check((Boolean) method("Campaign", "ordered", Player.class, long.class)
+                .invoke(null, owner.bukkit, now+21), "confirmed owner attack");
+        check(!guard(now+21), "an actual attack takes precedence in the very same tick");
+        method("Campaign", "clear", Player.class).invoke(null, owner.bukkit);
+        reload(true, true);
     }
 
     private Object member(Wolf wolf, Location at) throws Exception {
@@ -211,6 +299,7 @@ public final class PackChecks extends DuelChecks {
         expect("NONE", "stopped pursuing");
         helper.remove();
         expect("NONE", "gone");
+        if (transitions) guardChecks(self);
         log("result " + scene + "," + checks + "," + ports);
         cleanUp();
     }

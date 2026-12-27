@@ -4,9 +4,19 @@ TrailFang의 [기본 대련](duel/README.md), [폭발물·붕괴·연속 피격�
 
 TrailFang 자체의 빌드와 오프라인 검사는 저장소 루트에서 `python scripts/test.py`로 실행합니다. 처음에는 [빌드 안내](../../README.md#빌드)를 따라 의존성을 준비하세요. 이 폴더는 실제 Paper의 충돌과 경로, 피해 이벤트를 보는 별도 실험입니다.
 
+## 3.78.0 방패 해제와 재진입
+
+[판별 기록 및 비교표](../results/3.78.0/README.md)와 [시작 조건 및 검산 방법](../results/3.78.0/METHODS.md)을 참고하세요. `duel/compare_turns.py`가 3.75.0, 3.77.0, 3.78.0을 격리 실행합니다. `--escort --windows`는 고정 시간 검사의 방패 상태, 상대 행동, 주인·늑대 피격과 물기를 틱별로 기록합니다. `--pack-exposure`로 물기 거리와 밀치는 방향도 기록할 수 있습니다.
+
+- `--fresh-pack --server-sword --pack-sizes 3 --scenes shield3,release3,feint3`로 원을 돌며 방패 내리기, 첫 접촉부터 방패로 막기, 두 번 빠졌다 돌아오기를 봅니다.
+- `bait3`는 방패를 실제로 놓은 뒤 공격하는 조건입니다. `--swap-resistance`는 지정 경로에서 상대의 밀림 저항을 0%와 40% 사이에서 바꿉니다. 같은 번호를 두 번 실행해 비교합니다.
+- `--human --opponent dart`는 TrailSpar의 치고 빠지기만 선택합니다. `--human --pack-sizes 3 --scenes block3`는 주인이 방패를 쓰는 대련입니다. `--opponent`를 생략하면 세 성향이 모두 나올 수 있습니다.
+- `compare_turns.py --only split`은 세 마리의 전환 전후를 나눕니다. 이 중 `--until-turn`은 같은 3.78.0 JAR에서 방패를 놓거나 첫 후퇴가 시작될 때 두 반응을 함께 끕니다. `shield3`, `release3`, `bait3`와 `feint3`의 격리 대련용입니다.
+- `--no-release`와 `--no-ward-rush`는 각각 방패와 돌진 반응을 끕니다. 둘을 함께 주면 3.77.0의 판단을 비교할 수 있습니다. `--no-pack-ward`는 두 기능과 3.77.0의 협동 호위도 끕니다.
+
 ## 3.77.0 협동 호위와 피격 원인
 
-[측정 결과와 재현 순서](../results/3.77.0/README.md)에서 같은 경로와 시작 번호를 맞춘 쌍을 비교합니다. `duel/run.py --pack-check`는 동료의 시야, 실제 물기 거리, 대기 시간, 앉기와 복귀 등을 검사합니다. `--escort --pack-sizes 3 --pack-motion --fresh-pack`은 세 마리만 두고 전투 사이에 이전 무리 기록이 만료될 때까지 기다립니다. `--pack-sizes 1234`로 마릿수를 바꾸거나 `--no-pack-ward`로 협동만 끌 수 있습니다.
+[측정 결과와 재현 순서](../results/3.77.0/README.md)에서 같은 경로와 시작 번호를 맞춘 쌍을 비교합니다. `duel/run.py --pack-check`는 동료의 시야, 실제 물기 거리, 대기 시간, 앉기와 복귀 등을 검사합니다. `--escort --pack-sizes 3 --pack-motion --fresh-pack`은 세 마리만 두고 전투 사이에 이전 무리 기록이 만료될 때까지 기다립니다. `--pack-sizes 1234`로 마릿수를 바꾸거나 `--no-pack-ward`로 3.76.0 호위를 비교할 수 있습니다.
 
 `--escort --server-sword`는 상대의 주인 쪽 공격에 철검을 사용합니다. 서버의 피격 무적 시간을 유지하고 사거리와 방패 판정, 휩쓸기를 별도로 기록합니다. `compare_pack.py`에서 `--only sword`로 이 실험을 재현할 수 있습니다.
 

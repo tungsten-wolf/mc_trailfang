@@ -56,6 +56,11 @@ public class DuelChecks extends JavaPlugin implements Listener {
                 for (String name : System.getProperty("scenes").split(","))
                     for (int i = 0; i < Integer.getInteger("repeat"); i++) plans.add(name);
                 log("version " + (fang == null ? "standalone" : fang.getPluginMeta().getVersion()));
+                if (fang != null && Boolean.getBoolean("escort")) {
+                    Object cfg = field(fang, "cfg");
+                    try { log("release " + field(cfg, "wardShieldRelease") + " rush " + field(cfg, "wardRush")); }
+                    catch (NoSuchFieldException old) { log("no escort transitions"); }
+                }
                 Bukkit.getScheduler().runTaskTimer(this, this::tick, 30, 1);
                 if (!Boolean.getBoolean("realtime")) Bukkit.getServerTickManager().requestGameToSprint(500000);
             } catch (Throwable e) { fail(e); }

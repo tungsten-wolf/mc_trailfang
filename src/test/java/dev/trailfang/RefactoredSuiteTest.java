@@ -219,7 +219,7 @@ public final class RefactoredSuiteTest {
         Settings split = new Settings(loadYaml("compatibility:\n  hitbox-mesh-follow: true\n  hitbox-mesh-combat: false\n"));
         check(split.hitboxMeshFollow && !split.hitboxMeshCombat, "follow only without legacy key");
 
-        check(yaml.getInt("settings-version") == 52, "settings-version is 52");
+        check(yaml.getInt("settings-version") == 53, "settings-version is 53");
         check(s.wardPrediction && new Settings(loadYaml("settings-version: 49\n")).wardPrediction,
                 "moving owner protection for new and existing configurations");
         Settings fixed = new Settings(loadYaml("combat:\n  ward-prediction: false\n"));
@@ -229,15 +229,27 @@ public final class RefactoredSuiteTest {
                 "enable pack escort on new and upgraded servers");
         Settings separate = new Settings(loadYaml("combat:\n  ward-cooperation: false\n"));
         check(!separate.wardCooperation && separate.ward && separate.wardPrediction && separate.wardIntent,
-                "can use 3.76 escort with its curved forecast and intent");
+                "pack positioning can be disabled independently");
         check(!new Settings(loadYaml("combat:\n  ward: false\n  ward-cooperation: true\n")).wardCooperation,
                 "no group decisions without Ward");
         check(fixed.wardCooperation && new Settings(loadYaml("combat:\n  ward-intent: false\n")).wardCooperation,
                 "coordination does not require extrapolation or the new intent classifier");
+        Settings upgrade = new Settings(loadYaml("settings-version: 52\n"));
+        check(s.wardShieldRelease && s.wardRush && upgrade.wardShieldRelease && upgrade.wardRush,
+                "guard turns are on by default after upgrade");
+        Settings noShield = new Settings(loadYaml("combat:\n  ward-shield-release: false\n"));
+        Settings noRush = new Settings(loadYaml("combat:\n  ward-rush: false\n"));
+        check(!noShield.wardShieldRelease && noShield.wardRush && noRush.wardShieldRelease && !noRush.wardRush,
+                "the two escort reactions can be switched off separately");
+        Settings classic = new Settings(loadYaml("combat:\n  ward-shield-release: false\n  ward-rush: false\n"));
+        check(!classic.wardShieldRelease && !classic.wardRush && classic.wardCooperation && classic.wardIntent && classic.wardPrediction,
+                "restore 3.77 without disabling the older escort features");
+        Settings off = new Settings(loadYaml("combat:\n  ward: false\n  ward-shield-release: true\n  ward-rush: true\n"));
+        check(!off.wardShieldRelease && !off.wardRush, "no transitions without Ward");
         check(s.wardTrajectory == OwnerLead.Trajectory.CURVE && s.wardIntent, "default curved escort and intent");
         Settings previous = new Settings(loadYaml("settings-version: 50\ncombat:\n  ward-trajectory: linear\n  ward-intent: false\n"));
         check(previous.wardTrajectory == OwnerLead.Trajectory.LINEAR && !previous.wardIntent && previous.wardPrediction,
-                "restore the moving screen from 3.75.0");
+                "keep the linear forecast and legacy intent");
         check(new Settings(loadYaml("combat:\n  ward-trajectory: current\n")).wardTrajectory == OwnerLead.Trajectory.CURRENT,
                 "aim-only control");
         check(!new Settings(loadYaml("combat:\n  ward: false\n")).wardIntent, "ward master switch");

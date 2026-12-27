@@ -1,6 +1,6 @@
 # TrailFang 개발 안내
 
-현재 배포본은 3.77.0입니다. [변경 내역과 검증](docs/RELEASE-3.77.0.md), [격리 Paper 검사](tests/paper/README.md), [빌드](README.md#빌드)를 참고하세요.
+현재 배포본은 3.78.0입니다. [변경 내역과 검증](docs/RELEASE-3.78.0.md), [격리 Paper 검사](tests/paper/README.md), [빌드](README.md#빌드)를 참고하세요.
 
 ## 행동 원칙
 
@@ -39,6 +39,7 @@
 - 약한 위험물(`WeakGround`)과 틈(`Shortcut`)은 다른 길이 없거나 많이 돌아갈 때만 지납니다. 점프는 상대에게서 5.5칸 넘게 떨어진 곳에서만 합니다. 두 칸 틈은 바닐라 도약(`Leap.velocity`)과 같은 값을 씁니다. 낭떠러지 제동(`Motion.safety`, `TrailFang.braking`)은 이 두 클래스가 확인한 이동만 통과시킵니다. 데인 늑대는 바닐라의 겁먹기 목표가 이동을 차지하므로, 위험물에서 내려오는 일은 목표가 아니라 `Motion.dodge`에서 합니다.
 - 맞은 늑대는 바닐라대로 밀립니다. `Shoved`가 밀려나는 동안을 알려 주면 `Motion.safety`와 `TrailFang.braking`의 낭떠러지 제동이 비켜섭니다. 밀림을 줄이거나 없애서 추락을 막지 않습니다. 대신 `Verge`가 상대 둘레 16방향의 땅을 보고, `Concert`의 진입, `Cling`의 자리와 도는 방향, 낭떠러지를 등진 늑대가 빠져나오는 길(`Verge.Way`)을 정합니다. 바꿀 때는 `tests/paper/watch/run.sh`의 `EdgeProbe`와 `concert.py`의 `cliff`, `isle`, `lava`(`-Dknock=1`)를 봅니다.
 - 상대가 주인을 노리면 `Ward`가 `Cling`보다 먼저 자리를 정합니다. 주인 쪽에 서야 물기의 밀치기가 상대를 주인에게서 떼어 놓습니다. 바꿀 때는 물리면 실제로 밀리는 상대를 쓰는 `run.py --ward`를 봅니다. `--defense`의 상대는 밀리지 않으므로 밀치는 방향의 효과가 드러나지 않습니다. 나쁜 각도에서 참는 것(`Ward.holds`)과 밀려난 상대를 3칸 앞에서 기다리는 것은 물린 뒤 실제로 밀려난 상대(`Role.flung`)에게만 합니다. 밀리지 않는 상대에게 참으면 주인이 더 맞으므로 `--ward`와 `--defense`를 함께 봅니다.
+- `WardTurn`은 같은 주인과 적에게서 관찰한 막기 종료와 접근을 짧게 기억합니다. 주인이 가까워진 것만으로 적의 돌진을 추정하지 않습니다. 공격 의도가 실제 타격으로 확인되면 그 지시가 먼저입니다. 한 칸 문에서는 평소 통과 방식에 맡기고, `--human --course gate`로 확인합니다. `--escort --windows`로 막기가 풀린 첫 20틱과 이후를 나누고, `feint3`의 두 재진입과 `--human --opponent dart`의 피격을 따로 봅니다. [3.78.0 비교 방법](tests/results/3.78.0/METHODS.md)
 - 여러 늑대가 호위할 때 `Ward.support`는 같은 주인과 같은 상대의 `Pack.Role`을 읽습니다. 동료 수만 보고 자리를 비우지 마세요. 실제 거리, 시야, 공격 제한과 각자 남은 물기 시간을 확인합니다. `Ward.meet`은 적과 주인의 수평 거리가 5.5칸 미만이고 주인의 걸음을 예측할 수 있을 때 자리만 조정합니다. `run.py --pack-check`로 동료가 중간에 빠지는 경우를, `--escort --pack-motion --fresh-pack`과 `--escort --human --pack-motion`으로 피격과 몸의 움직임을 확인하세요. `--no-pack-ward`는 3.76.0 동작을 복원합니다. [비교 방법](tests/results/3.77.0/README.md)
 - 이동하는 주인을 지킬 때 `OwnerLead`는 같은 주인과 상대를 둔 무리 안에서 관측을 공유합니다. 첫 진입과 물기는 실제 위치로 판단합니다. 회전이 일정할 때만 원호 중간과 끝까지 지형을 검사합니다. 의도는 기존 적을 상대로 `Campaign`에서만 읽습니다. `run.py --escort`와 `--escort --curves`에서 `--trajectory current`, `linear`, `curve`를 같은 시작 번호로 돌려 보세요. `--legacy-intent`는 3.75.0 의도 판단입니다. `--no-prediction`은 대기 거리까지 바꾸므로 위치만 비교할 때는 `current`를 씁니다. [비교 실험](tests/results/3.76.0/README.md)의 위치 오차와 주인·늑대 피격을 나누어 보고, `--intent`, `--ward`, `--defense`, `--body`도 확인합니다.
 - 연습 봇 `TrailSpar`는 `python -B tools/sparring/build.py`로 빌드합니다. 공유하는 `GuardLabPuppet`, `GuardLabRaider`, `GuardLabRoute`도 바뀌면 다시 빌드합니다. 격리한 Paper에서 `--spar-check`와 `--escort --human`으로 대련 종료와 피해 처리를 확인합니다.
