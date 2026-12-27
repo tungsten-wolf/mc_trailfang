@@ -102,6 +102,9 @@ final class TrackGoal extends WolfGoal {
             LivingEntity opponent = this.w.getTarget();
             if (opponent != null && this.app.combat.eligible(this.pet, owner, opponent)) {
                 return opponent;
+            } else if (WingLanding.waiting(owner, this.app.time)) {
+                // Keep MOVE ahead of vanilla FollowOwner. Escape and combat can still take over.
+                return owner;
             } else if (this.pet.called() && !this.pet.rest.deepOwner) {
                 return this.w.getLocation().distanceSquared(owner.getLocation()) > 2.25 ? owner : null;
             } else if (!this.pet.rest.deepOwner && this.pet.rest.spot == null) {
@@ -120,7 +123,8 @@ final class TrackGoal extends WolfGoal {
                     }
                 }
 
-                if (FollowPace.needed(this.pet, owner, distance)) {
+                if (FollowPace.needed(this.pet, owner, distance)
+                        || Passage.crossing(this.pet, this.w.getLocation(), owner.getLocation())) {
                     return owner;
                 } else if (this.pet.fetch != null
                     && this.pet.fetch.isValid()
@@ -229,7 +233,11 @@ final class TrackGoal extends WolfGoal {
                 boolean own = to instanceof Player && Rules.isOwner(to.getUniqueId(), this.pet.ownerId);
                 boolean dummyOwner = !own && this.pet.ownerId.equals(this.app.dummies.ownerIdOf(to));
                 boolean resting = own && this.pet.rest.spot != null;
-                if (own && this.pet.rest.deepOwner && !resting) {
+                if (resting && this.pet.aside != null && this.pet.aside.leading(this.pet.rest.spot)) {
+                    if (this.destination != null) this.reset();
+                    return;
+                }
+                if (own && (WingLanding.waiting((Player)to, now) || this.pet.rest.deepOwner && !resting)) {
                     if (this.w.getPathfinder().hasPath()) {
                         this.w.getPathfinder().stopPathfinding();
                     }
@@ -282,7 +290,8 @@ final class TrackGoal extends WolfGoal {
                                     end = rim;
                                 }
                             } else {
-                                tunnel = Decision.tunnel(Terrain.tunnelDir(this.app, (Player)to), this.pet);
+                                tunnel = Passage.crossing(this.pet, from, end) ? null
+                                    : Decision.tunnel(Terrain.tunnelDir(this.app, (Player)to), this.pet);
                                 if (tunnel != null) {
                                     Location ol = to.getLocation();
                                     double fwd = Terrain.forwardGap(ol, from, tunnel);
@@ -386,8 +395,7 @@ final class TrackGoal extends WolfGoal {
 
                                     this.movedAt = now;
                                     if (now >= this.pet.nextAttack && !CombatRules.waitHit(this.pet, target)) {
-                                        this.pet.nextAttack = now + this.app.cfg.attackTicks;
-                                        this.app.combat.strike(this.pet, target);
+                                        this.app.combat.bite(this.pet, target);
                                     }
 
                                     return;

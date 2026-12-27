@@ -4,6 +4,22 @@ TrailFang의 [기본 대련](duel/README.md), [폭발물·붕괴·연속 피격�
 
 TrailFang 자체의 빌드와 오프라인 검사는 저장소 루트에서 `python scripts/test.py`로 실행합니다. 처음에는 [빌드 안내](../../README.md#빌드)를 따라 의존성을 준비하세요. 이 폴더는 실제 Paper의 충돌과 경로, 피해 이벤트를 보는 별도 실험입니다.
 
+## 3.80.0 동행과 몬스터 대응
+
+Java 25로 초기화하고 EULA에 동의한 별도 Paper 26.4 폴더를 `PAPER`로 지정합니다. 먼저 `python scripts/test.py`로 새 JAR을 검증하세요. `RUNS`와 `CSV`는 기존 자료가 없는 경로에 둡니다.
+
+```console
+python -B tests/paper/field/companions.py PAPER RUNS --dry-run
+python -B tests/paper/field/companions.py PAPER RUNS
+python -B tests/paper/field/collect_380.py RUNS CSV
+python -B tests/results/3.80.0/measure.py CSV
+python -B tests/results/3.80.0/dashboard.py CSV
+```
+
+`--only direction,normalWay`는 주인의 시선과 실제 걸음을 독립적으로 바꾸고 첫 표적 거리와 첫 물기 시각을 확인합니다. `python -B tests/paper/field/formations.py PAPER FORMS --target CSV`는 세 가지 좀비 배치를 낮과 밤으로 고정해 같은 두 버전을 비교합니다. 엔드 도착 시점과 이후 피해는 `python -B tests/paper/field/arrival_audit.py PAPER AUDIT --target CSV`를 씁니다. 진행 방향을 일반 속도로 추가 반복할 때는 `python -B tests/paper/field/direction_check.py PAPER TRAVEL --target CSV`를 실행합니다. `--scan-check`를 붙이면 격리 서버에서 3.80.0의 지형 검사 한도만 32로 바꾼 비교를 추가합니다. 새 결과 폴더 `FORMS`, `AUDIT`, `TRAVEL`을 쓰고, 먼저 수집한 표의 폴더 `CSV`에 합친 뒤 `measure.py`와 `dashboard.py`를 실행합니다.
+
+`--only journey,rescue,chunks`로 활공과 착지, 실제 청크 언로드, 수레 승차만 볼 수 있습니다. `--only open,bend,gate,pvpdoor`는 평소 통과와 PvP 돌파를 분리합니다. `--only nudge,unblock,mining`은 위험한 밀침과 막다른 길, 실제 채굴을 묶습니다. `--only dimensions,roster,import`는 다른 차원과 서버 재시작, 최초 설치를 확인합니다. `normalNudge,normal,normalWay,normalFight,normalFuse`는 서버를 하나씩 실행해 20 TPS에서 측정합니다. [세부 조건](../results/3.80.0/METHODS.md)과 [요약](../results/3.80.0/README.md)을 참고하세요.
+
 ## 3.79.0 이동, 투사체와 구조
 
 `python -B tests/paper/field/compare.py PAPER OUT --only Heat,Park,Change,Broken`으로 이전 배포본과 새 JAR을 같은 조건에서 비교합니다. `PAPER`는 Java 25로 초기화한 Paper 26.4 폴더이고 `OUT`에는 새 하위 폴더가 생깁니다. 서버 프로그램과 라이브러리, EULA 확인 파일만 읽습니다. 운영 중인 서버에는 시험 도구를 설치하지 마세요.

@@ -20,6 +20,7 @@ final class GlideLane extends FieldProbe.Lane {
         cx = switch (kind) {
             case "UNLOADED" -> 14;
             case "RESTGLIDE" -> 23;
+            case "TOUCHDOWN" -> 41;
             default -> 32;
         };
     }
@@ -42,13 +43,15 @@ final class GlideLane extends FieldProbe.Lane {
     @Override int length() { return 620; }
 
     @Override void play(int t) {
-        owner.place(24.5,Y+90,z+.5,false);
-        owner.bukkit.setGliding(true);
-        if (!owner.bukkit.isGliding()) throw new IllegalStateException("Not gliding");
+        boolean landed = kind.equals("TOUCHDOWN") && t >= 310;
+        owner.place(24.5,landed ? Y : Y+90,z+.5,landed);
+        owner.bukkit.setGliding(!landed);
+        if (owner.bukkit.isGliding()==landed) throw new IllegalStateException("Wrong flight state");
         if (t == 1) world.removePluginChunkTicket(cx,z>>4,app);
         if (shots == 0 && t % 20 == 1 && world.isChunkLoaded(cx,z>>4))
             world.unloadChunkRequest(cx,z>>4);
         Entity found = Bukkit.getEntity(id);
+        if (!landed && shots > 0 && world.isChunkLoaded(cx,z>>4)) leaks++;
         if (shots == 0 && found == null && !world.isChunkLoaded(cx,z>>4)) shots = t;
         if (shots > 0 && guard == 0 && t >= shots + 35 && !kind.equals("VOIDGLIDE")) {
             deck(13,31,6);

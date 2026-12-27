@@ -50,8 +50,9 @@ final class CreeperRescue {
     private Strike strike;
 
     void tick(long now) {
+        estimates.clear();
         sweeps.values().removeIf(s->now-s.time>2);
-        primed.values().removeIf(f->!f.mob.isValid() || f.mob.isDead() || f.mob.getFuseTicks()<=0
+        primed.values().removeIf(f->!f.mob.isValid() || f.mob.isDead() || f.mob.getFuseTicks()<=0 && !f.mob.isIgnited()
                 || !f.spent && now>f.deadline);
     }
     boolean spent(Creeper mob) {
@@ -64,9 +65,15 @@ final class CreeperRescue {
     static boolean guarding(Companion c,Creeper enemy) {
         return c.app.time<c.escortUntil || c.intercept==enemy;
     }
-    static boolean hold(boolean posted,double distanceSq,int remaining,boolean powered,boolean anotherBlast) {
-        return posted && !anotherBlast && distanceSq<=REACH*REACH && remaining>(powered?16:12);
+    static boolean serious(double loss, double health) {
+        return loss >= 8 || loss >= Math.max(1, health * .60);
     }
+
+    static boolean timely(double distance, int left, long cooldown) {
+        int travel = distance <= REACH ? 0 : 7 + (int)Math.ceil((distance - REACH) / RUN);
+        return distance <= FAR && left > 0 && cooldown < left && left >= travel;
+    }
+
     static boolean canProtect(boolean posted,double ownerSq,double distance,int remaining,boolean clear) {
         // An escort already in reach can protect a slightly wider area without charging.
         if (posted && ownerSq<=PROTECTION_SQ && clear && distance>REACH && distance<=2.75
@@ -98,17 +105,11 @@ final class CreeperRescue {
         private record Pair(UUID player,UUID bomb){}
         private record Span(long first,long last){}
         private final Map<Pair,Span> spans=new HashMap<>();
-        private final Map<Pair,Creeper> acknowledged=new HashMap<>();
-        private static boolean burning(Creeper bomb){
-            return bomb.isValid() && !bomb.isDead() && (bomb.isIgnited() || bomb.getFuseTicks()>0);
-        }
         void observe(UUID player,Creeper bomb,long now){
-            UUID id=bomb.getUniqueId();
-            sample(player,id,now);
-            if(covered(player,id,now) && burning(bomb))acknowledged.put(new Pair(player,id),bomb);
+            sample(player,bomb.getUniqueId(),now);
         }
         boolean skip(UUID player,UUID bomb,long now){
-            return covered(player,bomb,now) || acknowledged.containsKey(new Pair(player,bomb));
+            return covered(player,bomb,now);
         }
         void sample(UUID player,UUID bomb,long now){
             Pair key=new Pair(player,bomb);
@@ -117,7 +118,6 @@ final class CreeperRescue {
         }
         void expire(long now){
             spans.values().removeIf(v->v.last!=now);
-            acknowledged.values().removeIf(bomb->!burning(bomb));
         }
         boolean covered(UUID player,UUID bomb,long now){
             Span span=spans.get(new Pair(player,bomb));
@@ -142,35 +142,80 @@ final class CreeperRescue {
     boolean skip(UUID owner,Creeper bomb,long now){
         return shields.skip(owner,bomb.getUniqueId(),now);
     }
-    private boolean possible(Companion c,Player owner,Creeper enemy) {
-        return possible(c,owner,enemy,false);
+    private record Pair(UUID player, UUID creeper) {}
+    private final Map<Pair,Double> estimates = new HashMap<>();
+
+    private double cost(Player p, Creeper bomb) {
+        return estimates.computeIfAbsent(new Pair(p.getUniqueId(), bomb.getUniqueId()),
+            ignored -> BlastRisk.creeper(p, bomb, 0));
     }
-    private boolean possible(Companion c,Player owner,Creeper enemy,boolean backup) {
+
+    /** An exposed owner can lose more to a charged creeper at six blocks than a
+     * normal one at three. Avoid the explosion unless a timely rescue is possible. */
+    boolean protect(Companion c, Collection<? extends LivingEntity> enemies) {
+        Player p = c.owner();
+        if (p == null || c.sitHome != null || c.retreating || c.restricted || c.pressure.fleeing(c.app.time)
+                || c.motion.airborne() || c.wolf.isInLava() || !c.free() || !c.wolf.isAdult()) return false;
+        Location here = c.wolf.getLocation();
+        Creeper best = null;
+        double high = -1;
+        int blasts = 0;
+        for (LivingEntity e : enemies) {
+            if (!(e instanceof Creeper mob) || !mob.isValid() || mob.isDead() || mob.getWorld() != here.getWorld()
+                    || !mob.isIgnited() && mob.getFuseTicks() <= 0) continue;
+            double d = here.distanceSquared(mob.getLocation());
+            if (d > (mob.isPowered() ? 144 : 49)) continue;
+            blasts++;
+            if (d > FAR*FAR || spent(mob) || skip(c.ownerId, mob, c.app.time)
+                    || CombatRules.protectedMob(mob) || mob.isMarkedInvulnerable()) continue;
+            double loss = cost(p, mob);
+            if (loss <= 0) continue;
+            int left = mob.getMaxFuseTicks() - mob.getFuseTicks();
+            double score = Math.min(p.getHealth()+8, loss) + (loss >= p.getHealth() ? 12 : 0)
+                + (d <= REACH*REACH ? 3 : 0) + (left <= 8 ? 2 : 0) - Math.sqrt(d)*.3;
+            if (score > high && possible(c, p, mob)) {
+                best = mob;
+                high = score;
+            }
+        }
+        return best != null && approaching(c, best, blasts > 1);
+    }
+
+    private boolean possible(Companion c,Player owner,Creeper enemy) {
         Wolf wolf=c.wolf;
-        if (owner==null || c.retreating || c.restricted || c.pressure.fleeing(c.app.time)
-                || c.motion.airborne() || (c.escape!=null && !backup) || c.app.time<c.recallUntil
+        if (owner==null || c.sitHome!=null || c.paused || c.retreating || c.restricted || c.pressure.fleeing(c.app.time)
+                || c.motion.airborne() || c.escape!=null && !c.motion.fleeingFuse || c.app.time<c.recallUntil
                 || !wolf.isAdult() || !wolf.isTicking() || !c.free() || !c.ownedBy(owner)
                 || wolf.getWorld()!=enemy.getWorld() || owner.getWorld()!=enemy.getWorld() || !owner.isOnline()
                 || c.intercept!=null && c.intercept!=enemy || enemy.isMarkedInvulnerable()
-                || CombatRules.protectedMob(enemy) || enemy.isAlliedTo(owner) || wolf.isAlliedTo(enemy)) return false;
-        Location at=enemy.getLocation();
-        if (skip(owner.getUniqueId(),enemy,c.app.time)) return false;
+                || CombatRules.protectedMob(enemy) || enemy.isAlliedTo(owner) || wolf.isAlliedTo(enemy)
+                || skip(owner.getUniqueId(),enemy,c.app.time)) return false;
+        Location at=enemy.getLocation(), here=wolf.getLocation();
+        int left=enemy.getMaxFuseTicks()-enemy.getFuseTicks();
+        double distance=at.distance(here), hp=wolf.getHealth()/c.maxHP();
+        if (!timely(distance,left,c.nextAttack-c.app.time) || !wolf.hasLineOfSight(enemy)
+                || distance > REACH && WingLanding.waiting(owner, c.app.time)) return false;
+        double loss=cost(owner,enemy);
+        boolean major=serious(loss,owner.getHealth());
+        if ((!major && loss<4) || hp<.5) return false;
+        if (distance>REACH && (wolf.isInWater() || !Footing.clear(here,at) || !c.motion.safePath(here,at))) return false;
+        if (major && (distance<=REACH || hp>=.65)) return true;
         var armor=wolf.getAttribute(org.bukkit.attribute.Attribute.ARMOR);
-        return risk(guarding(c,enemy),at.distanceSquared(owner.getLocation()),at.distance(wolf.getLocation()),
-                enemy.getMaxFuseTicks()-enemy.getFuseTicks(),wolf.hasLineOfSight(enemy),
-                wolf.getHealth()/c.maxHP(),armor==null?0:armor.getValue(),enemy.isPowered());
+        return risk(guarding(c,enemy),at.distanceSquared(owner.getLocation()),distance,
+                left,true,hp,armor==null?0:armor.getValue(),enemy.isPowered());
     }
+
     static double priority(boolean posted,double distanceSq) {
         return posted && distanceSq<=REACH*REACH ? distanceSq-REACH*REACH-1 : distanceSq;
     }
     private Companion nearest(Companion c,Player owner,Creeper enemy) {
         Companion first=c;
         Location at=enemy.getLocation();
-        double best=priority(guarding(c,enemy),c.wolf.getLocation().distanceSquared(at));
-        for (LivingEntity e:enemy.getWorld().getNearbyLivingEntities(at,5,5,e->e instanceof Wolf)) {
+        double best=priority(guarding(c,enemy),c.wolf.getLocation().distanceSquared(at)) + Math.max(0,c.nextAttack-c.app.time)*3;
+        for (LivingEntity e:enemy.getWorld().getNearbyLivingEntities(at,FAR,FAR,e->e instanceof Wolf)) {
             Companion other=c.app.pet((Wolf)e);
-            if (other==null || other==c) continue;
-            double d=priority(guarding(other,enemy),e.getLocation().distanceSquared(at));
+            if (other==null || other==c || !c.ownerId.equals(other.ownerId)) continue;
+            double d=priority(guarding(other,enemy),e.getLocation().distanceSquared(at)) + Math.max(0,other.nextAttack-c.app.time)*3;
             if (d<best && possible(other,owner,enemy)) { first=other; best=d; }
         }
         return first;
@@ -196,12 +241,12 @@ final class CreeperRescue {
         }
         return 5;
     }
-    boolean approaching(Companion c, Creeper enemy,boolean anotherBlast) {
+    private boolean approaching(Companion c, Creeper enemy,boolean anotherBlast) {
         Player owner=c.owner();
         UUID id=enemy.getUniqueId();
         Fuse fuse=primed.get(id);
         boolean backup=fuse!=null && fuse.retried;
-        if ((fuse!=null && fuse.spent) || !possible(c,owner,enemy,backup)) return false;
+        if (fuse!=null && fuse.spent) return false;
         double distanceSq=c.wolf.getLocation().distanceSquared(enemy.getLocation());
         if (anotherBlast && distanceSq>REACH*REACH) return false;
         int remaining=enemy.getMaxFuseTicks()-enemy.getFuseTicks();
@@ -222,13 +267,17 @@ final class CreeperRescue {
         if (!fuse.rescuer.equals(c.wolf.getUniqueId())) return false;
         c.disengage();
         c.fetch=null;
-        if (distanceSq>REACH*REACH || !backup && hold(true,distanceSq,remaining,enemy.isPowered(),anotherBlast)) {
+        // An entity which has just spawned on a floor has not yet received its
+        // first ground contact. If there is time, let the ordinary hit lift it.
+        boolean settling = enemy.getTicksLived() < 2 && !enemy.isOnGround() && remaining > 10
+            && Math.abs(enemy.getY()-c.wolf.getY()) < .15 && !anotherBlast;
+        if (!Tactics.touches(c.wolf,enemy) || c.app.time<c.nextAttack || settling) {
             if (c.app.time>=fuse.deadline) { fuse.spent=true; return false; }
             if (c.intercept!=enemy) c.cueGrowl(c.app.time);
             c.intercept=enemy;
             return true;
         }
-        if (!backup && remaining>3 && CombatRules.waitHit(c,enemy) && !anotherBlast) {
+        if (!backup && CombatRules.waitHit(c,enemy) && !anotherBlast) {
             if (c.intercept!=enemy) c.cueGrowl(c.app.time);
             c.intercept=enemy;
             return true;
@@ -258,8 +307,8 @@ final class CreeperRescue {
     }
 
     /**
-     * The wolf that stays with the owner goes for a creeper coming from behind before it hisses. The bite pushes it away
-     * from the owner and turns it on the wolf, which then runs. Once the fuse burns the rules above take over.
+     * Keep the rear guard and intercept a dangerous frontal approach, too.
+     * Leave flyovers alone. Once the fuse burns the rules above take over.
      */
     boolean sweep(Companion c) {
         // Orders are given to wolves without a task, so one on its way here is no longer the guard.
@@ -268,7 +317,8 @@ final class CreeperRescue {
         Wolf wolf=c.wolf;
         if (owner==null || c.retreating || c.restricted || c.pressure.fleeing(c.app.time) || c.motion.airborne()
                 || c.app.time<c.recallUntil || !wolf.isAdult() || !c.free() || wolf.isInWater()
-                || owner.getWorld()!=wolf.getWorld() || wolf.getHealth()<c.maxHP()*.5) return false;
+                || owner.getWorld()!=wolf.getWorld() || wolf.getHealth()<c.maxHP()*.5
+                || WingLanding.waiting(owner, c.app.time)) return false;
         Location at=owner.getLocation();
         Creeper best=null;
         double near=SWEEP*SWEEP;
@@ -276,8 +326,10 @@ final class CreeperRescue {
             double d=mob.getLocation().distanceSquared(at);
             if (d>=near || mob.getTarget()!=owner || mob.getFuseTicks()>0 || mob.isIgnited() || mob.isMarkedInvulnerable()
                     || CombatRules.protectedMob(mob) || mob.isAlliedTo(owner) || skip(owner.getUniqueId(),mob,c.app.time)
-                    || !behind(at.getDirection(),mob.getLocation().toVector().subtract(at.toVector()))
-                    || !wolf.hasLineOfSight(mob) || !free(mob,c)) continue;
+                    || wolf.isAlliedTo(mob) || !wolf.hasLineOfSight(mob) || !free(mob,c)) continue;
+            if (!behind(at.getDirection(),mob.getLocation().toVector().subtract(at.toVector()))
+                    && (d > (mob.isPowered()?64:31.36) || owner.isBlocking()
+                        || !serious(BlastRisk.creeper(owner,mob,1.8),owner.getHealth()))) continue;
             best=mob;
             near=d;
         }
@@ -287,7 +339,7 @@ final class CreeperRescue {
         c.fetch=null;
         if (c.intercept!=best) c.cueGrowl(c.app.time);
         c.intercept=best;
-        if (wolf.getLocation().distanceSquared(best.getLocation())<=REACH*REACH && c.app.time>=c.nextAttack && !CombatRules.waitHit(c,best)) bite(c,owner,best);
+        if (Tactics.touches(wolf,best) && c.app.time>=c.nextAttack && !CombatRules.waitHit(c,best)) bite(c,owner,best);
         return true;
     }
 

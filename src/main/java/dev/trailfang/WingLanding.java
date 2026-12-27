@@ -1,5 +1,7 @@
 package dev.trailfang;
 
+import java.util.Map;
+import java.util.WeakHashMap;
 import java.util.function.Predicate;
 import org.bukkit.HeightMap;
 import org.bukkit.Location;
@@ -15,7 +17,39 @@ import org.bukkit.inventory.ItemStack;
 final class WingLanding {
     private static final int[] RADII = {2, 3, 4, 6, 8, 11, 14, 18, 22, 26};
     private static final int SPOKES = 20;
+    static final double LOCAL_THREAT_SQ = 4 * 4;
     private WingLanding() {}
+
+    // Folding the wings even for several seconds is not a landing. Share the observation
+    // with companions whose original chunk is no longer ticking. Never hold a Player in a value.
+    private static final Map<Player, Touchdown> flights = new WeakHashMap<>();
+    static final class Touchdown {
+        private long groundSince = -1;
+
+        boolean waiting(boolean gliding, boolean supported, long now) {
+            if (gliding || !supported) {
+                this.groundSince = -1;
+                return true;
+            }
+            if (this.groundSince < 0 || this.groundSince > now) this.groundSince = now;
+            return now - this.groundSince < 3;
+        }
+    }
+
+    static boolean waiting(Player owner, long now) {
+        boolean gliding = owner.isGliding();
+        Touchdown flight = flights.get(owner);
+        if (flight == null) {
+            if (!gliding) return false;
+            flights.put(owner, new Touchdown());
+            return true;
+        }
+        if (flight.waiting(gliding, owner.isOnGround() || owner.isInWater(), now)) return true;
+        flights.remove(owner);
+        return false;
+    }
+
+    static void forget(Player owner) { flights.remove(owner); }
 
     static boolean worn(Player owner) {
         ItemStack chest = owner.getInventory().getChestplate();
@@ -77,13 +111,9 @@ final class WingLanding {
         return true;
     }
 
-    static boolean gain(Location here, Location owner, Location spot, boolean gliding) {
+    static boolean gain(Location here, Location owner, Location spot) {
         if (spot.distanceSquared(here) < 16) return false;
-        if (spot.distance(owner) <= here.distance(owner)-3) return true;
-        // At altitude the change in straight-line distance can be tiny even after
-        // covering several chunks. Do not spend the cooldown moving sideways below a hover.
-        return gliding && spot.getY() >= here.getY()-4
-            && Math.sqrt(Step.horizontal(spot, owner)) <= Math.sqrt(Step.horizontal(here, owner))-6;
+        return spot.distance(owner) <= here.distance(owner)-3;
     }
 
     static Location find(Companion c, Player p, Hazards hazards, boolean rescue) {
@@ -91,17 +121,11 @@ final class WingLanding {
         Location origin = p.getLocation(), here = c.wolf.getLocation();
         boolean same = origin.getWorld() == here.getWorld();
         return search(p, origin, c.wolf.getEntityId() + c.app.time/10,
-            spot -> !same || rescue || gain(here, origin, spot, p.isGliding()),
+            spot -> !same || rescue || gain(here, origin, spot),
             spot -> Hazards.margin(hazards.scan(spot), Hazards.body(spot)) >= 1.5
                 && c.pressure.safeReturn(spot, c.wolf, c.app.time)
                 && (!same || !c.wolf.collidesAt(spot))
                 && spot.getWorld().getNearbyLivingEntities(spot, .8, 1, e -> e != c.wolf).isEmpty());
-    }
-
-    /** The roster only needs to know if recalling an unloaded companion is worth trying.
-     * No tickets here. The landing is validated again for that wolf when it is back. */
-    static boolean possible(Player p, long now) {
-        return search(p, p.getLocation(), now / 10, at -> true, at -> true) != null;
     }
 
     private static boolean visible(Player p, Location spot) {

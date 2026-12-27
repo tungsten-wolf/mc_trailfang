@@ -60,6 +60,7 @@ final class Motion {
     boolean blastRescue;
     boolean persistentDanger;
     private boolean evading;
+    boolean fleeingFuse;
     private UUID blastOpponent;
     private UUID rollingCart;
     private UUID escapeFoe;
@@ -243,6 +244,7 @@ final class Motion {
         this.launched = 0L;
         this.takeoff = null;
         this.bombing = false;
+        this.fleeingFuse = false;
         this.needsRescue = this.evading = this.blastRescue = this.persistentDanger = false;
         this.zones = List.of();
         this.reevaluate = 0L;
@@ -326,6 +328,7 @@ final class Motion {
 
         UUID cart = this.app.hazards.carts.single(hazard,this.zones,body);
         this.rollingCart = !this.evading || cart != null && cart.equals(this.rollingCart) ? cart : null;
+        this.fleeingFuse = hazard.kind() == Hazards.Kind.CREEPER;
         this.evading = true;
         this.blastOpponent = hazard.kind() == Hazards.Kind.TNT ? BlastRisk.assessedOpponent(this.pet,this.app.time) : null;
         this.blastRescue = imminent(hazard.kind(), hazard.clearance(body), hazard.eta(body), this.pet.escape == null);
@@ -454,6 +457,8 @@ final class Motion {
             || owner != null && !(step.distanceSquared(owner) <= Math.max(121.0, at.distanceSquared(owner)))) {
             Location route = null;
             double score = 0.0;
+            boolean boxedIn = !this.blastRescue && before>=20.25 && Manners.pocket(at);
+            double minimum = boxedIn ? Math.max(16, Math.pow(Math.sqrt(before)-.8,2)) : before;
             double ownerSq = owner == null ? 0.0 : at.distanceSquared(owner);
 
             for (int turn : TURNS) {
@@ -463,9 +468,13 @@ final class Motion {
                     Location candidate = at.clone().add(Math.cos(dir) * n, 0.0, Math.sin(dir) * n).toBlockLocation().add(0.5, 0.0, 0.5);
                     if ((Landing.platform(candidate) || Landing.platform(candidate.add(0.0, 1.0, 0.0)) || Landing.platform(candidate.add(0.0, -2.0, 0.0)))
                         && (owner == null || !(candidate.distanceSquared(owner) > Math.max(121.0, ownerSq + 1.0)))) {
-                        double value = candidate.distanceSquared(enemy) - before - Math.abs(turn) * 0.05;
+                        double gain = candidate.distanceSquared(enemy) - minimum;
+                        double value = gain - Math.abs(turn) * (boxedIn?.015:.05);
                         if (!(value <= score) && Footing.clear(at, candidate) && this.safePath(at, candidate) && !this.w.collidesAt(candidate)) {
                             if (!this.w.hasLineOfSight(candidate.clone().add(0.0, 0.6, 0.0))) {
+                                // A high score on the far side of a wall can pin a wolf
+                                // indefinitely. Look for a shorter landing on this ray.
+                                if (!this.blastRescue) continue;
                                 value *= 0.25;
                             }
 
@@ -473,11 +482,16 @@ final class Motion {
                                 value *= 0.35;
                             }
 
+                            // Do not trade both exits for a fraction of a block when
+                            // already clear. Close attacks and blasts still need distance.
+                            boolean boxed = !this.blastRescue && Manners.pocket(candidate);
+                            if (boxed && before>=20.25) continue;
+                            if (boxed) value *= .43;
                             if (value > score) {
                                 route = candidate;
                                 score = value;
                             }
-                            break;
+                            if (!boxed) break;
                         }
                     }
                 }
@@ -489,15 +503,25 @@ final class Motion {
         return step;
     }
 
+    private void endDodge() {
+        this.fleeingFuse = false;
+        this.evading = false;
+        this.blastOpponent = null;
+        this.rollingCart = null;
+        this.escapeFoe = null;
+        this.ledge = null;
+        this.contact = null;
+        this.nextEscape = 0L;
+        this.pet.escape = null;
+        this.fleeUntil = 0L;
+    }
+
     void dangers() {
         Location at = this.w.getLocation();
         this.needsRescue = this.blastRescue = this.persistentDanger = false;
         this.zones = PackRelations.danger(this.app.hazards.scan(at), this.pet);
         boolean combatActive = this.w.getTarget() != null || this.pet.focus != null;
         Hazards.Zone immediate = this.zones.isEmpty() ? null : Hazards.threat(BlastRisk.alert(this.zones, this.pet, at), Hazards.body(at), combatActive);
-        if (immediate == null && !this.zones.isEmpty()) {
-            immediate = Hazards.explosiveThreat(BlastRisk.alert(this.zones, this.pet, at), Hazards.body(at));
-        }
 
         if (immediate == null
             && (
@@ -524,7 +548,16 @@ final class Motion {
                 this.zones = danger;
             }
         }
+        if (immediate == null && !this.zones.isEmpty()) {
+            immediate = Hazards.explosiveThreat(BlastRisk.alert(this.zones, this.pet, at), Hazards.body(at));
+        }
         if (immediate != null) {
+            // The explosion escape used to consume *every* in-reach fuse before a
+            // rescue could be considered. Heat, TNT and incoming missiles still win.
+            if (immediate.kind() == Hazards.Kind.CREEPER && this.app.combat.rescue.protect(this.pet, this.app.hazards.creepers(at))) {
+                this.endDodge();
+                return;
+            }
             this.dodge(at, immediate);
         } else {
             if (this.evading) {
@@ -537,21 +570,12 @@ final class Motion {
                     return;
                 }
 
-                this.evading = false;
-                this.blastOpponent = null;
-                this.rollingCart = null;
-                this.escapeFoe = null;
-                this.ledge = null;
-                this.contact = null;
-                this.nextEscape = 0L;
-                this.pet.escape = null;
-                this.fleeUntil = 0L;
+                this.endDodge();
             }
 
             Player owner = this.pet.owner();
             LivingEntity worst = this.pet.pressure.threat(this.w, this.app.time);
             boolean explosion = false;
-            int blasts = 0;
             double best = worst == null ? Double.NEGATIVE_INFINITY : 50.0;
             LinkedHashSet<LivingEntity> enemies = new LinkedHashSet<>(this.app.hazards.creepers(at));
             Urgency.Hunt hunt = this.app.combat.urgency.hunt(this.w);
@@ -591,9 +615,6 @@ final class Motion {
                         )
                         && (creeper || !(d2 > 144.0) || this.w.hasLineOfSight(e) && (owner == null || !(at.distanceSquared(owner.getLocation()) > 100.0)))) {
                         double score = (creeper ? 300 : 90) - d2;
-                        if (creeper) {
-                            blasts++;
-                        }
 
                         if (creeper && owner != null && e.getLocation().distanceSquared(owner.getLocation()) <= 9.0) {
                             score += 120.0;
@@ -609,14 +630,14 @@ final class Motion {
             }
 
             if (explosion) {
+                // A hunter may become primed between the cell scan and its attack.
+                if (this.app.combat.rescue.protect(this.pet, enemies)) return;
                 this.blastRescue = true;
             }
 
             if (worst == null && this.app.combat.rescue.sweep(this.pet)) {
                 this.pet.escape = null;
-            } else if (!(explosion && worst instanceof Creeper bomb)
-                || this.pet.pressure.fleeing(this.app.time)
-                || !this.app.combat.rescue.approaching(this.pet, bomb, blasts > 1)) {
+            } else {
                 this.pet.intercept = null;
                 if (worst == null) {
                     if (this.app.time >= this.fleeUntil || this.pet.escape != null && at.distanceSquared(this.pet.escape) < 1.0) {

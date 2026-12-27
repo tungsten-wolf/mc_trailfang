@@ -51,6 +51,13 @@ final class Triage {
         return (int)Math.round(260 - 12*Math.sqrt(ownerSq) - 5*Math.sqrt(approachSq)) + (current ? 8 : 0);
     }
 
+    /** Walking and the bite timer run together. The distance is to a possible
+     * meeting point, not a change to the path, movement speed or actual reach. */
+    static double interceptCost(double distance, long wait, boolean continuing) {
+        double approach = Math.max(0, distance - 1.2);
+        return Math.max(approach, wait * .24) + .2 * distance - (continuing ? .7 : 0);
+    }
+
     static boolean closeEnough(double approachSq, double ownerSq, long wait) {
         return approachSq <= 16 && ownerSq <= 36 && wait <= 6;
     }

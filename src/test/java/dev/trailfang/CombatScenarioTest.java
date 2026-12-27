@@ -230,6 +230,9 @@ public final class CombatScenarioTest {
             case "isSolid", "isCollidable" -> solid;
             case "isEmpty" -> type == Material.AIR;
             case "isLiquid" -> type == Material.WATER || type == Material.LAVA;
+            // The reference scenes are open daylight. An unset byte proxy
+            // would mark *all* fights pitch-black. Night has separate Paper lanes.
+            case "getLightLevel" -> (byte)15;
             case "getCollisionShape" -> shape;
             case "getBoundingBox" -> solid ? new BoundingBox(x+lo, y, z+lo, x+hi, y+hi, z+hi) : new BoundingBox();
             case "getBlockData" -> data;
@@ -286,6 +289,7 @@ public final class CombatScenarioTest {
             case "getMaxHeight" -> 320;
             case "isChunkLoaded", "getPVP" -> true;
             case "getEnvironment" -> World.Environment.NORMAL;
+            case "getDifficulty" -> org.bukkit.Difficulty.NORMAL;
             case "getWorldBorder" -> border;
             case "getPersistentDataContainer" -> data;
             case "getGameRuleValue" -> null;
@@ -451,6 +455,7 @@ public final class CombatScenarioTest {
                 case "getFireTicks" -> this.fire;
                 case "getFuseTicks" -> this.fuse;
                 case "getMaxFuseTicks" -> 30;
+                case "getExplosionRadius" -> 3;
                 case "getSoundPitch" -> 1.0F;
                 case "isInWater", "isInWaterOrBubbleColumn" -> this.in(Material.WATER);
                 case "isInLava" -> this.in(Material.LAVA);
@@ -492,7 +497,7 @@ public final class CombatScenarioTest {
                 case "getPassengers", "getActivePotionEffects", "getMetadata" -> List.of();
                 case "getTrackedBy" -> java.util.Set.of();
                 case "getInventory" -> this.inventory();
-                case "getEquipment" -> this.entity instanceof Player ? this.inventory() : this.equipment();
+                case "getEquipment" -> this.equipment();
                 case "getPathfinder" -> this.pathfinder();
                 case "attack", "lookAt", "setRotation", "setJumping", "swingMainHand", "knockback", "heal", "addPotionEffect", "leaveVehicle" -> {
                     this.note(method, args);
@@ -1111,9 +1116,9 @@ public final class CombatScenarioTest {
             System.out.println("Updated " + GOLDEN);
             return;
         }
-        // --legacy-ward rolls back escort decisions only. The 3.79.0 safety and sound rules
+        // --legacy-ward rolls back escort decisions only. The 3.80.0 rescue, escape and intercept rules
         // still apply. Keep the historical combat-golden-3.75.0.txt unchanged.
-        List<String> expected = Files.readAllLines(oldWard ? GOLDEN.resolveSibling("combat-golden-3.79.0-legacy-ward.txt") : GOLDEN);
+        List<String> expected = Files.readAllLines(oldWard ? GOLDEN.resolveSibling("combat-golden-3.80.0-legacy-ward.txt") : GOLDEN);
         List<String> changed = new ArrayList<>();
         for (int i = 0; i < digests.size(); i++) {
             if (i >= expected.size() || !digests.get(i).equals(expected.get(i))) changed.add(digests.get(i).split(" ")[0]);

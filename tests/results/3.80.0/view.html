@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>TrailFang 3.80.0 · 늑대 동행과 전투 비교</title>
+<style>
+:root{--paper:#f6f6f1;--ink:#1c302c;--mute:#51635f;--line:#d7dfd8;--main:#12694f;--old:#81928d;--rust:#97471e;--pale:#e3eee8}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--paper);font:15px/1.65 system-ui,"Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+header{color:#fafbf7;background:#152f2b;border-bottom:5px solid #c8e298}
+.wrap{max-width:1104px;padding:0 34px;margin:auto}
+nav,.line,.mark,.filters,.legend,.stage{display:flex;align-items:center;gap:12px}
+nav,.between{justify-content:space-between}
+nav{padding:23px 0 19px;border-bottom:1px solid #ffffff2b;flex-wrap:wrap}
+.mark{color:#d7f3a7;font-size:17px;letter-spacing:.06em;font-weight:740}
+.build{font:13px/1.6 ui-monospace,Consolas,monospace;color:#b7ccc4}
+header .stage{justify-content:space-between;padding:37px 0 41px;gap:24px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(26px,4.4vw,43px);line-height:1.22;letter-spacing:-.05em}
+header p{margin-top:10px;max-width:650px;color:#d9e6e0;line-height:1.7}
+.topnum{padding-left:28px;border-left:1px solid #8aa99d;min-width:175px}
+.topnum b{display:block;font-size:32px;color:#d7f3a7;line-height:1.18}
+.topnum small{color:#ccdcd6;display:block;margin-top:5px}
+main.wrap{padding-block:32px 46px}
+h2{font-size:22px;letter-spacing:-.04em}
+.tabs{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:20px}
+button,input,select{border:1px solid #bccac1;border-radius:8px;background:white;color:var(--ink);padding:9px 15px;font:inherit;line-height:1.45;cursor:pointer}
+input{cursor:text}
+button[aria-pressed=true]{background:var(--ink);color:white;border-color:var(--ink)}
+button:hover{border-color:var(--main)}
+:focus-visible{outline:3px solid #bc7a14;outline-offset:3px}
+.panel{border:1px solid var(--line);border-radius:14px;background:#fff;padding:24px 28px}
+.intro{display:grid;grid-template-columns:1fr auto;gap:10px 26px}
+.legend{font-size:13px;flex-wrap:wrap;color:var(--mute);gap:14px}
+.legend span:before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:7px;background:var(--old)}
+.legend span+span:before{background:var(--main)}
+.hint{font-size:14px;color:var(--mute)}
+#desc{margin:7px 0 23px}
+.bars{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.figure{border:1px solid var(--line);border-radius:11px;padding:19px 20px;min-width:0;display:flex;flex-direction:column;justify-content:space-between}
+h3{font-size:16px;letter-spacing:-.03em;line-height:1.5}
+.tracks{padding:20px 0 9px;display:grid;grid-template-columns:50px minmax(0,1fr) auto;align-items:center;gap:6px 13px}
+.track{display:contents;font-size:14px}.track>*{font-size:14px}
+.v{font:12px ui-monospace,Consolas,monospace;color:var(--mute)}
+.rail{height:10px;border-radius:3px;background:#eef2ef;overflow:hidden}
+.fill{height:100%;background:var(--old)}
+.track+.track .fill{background:var(--main)}
+.val{min-width:100px;text-align:right;white-space:nowrap}
+.val strong{display:inline-block;min-width:52px;font-size:16px}
+.track+.track .val strong{color:var(--main)}
+.val small{font-size:12px;margin-right:6px;color:var(--mute)}
+.meta{font-size:12px;color:var(--mute);border-top:1px solid #ecf0ed;padding-top:10px}
+.callout{margin-top:20px;padding:16px 18px;background:#edf4ec;border-left:3px solid #4d7d55;border-radius:0 6px 6px 0;font-size:14px}
+#note b{color:var(--main)}
+section+section{margin-top:31px}
+.filters{flex-wrap:wrap;margin:14px 0 13px}
+.filters input{flex:1;min-width:160px}
+.filters select{max-width:100%}
+#count{font-size:13px;color:var(--mute);margin-left:auto}
+table{width:100%;border-spacing:0;font-size:14px;table-layout:fixed}
+th,td{vertical-align:middle;padding:12px;text-align:right;border-bottom:1px solid var(--line)}
+th{font-weight:600;color:#465650;background:#e9eee9;border-top:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left;width:45%}
+tbody td:nth-child(3){color:var(--main);font-weight:700}
+td small{display:block;font-size:12px;font-weight:400;color:var(--mute)}
+td .tag{font-size:11px;background:#e6eee8;color:#395d53;border-radius:4px;padding:2px 5px;margin-right:8px;display:inline-block}
+tr:hover td{background:#f0f4ef}
+.good{color:var(--main)}.warn{color:var(--rust)}
+details{margin-top:21px;border-top:1px solid var(--line);padding:15px 0;font-size:14px}
+details+details{margin-top:0}
+details.metric{margin:0;padding:0;border:0}
+details.metric summary{font-size:14px;font-weight:500}
+details.metric summary::marker{color:var(--main)}
+details.metric[open] summary{font-weight:700}
+.metric p{font-size:12px;overflow-wrap:anywhere}
+.metric code{font:12px/1.55 ui-monospace,Consolas,monospace;display:block;word-break:break-word;color:var(--mute);margin-top:4px}
+.metric summary:hover{color:var(--main)}
+@media print{details.metric summary{display:block}}
+summary{cursor:pointer;font-weight:700;font-size:16px}
+details p{margin-top:10px;color:var(--mute)}
+footer{margin-top:24px;color:var(--mute);font-size:13px}
+footer code{font:12px/1.5 ui-monospace,Consolas,monospace;word-break:break-all}
+@media(max-width:780px){
+.wrap{padding:0 20px}header .stage{display:block;padding:27px 0}
+.topnum{border:0;padding:0;margin-top:12px}.topnum b,.topnum small{display:inline-block;margin:0 9px 0 0;font-size:14px}
+.bars{grid-template-columns:1fr}.intro{grid-template-columns:1fr}.panel{padding:19px}
+td,th{padding:10px 7px}th:first-child,td:first-child{width:38%}
+}
+@media(max-width:530px){
+.wrap{padding:0 14px}nav{gap:6px;padding:15px 0}.mark{font-size:15px}
+.build{font-size:11px}body{font-size:14px}main.wrap{padding-top:20px}
+.tabs{gap:5px;margin-bottom:14px}button{padding:8px 10px;font-size:13px}
+.panel{padding:15px}.figure{padding:14px}h2{font-size:20px}
+.tracks{gap:7px;grid-template-columns:40px minmax(0,1fr) auto}.val{min-width:auto}.val strong{min-width:auto;font-size:14px}
+.bars{gap:10px}.tracks{padding-top:12px}.callout{padding:12px}
+table,tbody,tr,td{display:block}thead{display:none}
+tr{display:grid;grid-template-columns:repeat(3,1fr);gap:7px 3px;border-top:1px solid var(--line);padding:15px 0}
+td,td:first-child{width:100%;border:0;padding:0;text-align:left;font-size:13px}
+td:first-child{grid-column:1/-1;font-size:14px}
+td:not(:first-child):before{display:block;color:var(--mute);font-size:11px;font-weight:400;content:attr(data-title)}
+.filters{gap:7px}.filters input{width:100%;flex-basis:100%}
+#count{margin-left:0}td small{font-size:11px}
+}
+@media print{
+body{font-size:10pt;background:white}header{background:white;color:var(--ink);border:0}
+nav,.tabs,.filters,.topnum{display:none}header p{color:var(--ink)}.stage{padding:0!important}
+.panel,.figure,tr{break-inside:avoid}.bars{grid-template-columns:1fr 1fr}
+}
+.courseBox:not([hidden]){display:grid;grid-template-columns:minmax(260px,.98fr) 1.1fr;gap:22px;align-items:center;margin:0 0 22px;padding:18px 21px;border:1px solid var(--line);border-radius:12px;background:#f5f9f5}
+.courseBox .dial{display:block;width:100%;max-height:292px}
+.dial text{font-size:12px;fill:#2f5146;font-weight:650}
+.dial .val{font-size:17px;font-weight:750;fill:var(--main);font-variant-numeric:tabular-nums}
+.courseBox h3{font-size:17px;margin:0 0 10px}
+.courseBox .modes,.courseBox .checks{display:flex;flex-wrap:wrap;gap:7px}
+.courseBox .checks{gap:5px 16px;margin:12px 0}
+.courseBox label{font-size:14px;display:flex;gap:6px;align-items:center;cursor:pointer}
+.courseBox input[type=checkbox]{width:17px;height:17px;margin:0;padding:0;accent-color:var(--main)}
+.courseBox .modes button{font-size:14px;padding:7px 14px;min-width:70px}
+.courseBox .modes [aria-pressed=true]{background:#1b473c;color:white;border-color:#1b473c}
+.courseBox .activeRange{font-size:15px;font-weight:700;color:#125640;display:block}
+.courseBox .help{font-size:13px;color:var(--mute);margin:8px 0 0;line-height:1.65}
+.courseBox .lineSample{display:inline-block;width:23px;margin-right:4px;border-top:2px dashed var(--old);vertical-align:middle}
+#steps{padding-bottom:0}
+#steps summary{color:var(--main);font-size:15px}
+#steps div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:15px 0;gap:12px}
+#steps div section{display:grid;gap:3px;align-content:start;font-variant-numeric:tabular-nums;padding:13px 15px;background:#f4f7f6;border-radius:8px;margin:0}
+#steps div section:last-child{background:#e6f4e8}
+#steps div strong{color:var(--main);margin-bottom:3px}
+#steps small{font-size:13px;color:var(--mute)}
+#steps div:empty{display:none}
+@media(max-width:820px){#steps div{grid-template-columns:1fr}}
+.sectionline{margin:10px 0;color:var(--main);font-size:15px}
+@media(max-width:820px){
+ .courseBox:not([hidden]){grid-template-columns:minmax(0,1fr);padding:13px;gap:9px}
+ .courseBox .dial{max-height:250px}
+ .courseBox .modes button{min-width:54px;padding:7px 10px}
+ .courseBox .checks{gap:6px 11px}
+ .courseBox .activeRange{font-size:14px}
+}
+@media print{.courseBox .modes,.courseBox .checks{display:none}}
+</style>
+<header>
+  <div class="wrap">
+    <nav><div class="mark">
+      <svg width="30" height="30" viewBox="0 0 30 30" fill="#ddf2d3" aria-hidden="true"><path d="M2 2h6v4h14V2h6v18h-4v5h-4v3H10v-3H6v-5H2z"/><path fill="#789690" d="M2 2h6v7H2zm20 0h6v7h-6zM6 9h6v4H6zm12 0h6v4h-6z"/><path fill="#132e2b" d="M7 13h4v4H7zm12 0h4v4h-4zm-7 7h6v4h-6z"/></svg>TRAILFANG</div>
+      <div class="build">3.79.0 → 3.80.0 &nbsp; / &nbsp; PAPER 26.4</div></nav>
+    <div class="stage">
+      <div><h1>늑대의 동행과 전투</h1>
+        <p>앞길의 몬스터를 발견하고, 위험한 밀침을 피하고, 다른 차원에서 주인에게 돌아오는 과정을 같은 조건에서 비교했습니다.</p></div>
+      <div class="topnum"><b id="total"></b><small>두 버전의 현장 시험 합계</small></div>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+<section>
+<div class="tabs" id="tabs" aria-label="주제 선택"></div>
+<div class="panel" aria-live="polite" aria-atomic="true">
+  <div class="intro"><h2 id="topic"></h2><div class="legend"><span>3.79.0</span><span>3.80.0</span></div></div>
+  <p id="desc" class="hint"></p>
+  <div class="courseBox" id="course" hidden>
+    <svg class="dial" viewBox="0 0 400 280" role="img" aria-labelledby="course-title course-desc">
+      <title id="course-title">기본 설정에서 걷는 방향에 따른 선제 경계 범위</title>
+      <desc id="course-desc">주인을 중심으로 오른쪽이 진행 방향입니다. 점선은 10블록이고 녹색 범위는 조건에 따라 달라집니다.</desc>
+      <defs><pattern id="cells" x="0" y="0" width="16" height="16" patternUnits="userSpaceOnUse"><path d="M16 0H0V16" fill="none" stroke="#c0d8cc" stroke-width=".85"/></pattern></defs>
+      <rect x="35" y="9" width="330" height="258" fill="url(#cells)" rx="14"/>
+      <path d="M52 144H348M192 20V262" stroke="#7e9d8e" stroke-width="1" stroke-dasharray="2 5"/>
+      <path id="area" fill="#5abb89" fill-opacity=".25" stroke="#12694f" stroke-width="2.7" stroke-linejoin="round"/>
+      <circle cx="192" cy="144" r="80" fill="none" stroke="#637f74" stroke-width="1.8" stroke-dasharray="5 4"/>
+      <rect x="184" y="136" width="16" height="16" fill="#16372f" rx="3"/>
+      <text x="192" y="170" text-anchor="middle">주인</text>
+      <path id="axis" d="M206 144H242M235 137L242 144 235 151" fill="none" stroke="#16372f" stroke-width="3" stroke-linecap="round"/>
+      <g text-anchor="middle">
+        <text x="50" y="135">뒤</text><text x="50" y="156" class="val" id="back"></text>
+        <text x="345" y="135">앞</text><text x="345" y="156" class="val" id="front"></text>
+        <text x="192" y="19">옆</text><text x="192" y="39" class="val" id="side"></text>
+      </g>
+    </svg>
+    <div>
+      <h3>경계 범위 미리 보기</h3>
+      <div class="modes" id="pace" role="group" aria-label="이동 속도">
+        <button type="button" data-speed="0">정지</button>
+        <button type="button" data-speed="0.20">걷기</button>
+        <button type="button" data-speed="0.28">달리기</button>
+      </div>
+      <div class="checks">
+        <label><input type="checkbox" id="dim">어두운 곳</label>
+        <label><input type="checkbox" id="nv">야간 투시</label>
+        <label><input type="checkbox" id="blockedWay">앞길 막힘</label>
+      </div>
+      <output class="activeRange" id="reading" aria-live="polite"></output>
+      <p class="help"><span class="lineSample"></span>기본 10블록 · 한 격자 2블록<br>
+        아직 싸우지 않는 몬스터를 기준으로 계산했습니다. 뒤에서 이미 주인이나 동료를 노리는 적은 계속 막습니다.</p>
+    </div>
+  </div>
+  <h3 id="observations" class="sectionline" hidden>실제 서버에서 측정한 결과</h3>
+  <div class="bars" id="bars"></div>
+  <div id="note" class="callout"></div>
+  <details id="steps" hidden>
+    <summary>진행 방향 판단만 추가했을 때의 차이</summary>
+    <p>다른 변경을 먼저 적용한 시험본과 최종본에서 전방 6가지 장면을 똑같이 반복했습니다. 첫 표적 지정과 실제로 한 번 이상 문 경우를 구분했습니다.</p>
+    <h3 class="sectionline">고속 반복 · 설정값 80 TPS</h3>
+    <div id="pilot"></div>
+    <h3 class="sectionline" id="repeatTitle">추가 확인 · 설정값 20 TPS</h3>
+    <div id="repeatRun"></div>
+    <p id="limits" hidden></p>
+    <small>앞길의 허스크는 제자리에 뒀습니다. 접촉 횟수는 매번 경로 선택에 따라 달라집니다. 달려오는 적은 전체 지표에서 따로 볼 수 있습니다.</small>
+  </details>
+</div>
+</section>
+<section>
+  <h2>전체 지표</h2>
+  <p class="hint">지표 이름을 누르면 계산 방식과 장면 코드를 볼 수 있습니다. 차이는 3.80.0에서 3.79.0 값을 뺀 수치입니다.</p>
+  <div class="filters"><select id="filter" aria-label="항목 분류"></select><input type="search" id="query" aria-label="지표 검색" placeholder="예) 크리퍼, 방패, 차원, 20 TPS"><button id="reset">초기화</button><button id="export">선택한 표 저장</button><span id="count" role="status"></span></div>
+  <table>
+   <thead><tr><th scope="col">조건과 지표</th><th scope="col">3.79.0</th><th scope="col">3.80.0</th><th scope="col">차이</th></tr></thead>
+   <tbody id="data"></tbody>
+  </table>
+  <p class="hint" id="empty" hidden>일치하는 지표가 없습니다. 조건을 바꾸거나 초기화하세요.</p>
+</section>
+<details><summary>실험 범위와 해석</summary>
+<p>Java 25와 격리한 Paper 26.4 서버에서 실제 늑대, 충돌, 피해·넉백과 블록 채굴 이벤트를 기록했습니다. 주인은 서버 플레이어 봇입니다. 활공 장면에서는 봇의 위치와 비행 상태를 제어했습니다.</p>
+<p>대부분의 현장 시험은 상황을 빠르게 반복했습니다. 20 TPS라고 표시한 표본과 AI 시간은 정상 속도로 따로 측정했습니다. 틱은 게임 안의 시간 단위입니다. 20 TPS에서 20틱은 1초입니다. 각 막대 쌍은 같은 축을 쓰고 지표 사이의 축은 서로 다릅니다.</p>
+<p>체력 2는 하트 1개에 해당합니다. 피해는 서버가 보고한 최종 피해의 합으로, 치명적인 피해는 남은 체력을 넘을 수 있습니다. 전투의 시작 배치와 투사체 방향을 통제했지만 서버의 경로 선택과 몬스터 행동은 매번 달라질 수 있습니다.</p>
+<p>선택한 상황의 반복 관찰입니다. 플레이어가 만든 모든 지형에서의 성공률이나 실제 서버에서의 승률을 뜻하지 않습니다. 측정 자료에 포함한 summary.csv, scenes.csv와 원자료에서 개별 지표를 확인할 수 있습니다.</p>
+</details>
+<footer><p id="footer"></p><code id="sha"></code></footer>
+</main>
+<script>
+const report=__RESULTS__;
+const specs=[
+ ['진행 방향','앞길을 먼저 살피고, 뒤의 위협도 놓치지 않습니다',
+ '같은 길에서 주인의 걸음과 시선을 따로 바꿨습니다. 거리는 늑대가 처음 상대를 고른 시점에 주인과 몬스터 사이에서 쟀습니다.',
+ ['walkway_gap','sprintway_gap','way_both','way_defend'],
+ '이동을 멈추거나 진로가 막히면 기본 반경을 씁니다. 뒤쪽은 아직 전투에 참여하지 않은 몬스터에 한해 반경을 줄입니다. 실제 물기 거리는 같습니다.'],
+ ['비켜 주기','위험한 곳에서는 밀리기 전에 자리를 비킵니다',
+ '주인이 밀었을 때 넉백 없이 원래 칸을 비웠는지 확인했습니다. 밀침 직후의 속도와 몸 전체가 칸을 벗어난 시점을 따로 기록했습니다.',
+ ['nudge_clear','sit_nudge_clear','nudge_harm','mine'],
+ '안전한 평지는 밀린 다음에 비킵니다. 위험한 곳에서는 힘을 주지 않고 가까운 발판으로 걷습니다. 주인이 웅크려 때릴 때의 피해와 다른 플레이어가 주는 넉백은 유지됩니다.'],
+ ['차원 이동','다른 차원에 남은 늑대도 다시 찾습니다',
+ '원본 청크를 언로드하고 주인이 접속한 뒤 UUID, 소유자, 목걸이 색, 갑옷과 원본 위치를 다시 확인했습니다.',
+ ['mix_wait','retry_wait','cross_wing','restart'],
+ '네더와 엔드에 나뉜 세 마리가 모두 도착한 시점으로 비교합니다. 엔드에서는 도착 후 공격으로 갑옷이 깨진 사례도 있어, 첫 도착과 이후의 상태를 나눠 기록했습니다.'],
+ ['동행','활공 중에는 기다리고, 착지하면 합류합니다',
+ '활공 9가지, 언로드된 청크와 광산 수레 탑승을 비교했습니다.',
+ ['air_port','air_chase','asleep','cart'],
+ '착지 전 이동이 적을수록 무리한 추격이 줄어든 것입니다. 늑대가 불에 붙은 긴급 구조와 바로 옆의 적에게 대응하는 경우는 별도 시험에 포함했습니다.'],
+ ['문과 휴식','문을 걸어서 지나고 구석에서 빠져나옵니다',
+ '열린 문은 순간이동 없이 모든 늑대가 건넜을 때만 통과로 셌습니다. 구석 체류는 110틱 동안 관찰했습니다.',
+ ['open','stop','alcove','hill'],
+ 'PvP에서는 동료와 함께 돌파하는 기존 규칙을 사용합니다. 일반 추종도 닫힌 문을 억지로 열지 않습니다. 주인이 아주 멀어지면 기존 합류 동작이 작동할 수 있습니다.'],
+ ['몬스터','첫 물기의 방향과 상대를 고릅니다',
+ '같은 적을 노리며 공격하기 좋은 위치가 다른 두세 마리를 배치했습니다. 첫 공격자의 방향과 실제 이동을 따로 기록했습니다.',
+ ['outward','extra','dark','cure_rate'],
+ '각도가 나쁜 첫 공격도 기존 넉백 보정으로 옆으로 밀릴 수 있습니다. 어두운 동굴 조건은 야간 투시가 없고 시야가 트인 상태입니다. 치료가 시작된 좀비 주민은 공격 대상에서 제외됩니다.'],
+ ['무리 호위','좀비 네 마리가 함께 달려오면',
+ '늑대 세 마리가 주인을 지켰습니다. 처음에는 좀비 네 마리가 한쪽에서 접근했고, 추가 시험에서는 사방에 두거나 주인과의 거리를 달리했습니다.',
+ ['mob3_all_hits','mob3_all_safe',...(report.formations ? ['ring3_owner','stagger3_owner'] : ['mob1_all_hits','mob1_all_safe'])],
+ '주인의 피격은 400틱 동안 센 횟수입니다. 늑대가 대신 맞을 수 있습니다. 세부 표의 다중 위협 항목에서 한 마리와 세 마리의 피격을 함께 볼 수 있습니다.'],
+ ['크리퍼','주인이 받을 폭발 피해를 먼저 따집니다',
+ '기본 체력 20에서 일반·충전 크리퍼의 거리와 호위 늑대의 출발 위치를 바꿨습니다. 피해 2는 하트 1개입니다.',
+ ['close_damage','charge_damage','run_wolf','tight_death'],
+ '충전 크리퍼가 바로 옆에 있거나 점화 시간이 짧으면 여전히 치명적입니다. 멀리서 뛰어드는 늑대의 피해가 늘 수 있어 체력과 경로에 여유가 있는 한 마리만 보냅니다.'],
+ ['PvP','기존 무리 돌파와 호위를 다시 확인합니다',
+ '문 돌파 24회와 문 주변 전투 192회를 구분합니다. 방패 전환과 이동 봇 대련은 각각 다른 출발 조건에서 관찰했습니다.',
+ ['pvp_span','gate3_all_hits','release_hits','bot3_hits'],
+ 'PvP는 지형과 상대 움직임에 영향을 받습니다. 통과 시간과 피격은 작을수록 유리하지만, 작은 차이만으로 우위를 단정할 수 없습니다.'],
+ ['20 TPS','일반 게임 속도에서 다시 확인했습니다',
+ '서버를 한 대씩 20 TPS를 목표로 실행한 추가 표본입니다. 고속 반복 표본과 합산하지 않았습니다.',
+ ['real_front','real_door','real_nudge','real_pair'],
+ 'AI 시간은 같은 서버의 모든 실험 개체를 합한 플러그인 내부 측정치입니다. 장면마다 첫 10틱을 빼고 계산했으며, 실제 운영 서버의 성능과 달라질 수 있습니다.']
+];
+const statLabel={rate:'발생 비율',mean:'평균',total:'합계',median:'중앙값',p95:'95백분위'};
+const q=s=>document.getElementById(s),rows=report.rows,by=Object.fromEntries(rows.map(r=>[r.key,r]));
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;
+ if(text!=null)e.textContent=text;return e}
+const fmt=(v,places=2)=>Number(v).toLocaleString('ko-KR',{maximumFractionDigits:places});
+function value(r,k){
+ if(r[k]==='')return '—';
+ return fmt(r[k],r.unit==='ms'?3:r.stat==='rate'?1:2)+(r.unit==='%'?'%':' '+r.unit)
+}
+function sample(r,k){return r.stat==='rate'?fmt(r[k+'_yes'])+' / '+fmt(r[k+'_n']):fmt(r[k+'_n'])+'표본'}
+function diff(r){
+ if(r.delta==='')return '—';
+ const d=+r.delta;
+ return (d>0?'+':'')+fmt(d,r.unit==='ms'?3:r.stat==='rate'?1:2)+(r.stat==='rate'?'%p':' '+r.unit)
+}
+function chart(r){
+ const a=el('article','figure'),t=el('div','tracks');a.append(el('h3','',r.label),t);
+ const top=r.stat==='rate'?100:Math.max(+r.old,+r.new,0.000001);
+ for(const k of ['old','new']){
+  const p=el('div','track'),rail=el('div','rail'),bar=el('div','fill'),v=el('div','val');
+  rail.setAttribute('aria-hidden','true');bar.style.width=(Math.max(0,+r[k])/top*100)+'%';rail.append(bar);
+  if(r.stat==='rate' && r[k]!=='')v.append(el('small','',sample(r,k)));
+  v.append(el('strong','',value(r,k)));p.append(el('span','v',k==='old'?'3.79.0':'3.80.0'),rail,v);t.append(p)
+ }
+ const label=statLabel[r.stat];
+ const n=r.old_n===r.new_n?'버전당 '+fmt(r.old_n)+'회':'관찰 '+fmt(r.old_n)+'회 → '+fmt(r.new_n)+'회';
+ a.append(el('div','meta',label+' · '+n+' · 차이 '+diff(r)));return a
+}
+let speed=.20;
+function redrawCourse(){
+ const stride=q('blockedWay').checked?0:Math.min(1.5,6*speed);
+ const base=q('dim').checked&&!q('nv').checked?12:10;
+ const range=cos=>{
+  const weight=Math.max(0,(Math.abs(cos)-.35)/.65);
+  return base+weight*(cos<0?-stride:Math.min(2.5,stride*5/3));
+ };
+ const points=[];
+ for(let i=0;i<240;i++){
+  const a=i*Math.PI/120,c=Math.cos(a),r=8*range(c);
+  points.push((192+r*c).toFixed(2)+' '+(144+r*Math.sin(a)).toFixed(2));
+ }
+ q('area').setAttribute('d','M'+points.join('L')+'Z');
+ q('axis').setAttribute('opacity',stride?1:0);
+ for(const el of q('pace').children)el.setAttribute('aria-pressed',+el.dataset.speed===speed);
+ const parts=[];
+ for(const [key,label,cos] of [['front','앞',1],['side','옆',0],['back','뒤',-1]]){
+  const value=fmt(range(cos),1);
+  q(key).textContent=value;
+  parts.push(label+' '+value);
+ }
+ q('reading').textContent=parts.join(' · ')+'블록';
+}
+for(const el of q('pace').children)el.onclick=()=>{speed=+el.dataset.speed;redrawCourse()};
+for(const id of ['dim','nv','blockedWay'])q(id).onchange=redrawCourse;
+redrawCourse();
+for (const [build,label] of [['3.79.0','3.79.0'],['before-direction','방향 판단 적용 직전'],['3.80.0','3.80.0']]) {
+ for(const [id,dataset] of [['pilot',report.direction],['repeatRun',report.repeat]]){
+  const r=dataset.find(x=>x.build===build);
+  if(!r)continue;
+  const entry=el('section');
+  entry.append(el('strong','',label),el('span','','첫 표적 거리 '+fmt(r.targetGap??r.gap)+'블록'),
+   el('span','','표적 지정까지 '+fmt(r.targetDelay??r.delay)+'틱'),el('span','','물기 성공 '+r.contact+' / '+(r.runs??r.trials)+'회'));
+  q(id).append(entry);
+ }
+}
+q('repeatTitle').hidden=q('repeatRun').childElementCount===0;
+if(report.loads.length===2){
+ const [base,more]=report.loads;
+ q('limits').hidden=false;
+ q('limits').textContent='추가 시험은 주인 32명이 함께 이동했습니다. 앞뒤에 적이 동시에 나타나면 기본 지형 검사 한도에서 '
+  + base.frontFirst+'/'+base.trials+'회, 한도만 틱당 24회에서 32회로 올리면 '+more.frontFirst+'/'+more.trials
+  +'회 앞쪽을 먼저 골랐습니다. 설정을 바꾼 시험은 위 합계에서 제외했습니다.';
+}
+function display(i){
+ q('steps').hidden=i!==0||q('pilot').childElementCount!==3;
+ q('course').hidden=q('observations').hidden=specs[i][0]!=='진행 방향';
+ const [name,title,desc,keys,note]=specs[i];
+ for(const [k,b] of [...q('tabs').children].entries())b.setAttribute('aria-pressed',i===k);
+ q('topic').textContent=title;q('desc').textContent=desc;q('bars').replaceChildren(...keys.map(key=>chart(by[key])));
+ q('note').textContent=note
+}
+specs.forEach((v,i)=>{let b=el('button','',v[0]);b.onclick=()=>display(i);q('tabs').append(b)});
+display(0);
+q('total').textContent=fmt(report.cases)+'회';
+q('footer').textContent='TrailFang 3.80.0 · '+report.paper+' · Java 25 · 현장 시험 외 대련 기록 '+fmt(report.duels)+'건'+(report.formations ? ' · 추가 포위전 '+fmt(report.formations)+'건' : '');
+q('sha').textContent='SHA-256  '+report.sha;
+for(const val of ['전체 분류',...new Set(rows.map(r=>r.group))])q('filter').append(el('option','',val));
+let filtered=[];
+function render(){
+ const term=q('query').value.trim().toLocaleLowerCase('ko-KR'),choice=q('filter');
+ const shown=rows.filter(r=>(choice.selectedIndex===0||r.group===choice.value)&&
+  [r.label,r.group,r.key,r.batch,r.scenes].join(' ').toLocaleLowerCase('ko-KR').includes(term));
+ filtered=shown;q('export').disabled=shown.length===0;
+ q('data').replaceChildren(); q('count').textContent=shown.length+' / '+rows.length+'개';q('empty').hidden=shown.length!==0;
+ for(const r of shown){
+  const tr=el('tr'),title=el('td'),detail=el('details','metric'),head=el('summary');
+  head.append(el('span','tag',r.group),r.label);
+  const desc={field:'현장',duel:'대련',door:'문 돌파',timing:'틱 기록',reach:'공격 거리',formation:'추가 포위전',audit:'엔드 추가 관찰',travel:'20 TPS 진행 방향 추가 시험'}[r.source];
+  const meaning={lower:'작을수록 유리',higher:'클수록 유리',context:'참고용'}[r.better];
+  detail.append(head,el('p','',desc+' · '+statLabel[r.stat]+' · '+meaning),
+   el('code','',r.batch+' / '+(r.scenes==='*'?'전체 장면':r.scenes)),el('code','','summary.csv → '+r.key));
+  title.append(detail);tr.append(title);
+  for(const k of ['old','new']){
+   const td=el('td','',value(r,k));td.dataset.title=k==='old'?'3.79.0':'3.80.0';
+   if(r[k]!=='')td.append(el('small','',sample(r,k)));tr.append(td)
+  }
+  const better=(r.better==='higher'?1:r.better==='lower'?-1:0)*r.delta;
+  const change=el('td',better>0?'good':better<0?'warn':'',diff(r));change.dataset.title='차이';
+  tr.append(change);q('data').append(tr)
+ }
+}
+q('export').onclick=()=>{
+ const fields=Object.keys(rows[0]),esc=s=>'"'+String(s).replaceAll('"','""')+'"';
+ const lines=[fields,...filtered.map(r=>fields.map(f=>r[f]))].map(v=>v.map(esc).join(','));
+ const url=URL.createObjectURL(new Blob(['\uFEFF',lines.join('\r\n')+'\r\n'],{type:'text/csv;charset=utf-8'}));
+ const a=el('a');a.href=url;a.download='TrailFang-3.80.0-selection.csv';a.click();
+ setTimeout(()=>URL.revokeObjectURL(url),5000);
+};
+q('filter').onchange=q('query').oninput=render;
+q('reset').onclick=()=>{q('query').value='';q('filter').selectedIndex=0;render()};
+render();
+</script></html>

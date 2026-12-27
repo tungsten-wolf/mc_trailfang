@@ -43,6 +43,26 @@ final class Manners {
         };
     }
 
+    // Facing walls on opposite sides form a corridor, not a dead end.
+    static boolean corner(Location at) {
+        if (!Traversal.loaded(at)) return false;
+        return (wall(at, 0, 1) || wall(at, 0, -1)) && (wall(at, 1, 0) || wall(at, -1, 0));
+    }
+
+    /** Leave room to turn around before the next step into a dead end. Opposite
+     * walls in a through corridor do not count as two closed sides. */
+    static boolean pocket(Location at) {
+        return (wall(at,0,1) || wall(at,0,-1) || wall(at,0,2) || wall(at,0,-2))
+            && (wall(at,1,0) || wall(at,-1,0) || wall(at,2,0) || wall(at,-2,0));
+    }
+
+    private static boolean wall(Location at, int dx, int dz) {
+        Location next = at.clone().add(dx*.91, .52, dz*.91);
+        if (!Traversal.loaded(next)) return false;
+        Block b = next.getBlock();
+        return !b.isPassable() && !b.isLiquid() && b.getBoundingBox().contains(next.toVector());
+    }
+
     static boolean poor(Location at) {
         if (!Traversal.loaded(at)) return false;
         Block feet = at.getBlock();
@@ -53,6 +73,7 @@ final class Manners {
                 if (Traversal.loaded(paw) && trodden(paw.getBlock().getType())) return true;
             }
         }
+        if (corner(at)) return true;
         for (BlockFace side : SIDES) {
             Location beside = feet.getLocation().add(side.getModX(), 0, side.getModZ());
             if (Traversal.loaded(beside) && inFrontOf(beside.getBlock(), side)) return true;
@@ -121,25 +142,27 @@ final class Manners {
     private static boolean fits(Companion c, Location at, Location to, Location center) {
         double gap = to.distanceSquared(center);
         double follow = Math.min(6.0, c.app.cfg.followDistance);
-        return gap >= 1.2 && gap <= Math.max(follow * follow, at.distanceSquared(center))
+        return gap >= .90 && gap <= Math.max(follow * follow, at.distanceSquared(center))
             && Pack.safe(c, to) && !Landing.touchesSculk(to) && !c.wolf.collidesAt(to)
             && Traversal.walk(c, at, to, true) != null
-            && to.getWorld().getNearbyLivingEntities(to, 0.7, 0.8, e -> e != c.wolf).isEmpty();
+            && to.getWorld().getNearbyLivingEntities(to, 0.55, 0.8, e -> e != c.wolf).isEmpty();
     }
 
     private static Location choose(Companion c, Location at, Location center) {
         Wolf w = c.wolf;
         Location best = null;
         double cost = Double.POSITIVE_INFINITY;
+        boolean boxed = corner(at);
         int turn = Math.floorMod(w.getEntityId(), 4);
         for (int i = 0; i < STEPS.length; i++) {
             int[] step = STEPS[(i & ~3) + ((i + turn) & 3)];
             Location to = at.toBlockLocation().add(0.5 + step[0], 0.0, 0.5 + step[1]);
             to.setY(at.getY());
             double distance = at.distanceSquared(to);
-            if (distance < 0.36 || distance >= cost || poor(to) || !fits(c, at, to, center)) continue;
+            double score = boxed && distance < 2.5 ? distance + 4 : distance;
+            if (distance < 0.36 || score >= cost || poor(to) || !fits(c, at, to, center)) continue;
             best = to;
-            cost = distance;
+            cost = score;
         }
         return best;
     }

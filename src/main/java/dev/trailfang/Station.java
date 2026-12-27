@@ -186,6 +186,27 @@ final class Station implements Listener {
         return null;
     }
 
+    /** A stroll may end on level ground on the other side of a hill. Look ahead
+     * before the vanilla move control can request a jump on the next node. */
+    static void checkStroll(Companion c) {
+        if (c.goal == null || c.goal.busy() || c.sitHome != null || c.rest.spot != null
+                || c.wolf.getTarget() != null || !c.wolf.isTicking()) return;
+        Pathfinder nav = c.wolf.getPathfinder();
+        if (!nav.hasPath() || !Decision.optional(c, c.app.time)) return;
+        Player owner = c.owner();
+        if (owner == null || !owner.isOnGround() || owner.isInWater() || owner.isInsideVehicle()
+                || owner.isFlying() || owner.isGliding()) return;
+        PathResult path = nav.getCurrentPath();
+        if (path != null && climb(c.wolf.getY(), owner.getY(), highest(path.getPoints(), path.getNextPointIndex()))) {
+            nav.stopPathfinding();
+        }
+    }
+
+    /** Leave carpet and thin snow alone. A wolf already above the owner can still come down. */
+    static boolean climb(double wolfY, double ownerY, double stepY) {
+        return stepY > Math.max(wolfY, ownerY) + .13;
+    }
+
     /** Vanilla strolls. A calm wolf does not pick a rock above its owner, nor the place the owner is looking at. */
     @EventHandler(ignoreCancelled = true)
     public void stroll(EntityPathfindEvent e) {
@@ -195,7 +216,7 @@ final class Station implements Listener {
         Player owner = c.owner();
         Location to = e.getLoc();
         if (owner == null || owner.getWorld() != to.getWorld() || !Decision.optional(c, this.app.time)) return;
-        if (to.getY() - Math.max(owner.getLocation().getY(), w.getLocation().getY() - (w.isOnGround() ? 0 : 1)) > HIGHER
+        if (climb(w.getY(), owner.getY(), to.getY()) || Manners.corner(to.toBlockLocation().add(.5,0,.5))
             || WorkSpace.digging(owner, this.app.time) && inView(owner.getEyeLocation(), to, ASIDE)) e.setCancelled(true);
     }
 }

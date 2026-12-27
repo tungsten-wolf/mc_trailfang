@@ -36,6 +36,7 @@ public final class FieldProbe extends JavaPlugin implements Listener {
     World world;
     private int phase, time = -WARM - 1;
     private TickCost timing;
+    private String schema;
 
     @Override public void onEnable() {
         world = Bukkit.getWorlds().getFirst();
@@ -54,9 +55,14 @@ public final class FieldProbe extends JavaPlugin implements Listener {
     private Lane scene(String kind, int number) {
         if (kind.startsWith("PLEA") || kind.startsWith("COAT") || kind.equals("SHEARS") || kind.equals("CRACK"))
             return new SoundLane(this, kind, number);
+        if (DimensionLane.SCENES.contains(kind)) return new DimensionLane(this, kind, number);
+        if (FuseLane.SCENES.contains(kind)) return new FuseLane(this, kind, number);
+        if (DirectionLane.SCENES.contains(kind)) return new DirectionLane(this, kind, number);
+        if (MonsterLane.knows(kind)) return new MonsterLane(this, kind, number);
+        if (HomeLane.SCENES.contains(kind)) return new HomeLane(this, kind, number);
         if (TriageLane.SCENES.contains(kind)) return new TriageLane(this, kind, number);
         return switch (kind) {
-            case "UNLOADED", "RESTGLIDE", "VOIDGLIDE" -> new GlideLane(this, kind, number);
+            case "UNLOADED", "RESTGLIDE", "VOIDGLIDE", "TOUCHDOWN" -> new GlideLane(this, kind, number);
             case "WINGS", "GLIDE", "SHELF", "EMBERS", "NOSPOT", "STALE", "PLAIN", "WALL", "OPEN",
                     "INTACT", "SEAT", "LEASH", "DOOR", "DETACHED", "HIGHGLIDE", "CRUISE", "ICEPAD",
                     "LEAVES", "DROPTREE", "OVERHANG", "ISLAND", "DRIFT", "WINGWALL", "PACKWALL", "BLOCKED",
@@ -79,21 +85,25 @@ public final class FieldProbe extends JavaPlugin implements Listener {
             if (time == -WARM) {
                 if (phase == 0) {
                     Bukkit.getServerTickManager().setTickRate(Integer.getInteger("rate", 80));
-                    getLogger().info("PROBE " + Lane.HEADER);
                     for (int i = 0; i < repeat; i++)
                         for (int x = -2; x <= 3; x++) for (int z = -2; z <= 2; z++)
                             world.getChunkAt(x, (i * SPACING >> 4) + z).addPluginChunkTicket(this);
                 }
                 for (int i = 0; i < repeat; i++) {
                     Lane l = scene(kinds.get(phase % kinds.size()), i);
+                    if (phase == 0 && i == 0) {
+                        schema = l.header();
+                        getLogger().info("PROBE " + schema);
+                    }
+                    if (!l.header().equals(schema)) throw new IllegalArgumentException("Run different CSV schemas separately");
                     lanes.add(l);
                     l.build();
                 }
             }
             for (Lane l : lanes) {
                 if (time == -WARM + 3) l.spawn();
-                if (l.owner == null) continue;
-                l.owner.tick();
+                if (l.owner != null) l.owner.tick();
+                else if (!(l instanceof DimensionLane)) continue;
                 if (time > 0) {
                     l.play(time);
                     l.sample(time);
@@ -170,9 +180,13 @@ public final class FieldProbe extends JavaPlugin implements Listener {
             }
         }
 
+        UUID ownerId(int role) {
+            return new UUID(379, 1000L * app.phase + 100 * role + index + 1);
+        }
+
         Fake fake(int role, double x, double dz) throws Exception {
-            long id = 1000L * app.phase + 100 * role + index + 1;
-            return new Fake(new UUID(379, id), "Field" + id, world, x, Y, z + .5 + dz);
+            UUID id = ownerId(role);
+            return new Fake(id, "Field" + id.getLeastSignificantBits(), world, x, Y, z + .5 + dz);
         }
 
         Wolf pet(double x, double dz) {
@@ -227,6 +241,8 @@ public final class FieldProbe extends JavaPlugin implements Listener {
             }
             clean();
         }
+
+        String header() { return HEADER; }
 
         String row() {
             return String.join(",", kind, ""+run, ""+ports, ""+firstPort, ""+unsafe, f(distance), ""+reached,
@@ -286,16 +302,42 @@ public final class FieldProbe extends JavaPlugin implements Listener {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void teleported(EntityTeleportEvent e) {
         Lane l = lane(e.getEntity());
+        if (l instanceof HomeLane home) home.crossingPort(e.getEntity(),e.getTo());
         if (l != null && l.wolf != null && e.getEntity().getUniqueId().equals(l.wolf.getUniqueId()) && e.getTo() != null) l.port(e.getTo(), time);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void cancel(EntityDamageByEntityEvent e) {
         Lane l = lane(e.getEntity());
+        if (l instanceof FuseLane bomb && bomb.cancel(e)) e.setCancelled(true);
         if (l != null && l.kind.equals("CANCELLED") && e.getEntity() == l.owner.bukkit) {
             l.shots++;
             e.setCancelled(true);
         }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void start(org.bukkit.event.block.BlockDamageEvent e) {
+        if (lane(e.getPlayer()) instanceof HomeLane home) home.start(e);
+    }
+    @EventHandler
+    public void abort(org.bukkit.event.block.BlockDamageAbortEvent e) {
+        if (lane(e.getPlayer()) instanceof HomeLane home) home.abort();
+    }
+    @EventHandler
+    public void crack(io.papermc.paper.event.block.BlockBreakProgressUpdateEvent e) {
+        if (e.getProgress()>0 && lane(e.getEntity()) instanceof HomeLane home) home.crack();
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void prime(org.bukkit.event.entity.ExplosionPrimeEvent e) {
+        if (lane(e.getEntity()) instanceof FuseLane l && e.getEntity() instanceof org.bukkit.entity.Creeper bomb)
+            l.explode(bomb, time);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void terrain(org.bukkit.event.entity.EntityExplodeEvent e) {
+        if (lane(e.getEntity()) instanceof FuseLane) e.blockList().clear();
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

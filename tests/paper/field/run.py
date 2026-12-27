@@ -28,18 +28,29 @@ def run(args):
         shutil.copyfile(server if server.exists() else args.paper / "paper.jar", root / "server.jar")
         shutil.copyfile(args.paper / "eula.txt", root / "eula.txt")
         (root / "plugins").mkdir()
-        shutil.copyfile(jar, root / "plugins/TrailFang.jar")
+        restart = args.scenes in ("ARCHIVEHOME", "DISCOVERHOME")
+        discover = args.scenes == "DISCOVERHOME"
+        if not discover:
+            shutil.copyfile(jar, root / "plugins/TrailFang.jar")
+        overrides = []
         if args.disabled:
+            overrides.extend([("adaptive-teleport: true", "adaptive-teleport: false"),
+                              ("arrow-dodge-mode: aware", "arrow-dodge-mode: 'off'"),
+                              ("gap-jump: true", "gap-jump: false")])
+        limit = getattr(args, "local_scans", None)
+        if limit is not None:
+            overrides.append(("max-local-scans-per-tick: 24", f"max-local-scans-per-tick: {limit}"))
+        if overrides:
             with zipfile.ZipFile(jar) as plugin:
                 config = plugin.read("config.yml").decode("utf8")
-            for before, after in (("adaptive-teleport: true", "adaptive-teleport: false"),
-                                  ("arrow-dodge-mode: aware", "arrow-dodge-mode: 'off'"),
-                                  ("gap-jump: true", "gap-jump: false")):
+            for before, after in overrides:
                 if config.count(before) != 1:
                     raise RuntimeError("Unknown default " + before)
                 config = config.replace(before, after)
             (root / "plugins/TrailFang").mkdir()
             (root / "plugins/TrailFang/config.yml").write_text(config, encoding="utf8")
+            if limit is not None:
+                (out / "scan-limit.txt").write_text(str(limit) + "\n", encoding="ascii")
         (root / "config").mkdir()
         (root / "config/paper-global.yml").write_text("update-checker:\n  enabled: false\n", encoding="ascii")
         (root / "server.properties").write_text(PROPERTIES.replace("max-players=1", "max-players=200")
@@ -50,19 +61,42 @@ def run(args):
                         "-proc:none", "@compile.args", "-d", "classes", HERE.parent / "raid/probe/Fake.java",
                         *sorted((home / "probe").glob("*.java"))], cwd=root, check=True)
         with zipfile.ZipFile(root / "plugins/Probe.jar", "w") as z:
-            z.write(home / "paper-plugin.yml", "paper-plugin.yml")
+            if discover:
+                descriptor = (home / "paper-plugin.yml").read_text(encoding="utf-8")
+                z.writestr("paper-plugin.yml", descriptor.replace("required: true", "required: false"))
+            else:
+                z.write(home / "paper-plugin.yml", "paper-plugin.yml")
             for f in (root / "classes").rglob("*.class"):
                 z.write(f, f.relative_to(root / "classes"))
         options = [f"-Dscenes={args.scenes}", f"-Drepeat={args.repeat}", f"-Drate={args.rate}",
                    f"-Doffset={args.offset}", f"-Dcycles={args.cycles}"]
         if args.timing:
             options.append("-Dtrailfang.measure=true")
+        if args.extended_door:
+            options.append("-Dextended.door=true")
         if args.trace:
             options += ["-Dtrace=true", "-Dverbose=true"]
-        with log.open("wb") as stream:
-            subprocess.run(["java", "-Xms384m", "-Xmx2600m", "-XX:ActiveProcessorCount=3",
-                            *options, "-jar", "server.jar", "--nogui"], cwd=root, stdout=stream,
-                           stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, timeout=600, check=True)
+        def launch(path, *flags):
+            with path.open("wb") as stream:
+                subprocess.run(["java", "-Xms384m", "-Xmx2600m", "-XX:ActiveProcessorCount=3",
+                                *options, *flags, "-jar", "server.jar", "--nogui"], cwd=root, stdout=stream,
+                               stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, timeout=600, check=True)
+
+        if restart:
+            seed = out / "seed.log"
+            launch(seed, "-Dprepare.pets=true")
+            message = seed.read_text(encoding="utf-8", errors="replace")
+            if "PROBE done" not in message or "ERROR]" in message or "PROBE FAIL" in message:
+                raise RuntimeError(f"Could not prepare pets, see {seed}")
+            if discover:
+                if "Enabling TrailFang" in message:
+                    raise RuntimeError("Discovery requires a world saved without TrailFang")
+                shutil.copyfile(jar, root / "plugins/TrailFang.jar")
+            elif not (root / "plugins/TrailFang/wolves.txt").is_file():
+                raise RuntimeError("Missing saved wolf roster")
+            elif args.trace:
+                shutil.copyfile(root / "plugins/TrailFang/wolves.txt", out / "synthetic-roster.txt")
+        launch(log)
         if args.timing:
             shutil.copyfile(root / "timing.csv", out / "timing.csv")
     lines = log.read_text(encoding="utf8", errors="replace").splitlines()
@@ -95,10 +129,14 @@ if __name__ == "__main__":
     p.add_argument("--cycles", type=int, default=1, help="Repeat the whole field list with new actors and run numbers")
     p.add_argument("--rate", type=int, default=80)
     p.add_argument("--trace", action="store_true")
+    p.add_argument("--extended-door", action="store_true", help="Observe BENDPASS for 220 ticks")
+    p.add_argument("--local-scans", type=int, help="Override only the local scan limit in the disposable server")
     p.add_argument("--disabled", action="store_true",
                    help="Use existing options to disable fast recall, projectile dodging and gap jumps")
     p.add_argument("--timing", action="store_true", help="Save the completed ticks from TrailFang diagnostics")
     opts = p.parse_args()
+    if opts.local_scans is not None and not 0 <= opts.local_scans <= 512:
+        p.error("local-scans 0..512")
     if opts.timing and opts.adventure:
         p.error("--timing is only available for field lanes")
     if not 20 <= opts.rate <= 120 or not 1 <= opts.repeat <= 40 or opts.offset < 0:

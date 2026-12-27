@@ -1863,7 +1863,7 @@ public final class RefactoredSuiteTest {
             check(aboard.isCancelled() == (tamed && !sits), "Only a tamed wolf on its feet stays out of boats: " + kind);
             var rails = new org.bukkit.event.entity.EntityMountEvent(wolf, cart);
             events.mount(rails);
-            check(!rails.isCancelled(), "Minecarts carry every wolf: " + kind);
+            check(rails.isCancelled() == (tamed && !sits), "Like boats, carts only take seated pets: " + kind);
         }
         System.out.println("[PASS] testTravelAndRosterRows");
     }

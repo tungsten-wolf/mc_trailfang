@@ -195,6 +195,10 @@ def run(args):
             for f in (bench / "classes").rglob("*.class"):
                 z.write(f, f.relative_to(bench / "classes"))
         extra = [flag for flag, used in [("-Drealtime=true", args.realtime), ("-Dtrace=true", args.trace), ("-Dguard=true", args.guard)] if used]
+        if getattr(args, "mob_time", None) is not None:
+            extra.append(f"-Dmob.time={args.mob_time}")
+        if getattr(args, "mob_formation", None):
+            extra.append(f"-Dmob.formation={args.mob_formation}")
         if getattr(args, "escort", False):
             extra += ["-Descort=true", "-Doffset=" + str(args.offset)]
             if getattr(args, "server_sword", False):
@@ -579,12 +583,17 @@ if __name__ == "__main__":
     extra.add_argument("--corners", action="store_true")
     extra.add_argument("--piles", action="store_true")
     parser.add_argument("--trace", action="store_true")
+    parser.add_argument("--mob-time", type=int, choices=(6000, 18000), help="Hold daytime or night fixed during --mobs")
+    parser.add_argument("--mob-formation", choices=("group", "ring", "stagger"),
+                        help="Four clustered, encircling or unevenly spaced zombies in --mobs")
     parser.add_argument("--guard", action="store_true")
     parser.add_argument("--bucket-follow", action="store_true",
                         help="Start the bucket pressure test with four standing wolves and a nearby owner")
     parser.add_argument("--plan", choices=["strict", "visibility", "switch"])
     parser.add_argument("--realtime", action="store_true")
     options = parser.parse_args()
+    if (options.mob_time is not None or options.mob_formation) and not options.mobs:
+        parser.error("--mob-time and --mob-formation need --mobs")
     maximum = 400 if options.windows else 100 if options.escort or options.ward else 30
     if options.repeat < 1 or (not options.recorded and options.repeat > maximum):
         parser.error(f"--repeat must be 1 to {maximum} for generated scenes or positive for recorded tracks")

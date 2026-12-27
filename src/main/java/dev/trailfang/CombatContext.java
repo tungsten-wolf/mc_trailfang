@@ -26,6 +26,7 @@ final class CombatContext {
     long lastOrder;
     int retreatStreak;
     Location last;
+    TravelGuard travel;
     final Map<UUID, Long> shots = new HashMap<>();
     final Map<UUID, Long> packAttackers = new HashMap<>();
 
