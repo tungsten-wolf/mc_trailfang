@@ -19,20 +19,21 @@ final class Losses {
     /** More than this for one owner are forgotten, the oldest first. */
     static final int MOST = 32;
 
-    record Post(UUID owner, UUID world, double x, double y, double z, float yaw, boolean posted) {
-        static Post at(UUID owner, Location l, boolean posted) {
-            return new Post(owner, l.getWorld().getUID(), l.getX(), l.getY(), l.getZ(), l.getYaw(), posted);
+    record Post(UUID owner, UUID world, double x, double y, double z, float yaw) {
+        static Post at(UUID owner, Location l) {
+            return new Post(owner, l.getWorld().getUID(), l.getX(), l.getY(), l.getZ(), l.getYaw());
         }
 
         String encode() {
-            return String.format(Locale.ROOT, "%s %s %.3f %.3f %.3f %.1f %s", this.owner, this.world, this.x, this.y, this.z, this.yaw, this.posted);
+            return String.format(Locale.ROOT, "%s %s %.3f %.3f %.3f %.1f", this.owner, this.world, this.x, this.y, this.z, this.yaw);
         }
 
         static Post decode(String row) {
             String[] a = row.split(" ");
-            if (a.length != 7) throw new IllegalArgumentException();
+            // Rows from before 3.75.0 end with a seventh field, which is no longer used.
+            if (a.length != 6 && a.length != 7) throw new IllegalArgumentException();
             Post p = new Post(UUID.fromString(a[0]), UUID.fromString(a[1]), Double.parseDouble(a[2]), Double.parseDouble(a[3]),
-                Double.parseDouble(a[4]), Float.parseFloat(a[5]), Boolean.parseBoolean(a[6]));
+                Double.parseDouble(a[4]), Float.parseFloat(a[5]));
             if (!Double.isFinite(p.x) || !Double.isFinite(p.y) || !Double.isFinite(p.z) || !Float.isFinite(p.yaw)) throw new IllegalArgumentException();
             return p;
         }

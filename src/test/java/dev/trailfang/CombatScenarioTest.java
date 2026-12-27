@@ -374,6 +374,7 @@ public final class CombatScenarioTest {
         boolean dead;
         boolean angry;
         boolean sitting;
+        org.bukkit.DyeColor collar = org.bukkit.DyeColor.RED; // As in the game.
         java.util.Set<String> tags = java.util.Set.of();
         boolean blocking;
         boolean sprinting;
@@ -463,6 +464,7 @@ public final class CombatScenarioTest {
                 }
                 case "isTamed" -> this.owner != null;
                 case "getOwnerUniqueId", "getOwnerUUID" -> this.owner;
+                case "getCollarColor" -> this.collar;
                 case "isAngry" -> this.angry;
                 case "setAngry" -> {
                     this.angry = (boolean) args[0];

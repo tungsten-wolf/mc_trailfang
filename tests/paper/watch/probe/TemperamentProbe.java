@@ -7,13 +7,11 @@ import java.util.UUID;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
-import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.entity.Wolf;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /** The same visitors under personality.temperament. -Dtemper=lenient, normal or exclusive. */
@@ -81,7 +79,6 @@ public final class TemperamentProbe extends JavaPlugin {
             w.setHealth(400);
             if (kind == Kind.BLOW) return;
             w.setSitting(true);
-            w.getPersistentDataContainer().set(new NamespacedKey("trailfang", "sit_level"), PersistentDataType.INTEGER, 2);
         }));
         if (kind != Kind.BLOW) for (int x = -6; x <= 5; x++) for (int k = z - 3; k <= z + 6; k++) for (int y = Y; y <= Y + 3; y++)
             if (x == -6 || x == 5 || k == z - 3 || k == z + 6 || y == Y + 3) this.world.getBlockAt(x, y, k).setType(Material.OAK_PLANKS);

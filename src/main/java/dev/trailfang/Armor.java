@@ -211,8 +211,9 @@ final class Armor implements Listener {
         return tier != null && !this.disabled(worn) && repairMaterial(tier) == material && loss(worn) > 0;
     }
 
-    PackRepairResult repairPack(Player owner, Location center, ItemStack held, EquipmentSlot handSlot) {
-        if (owner == null || center == null || held == null || held.isEmpty() || center.getWorld() != owner.getWorld()) {
+    /** Repairs the armor of the clicked wolf's team, the most damaged piece first. */
+    PackRepairResult repairPack(Player owner, Wolf clicked, ItemStack held, EquipmentSlot handSlot) {
+        if (owner == null || clicked == null || held == null || held.isEmpty() || clicked.getWorld() != owner.getWorld()) {
             return new PackRepairResult(0, 0, false);
         }
         Material mat = held.getType();
@@ -225,8 +226,7 @@ final class Armor implements Listener {
         List<Candidate> matching = new ArrayList<>();
         for (Companion c : List.copyOf(this.app.pets.values())) {
             Wolf w = c.wolf;
-            if (!c.ownedBy(owner) || !w.isValid() || w.isDead() || w.getWorld() != center.getWorld()) continue;
-            if (w.getLocation().distanceSquared(center) > 144.0) continue;
+            if (!c.ownedBy(owner) || !w.isValid() || w.isDead() || !Team.hears(clicked, w)) continue;
             EntityEquipment eq = w.getEquipment();
             if (eq == null) continue;
             ItemStack body = eq.getItem(EquipmentSlot.BODY);
@@ -288,7 +288,7 @@ final class Armor implements Listener {
                 int left = held.getAmount() - used;
                 owner.getInventory().setItem(handSlot, left <= 0 ? null : held.asQuantity(left));
             }
-            center.getWorld().playSound(center, Sound.ITEM_WOLF_ARMOR_REPAIR, SoundCategory.NEUTRAL, 1.0F, 1.05F);
+            clicked.getWorld().playSound(clicked.getLocation(), Sound.ITEM_WOLF_ARMOR_REPAIR, SoundCategory.NEUTRAL, 1.0F, 1.05F);
             if (handSlot == EquipmentSlot.HAND) {
                 owner.swingMainHand();
             } else {

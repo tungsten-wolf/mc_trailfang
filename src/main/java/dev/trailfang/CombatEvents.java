@@ -431,8 +431,8 @@ final class CombatEvents implements Listener {
                     }
 
                     Entity vehicle = w.getVehicle();
-                    // Vanilla raises a seated wolf that takes damage. One that keeps its place has to find its way back.
-                    if (vehicle == null && !w.isLeashed() && w.hasAI() && w.isAware() && (c.sitHome != null || w.isSitting() && SitLevel.keepsPlace(c))) {
+                    // Vanilla raises a seated wolf that takes damage. It was told to stay, so it has to find its way back.
+                    if (vehicle == null && !w.isLeashed() && w.hasAI() && w.isAware() && (c.sitHome != null || w.isSitting())) {
                         c.hurtOnDuty(this.app.time);
                     }
 

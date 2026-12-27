@@ -306,7 +306,7 @@ final class Wild implements Listener {
         Location post = Reputation.station(c);
         if (heir != null) {
             if (heir.owner().equals(c.ownerId)) this.losses.add(heir);
-        } else if (post != null && w.isAdult()) this.losses.add(Losses.Post.at(c.ownerId, post, SitLevel.of(w) == SitLevel.POST));
+        } else if (post != null && w.isAdult()) this.losses.add(Losses.Post.at(c.ownerId, post));
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -421,7 +421,6 @@ final class Wild implements Listener {
             this.sit(w, false);
             if (w.isSitting()) continue;
             c.setSitHome(post.in(w.getWorld()));
-            if (post.posted()) SitLevel.post(w);
         }
     }
 
