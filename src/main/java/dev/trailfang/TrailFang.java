@@ -24,6 +24,7 @@ import java.util.logging.Level;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.bukkit.Bukkit;
+import org.bukkit.DyeColor;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -57,6 +58,7 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.world.GenericGameEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.util.Vector;
 
@@ -276,7 +278,6 @@ public final class TrailFang extends JavaPlugin implements Listener {
         if (this.grudgeKey != null) pdc.remove(this.grudgeKey);
         if (this.waryKey != null) pdc.remove(this.waryKey);
         if (this.sitHomeKey != null) pdc.remove(this.sitHomeKey);
-        SitLevel.clear(wolf);
 
         wolf.setTarget(null);
         wolf.setAngry(false);
@@ -789,7 +790,7 @@ public final class TrailFang extends JavaPlugin implements Listener {
 
                 ItemStack held = p.getInventory().getItem(event.getHand());
                 boolean empty = (held == null || held.isEmpty()) && p.getInventory().getItemInMainHand().isEmpty();
-                this.sitIntents.put(wid, new TrailFang.SitIntent(p.getUniqueId(), this.time, empty, p.isSneaking(), event.getHand(), !w.isSitting()));
+                this.sitIntents.put(wid, new TrailFang.SitIntent(p.getUniqueId(), this.time, empty, p.isSneaking(), event.getHand()));
             }
         }
     }
@@ -914,22 +915,30 @@ public final class TrailFang extends JavaPlugin implements Listener {
                 if (item != null && item.getType() == Material.GOAT_HORN) {
                     Player p = event.getPlayer();
                     if (!p.hasCooldown(Material.GOAT_HORN) && p.getGameMode() != GameMode.SPECTATOR) {
-                        this.rallyPack(p);
+                        this.rally(p, called(p, event.getHand()));
                     }
                 }
             }
         }
     }
 
-    private void rallyPack(Player owner) {
+    /** The team to call: a dye in the other hand names it. Null calls every wolf. */
+    private static DyeColor called(Player p, EquipmentSlot horn) {
+        PlayerInventory hands = p.getInventory();
+        return Team.of((horn == EquipmentSlot.OFF_HAND ? hands.getItemInMainHand() : hands.getItemInOffHand()).getType());
+    }
+
+    private void rally(Player owner, DyeColor team) {
         Location center = owner.getLocation();
         double maxSq = 4096.0;
-        this.combat.clearOrder(owner.getUniqueId());
+        if (team == null) {
+            this.combat.clearOrder(owner.getUniqueId()); // Otherwise the other teams go on with it.
+        }
         boolean barked = false;
 
         for (Companion c : List.copyOf(this.pets.values())) {
             Wolf w = c.wolf;
-            if (c.ownedBy(owner) && c.free() && c.sitHome == null && w.getWorld() == owner.getWorld() && !(w.getLocation().distanceSquared(center) > maxSq)) {
+            if (c.ownedBy(owner) && (team == null || w.getCollarColor() == team) && c.free() && c.sitHome == null && w.getWorld() == owner.getWorld() && !(w.getLocation().distanceSquared(center) > maxSq)) {
                 c.withdraw(this.time + 100L);
                 c.calledUntil = this.time + 140L;
                 c.rest.spot = null;
@@ -986,15 +995,6 @@ public final class TrailFang extends JavaPlugin implements Listener {
 
             Companion pet = this.pet(w);
             TrailFang.SitIntent intent = this.syncingPack ? null : this.sitIntents.remove(wid);
-            // Only the owner's own click changes the level. Getting up after a hit or for a fight does not.
-            if (intent != null && intent.explains(nextSit, this.time)) {
-                if (nextSit) {
-                    SitLevel.post(w);
-                } else {
-                    SitLevel.clear(w);
-                }
-            }
-
             if (pet != null) {
                 if (nextSit && intent == null && w.isSitting() && !pet.returningHome) {
                     // The game's own goal confirms a pose that the wolf has already. Nobody gave a new order.
@@ -1047,16 +1047,9 @@ public final class TrailFang extends JavaPlugin implements Listener {
     private record Digging(UUID world, Vector dir, long until) {
     }
 
-    record SitIntent(UUID owner, long tick, boolean emptyHand, boolean sneaking, EquipmentSlot hand, boolean sit) {
+    record SitIntent(UUID owner, long tick, boolean emptyHand, boolean sneaking, EquipmentSlot hand) {
+        /** A click only gives the order. The pose follows when the wolf's goals run next, up to a few ticks later. */
         static final long LIFETIME = 4L;
-
-        /**
-         * Whether this click caused the wolf to change pose now. A click only gives the order; the pose
-         * follows when the wolf's goals run next, up to a few ticks later.
-         */
-        boolean explains(boolean nextSit, long now) {
-            return this.sit == nextSit && now - this.tick <= LIFETIME;
-        }
     }
 
     record VerticalShaft(UUID world, int x, int z, int topY, long until) {

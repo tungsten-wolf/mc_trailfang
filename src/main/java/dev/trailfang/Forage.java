@@ -208,14 +208,14 @@ final class Forage implements Listener {
                     Cue.crumbs(player, wolf, shown);
                     player.playSound(wolf.getLocation(), Sound.ENTITY_ITEM_PICKUP, 0.6F, 1.1F);
                 } else if (isFood) {
-                    if (this.feedPack(player, wolf.getLocation(), held, EquipmentSlot.HAND).itemsGiven() > 0) {
+                    if (this.feedPack(player, wolf, held, EquipmentSlot.HAND).itemsGiven() > 0) {
                         player.swingMainHand();
                     } else if (pet.bag.locked()) {
                         this.dataError(player);
                     } else {
                         Cue.refuse(wolf);
                     }
-                } else if (this.app.armor.repairPack(player, wolf.getLocation(), held, EquipmentSlot.HAND).wolves() == 0) {
+                } else if (this.app.armor.repairPack(player, wolf, held, EquipmentSlot.HAND).wolves() == 0) {
                     Cue.refuse(wolf);
                 }
                 return;
@@ -274,13 +274,14 @@ final class Forage implements Listener {
         }
     }
 
-    PackFeedResult feedPack(Player owner, Location center, ItemStack held, EquipmentSlot handSlot) {
-        if (owner == null || center == null || held == null || held.isEmpty() || !this.app.cfg.heal.containsKey(held.getType())) {
+    /** Feeds the clicked wolf's team. */
+    PackFeedResult feedPack(Player owner, Wolf clicked, ItemStack held, EquipmentSlot handSlot) {
+        if (owner == null || clicked == null || held == null || held.isEmpty() || !this.app.cfg.heal.containsKey(held.getType())) {
             return new PackFeedResult(0, 0);
         }
         List<Companion> targets = new java.util.ArrayList<>();
         for (Companion c : List.copyOf(this.app.pets.values())) {
-            if (supplyEligible(c, owner) && c.wolf.isAdult() && !c.bag.locked() && c.wolf.getLocation().distanceSquared(center) <= 144.0) {
+            if (supplyEligible(c, owner) && c.wolf.isAdult() && !c.bag.locked() && Team.hears(clicked, c.wolf)) {
                 targets.add(c);
             }
         }
@@ -314,7 +315,7 @@ final class Forage implements Listener {
                     Cue.pleased(c.wolf);
                 }
             }
-            owner.playSound(center, Sound.ENTITY_ITEM_PICKUP, 0.65F, 1.15F);
+            owner.playSound(clicked.getLocation(), Sound.ENTITY_ITEM_PICKUP, 0.65F, 1.15F);
         }
         return new PackFeedResult(fed.size(), given);
     }
@@ -344,41 +345,26 @@ final class Forage implements Listener {
 
                     if (controllable(pet, player)) {
                         boolean sit = !wolf.isSitting();
-                        int level = SitLevel.of(wolf);
-                        Location center = wolf.getLocation();
+                        boolean everyone = player.isSneaking();
                         this.app.syncingPack = true;
 
                         try {
                             for (Companion other : List.copyOf(this.app.pets.values())) {
                                 Wolf otherWolf = other.wolf;
-                                if (controllable(other, player) && !(otherWolf.getLocation().distanceSquared(center) > 144.0)) {
-                                    // The clicked wolf always obeys. A posted wolf ignores orders meant for the resting pack.
-                                    if (other != pet && (sit ? SitLevel.onDuty(other) : SitLevel.of(otherWolf) > level)) {
-                                        continue;
-                                    }
-
-                                    if (!sit && other.sitHome != null) {
+                                if (controllable(other, player) && (everyone ? Team.near(wolf, otherWolf) : Team.hears(wolf, otherWolf))) {
+                                    if (!sit) {
                                         other.clearSitHome();
                                     }
 
                                     if (otherWolf.isSitting() == sit) {
-                                        if (!sit) {
-                                            SitLevel.clear(otherWolf);
-                                        } else {
+                                        if (sit) {
                                             PackRelations.lowerNearby(other);
                                         }
                                     } else {
-                                        boolean posted = sit && SitLevel.onDuty(other);
                                         otherWolf.setSitting(sit);
                                         if (otherWolf.isSitting() == sit) {
-                                            if (!posted) {
-                                                SitLevel.clear(otherWolf);
-                                            }
-
                                             if (sit) {
                                                 other.sit();
-                                            } else {
-                                                other.clearSitHome();
                                             }
 
                                             this.app.roster.note(otherWolf);

@@ -219,7 +219,7 @@ final class Exile {
             Row old = c.exile;
             this.set(c, old != null ? new Row(id, Math.max(need, old.need), old.since, old.extra, old.post, Set.copyOf(foes))
                 : new Row(id, need, System.currentTimeMillis(), false,
-                    heir != null ? heir : Losses.Post.at(c.ownerId, post, SitLevel.of(c.wolf) == SitLevel.POST), Set.copyOf(foes)));
+                    heir != null ? heir : Losses.Post.at(c.ownerId, post), Set.copyOf(foes)));
             if (c.grudge.foes.remove(p.getUniqueId())) c.saveGrudge();
         }
         this.move(band, all, spot, now);
@@ -423,7 +423,6 @@ final class Exile {
             this.app.wild.sit(c.wolf, false);
             if (c.wolf.isSitting()) continue;
             c.setSitHome(seat);
-            if (post.posted()) SitLevel.post(c.wolf);
             this.forgetAll(c);
             this.walkers.put(c, this.app.time + WALK);
         }

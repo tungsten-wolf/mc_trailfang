@@ -185,7 +185,7 @@ final class DummyCommand implements BasicCommand {
         Wolf w = c.wolf;
         if (c.exile != null) return LocaleText.msg("숨어서 세력을 키우는 중", "Hiding and growing in number");
         if (w.isSitting()) {
-            return SitLevel.of(w) == SitLevel.POST ? LocaleText.msg("앉음·자리 지킴", "Sitting·Posted") : LocaleText.msg("앉음", "Sitting");
+            return LocaleText.msg("앉음", "Sitting");
         }
         if (w.getTarget() != null || c.focus != null) return LocaleText.msg("전투", "Combat");
         if (c.seekingOwnerForCare(owner)) return LocaleText.msg("부상(도움 요청)", "Low HP");
@@ -267,8 +267,9 @@ final class DummyCommand implements BasicCommand {
             int foodCnt = c.bag != null ? c.bag.count() : 0;
             int cap = this.app.cfg != null ? this.app.cfg.capacity : 32;
             String line = String.format(Locale.ROOT,
-                "%s [%s] %s (%d, %d, %d)%s | HP %d/%d | %s | %s %d/%d",
+                "%s [%s · %s] %s (%d, %d, %d)%s | HP %d/%d | %s | %s %d/%d",
                 wolfDisplayName(w, idx++),
+                Team.label(w.getCollarColor()),
                 wolfStateLabel(c, player),
                 worldName, wl.getBlockX(), wl.getBlockY(), wl.getBlockZ(),
                 distText,

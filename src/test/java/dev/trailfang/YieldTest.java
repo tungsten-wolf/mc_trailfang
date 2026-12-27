@@ -6,6 +6,7 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.TreeMap;
+import org.bukkit.DyeColor;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
@@ -331,67 +332,68 @@ public final class YieldTest {
         check(!Manners.poor(behind.wolf().at), "the back of a chest is fine");
     }
 
-    /** Seated wolves by level, then a middle click on one of them. */
-    private static void testSitLevels() throws Exception {
+    /** Orders for several wolves reach the clicked wolf's team, and everybody when the owner sneaks. */
+    private static void testTeams() throws Exception {
         for (int clicked : new int[]{0, 2}) {
-            Yard yard = levels();
+            Yard yard = teams();
             pick(yard, clicked);
-            check(!yard.wolves.get(0).sitting && !yard.wolves.get(1).sitting, "the resting pack gets up");
-            check(yard.wolves.get(2).sitting == (clicked == 0), "a posted wolf gets up only for a posted wolf");
-            check(yard.wolves.get(3).sitting && SitLevel.of((Wolf) yard.wolves.get(3).entity) == SitLevel.POST, "wolves out of range keep their order");
-            check(SitLevel.of((Wolf) yard.wolves.get(2).entity) == (clicked == 0 ? SitLevel.POST : SitLevel.PACK), "getting up on an order ends the post");
+            check(yard.wolves.get(0).sitting == (clicked != 0) && yard.wolves.get(1).sitting == (clicked != 0), "red wolves get up for a red wolf only");
+            check(yard.wolves.get(2).sitting == (clicked != 2), "and a blue one for a blue one");
+            check(yard.wolves.get(3).sitting, "wolves out of range keep their order");
+            yard.app.time += 10;
+            pick(yard, clicked);
+            check(yard.wolves.stream().allMatch(w -> w.sitting), "the same click seats the team again");
         }
 
-        Yard yard = levels();
-        pick(yard, 0);
-        Companion guard = yard.pack.get(2);
-        yard.wolves.get(2).sitting = false; // Up for an intruder.
-        guard.setSitHome(yard.wolves.get(2).at);
-        yard.app.time += 10;
-        pick(yard, 0);
-        check(yard.wolves.get(0).sitting && yard.wolves.get(1).sitting, "the pack sits down");
-        check(!yard.wolves.get(2).sitting && guard.sitHome != null, "a guard on duty goes on");
-        yard.app.time += 10;
-        pick(yard, 0);
-        check(!yard.wolves.get(0).sitting && guard.sitHome != null && SitLevel.of(guard.wolf) == SitLevel.POST, "calling the pack leaves the guard its post");
+        Yard all = teams();
+        all.owner.sneaking = true;
+        pick(all, 0);
+        check(!all.wolves.get(0).sitting && !all.wolves.get(1).sitting && !all.wolves.get(2).sitting, "a sneaking click raises every team");
+        check(all.wolves.get(3).sitting, "within the same range");
+        all.app.time += 10;
+        all.wolves.get(2).sitting = true;
+        pick(all, 0);
+        check(all.wolves.get(0).sitting && all.wolves.get(1).sitting && all.wolves.get(2).sitting, "the clicked wolf decides what the others do");
 
-        TrailFang.SitIntent click = new TrailFang.SitIntent(java.util.UUID.randomUUID(), 100L, true, false, org.bukkit.inventory.EquipmentSlot.HAND, true);
-        check(click.explains(true, 100L) && click.explains(true, 102L), "the pose may follow the click a few ticks later");
-        check(!click.explains(false, 101L) && !click.explains(true, 105L), "a wolf knocked up, or seated much later, was not clicked");
+        Yard duty = teams();
+        for (int i : new int[]{1, 2}) {
+            duty.wolves.get(i).sitting = false; // Up for an intruder.
+            duty.pack.get(i).setSitHome(duty.wolves.get(i).at);
+        }
+        pick(duty, 0);
+        check(duty.pack.get(1).sitHome == null, "calling a team ends the post of a guard that is up");
+        check(duty.pack.get(2).sitHome != null, "but not that of another team");
+
+        check(Team.of(Material.LIGHT_BLUE_DYE) == DyeColor.LIGHT_BLUE && Team.of(Material.BLUE_WOOL) == null && Team.of(Material.AIR) == null, "only a dye names a team");
+        for (DyeColor color : DyeColor.values()) check(Team.of(Material.valueOf(color.name() + "_DYE")) == color && !Team.label(color).isEmpty(), "every team has a dye and a name");
     }
 
     private static void testHurtWolfReturns() throws Exception {
-        record Case(int wolf, double ownerX, boolean returns) {
+        record Case(int wolf, double ownerX) {
         }
-        for (Case c : List.of(new Case(0, 0.5, false), new Case(0, -47.0, false), new Case(0, -48.0, true), new Case(2, 0.5, true), new Case(2, -48.0, true))) {
-            Yard yard = levels();
+        for (Case c : List.of(new Case(0, 0.5), new Case(0, -48.0), new Case(2, 0.5), new Case(2, -48.0))) {
+            Yard yard = teams();
             yard.owner.at.setX(c.ownerX);
             CombatScenarioTest.Actor wolf = yard.wolves.get(c.wolf);
             Companion pet = yard.pack.get(c.wolf);
             Location seat = wolf.at.clone();
             new CombatEvents(yard.app, yard.app.combat).hurt(new EntityDamageEvent(wolf.entity, EntityDamageEvent.DamageCause.CONTACT,
                 CombatScenarioTest.proxy(DamageSource.class, (name, args) -> name.equals("getCausingEntity") ? null : CombatScenarioTest.UNSET), 1));
-            if (!c.returns) {
-                check(pet.sitHome == null, "a resting wolf near its owner just gets up, as in vanilla: " + c);
-                continue;
-            }
-
             check(!wolf.sitting && seat.equals(pet.sitHome), "a wolf that gets hurt remembers its place: " + c);
             check(yard.wolves.get(1).sitting, "the others keep resting");
             pet.reSitAtHome();
             check(!wolf.sitting && pet.sitHome != null, "it does not sit down while the knockback carries it");
             yard.app.time += 20;
             pet.reSitAtHome();
-            check(wolf.sitting && pet.sitHome == null && SitLevel.of(pet.wolf) == (c.wolf == 2 ? SitLevel.POST : SitLevel.PACK), "it sits down again with the same order");
+            check(wolf.sitting && pet.sitHome == null, "it sits down again");
         }
     }
 
-    /** Two resting wolves, a posted one, and a posted one 20 blocks away. */
-    private static Yard levels() throws Exception {
+    /** Four seated wolves: two red ones, a blue one, and a red one 20 blocks away. */
+    private static Yard teams() throws Exception {
         Yard yard = new Yard(2.5, 3.5, 4.5, 24.5);
         for (CombatScenarioTest.Actor wolf : yard.wolves) wolf.sitting = true;
-        SitLevel.post((Wolf) yard.wolves.get(2).entity);
-        SitLevel.post((Wolf) yard.wolves.get(3).entity);
+        yard.wolves.get(2).collar = DyeColor.BLUE;
         return yard;
     }
 
@@ -409,7 +411,7 @@ public final class YieldTest {
         testFriends();
         testFullVehicles();
         testWhereWolvesSettle();
-        testSitLevels();
+        testTeams();
         testHurtWolfReturns();
         CombatScenarioTest.FAILURES.forEach((where, cause) -> {
             System.out.println("Error during simulation: " + where + ": " + cause);

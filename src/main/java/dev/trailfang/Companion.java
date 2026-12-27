@@ -443,7 +443,10 @@ final class Companion {
         });
     }
 
-    /** Knockback would carry a wolf that sat down right away off its place, so it waits a second after a hit. */
+    /**
+     * A seated wolf that gets hurt keeps its order and returns to its place. Knockback would carry a wolf
+     * that sat down right away off its place, so it waits a second after a hit.
+     */
     void hurtOnDuty(long now) {
         this.unsteadyUntil = now + 20L;
         if (this.wolf.isSitting()) {
@@ -731,7 +734,6 @@ final class Companion {
                 // Told to get up, or hurt: a standing wolf does not stay aboard.
                 if (this.wolf.getVehicle() instanceof Boat && !PlatformBridge.orderedToSit(this.wolf) && this.wolf.leaveVehicle()) {
                     this.wolf.setSitting(false);
-                    SitLevel.clear(this.wolf);
                     this.app.roster.note(this.wolf);
                 }
 

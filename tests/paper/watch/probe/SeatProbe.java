@@ -7,7 +7,6 @@ import java.util.UUID;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
-import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.entity.Player;
@@ -15,7 +14,6 @@ import org.bukkit.entity.Wolf;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /**
@@ -29,7 +27,7 @@ public final class SeatProbe extends JavaPlugin {
     private World world;
     private int tick;
 
-    private enum Kind { BARE, POSTED, RESISTANT, TWICE, SNEAKING, LEDGE, WALL, DIAGONAL, BUILDING, SHOVED, MAGMA, STANDING }
+    private enum Kind { BARE, RESISTANT, TWICE, SNEAKING, LEDGE, WALL, DIAGONAL, BUILDING, SHOVED, MAGMA, STANDING }
 
     private static final class Yard {
         final Kind kind;
@@ -86,7 +84,6 @@ public final class SeatProbe extends JavaPlugin {
             w.getAttribute(Attribute.MAX_HEALTH).setBaseValue(40);
             w.setHealth(40);
             w.setSitting(kind != Kind.STANDING);
-            if (kind != Kind.BARE && kind != Kind.STANDING) w.getPersistentDataContainer().set(new NamespacedKey("trailfang", "sit_level"), PersistentDataType.INTEGER, 2);
             if (kind == Kind.RESISTANT) w.getAttribute(Attribute.KNOCKBACK_RESISTANCE).setBaseValue(.6);
         });
         this.yards.add(y);
@@ -119,7 +116,7 @@ public final class SeatProbe extends JavaPlugin {
             double home = Math.hypot(at.getX() - y.from.getX(), at.getZ() - y.from.getZ());
             boolean seated = y.wolf.isSitting();
             boolean ok = switch (y.kind) {
-                case BARE, POSTED, RESISTANT, SNEAKING -> seated && out > .7 && side < .3 && drift < .3;
+                case BARE, RESISTANT, SNEAKING -> seated && out > .7 && side < .3 && drift < .3;
                 case TWICE -> seated && out > 1.4 && drift < .3;
                 case DIAGONAL -> seated && out > .5 && side > .3 && drift < .3;
                 case LEDGE -> seated && out > .5 && at.getY() < Y - 1 && drift < .3;

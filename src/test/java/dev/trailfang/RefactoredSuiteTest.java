@@ -1281,6 +1281,7 @@ public final class RefactoredSuiteTest {
             com.destroystokyo.paper.entity.Pathfinder dummyNav = proxy(com.destroystokyo.paper.entity.Pathfinder.class, (m, a) -> null);
             wolves[i] = proxy(Wolf.class, (m, a) -> switch (m) {
                 case "getUniqueId" -> wids[idx];
+                case "getCollarColor" -> org.bukkit.DyeColor.RED;
                 case "isTamed", "isValid", "hasAI", "isAware" -> true;
                 case "isAdult" -> !pup[idx];
                 case "isDead", "isSitting", "isSilent", "isLeashed", "isInsideVehicle" -> false;

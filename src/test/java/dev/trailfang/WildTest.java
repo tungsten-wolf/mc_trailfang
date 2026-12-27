@@ -109,15 +109,16 @@ public final class WildTest {
         Losses book = new Losses(file, log);
         book.save();
         check(!Files.exists(file), "no file without a loss");
-        Losses.Post post = Losses.Post.at(owner, new Location(home, 10.5, 64, -3.25, 90, 0), true);
+        Losses.Post post = Losses.Post.at(owner, new Location(home, 10.5, 64, -3.25, 90, 0));
         book.add(post);
-        book.add(Losses.Post.at(other, new Location(home, 11, 64, -3), false));
+        book.add(Losses.Post.at(other, new Location(home, 11, 64, -3)));
         book.save();
         Losses again = new Losses(file, log);
         check(again.size() == 2 && again.near(owner, new Location(home, 0, 64, 0), 32).equals(List.of(post)), "a post is remembered after a restart, for its owner only");
         check(again.near(owner, new Location(nether, 10, 64, -3), 32).isEmpty() && again.near(owner, new Location(home, 100, 64, 0), 32).isEmpty(), "not in another place");
         check(again.remove(post) && !again.remove(post) && again.size() == 1, "one pup for each");
-        for (int i = 0; i < 40; i++) again.add(Losses.Post.at(owner, new Location(home, i, 64, 0), true));
+        check(Losses.Post.decode(post.encode() + " true").equals(post), "a row from an older version is still read");
+        for (int i = 0; i < 40; i++) again.add(Losses.Post.at(owner, new Location(home, i, 64, 0)));
         check(again.near(owner, new Location(home, 0, 64, 0), 1000).size() == Losses.MOST && again.near(other, new Location(home, 0, 64, 0), 32).size() == 1, "an owner cannot push out the others");
         Files.writeString(file, "nonsense\n" + post.encode() + "\n" + post.encode().replace("10.500", "NaN") + "\n");
         check(new Losses(file, log).size() == 1, "damaged rows are skipped");
@@ -175,7 +176,7 @@ public final class WildTest {
         check(!Exile.due(4, 5, 5, 0) && Exile.due(5, 6, 5, 0), "they come back when enough of them are fit");
         check(!Exile.due(1, 1, 5, Exile.ALONE - 1) && Exile.due(1, 1, 5, Exile.ALONE) && !Exile.due(0, 1, 5, Exile.ALONE), "one alone cannot grow in number and only recovers");
         check(!Exile.due(2, 3, 5, Exile.LONGEST - 1) && Exile.due(2, 3, 5, Exile.LONGEST), "a post is not empty for ever");
-        Losses.Post post = new Losses.Post(new UUID(1, 1), new UUID(2, 1), 1.5, 64, -2.25, 90, true);
+        Losses.Post post = new Losses.Post(new UUID(1, 1), new UUID(2, 1), 1.5, 64, -2.25, 90);
         Exile.Row row = new Exile.Row(new UUID(5, 5), 6, 1234567890123L, false, post, Set.of(new UUID(3, 1), new UUID(3, 2)));
         check(Exile.Row.decode(row.encode()).equals(row), "remembered after a restart");
         check(row.child().extra() && row.child().band().equals(row.band()) && row.child().need() == 6, "a pup belongs to them, without a post of its own");

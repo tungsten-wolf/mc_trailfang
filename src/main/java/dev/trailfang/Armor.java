@@ -4,6 +4,7 @@ import io.papermc.paper.datacomponent.DataComponentTypes;
 import io.papermc.paper.datacomponent.item.CustomModelData;
 import io.papermc.paper.datacomponent.item.DamageResistant;
 import io.papermc.paper.datacomponent.item.DyedItemColor;
+import io.papermc.paper.datacomponent.item.TooltipDisplay;
 import io.papermc.paper.datacomponent.item.Equippable;
 import io.papermc.paper.event.entity.EntityEquipmentChangedEvent;
 import io.papermc.paper.registry.RegistryAccess;
@@ -50,6 +51,7 @@ import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
 import org.bukkit.event.entity.EntityDamageEvent.DamageModifier;
+import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.inventory.PrepareAnvilEvent;
 import org.bukkit.event.inventory.PrepareGrindstoneEvent;
 import org.bukkit.event.inventory.PrepareItemCraftEvent;
@@ -57,10 +59,12 @@ import org.bukkit.event.inventory.PrepareSmithingEvent;
 import org.bukkit.event.inventory.SmithItemEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerItemMendEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.inventory.EntityEquipment;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.EquipmentSlotGroup;
 import org.bukkit.inventory.GrindstoneInventory;
+import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.Recipe;
 import org.bukkit.inventory.ShapedRecipe;
@@ -211,8 +215,9 @@ final class Armor implements Listener {
         return tier != null && !this.disabled(worn) && repairMaterial(tier) == material && loss(worn) > 0;
     }
 
-    PackRepairResult repairPack(Player owner, Location center, ItemStack held, EquipmentSlot handSlot) {
-        if (owner == null || center == null || held == null || held.isEmpty() || center.getWorld() != owner.getWorld()) {
+    /** Repairs the armor of the clicked wolf's team, the most damaged piece first. */
+    PackRepairResult repairPack(Player owner, Wolf clicked, ItemStack held, EquipmentSlot handSlot) {
+        if (owner == null || clicked == null || held == null || held.isEmpty() || clicked.getWorld() != owner.getWorld()) {
             return new PackRepairResult(0, 0, false);
         }
         Material mat = held.getType();
@@ -225,8 +230,7 @@ final class Armor implements Listener {
         List<Candidate> matching = new ArrayList<>();
         for (Companion c : List.copyOf(this.app.pets.values())) {
             Wolf w = c.wolf;
-            if (!c.ownedBy(owner) || !w.isValid() || w.isDead() || w.getWorld() != center.getWorld()) continue;
-            if (w.getLocation().distanceSquared(center) > 144.0) continue;
+            if (!c.ownedBy(owner) || !w.isValid() || w.isDead() || !Team.hears(clicked, w)) continue;
             EntityEquipment eq = w.getEquipment();
             if (eq == null) continue;
             ItemStack body = eq.getItem(EquipmentSlot.BODY);
@@ -288,7 +292,7 @@ final class Armor implements Listener {
                 int left = held.getAmount() - used;
                 owner.getInventory().setItem(handSlot, left <= 0 ? null : held.asQuantity(left));
             }
-            center.getWorld().playSound(center, Sound.ITEM_WOLF_ARMOR_REPAIR, SoundCategory.NEUTRAL, 1.0F, 1.05F);
+            clicked.getWorld().playSound(clicked.getLocation(), Sound.ITEM_WOLF_ARMOR_REPAIR, SoundCategory.NEUTRAL, 1.0F, 1.05F);
             if (handSlot == EquipmentSlot.HAND) {
                 owner.swingMainHand();
             } else {
@@ -601,7 +605,47 @@ final class Armor implements Listener {
             || !item.hasData(DataComponentTypes.DAMAGE)
             || !Objects.equals(item.getData(DataComponentTypes.MAX_DAMAGE), t.durability())
             || !currentArmor(item, t)
+            || !colorHidden(item)
             || t.ore() == Material.NETHERITE_INGOT && !item.hasData(DataComponentTypes.DAMAGE_RESISTANT);
+    }
+
+    private static boolean colorHidden(ItemStack item) {
+        TooltipDisplay shown = item.getData(DataComponentTypes.TOOLTIP_DISPLAY);
+        return shown != null && shown.hiddenComponents().contains(DataComponentTypes.DYED_COLOR);
+    }
+
+    /** The dye only gives the armor its look on the wolf. Nobody dyed it, so the item does not mention a color. */
+    private static void hideColor(ItemStack item) {
+        if (colorHidden(item)) return;
+        TooltipDisplay shown = item.getData(DataComponentTypes.TOOLTIP_DISPLAY);
+        TooltipDisplay.Builder next = TooltipDisplay.tooltipDisplay();
+        if (shown != null) {
+            next.splitLines(shown.splitLines()).hideTooltip(shown.hideTooltip()).hiddenComponents(shown.hiddenComponents());
+        }
+        item.setData(DataComponentTypes.TOOLTIP_DISPLAY, next.addHiddenComponents(DataComponentTypes.DYED_COLOR));
+    }
+
+    /** Armor made before 3.75.1 still shows its color. */
+    private void hideColors(Inventory in) {
+        ItemStack[] items = in.getContents();
+        for (int i = 0; i < items.length; i++) {
+            ItemStack item = items[i];
+            if (item != null && item.getType() == Material.LEATHER_HORSE_ARMOR && tier(this.body(item)) != null && !colorHidden(item)) {
+                hideColor(item);
+                in.setItem(i, item);
+            }
+        }
+    }
+
+    @EventHandler
+    public void joined(PlayerJoinEvent e) {
+        this.hideColors(e.getPlayer().getInventory());
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void opened(InventoryOpenEvent e) {
+        this.hideColors(e.getInventory());
+        this.hideColors(e.getPlayer().getInventory());
     }
 
     private static boolean currentArmor(ItemStack item, Armor.Tier t) {
@@ -656,6 +700,7 @@ final class Armor implements Listener {
             }
         }
 
+        hideColor(item);
         item.setData(DataComponentTypes.MAX_STACK_SIZE, 1);
         item.setData(DataComponentTypes.MAX_DAMAGE, t.durability());
         item.setData(DataComponentTypes.DAMAGE, Math.clamp((long)damage, 0, t.durability() - 1));
