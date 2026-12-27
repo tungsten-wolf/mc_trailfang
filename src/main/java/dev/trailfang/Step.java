@@ -145,6 +145,7 @@ final class Step {
             return pet.app.time >= pet.sitAlertUntil ? pet.sitHome : null;
         }
 
+        if (pet.goal != null && pet.goal.route.active()) return pet.goal.route.stepAim(pet.app.time);
         Player owner = pet.owner();
         return owner != null && from.distanceSquared(owner.getLocation()) > 25.0 ? owner.getLocation() : null;
     }

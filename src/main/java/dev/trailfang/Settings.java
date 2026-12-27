@@ -90,6 +90,7 @@ final class Settings {
     final double combatSpeed;
     final boolean dive;
     final boolean enhancedFollowPathfinding;
+    final boolean routeSearch;
 
     // Combat
     final int guardRadius;
@@ -202,6 +203,7 @@ final class Settings {
         this.followSwimSpeed = (!legacy || speed != 1.25) && (!prevSwim || speed != 1.5) ? speed : 1.2;
         this.dive = flag(c, "movement.dive", false);
         this.enhancedFollowPathfinding = flag(c, "movement.enhanced-follow-pathfinding", true);
+        this.routeSearch = flag(c, "movement.route-search", true);
         this.burnReduction = legacy && c.getInt("movement.extra-fire-decay", 3) == 0 ? 0.0 : read(c, "movement.burn-time-reduction", 0.5, 0.0, 0.95);
         boolean oldDefaults = !c.contains("settings-version", true) || c.getInt("settings-version") < 32;
         this.burstRatio = migrate(c, oldDefaults, "combat.burst-damage-ratio", 0.3, 0.4, 0.1, 1.0);

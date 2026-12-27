@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.World;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.type.Door;
 import org.bukkit.entity.Player;
@@ -428,6 +429,76 @@ public final class PackRouteTest {
         }
     }
 
+    private static void routeGround() throws Exception {
+        Queries q = new Queries();
+        q.tick();
+        World delegate = q.start.getWorld();
+        int[] reads = {0};
+        World world = (World)Proxy.newProxyInstance(World.class.getClassLoader(), new Class<?>[]{World.class},
+            (self, method, args) -> {
+                if (method.getName().equals("isChunkLoaded")) return (int)args[0] == 0 && (int)args[1] == 0;
+                if (method.getName().equals("getBlockAt")) {
+                    int x = (int)args[0], y = (int)args[1], z = (int)args[2];
+                    if (x < 0 || x >= 16 || z < 0 || z >= 16) throw new AssertionError("read unloaded chunk");
+                    reads[0]++;
+                    return delegate.getBlockAt(x,y+100,z);
+                }
+                return method.invoke(delegate,args);
+            });
+        Location start = new Location(world,2.5,-36,2.5);
+        RouteGround ground = new RouteGround(q.c,start,false,false);
+        var floor = new RouteSearch.Pad(2,-36*16,2);
+        check(floor.equals(ground.at(start)), "negative y floor");
+        int before = reads[0];
+        check(before>0 && ground.at(start).equals(floor) && reads[0]==before, "query cache");
+        check(ground.stand(-1,floor.y(),2)==null && !ground.gap(16,floor.y(),2)
+            && ground.stand(2,floor.y(),16)==null && reads[0]==before, "unloaded edge is not a gap");
+        check(ground.at(start.clone().add(0,.5,0))==null, "airborne start");
+        var wide = new RouteGround(q.c,start,true,true);
+        check(wide.stand(0,floor.y(),2)==null && wide.stand(2,floor.y(),2)!=null, "wide shoulder");
+        q.lane.stage.game.blocks.put(CombatScenarioTest.cell(5,64,2),Material.LAVA);
+        RouteGround hot = new RouteGround(q.c,start,false,true);
+        check(hot.stand(5,floor.y(),2)==null && hot.stand(4,floor.y(),2)==null
+            && hot.stand(3,floor.y(),2)!=null, "lava and shoulder buffer");
+        var end = new RouteSearch.Pad(10,floor.y(),3);
+        var search = new RouteSearch(hot,floor,end,true);
+        check(search.advance(100)==RouteSearch.Status.FOUND && search.path().stream().noneMatch(s ->
+            Math.abs(s.pad().x()-5)<=1 && Math.abs(s.pad().z()-2)<=1), "cut through a hot shoulder");
+    }
+
+    private static void routeQuota() throws Exception {
+        Queries q = new Queries();
+        var app = q.app;
+        check(app.cfg.routeSearch, "old configurations enable the dry terrain planner");
+        var config = CombatScenarioTest.emptyConfig();
+        config.set("movement.route-search",false);
+        var legacy = new Settings(config);
+        check(!legacy.routeSearch && legacy.jump && legacy.enhancedFollowPathfinding,
+            "disabling the new survey must preserve previous jump and follow settings");
+        for (int paths : new int[]{1,3,4,5,6,14,80}) for (int scans : new int[]{0,1,4,5,6,24}) {
+            int slice = TrailFang.routeAllowance(paths,scans);
+            int admitted = Math.min(6,scans>0 ? Math.min(paths,scans) : paths);
+            check(slice>=48 && slice<=72 && admitted*slice<=288,"server expansion cap");
+        }
+        q.tick();
+        app.paths = app.cfg.pathBudget;
+        check(!app.reserveRouteSlice() && CollisionPlane.scansThisTick()==0,
+            "a full path budget must not consume a local scan");
+        app.paths = 0;
+        for (int i=0; i<6; i++) check(app.reserveRouteSlice(), "unexpected throttle "+i);
+        check(!app.reserveRouteSlice() && app.paths==6 && CollisionPlane.scansThisTick()==6,
+            "more than six slices in one tick");
+        q.tick();
+        app.paths = 0;
+        check(app.reserveRouteSlice(), "a new tick restores the slice allowance");
+        check(app.cfg.maxLocalScansPerTick > 0, "test requires the normal scan budget");
+        for (int i=1; i<app.cfg.maxLocalScansPerTick; i++) check(CollisionPlane.reserveLocalScan(app), "scan "+i);
+        check(!app.reserveRouteSlice() && app.paths==1, "scan throttle spent a path");
+        q.tick();
+        app.paths = 0;
+        check(app.reserveRouteSlice(), "a delayed search can resume");
+    }
+
     private static void budget() throws Exception {
         Queries q = new Queries();
         q.addWall();
@@ -833,6 +904,9 @@ public final class PackRouteTest {
         runDown();
         focus();
         bait();
+        RouteSearchTest.verify();
+        routeGround();
+        routeQuota();
         check(CombatScenarioTest.FAILURES.isEmpty(), "errors during simulation " + CombatScenarioTest.FAILURES);
         System.out.println("PackRouteTest PASSED (" + checks + " checks)");
     }

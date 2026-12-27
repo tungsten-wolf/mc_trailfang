@@ -33,6 +33,7 @@ final class TrackGoal extends WolfGoal {
     private boolean stealth;
     private boolean running;
     private final Leap leap = new Leap();
+    final RoutePilot route = new RoutePilot();
     private static final double STOP = 2.8;
     private static final int[][] SIDES = new int[][]{{1, 0}, {0, 1}, {-1, 0}, {0, -1}, {1, 1}, {-1, 1}, {-1, -1}, {1, -1}};
 
@@ -171,6 +172,7 @@ final class TrackGoal extends WolfGoal {
     }
 
     void reset() {
+        this.route.reset();
         this.destination = null;
         this.detourAttempt = 0;
         this.previous = this.anchor = null;
@@ -414,6 +416,19 @@ final class TrackGoal extends WolfGoal {
                                 }
                             }
 
+                            boolean routing = this.app.cfg != null && this.app.cfg.initialized && this.app.cfg.routeSearch
+                                && (fighting && !(to instanceof Player) || this.following && own && enhancedFollow)
+                                && !rushing && !resting && !escaping && !kiting && !nowStealth && tunnel == null;
+                            if (this.route.active()) {
+                                if (!routing) this.route.reset();
+                                else {
+                                    this.order = Pace.selected(this.app.cfg, this.following,
+                                        this.pet.retreating || now < this.pet.recallUntil, this.followSpeed(from,end), false);
+                                    if (this.route.move(this.pet,from,end,this.order,fighting)) return;
+                                    this.nextPath = now;
+                                    this.previous = null;
+                                }
+                            }
                             if (now >= Precision.next(this.nextPath, this.pet, from, end, escaping, rushing, resting, fighting, nowStealth, tunnel)) {
                                 boolean blocked = stall >= 20L;
                                 if (this.following && nav.hasPath() && now - this.plannedAt < 24L && Takeoff.overEdge(this.w)) {
@@ -439,6 +454,7 @@ final class TrackGoal extends WolfGoal {
                                 } else if ((fighting || this.following || homing) && this.pet.far.keep(nav, from, end, now, blocked)) {
                                     this.nextPath = now + 1L;
                                 } else if (!rushing && (!escaping || homing) && !this.app.reservePath()) {
+                                    if (routing && !fighting) this.route.waitForSlot(now);
                                     this.nextPath = now + 1L;
                                 } else {
                                     Location aim = end;
@@ -473,6 +489,10 @@ final class TrackGoal extends WolfGoal {
                                         if (aim != null && (fighting || this.following || homing)) {
                                             FarRoute.Leg leg = this.pet.far.find(this.pet, nav, from, aim, p -> this.usable(p, false));
                                             if (leg.deferred()) {
+                                                // The long-path fallback spent this tick's last native query. Queue
+                                                // the nearby survey now so rotating fallback aims cannot starve it.
+                                                // begin() must still acquire both budgets before reading any terrain.
+                                                if (routing && !nav.hasPath()) this.route.begin(this.pet,from,end,speed,fighting,false);
                                                 this.nextPath = now + 1L;
                                                 return;
                                             }
@@ -489,8 +509,26 @@ final class TrackGoal extends WolfGoal {
                                         } else if (aim != null) {
                                             path = Routes.pick(nav, aim, this.pet);
                                         }
-                                        boolean direct = this.usable(path, escaping && this.pet.escape != null);
-                                        if ((fighting || this.following && own) && !rushing && !resting && !escaping && !kiting
+                                        // Paper allocates a fresh location list for getPoints(). Reuse it
+                                        // when checking for hot shoulders on a complete walking route.
+                                        List<Location> nodes = routing && path != null && path.canReachFinalPoint()
+                                            ? PathNodes.steps(this.pet,path) : null;
+                                        boolean direct = this.usable(path, escaping && this.pet.escape != null,nodes);
+                                        boolean tight = direct && nodes != null
+                                            && this.route.narrow(this.pet,from,end,nodes,path.getNextPointIndex());
+                                        if (routing && (tight || !direct || !path.canReachFinalPoint() || stall >= 12)
+                                                && this.route.begin(this.pet,from,end,speed,fighting,tight)) {
+                                            this.previous = null;
+                                            this.nextPath = now + 1;
+                                            return;
+                                        }
+                                        boolean deadEnd = routing && this.route.deadEnd(end,now);
+                                        if (deadEnd && !fighting && this.route.waitHere(this.pet,end,direct && path.canReachFinalPoint())) {
+                                            this.previous = null;
+                                            this.nextPath = now + 4;
+                                            return;
+                                        }
+                                        if (!deadEnd && (fighting || this.following && own) && !rushing && !resting && !escaping && !kiting
                                                 && (!direct || !path.canReachFinalPoint()) && (stall >= 2 || !nav.hasPath())
                                                 && this.pet.motion.cross(end)) {
                                             this.previous = null;
@@ -504,7 +542,7 @@ final class TrackGoal extends WolfGoal {
                                                 fighting || this.following || escaping
                                             )
                                             || nav.hasPath() && this.usable(nav.getCurrentPath(), escaping && this.pet.escape != null)
-                                            || !this.pet.motion.descend(end, fighting) && !this.pet.motion.jump(end)) {
+                                            || !this.pet.motion.descend(end, fighting) && (deadEnd || !this.pet.motion.jump(end))) {
                                             if (fighting) {
                                                 boolean advancing = direct
                                                     && (path.canReachFinalPoint() || path.getFinalPoint().distance(end) < from.distance(end) - 1.0);
@@ -614,8 +652,12 @@ final class TrackGoal extends WolfGoal {
     }
 
     boolean usable(PathResult path, boolean escaping) {
+        return this.usable(path,escaping,null);
+    }
+
+    private boolean usable(PathResult path, boolean escaping, List<Location> known) {
         if (path != null && path.getFinalPoint() != null) {
-            List<Location> points = PathNodes.steps(this.pet, path);
+            List<Location> points = known == null ? PathNodes.steps(this.pet,path) : known;
             int start = Math.max(0, path.getNextPointIndex());
             if (start >= points.size()) {
                 return false;

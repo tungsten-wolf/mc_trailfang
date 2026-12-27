@@ -32,8 +32,45 @@ final class Crossing {
         return true;
     }
 
-    private static boolean arc(Companion c, Location a, Location b, int ticks) {
-        if (!Heat.arc(c, a, b) || !LowStep.overhead(c, a, b, Math.max(a.getY(), b.getY()))) return false;
+    /**
+     * Paper resolves the vertical displacement before it moves the body sideways. The first
+     * horizontal step loses ground friction, then guide() adds at most .065 each tick. A linear
+     * interpolation can clear a takeoff roof too early. Sweep both the lagged and nominal track
+     * with room for rounding and the real body, including the rear edge at the start of a tick.
+     */
+    static boolean canopy(Companion c, Location a, Location b, int ticks) {
+        if (ticks <= 0) return false;
+        double x = b.getX()-a.getX(), z = b.getZ()-a.getZ(), length = Math.hypot(x,z);
+        if (length < 1) return false;
+        double distance = 0, speed = length/ticks;
+        double y = 0, v = .42, floor = Math.max(a.getY(),b.getY());
+        for (int i=1; i<=ticks; i++) {
+            double next = y+v;
+            double roof = a.getY()+Math.max(y,next)+c.wolf.getHeight()+.04;
+            double lo = Math.max(0,(distance-.05)/length);
+            distance = Math.min(length,distance+speed);
+            double hi = Math.min(1,Math.max(distance/length,(double)i/ticks)+.10/length);
+            if (roof > floor && !LowStep.clearance(c,a.clone().add(x*lo,0,z*lo),
+                    a.clone().add(x*hi,0,z*hi),floor,roof)) return false;
+            if (i < ticks) speed = drift(speed,length-distance,ticks-i,i==1);
+            y = next;
+            v = (v-.08)*.98;
+        }
+        return true;
+    }
+
+    static double drift(double speed, double left, int ticks, boolean launch) {
+        double carried = speed*(launch ? .6*.91 : .91);
+        return carried+Math.clamp(Rules.gapSpeed(left,ticks)-carried,-.065,.065);
+    }
+
+    static boolean corridor(Companion c, Location a, Location b, int ticks, boolean planned) {
+        return ticks > 0 && Heat.arc(c,a,b) && (LowStep.overhead(c,a,b,Math.max(a.getY(),b.getY()))
+            || planned && canopy(c,a,b,ticks));
+    }
+
+    private static boolean arc(Companion c, Location a, Location b, int ticks, boolean planned) {
+        if (!corridor(c,a,b,ticks,planned)) return false;
         double dx = (b.getX()-a.getX())/ticks, dz = (b.getZ()-a.getZ())/ticks;
         double y = 0, v = .42;
         for (int i = 1; i < ticks; i++) {
@@ -139,13 +176,62 @@ final class Crossing {
         return null;
     }
 
-    static Plan choose(Companion c, Location from, Location goal) {
+    private static boolean allowed(Companion c, Location from, Location goal) {
         if (!Traversal.loaded(from) || from.getWorld() != goal.getWorld() || c.wolf.getTarget() instanceof Player
                 || c.shoved.on(c.wolf, c.app.time) || c.escape != null || c.diving.active || c.wolf.getFireTicks() > 0
-                || c.wolf.getNoDamageTicks() > 0 || c.wolf.isInWater() || c.sitHome != null) return null;
+                || c.wolf.getNoDamageTicks() > 0 || c.wolf.isInWater() || c.sitHome != null) return false;
         var enemy = c.wolf.getTarget();
         if (enemy != null && (enemy.getWorld() != from.getWorld()
-                || Step.horizontal(from, enemy.getLocation()) < Shortcut.AWAY * Shortcut.AWAY)) return null;
+                || Step.horizontal(from, enemy.getLocation()) < Shortcut.AWAY * Shortcut.AWAY)) return false;
+        return true;
+    }
+
+    /** Commit only to the surveyed pad. A nearer pad may lead into a cul-de-sac. */
+    static Plan exact(Companion c, Location from, Location goal) {
+        if (!allowed(c,from,goal) || !Traversal.loaded(goal)) return null;
+        double dx = goal.getX()-from.getX(), dz = goal.getZ()-from.getZ(), d = Math.hypot(dx,dz);
+        if (d > 3.55 || d < 1.3 || !gap(from.clone().add(dx*1.1/d,0,dz*1.1/d))
+                || Traversal.surface(c,from,.03,.03) == null) return null;
+        Location pad = Traversal.surface(c,goal,.03,.03);
+        return checked(c,from,pad,dx,dz,d,true);
+    }
+
+    private static Plan checked(Companion c, Location from, Location pad, double dx, double dz, double d, boolean planned) {
+        var enemy = c.wolf.getTarget();
+        if (pad == null || enemy != null && Step.horizontal(pad,enemy.getLocation()) < Shortcut.AWAY * Shortcut.AWAY
+                || Landing.touchesSculk(pad) || !c.motion.safePath(from, pad)
+                || !pad.getWorld().getNearbyLivingEntities(pad,.42,.65,e -> e != c.wolf).isEmpty()) return null;
+        int ticks = flight(pad.getY()-from.getY());
+        if (ticks == 0 || d/ticks > .36) return null;
+        Location brake = pad.clone().add(dx*.38/d,0,dz*.38/d);
+        if (Traversal.surface(c,brake,.05,.05) == null) {
+            // A single dry ledge at the foot of a step can catch the paws, yet a body
+            // centred .38 beyond it would hit the riser. Aim a quarter block earlier
+            // on this same ledge, preserving the full stopping distance. Require
+            // a real collision ahead and dry support under the whole stop.
+            if (!planned || d < 1.55 || !Traversal.loaded(brake) || !c.wolf.collidesAt(brake)) return null;
+            Location near = pad.clone().subtract(.25*dx/d,0,.25*dz/d);
+            Location stop = near.clone().add(.38*dx/d,0,.38*dz/d);
+            if (near.getBlockX() != pad.getBlockX() || near.getBlockZ() != pad.getBlockZ()
+                    || Traversal.surface(c,near,.03,.03) == null || Traversal.surface(c,stop,.03,.03) == null
+                    || enemy != null && Step.horizontal(near,enemy.getLocation()) < Shortcut.AWAY * Shortcut.AWAY
+                    || Landing.touchesSculk(near) || !c.motion.safePath(from,near)
+                    || !near.getWorld().getNearbyLivingEntities(near,.42,.65,e -> e != c.wolf).isEmpty()
+                    || !arc(c,from,near,ticks,true)) return null;
+            return new Plan(near,ticks);
+        }
+        if (!arc(c,from,pad,ticks,planned)) return null;
+        // Centre the paws just inside a long, level lip and leave room to brake.
+        if (d >= 2.55 && Math.abs(pad.getY()-from.getY()) <= .01) {
+            Location first = pad.clone().subtract(.18*dx/d,0,.18*dz/d);
+            if (Traversal.surface(c,first,.03,.03) != null && !c.wolf.collidesAt(first)
+                    && arc(c,from,first,ticks,planned)) pad = first;
+        }
+        return new Plan(pad,ticks);
+    }
+
+    static Plan choose(Companion c, Location from, Location goal) {
+        if (!allowed(c,from,goal)) return null;
         double x = goal.getX()-from.getX(), z = goal.getZ()-from.getZ();
         double distance = Math.hypot(x, z);
         if (distance < 1.65) return null;
@@ -167,21 +253,9 @@ final class Crossing {
             double cost = across*1.6 + d;
             if (cost >= score || d > 3.55 || d < 1.3 || forward < .60*d || forward > distance+.5
                     || !gap(from.clone().add(dx*1.1/d,0,dz*1.1/d))) continue;
-            Location pad = foot(c, q);
-            if (pad == null || enemy != null && Step.horizontal(pad,enemy.getLocation()) < Shortcut.AWAY * Shortcut.AWAY
-                    || Landing.touchesSculk(pad) || !c.motion.safePath(from, pad)
-                    || !pad.getWorld().getNearbyLivingEntities(pad,.42,.65,e -> e != c.wolf).isEmpty()) continue;
-            int ticks = flight(pad.getY()-from.getY());
-            if (ticks == 0 || d/ticks > .36) continue;
-            Location brake = pad.clone().add(dx*.38/d,0,dz*.38/d);
-            if (Traversal.surface(c,brake,.05,.05) == null || !arc(c,from,pad,ticks)) continue;
-            // Centre the paws just inside a long, level lip and leave room to brake.
-            if (d >= 2.55 && Math.abs(pad.getY()-from.getY()) <= .01) {
-                Location first = pad.clone().subtract(.18*dx/d,0,.18*dz/d);
-                if (Traversal.surface(c,first,.03,.03) != null && !c.wolf.collidesAt(first)
-                        && arc(c,from,first,ticks)) pad = first;
-            }
-            best = new Plan(pad,ticks);
+            Plan plan = checked(c,from,foot(c,q),dx,dz,d,false);
+            if (plan == null) continue;
+            best = plan;
             score = cost;
         }
         return best;

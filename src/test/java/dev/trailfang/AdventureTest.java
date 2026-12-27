@@ -48,6 +48,19 @@ public final class AdventureTest {
         check(Crossing.flight(0)==12 && Crossing.flight(.5)==10 && Crossing.flight(1)==9, "intersect the lip on descent");
         check(Crossing.flight(-1)==14 && Crossing.flight(-.5)==13, "extra time when landing lower");
         check(Crossing.flight(1.2)==0 && Crossing.flight(-2)==0 && Crossing.flight(Double.NaN)==0, "reject blind drops and impossible rises");
+        // At a one-block rise the first three real displacements still leave the back of
+        // the wolf under the takeoff roof. The next tick checks Y before it applies X/Z.
+        double remaining = 3.124, speed = remaining/9, x = 6.376;
+        for (int i=1; i<=3; i++) {
+            x += speed;
+            remaining -= speed;
+            double drag = i==1 ? .546 : .91;
+            double want = Rules.gapSpeed(remaining,9-i);
+            double actual = Motion.steerAir(new Vector(speed*drag,0,0),new Vector(want,0,0),.065).getX();
+            speed = Crossing.drift(speed,remaining,9-i,i==1);
+            check(near(actual,speed), "overhang prediction diverged from air steering");
+        }
+        check(x-.30<7 && 6.376+3.124/3-.30>7, "do not release the rear edge early");
         Vector flight = new Vector(.2,.333,0);
         Vector turn = Motion.steerAir(flight,new Vector(-.3,1,.25),.065);
         check(near(turn.getY(),flight.getY()) && near(turn.distance(flight),.065), "changing pads never restarts a jump");

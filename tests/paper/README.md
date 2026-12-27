@@ -4,6 +4,18 @@ TrailFang의 [기본 대련](duel/README.md), [폭발물·붕괴·연속 피격�
 
 TrailFang 자체의 빌드와 오프라인 검사는 저장소 루트에서 `python scripts/test.py`로 실행합니다. 처음에는 [빌드 안내](../../README.md#빌드)를 따라 의존성을 준비하세요. 이 폴더는 실제 Paper의 충돌과 경로, 피해 이벤트를 보는 별도 실험입니다.
 
+## 3.81.0 길찾기
+
+초기화한 Paper 26.4 서버의 복사본을 사용합니다. `PAPER`에는 서버 경로, `RUNS`에는 결과를 저장할 새 디렉터리를 지정하세요. 실행마다 별도의 서버가 만들어집니다.
+
+```sh
+python -B tests/paper/field/navigation.py PAPER RUNS --list
+python -B tests/paper/field/navigation.py PAPER RUNS --only movie80 movie81
+python -B tests/results/3.81.0/measure.py --verify
+```
+
+`r80`, `r81`, `roff`는 같은 52개 이동 장면의 두 버전과 새 탐색을 끈 조건입니다. `l80`, `l81`, `loff`는 길을 새로 내는 장면을 포함한 7개 추가 코스입니다. `q81`은 틱당 경로와 주변 검사를 각각 한 번으로 제한합니다. `perf80`과 `perf81`은 다른 서버가 돌지 않을 때 한 번에 하나씩 실행합니다. 전체 재현 방법과 원본 표 해석은 [측정 방법](../results/3.81.0/METHODS.md)에 있습니다.
+
 ## 3.80.0 동행과 몬스터 대응
 
 Java 25로 초기화하고 EULA에 동의한 별도 Paper 26.4 폴더를 `PAPER`로 지정합니다. 먼저 `python scripts/test.py`로 새 JAR을 검증하세요. `RUNS`와 `CSV`는 기존 자료가 없는 경로에 둡니다.

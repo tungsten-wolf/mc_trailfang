@@ -467,6 +467,31 @@ public final class TrailFang extends JavaPlugin implements Listener {
         return true;
     }
 
+    private long routeTick = -1;
+    private int routeSlices;
+
+    // Bound the total to 288 expansions a tick. Small installations can spend more of that
+    // on the few searches their path and scan budgets admit. Zero local limit means unlimited.
+    static int routeAllowance(int paths, int scans) {
+        int slots = scans > 0 ? Math.min(paths,scans) : paths;
+        return 288 / Math.max(4,Math.min(6,slots));
+    }
+
+    /** Charge one native path slot and one local scan for each slice. */
+    boolean reserveRouteSlice() {
+        if (routeTick != time) {
+            routeTick = time;
+            routeSlices = 0;
+        }
+        if (routeSlices >= 6 || !reservePath()) return false;
+        if (!CollisionPlane.reserveLocalScan(this)) {
+            paths--;
+            return false;
+        }
+        routeSlices++;
+        return true;
+    }
+
     boolean reservePath() {
         if (this.paths >= this.cfg.pathBudget) {
             this.crowdedUntil = this.time + 20;
@@ -669,6 +694,7 @@ public final class TrailFang extends JavaPlugin implements Listener {
                 this.combat.assign(p, pack, changed);
                 WorkSpace.check(p, pack, this.time);
                 Station.check(p, pack, this.time);
+                if (pack.size()>1 && this.cfg.routeSearch && this.crowded()) RoutePilot.share(pack,p,this.time);
             }
         } else if (this.dummies.isDummy(ownerId)) {
             this.dummies.assignCombat(ownerId, pack);

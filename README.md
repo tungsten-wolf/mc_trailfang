@@ -1,8 +1,8 @@
-# TrailFang 3.80.0
+# TrailFang 3.81.0
 
-Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와 평판을 다루는 플러그인입니다. 3.44.0의 공유 지형 지도를 바탕으로 늑대가 지나갈 수 있는 길과 싸우기 좋은 자리를 구분합니다. 이동에는 바닐라 길찾기와 보행을 사용합니다.
+Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와 평판을 다루는 플러그인입니다. 일반 길은 Paper가 찾습니다. 도보 경로가 끊기면 늑대가 발판과 점프를 연결해 건널 길을 살핍니다.
 
-[설치용 JAR](releases/TrailFang-3.80.0.jar) · [SHA-256](releases/TrailFang-3.80.0.jar.sha256) · [3.50.0 대련 서버와 분석 도구](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-duel.zip) · [3.50.0 전체 ZIP](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-full.zip) · [변경 내역과 확인 결과](docs/RELEASE-3.80.0.md) · [검사 방법](tests/paper/README.md)
+[설치용 JAR](releases/TrailFang-3.81.0.jar) · [SHA-256](releases/TrailFang-3.81.0.jar.sha256) · [3.50.0 대련 서버와 분석 도구](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-duel.zip) · [3.50.0 전체 ZIP](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-full.zip) · [변경 내역과 확인 결과](docs/RELEASE-3.81.0.md) · [검사 방법](tests/paper/README.md)
 
 [대련 기록 1~488회와 재생 방법](data/duels/README.md) · [회차별 색인](data/duels/index.csv) · [대련 데이터 ZIP](https://raw.githubusercontent.com/tungsten-wolf/mc_trailfang/main/data/duels/TrailFang-duels-0001-0488.zip)
 
@@ -20,10 +20,19 @@ Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와
 ## 설치
 
 1. 서버를 저장하고 종료합니다. 월드와 `plugins/TrailFang/`을 백업합니다.
-2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.80.0.jar` 한 개를 넣습니다.
-3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.80.0`가 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
+2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.81.0.jar` 한 개를 넣습니다.
+3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.81.0`가 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
 
 3.43.0 이하에서 올릴 때는 아래의 광물 갑옷 전환 안내를 먼저 읽어 주세요. 예전 버전으로 되돌릴 때는 월드와 플러그인 데이터도 함께 복원해야 합니다. `/guard`는 대련 도구 GuardLab의 명령입니다. TrailFang 자체를 설치할 때 GuardLab은 필요하지 않습니다.
+
+## 3.81.0 길찾기
+
+- **막다른 징검돌을 먼저 걸러냅니다.** 길이 끊기면 늑대가 옆이나 뒤로 돌아서 출발할 곳을 고릅니다. 계단, 반 블록, 다리의 위아래와 연속 점프를 한 경로로 살핍니다.
+- **뛰기 전과 착지 직전에 한 번 더 봅니다.** 천장이 있는 곳에서는 출발 직후 감속과 몸 뒤쪽까지 계산합니다. 불과 용암 옆에서는 여유가 있는 통로를 고릅니다. 안전한 출구가 없으면 무리하게 뛰지 않습니다.
+- **같은 주인을 따르는 늑대는 길을 공유합니다.** 서버가 붐빌 때만 최근에 찾은 경로를 전달합니다. 늑대마다 자기 앞의 발판과 착지 공간을 다시 확인하고 건넌 자리를 비웁니다.
+- **일반 추종과 몬스터 추격**에 적용합니다. PvP 전술, 보행 속도, 점프 힘과 귀환 규칙은 유지했습니다. 기본값은 켜짐입니다. 기존 방식으로 돌아가려면 `movement.route-search`를 `false`로 바꿔 `/tf reload`를 실행하세요.
+
+[상세 동작과 한계](docs/RELEASE-3.81.0.md) · [3.80.0과 비교](tests/results/3.81.0/README.md) · [경로 재생](tests/results/3.81.0/index.html) · [재현 방법](tests/results/3.81.0/METHODS.md)
 
 ## 3.80.0 변경 사항
 
@@ -675,6 +684,7 @@ compatibility:
 | **경비 알림** (`behavior.guard-report`) | 주인이 없는 사이 경비 늑대가 손님을 경고하거나 물었으면, 돌아온 주인에게 한 번 으르렁거리고 그 자리를 바라봄. 웅크리고 있으면 알리지 않음 |
 | **전투 중 주인 전용 체력 꼬리** (`behavior.owner-health-tail-in-combat`) | 주인에게는 늑대가 전투(분노) 중이어도 꼬리 각도가 항상 실제 체력을 반영하도록 표시 (타 플레이어에게는 분노 외형 유지) |
 | **저빈도 자연 짖음 & 조용한 모드 피격음** (`behavior.voice-mode`, `hurt-sound-in-quiet-mode`) | 기본값 `low-frequency`로 바닐라 음색을 유지한 채 평시 짖음 빈도를 자연스럽게 낮추며(`quiet`/`vanilla` 전환 가능), `quiet`/은신 음소거 중 피격 시에도 변종별 피격음·사망음을 정상 재생 |
+| **발판과 점프 연계** (`movement.route-search`) | 끊어진 길이나 위험한 좁은 통로에서 주변 24블록 안의 목표까지 경로를 탐색. `movement.gap-jump`를 끄면 걸어서 연결할 수 있는 곳만 탐색 |
 | **일반 추종 길찾기 강화** (`movement.enhanced-follow-pathfinding`) | PvP용 고급 이동 로직(40블록 확장 경로, 거미줄·비계 탈출, 용암 측면 우회, 수면 부력·강둑 상륙 보조)을 일반 주인 추종에도 적용 |
 | **화살 회피 모드** (`combat.arrow-dodge-mode`) | `aware`(기본, 발사 0.05초 뒤 뛰어서 회피하고 활을 당길 때 미리 옆으로 움직임) · `vanilla`(측면 대시 없이 바닐라 보행 회피 + 도달 불가 원거리 플레이어 상대 시 기본 +6블록 더 멀리 유지) · `off` |
 

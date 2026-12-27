@@ -900,13 +900,17 @@ final class Motion {
 
     /** Use the same vertical impulse and air steering as a level jump, with the actual time to touchdown. */
     boolean cross(Location goal) {
+        return cross(goal, false);
+    }
+
+    boolean cross(Location goal, boolean exact) {
         long now = this.app.time;
         if (!this.app.cfg.jump || now < this.cooldown || now < this.nextCross || this.airborne()
                 || !this.w.isOnGround() || this.w.isInLava() || this.w.getWidth() > .95 || this.w.getHeight() > 1.15)
             return false;
         this.nextCross = now + 2;
         Location from = this.w.getLocation();
-        Crossing.Plan plan = Crossing.choose(this.pet, from, goal);
+        Crossing.Plan plan = exact ? Crossing.exact(this.pet, from, goal) : Crossing.choose(this.pet, from, goal);
         if (plan == null) return false;
         this.takeoff = from;
         this.landing = plan.landing();

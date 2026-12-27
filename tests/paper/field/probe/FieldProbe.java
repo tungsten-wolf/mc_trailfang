@@ -55,6 +55,8 @@ public final class FieldProbe extends JavaPlugin implements Listener {
     private Lane scene(String kind, int number) {
         if (kind.startsWith("PLEA") || kind.startsWith("COAT") || kind.equals("SHEARS") || kind.equals("CRACK"))
             return new SoundLane(this, kind, number);
+        if (kind.equals("GROVE") || kind.equals("GULLY")) return new GroveLane(this,kind,number);
+        if (RouteLane.SCENES.contains(kind)) return new RouteLane(this, kind, number);
         if (DimensionLane.SCENES.contains(kind)) return new DimensionLane(this, kind, number);
         if (FuseLane.SCENES.contains(kind)) return new FuseLane(this, kind, number);
         if (DirectionLane.SCENES.contains(kind)) return new DirectionLane(this, kind, number);
@@ -153,7 +155,8 @@ public final class FieldProbe extends JavaPlugin implements Listener {
             this.world = app.world;
             this.kind = kind;
             this.index = index;
-            this.run = app.offset + app.phase / app.kinds.size() * app.repeat + index;
+            int sequence = app.offset + app.phase / app.kinds.size() * app.repeat + index;
+            this.run = kind.equals("GROVE") || kind.equals("GULLY") ? Integer.getInteger("fixed.crop",sequence) : sequence;
             this.z = index * SPACING;
         }
 
@@ -303,6 +306,7 @@ public final class FieldProbe extends JavaPlugin implements Listener {
     public void teleported(EntityTeleportEvent e) {
         Lane l = lane(e.getEntity());
         if (l instanceof HomeLane home) home.crossingPort(e.getEntity(),e.getTo());
+        if (l instanceof RouteLane route && route.mates.contains(e.getEntity())) route.packPorts++;
         if (l != null && l.wolf != null && e.getEntity().getUniqueId().equals(l.wolf.getUniqueId()) && e.getTo() != null) l.port(e.getTo(), time);
     }
 

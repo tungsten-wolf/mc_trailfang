@@ -33,6 +33,12 @@ def run(args):
         if not discover:
             shutil.copyfile(jar, root / "plugins/TrailFang.jar")
         overrides = []
+        if getattr(args, "ground_only", False):
+            overrides.append(("gap-jump: true", "gap-jump: false"))
+        if getattr(args, "path_limit", None) is not None:
+            overrides.append(("paths-per-tick: 14", f"paths-per-tick: {args.path_limit}"))
+        if getattr(args, "old_routes", False):
+            overrides.append(("route-search: true", "route-search: false"))
         if args.disabled:
             overrides.extend([("adaptive-teleport: true", "adaptive-teleport: false"),
                               ("arrow-dodge-mode: aware", "arrow-dodge-mode: 'off'"),
@@ -66,10 +72,14 @@ def run(args):
                 z.writestr("paper-plugin.yml", descriptor.replace("required: true", "required: false"))
             else:
                 z.write(home / "paper-plugin.yml", "paper-plugin.yml")
+            if {"GROVE", "GULLY"}.intersection(args.scenes.split(",")):
+                z.write(HERE.parents[2] / "tools/duel/guardlab/nature.dat.gz", "nature.dat.gz")
             for f in (root / "classes").rglob("*.class"):
                 z.write(f, f.relative_to(root / "classes"))
         options = [f"-Dscenes={args.scenes}", f"-Drepeat={args.repeat}", f"-Drate={args.rate}",
                    f"-Doffset={args.offset}", f"-Dcycles={args.cycles}"]
+        if getattr(args, "fixed_crop", False):
+            options.append(f"-Dfixed.crop={args.offset}")
         if args.timing:
             options.append("-Dtrailfang.measure=true")
         if args.extended_door:
@@ -131,10 +141,20 @@ if __name__ == "__main__":
     p.add_argument("--trace", action="store_true")
     p.add_argument("--extended-door", action="store_true", help="Observe BENDPASS for 220 ticks")
     p.add_argument("--local-scans", type=int, help="Override only the local scan limit in the disposable server")
+    p.add_argument("--fixed-crop", action="store_true", help="Reuse the crop at --offset across all lanes and cycles")
+    p.add_argument("--ground-only", action="store_true", help="Disable only gap jumps")
+    p.add_argument("--path-limit", type=int, help="Override the path budget in the disposable server")
+    p.add_argument("--old-routes", action="store_true", help="Disable only the new ground and jump search")
     p.add_argument("--disabled", action="store_true",
                    help="Use existing options to disable fast recall, projectile dodging and gap jumps")
     p.add_argument("--timing", action="store_true", help="Save the completed ticks from TrailFang diagnostics")
     opts = p.parse_args()
+    if opts.path_limit is not None and not 1 <= opts.path_limit <= 80:
+        p.error("path-limit 1..80")
+    if opts.fixed_crop and not set(opts.scenes.split(",")) <= {"GROVE", "GULLY"}:
+        p.error("--fixed-crop is only available for GROVE and GULLY")
+    if opts.ground_only and opts.disabled:
+        p.error("--disabled already disables gap jumps")
     if opts.local_scans is not None and not 0 <= opts.local_scans <= 512:
         p.error("local-scans 0..512")
     if opts.timing and opts.adventure:
