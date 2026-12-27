@@ -1,6 +1,8 @@
 package probe;
 
 import com.destroystokyo.paper.entity.ai.VanillaGoal;
+import io.papermc.paper.event.entity.EntityKnockbackEvent;
+import io.papermc.paper.event.entity.EntityPushedByEntityAttackEvent;
 import io.papermc.paper.event.player.PlayerArmSwingEvent;
 import java.lang.reflect.Field;
 import java.util.*;
@@ -41,6 +43,7 @@ public class DuelChecks extends JavaPlugin implements Listener {
     @Override public void onEnable() {
         if (!Boolean.getBoolean("duelChecks")) throw new IllegalStateException("Isolated runs only");
         getServer().getPluginManager().registerEvents(this, this);
+        if (strikes != null) getServer().getPluginManager().registerEvents(strikes, this);
         Bukkit.getScheduler().runTaskLater(this, () -> {
             try {
                 world = Bukkit.getWorlds().getFirst();
@@ -60,6 +63,69 @@ public class DuelChecks extends JavaPlugin implements Listener {
     }
 
     // "far": bites from beyond the plugin's own reach, which must stay 0. "longer than vanilla": those the game itself would not have landed.
+    final StrikeAudit strikes = Boolean.getBoolean("packExposure") ? new StrikeAudit() : null;
+
+    // Observe the actual attacking wolf. Comparing all three pushes with the position
+    // of the first wolf in the list would mistake formation angles for rotation.
+    final class StrikeAudit implements Listener {
+        private final Map<UUID, Integer> last = new HashMap<>();
+        private int landed, intervals, pushes, shortest;
+        private double farthest, angle, strength, vertical;
+        private EntityKnockbackEvent sample;
+        private org.bukkit.util.Vector before;
+
+        void reset() {
+            sample = null;
+            before = null;
+            last.clear();
+            landed = intervals = pushes = 0;
+            shortest = Integer.MAX_VALUE;
+            farthest = angle = strength = vertical = 0;
+        }
+
+        @EventHandler(priority=EventPriority.MONITOR, ignoreCancelled=true)
+        public void bite(EntityDamageByEntityEvent event) {
+            if (scene == null || event.getFinalDamage() <= 0 || !(event.getEntity() instanceof Player player)
+                    || !(event.getDamager() instanceof Wolf w) || !pack.contains(w)) return;
+            int tick = Bukkit.getCurrentTick();
+            Integer previous = last.put(w.getUniqueId(), tick);
+            if (previous != null) {
+                shortest = Math.min(shortest, tick-previous);
+                intervals++;
+            }
+            landed++;
+            farthest = Math.max(farthest, w.getLocation().distance(player.getLocation()));
+        }
+
+        @EventHandler(priority=EventPriority.LOWEST, ignoreCancelled=true)
+        public void original(EntityKnockbackEvent event) {
+            if (scene != null && event.getEntity() instanceof Player
+                    && event instanceof EntityPushedByEntityAttackEvent by && pack.contains(by.getPushedBy())) {
+                sample = event;
+                before = event.getKnockback().clone();
+            }
+        }
+
+        @EventHandler(priority=EventPriority.MONITOR, ignoreCancelled=true)
+        public void finalPush(EntityKnockbackEvent event) {
+            if (sample != event) return;
+            var after = event.getKnockback();
+            double x = before.getX(), z = before.getZ(), a = after.getX(), b = after.getZ();
+            double size = Math.hypot(x, z);
+            if (size > 1e-7) angle = Math.max(angle, Math.toDegrees(Math.atan2(Math.abs(x*b-z*a), x*a+z*b)));
+            strength = Math.max(strength, Math.abs(size - Math.hypot(a, b)));
+            vertical = Math.max(vertical, Math.abs(before.getY()-after.getY()));
+            pushes++;
+            sample = null;
+            before = null;
+        }
+
+        String fields() {
+            return String.format(Locale.ROOT, "%d,%d,%d,%.8f,%d,%.8f,%.10g,%.10g",
+                    landed, intervals, intervals == 0 ? -1 : shortest, farthest, pushes, angle, strength, vertical);
+        }
+    }
+
     private int bitten;
     private final int[] beyond = new int[2];
     private int far(int kind) { return beyond[kind]; }
@@ -97,6 +163,7 @@ public class DuelChecks extends JavaPlugin implements Listener {
     boolean leaves() { return scene.startsWith("cut") || scene.equals("abort"); }
     void resetScene() {
         scene = plans.removeFirst();
+        if (strikes != null) strikes.reset();
         t = -1;
         direct = sweep = ports = gapTicks = longest = bites = packed = missed = blind = 0;
         strikeAt = 16;
@@ -193,12 +260,24 @@ public class DuelChecks extends JavaPlugin implements Listener {
             if (!mortal()) enemy.bukkit.setHealth(20);
             if (refillOwner()) owner.bukkit.setHealth(20);
             if (scene == null) {
-                if (t++ < 25) return;
+                // Role expires after 100 idle ticks, checked every 40. Leave three
+                // extra sweeps between bouts when testing a fresh pack's first decisions.
+                if (t++ < (Boolean.getBoolean("freshPack") ? 145 : 25)) return;
                 if (plans.isEmpty()) {
                     log("body bites " + bitten + " far " + far(0) + " longer than vanilla " + far(1));
                     log("done");
                     Bukkit.shutdown();
-                } else prepare();
+                } else {
+                    if (Boolean.getBoolean("freshPack")) {
+                        // The sweep normally runs in Pack.tick. There are no wolves during the pause.
+                        var expire = type("Pack$Role").getDeclaredMethod("expire", long.class);
+                        expire.setAccessible(true);
+                        expire.invoke(null, (long) field(fang, "time"));
+                        if (((Map<?, ?>) field(type("Pack"), "roles")).containsKey(enemy.bukkit))
+                            throw new AssertionError("A previous fight still has a shared Role");
+                    }
+                    prepare();
+                }
                 return;
             }
             t++;

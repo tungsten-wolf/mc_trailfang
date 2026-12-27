@@ -4,6 +4,16 @@ TrailFang의 [기본 대련](duel/README.md), [폭발물·붕괴·연속 피격�
 
 TrailFang 자체의 빌드와 오프라인 검사는 저장소 루트에서 `python scripts/test.py`로 실행합니다. 처음에는 [빌드 안내](../../README.md#빌드)를 따라 의존성을 준비하세요. 이 폴더는 실제 Paper의 충돌과 경로, 피해 이벤트를 보는 별도 실험입니다.
 
+## 3.77.0 협동 호위와 피격 원인
+
+[측정 결과와 재현 순서](../results/3.77.0/README.md)에서 같은 경로와 시작 번호를 맞춘 쌍을 비교합니다. `duel/run.py --pack-check`는 동료의 시야, 실제 물기 거리, 대기 시간, 앉기와 복귀 등을 검사합니다. `--escort --pack-sizes 3 --pack-motion --fresh-pack`은 세 마리만 두고 전투 사이에 이전 무리 기록이 만료될 때까지 기다립니다. `--pack-sizes 1234`로 마릿수를 바꾸거나 `--no-pack-ward`로 협동만 끌 수 있습니다.
+
+`--escort --server-sword`는 상대의 주인 쪽 공격에 철검을 사용합니다. 서버의 피격 무적 시간을 유지하고 사거리와 방패 판정, 휩쓸기를 별도로 기록합니다. `compare_pack.py`에서 `--only sword`로 이 실험을 재현할 수 있습니다.
+
+`--escort --human`에서는 별도 TrailSpar 빌드가 필요합니다. `--course gate`는 한 칸 통로, `--course grove`는 나무 사이 경로입니다. `--course ridge`, `embers`, `silk`는 길 양옆에 도랑, 마그마 블록, 거미줄을 둡니다. 관련 옵션 `--recorded`와 `--track-profile push-quick`을 함께 쓰면 한 이동 기록에서 상대의 행동 성향과 반응 그룹을 지정할 수 있습니다. `--pack-motion`은 `--pack-audit`을 포함하며 피격, 접근, 물기 대기와 실제 걸음·겹침을 함께 기록합니다. `--bout`은 체력 보충을 중지하고 치명타 직전에 끝내므로 고정 길이 관측과 분리합니다. `--pack-events`는 원인 분석을 위해 만든 일회용 `observe.jar`에만 쓰세요.
+
+추가로 `--pack-exposure`는 상대의 눈에서 늑대 몸까지의 거리, 물기 가능 시점과 다시 붙은 뒤 18틱 안에 물었는지를 기록합니다. 상대가 실제로 휘두른 횟수는 별도입니다. `--course ridge`, `--course embers`, `--course silk`는 폭 3칸 길 양쪽에 구덩이, 마그마 블록, 거미줄을 차례로 둔 별도의 코스입니다. `--ward --scenes step3 --repeat 100`은 같은 시작 조건에서 느린 뒷걸음만 반복합니다.
+
 ## 3.76.0 곡선 호위와 주인 의도
 
 [결과와 재현 명령](../results/3.76.0/README.md) · `duel/forecast.py`로 대련 기록의 위치를 재생합니다. `duel/run.py --escort --curves`는 여섯 가지 추가 경로를 측정합니다. `--trajectory current`는 다른 조건을 유지한 채 주인의 현재 위치만 사용합니다. `--legacy-intent`로 의도 변화를 분리하고 `--intent`로 열 가지 행동을 점검합니다. [TrailSpar 빌드](../../tools/sparring/README.md) 후 `--spar-check`로 명령과 피해 제한을, `--escort --human`으로 반응형 봇 대련을 검사할 수 있습니다. `--human`은 자동 실험입니다. 여기에 `--recorded 이동파일.csv`를 붙여 공개 대련의 경로를 재생하거나 `--bout`으로 체력을 강제로 복구하지 않고 쓰러지기 직전까지 실험할 수 있습니다. 기록 재생에 `--motion`을 추가하면 원본 플레이어와 봇의 이동량 및 시선 변화 집계를 함께 남깁니다.

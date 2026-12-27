@@ -60,6 +60,7 @@ final class Settings {
     final boolean wardPrediction;
     final OwnerLead.Trajectory wardTrajectory;
     final boolean wardIntent;
+    final boolean wardCooperation;
     final boolean lure;
     final boolean squads;
     final boolean edgeKnockback;
@@ -250,6 +251,7 @@ final class Settings {
             default -> OwnerLead.Trajectory.CURVE;
         };
         this.wardIntent = flag(c, "combat.ward-intent", true) && this.ward;
+        this.wardCooperation = flag(c, "combat.ward-cooperation", true) && this.ward;
         this.lure = flag(c, "combat.lure", true);
         this.squads = flag(c, "combat.squads", true);
         this.sweepSpacing = flag(c, "combat.sweep-spacing", true);

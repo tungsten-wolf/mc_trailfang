@@ -1,8 +1,8 @@
-# TrailFang 3.76.0
+# TrailFang 3.77.0
 
 Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와 평판을 다루는 플러그인입니다. 3.44.0의 공유 지형 지도를 바탕으로 늑대가 지나갈 수 있는 길과 싸우기 좋은 자리를 구분합니다. 이동에는 바닐라 길찾기와 보행을 사용합니다.
 
-[설치용 JAR](releases/TrailFang-3.76.0.jar) · [SHA-256](releases/TrailFang-3.76.0.jar.sha256) · [대련 서버와 분석 도구](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-duel.zip) · [3.50.0 전체 ZIP](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-full.zip) · [변경 내역과 확인 결과](docs/RELEASE-3.76.0.md) · [검사 방법](tests/paper/README.md)
+[설치용 JAR](releases/TrailFang-3.77.0.jar) · [SHA-256](releases/TrailFang-3.77.0.jar.sha256) · [3.50.0 대련 서버와 분석 도구](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-duel.zip) · [3.50.0 전체 ZIP](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-full.zip) · [변경 내역과 확인 결과](docs/RELEASE-3.77.0.md) · [검사 방법](tests/paper/README.md)
 
 [대련 기록 1~488회와 재생 방법](data/duels/README.md) · [회차별 색인](data/duels/index.csv) · [대련 데이터 ZIP](https://raw.githubusercontent.com/tungsten-wolf/mc_trailfang/main/data/duels/TrailFang-duels-0001-0488.zip)
 
@@ -20,16 +20,27 @@ Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와
 ## 설치
 
 1. 서버를 저장하고 종료합니다. 월드와 `plugins/TrailFang/`을 백업합니다.
-2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.76.0.jar` 한 개를 넣습니다.
-3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.76.0`가 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
+2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.77.0.jar` 한 개를 넣습니다.
+3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.77.0`가 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
 
 3.43.0 이하에서 올릴 때는 아래의 광물 갑옷 전환 안내를 먼저 읽어 주세요. 예전 버전으로 되돌릴 때는 월드와 플러그인 데이터도 함께 복원해야 합니다. `/guard`는 대련 도구 GuardLab의 명령입니다. TrailFang 자체를 설치할 때 GuardLab은 필요하지 않습니다.
+
+## 3.77.0 변경 사항
+
+격리한 Paper 서버에서 3.76.0과 비교했습니다. 늑대 세 마리와 지정 경로 3,900쌍에서 주인이 맞은 횟수는 11,228→10,354회(7.78% 감소), 반응형 봇 1,800쌍에서는 1,739→1,541회(11.39% 감소)였습니다. 지정 경로에서 늑대 피격은 1.74% 늘었습니다. 실제 플레이어 상대의 개선 폭은 확인되지 않았습니다.
+
+- 같은 주인을 따라 같은 공격자를 막고 있는 늑대들이 동료가 다음에 적을 물 수 있는 시점을 살핍니다. 적이 주인에게 5.5칸 미만으로 접근하고 앞을 맡은 동료가 없을 때, 다음 물기까지 5틱 이하인 늑대가 확인된 주인의 이동 경로 쪽에서 적에게 가까이 붙습니다. 경로를 읽지 못하면 기존 거리를 유지합니다.
+- 뒤쪽 늑대는 앞쪽 동료가 실제로 적을 보고 사거리 안에서 3틱 이내에 바깥쪽으로 물 수 있을 때만 뒤에서 계속 압박합니다. 주인이 아이템을 쓰는 중에는 모두 호위에 남습니다.
+- 급할 때 앞쪽에 준비된 동료가 없으면 옆에 붙은 늑대가 먼저 물 수 있습니다. 한 마리의 판단과 기존 이동 속도, 피해, 사거리, 물기 간격과 밀치기 규칙은 그대로입니다.
+- `combat.ward-cooperation`은 기본으로 켜집니다. 3.76.0 방식으로 돌아가려면 `combat` 아래에 `ward-cooperation: false`를 넣고 `/tf reload`를 실행하세요. 3.75.0과 비교할 때도 이 설정을 끄고 아래의 경로와 의도 설정을 적용하세요.
+
+[협동 조건과 한계](docs/RELEASE-3.77.0.md) · [세 마리 피격 원인 및 3.76.0 비교](tests/results/3.77.0/README.md)
 
 ## 3.76.0 변경 사항
 
 - **일정한 회전까지 따라갑니다.** 주인이 옆으로 원을 그리며 움직이면 늑대는 다음 물기까지 기다리는 동안 굽어지는 쪽에 자리를 잡습니다. 예측은 최대 6틱, 이동 거리 1.5칸입니다. 방향이 불규칙하거나 땅을 확인할 수 없으면 무리하게 앞서지 않습니다.
 - 적을 보며 옆으로 돌 때, 먹거나 마실 때, 방패를 들거나 활을 당길 때는 호위를 우선합니다. 계속 접근하는 움직임과 밀려난 한 걸음을 구분합니다. 주인이 직접 공격한 신호가 우선입니다. 늑대의 속도, 물기 거리와 간격, 밀치는 힘은 유지했습니다.
-- 기존 설정 파일에서도 기본으로 켜집니다. 3.75.0 방식으로 비교하려면 `combat` 아래에서 `ward`와 `ward-prediction`을 켜고 `ward-trajectory: linear`, `ward-intent: false`로 바꾼 다음 `/tf reload`를 실행하세요.
+- 기존 설정 파일에서도 기본으로 켜집니다. 3.75.0 방식으로 비교하려면 `combat` 아래에서 `ward`와 `ward-prediction`을 켜고 `ward-trajectory: linear`, `ward-intent: false`로 바꿉니다. 3.77.0에서는 `ward-cooperation: false`도 적용한 뒤 `/tf reload`를 실행하세요.
 - 플레이어 기록에서 6틱 뒤 위치를 비교했을 때 직선 대비 수평 오차가 회전 감지 구간에서 6.26%, 전체에서 0.14% 줄었습니다. 3.75.0에 비해 주인 피격은 반응형 봇 1,800쌍에서 6.08% 줄고 지정 경로 3,120쌍에서 0.57% 늘었습니다. 같은 의도 판단을 두고 위치 예측만 바꾼 비교에서는 피격 감소가 뚜렷하지 않았습니다.
 - 별도 연습 봇 [TrailSpar](tools/sparring/README.md)를 추가했습니다. `/trailspar start 9341`로 신청자와 늑대를 상대합니다. 실제 피해와 장비 소모가 있으니 개인 테스트 월드에서 사용하세요.
 

@@ -918,6 +918,7 @@ public final class CombatScenarioTest {
         FileConfiguration config = emptyConfig();
         if (options.contains("--legacy-ward") || options.contains("--linear")) config.set("combat.ward-trajectory", "linear");
         if (options.contains("--legacy-ward") || options.contains("--legacy-intent")) config.set("combat.ward-intent", false);
+        if (options.contains("--legacy-ward") || options.contains("--no-pack-ward")) config.set("combat.ward-cooperation", false);
         TrailFang app = this.boot(config);
         for (int i = this.random.nextInt(5) * 3; i > 0; i--) {
             int x = this.random.nextInt(-14, 15), z = this.random.nextInt(-14, 15);

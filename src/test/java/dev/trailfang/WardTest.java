@@ -105,7 +105,30 @@ public final class WardTest {
         check(!a.press(true,true,false,false,.4,.8,.75), "not looking at this enemy");
     }
 
+    private static void relay() {
+        // No new target, no wider reach. Never lengthen a short or rejected intercept.
+        for (double distance : new double[]{0, .95, 1.4, 1.6, 2.2, 3, 3.5}) {
+            for (long remaining : new long[]{-10, 0, 1, 5, 6, 18}) {
+                check(Ward.meet(distance, remaining, Ward.Support.NONE) == distance,
+                        "solo, stale census or cooperation disabled");
+                for (Ward.Support help : new Ward.Support[]{Ward.Support.NEARBY, Ward.Support.COVERED}) {
+                    double actual = Ward.meet(distance, remaining, help);
+                    check(actual <= distance && actual >= 0, "never move a meeting point away from the attacker");
+                    check(actual == (help == Ward.Support.NEARBY && remaining <= 5 ? Math.min(distance, 1.6) : distance),
+                            "only step in near the next bite and with the front still open");
+                }
+            }
+        }
+        Location home = new Location(null, 0, 64, 0), at = new Location(null, 5, 64, 0);
+        Location otherSide = new Location(null, 6, 64, 0);
+        check(Ward.meet(Ward.intercept(at, home, otherSide, true, 3), 3, Ward.Support.NEARBY) == 0,
+                "a teammate must never allow a prediction through the opponent");
+        check(Ward.meet(Ward.intercept(at, home, home, false, 0), 0, Ward.Support.COVERED) == 0,
+                "first bite remains at the actual position");
+    }
+
     public static void main(String[] args) {
+        relay();
         turns();
         intent();
         movingOwner();

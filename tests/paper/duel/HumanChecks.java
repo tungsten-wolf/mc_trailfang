@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Random;
@@ -30,14 +31,41 @@ public final class HumanChecks extends DuelChecks {
     private Location last;
     private Object plugin;
     private String style;
+    private EscortAudit audit;
     private static final boolean BOUT = Boolean.getBoolean("bout");
     private static final boolean MOTION = Boolean.getBoolean("measureMotion");
     private Motion humanMotion, botMotion;
     private String conceded;
     private int finish;
     private boolean death;
+    private int fallHits, hotHits, trapped, offRoad;
+    private static final boolean AFTER = Boolean.getBoolean("ridgeReturn");
+    private int portsDuring;
+    private List<Wolf> stranded;
+    private boolean hazards() {
+        return "ridge".equals(route) || "embers".equals(route) || "silk".equals(route);
+    }
     @Override boolean refillOwner() { return !BOUT; }
     private double[][] recorded;
+    private static final String PROFILE = System.getProperty("trackProfile", "");
+    private static final List<String> STYLES = List.of("PUSH", "CLEAR", "DART");
+
+    // TrailSpar's public seed argument already determines both these choices.
+    // Re-sample that argument, never the player's route or the wolves' starting positions.
+    // The actual style and observation delay are validated after each normal start.
+    private static long opponent(long seed) {
+        if (PROFILE.isEmpty()) return seed;
+        String[] parts = PROFILE.split("-");
+        int target = STYLES.indexOf(parts[0].toUpperCase(Locale.ROOT));
+        boolean quick = parts[1].equals("quick");
+        Random candidates = new Random(seed ^ 0x369DA5F077L);
+        for (int i=0; i<500; i++) {
+            long value = candidates.nextLong();
+            Random brain = new Random(value);
+            if (value != seed && brain.nextInt(3) == target && brain.nextBoolean() == quick) return value;
+        }
+        throw new IllegalStateException("Missing seed for " + PROFILE);
+    }
 
     /** Compare observed movement, including knockback. No directions, positions or identities are exported. */
     private static final class Motion {
@@ -93,6 +121,8 @@ public final class HumanChecks extends DuelChecks {
                 if (Boolean.getBoolean("recorded")) readTracks();
                 plugin = Objects.requireNonNull(getServer().getPluginManager().getPlugin("TrailSpar"));
                 Object config = field(fang, "cfg");
+                try { log("cooperation " + field(config, "wardCooperation")); }
+                catch (NoSuchFieldException old) { log("cooperation legacy"); }
                 log("ward " + field(config, "ward") + " prediction " + field(config, "wardPrediction"));
                 try { log("trajectory " + field(config, "wardTrajectory") + " intent " + field(config, "wardIntent")); }
                 catch (NoSuchFieldException old) { log("trajectory LINEAR legacy"); }
@@ -104,10 +134,37 @@ public final class HumanChecks extends DuelChecks {
                     fill(edge, edge, FLOOR, FLOOR+3, -21, 21, Material.STONE);
                     fill(-21, 21, FLOOR, FLOOR+3, edge, edge, Material.STONE);
                 }
+                // The level is just a two-block floating pad. Close the space below and
+                // beside each trench before carving it. Nobody should walk into the void.
+                if (scene.startsWith("ridge")) fill(0, 14, FLOOR-6, FLOOR-3, -7, 7, Material.STONE);
+                // The owner and bot start on a three-wide solid lane. The side areas are
+                // away from every spawn location. No one is returned to the lane mid-round.
+                if (scene.startsWith("ridge") || scene.startsWith("embers") || scene.startsWith("silk")) {
+                    for (int side : new int[]{-1, 1}) {
+                        int lo = side < 0 ? -6 : 2, hi = side < 0 ? -2 : 6;
+                        if (scene.startsWith("ridge")) {
+                            fill(1, 13, FLOOR-5, FLOOR-1, lo, hi, Material.AIR);
+                        } else if (scene.startsWith("silk")) {
+                            fill(1, 13, FLOOR, FLOOR, lo, hi, Material.COBWEB);
+                        } else fill(1, 13, FLOOR-1, FLOOR-1, lo, hi, Material.MAGMA_BLOCK);
+                    }
+                }
+                if (scene.startsWith("gate")) {
+                    // A single-block gap. All participants start with a clear view along the middle.
+                    fill(3, 3, FLOOR, FLOOR+2, -6, -1, Material.STONE);
+                    fill(3, 3, FLOOR, FLOOR+2, 1, 6, Material.STONE);
+                } else if (scene.startsWith("grove")) {
+                    for (int side : new int[]{-1, 1}) {
+                        for (int trunk : new int[]{-1, 1, 6})
+                            fill(trunk, trunk, FLOOR, FLOOR+3, 4*side, 4*side, Material.OAK_LOG);
+                        fill(6, 6, FLOOR, FLOOR+3, 2*side, 2*side, Material.OAK_LOG);
+                    }
+                }
                 owner.bukkit.addAttachment(this, "trailspar.use", true);
                 enemy.place(27, FLOOR, 27, true); // Not the adversary in this suite.
             }
             ownerHits = wolfHits = attacks = close = hits = pushes = 0;
+            fallHits = hotHits = trapped = offRoad = 0;
             if (MOTION) {
                 humanMotion = new Motion();
                 botMotion = new Motion();
@@ -116,10 +173,12 @@ public final class HumanChecks extends DuelChecks {
             away = distance = walked = phase = 0;
             route = scene.substring(0, scene.length() - 1);
             pattern = Integer.getInteger("offset", 0) + (run-1) % Integer.getInteger("repeat") + 1;
-            Random random = new Random(7187L * pattern + route.hashCode());
-            radius = 3.3 + random.nextDouble() * 2.7;
+            int start = Integer.getInteger("ridgeStart", pattern);
+            if (route.equals("ridge")) log("trench " + scene + "," + pattern + "," + start);
+            Random random = new Random(7187L * start + route.hashCode());
+            radius = route.equals("grove") ? 4.35 + random.nextDouble() : 3.3 + random.nextDouble() * 2.7;
             speed = .15 + random.nextDouble() * .055;
-            side = (pattern & 1) == 0 ? 1 : -1;
+            side = (start & 1) == 0 ? 1 : -1;
             if (owner.bukkit.hasActiveItem()) owner.loose();
             owner.fed = !BOUT && !route.equals("recover");
             if (BOUT) {
@@ -138,14 +197,21 @@ public final class HumanChecks extends DuelChecks {
             z = .5;
             owner.place(x, FLOOR, z, true);
             owner.look(new Location(world, x+8, FLOOR+1.4, z));
-            if (!Bukkit.dispatchCommand(owner.bukkit, "trailspar start " + random.nextLong()))
+            if (!Bukkit.dispatchCommand(owner.bukkit, "trailspar start " + opponent(random.nextLong())))
                 throw new AssertionError("start command");
             rival = Objects.requireNonNull(Bukkit.getPlayerExact("TrailSparBot"), "bot did not join");
             last = rival.getLocation();
             style = field(field(plugin, "bot"), "style").toString();
+            if (!PROFILE.isEmpty()) {
+                int delay = (int) field(field(plugin, "bot"), "delay");
+                String actual = style.toLowerCase(Locale.ROOT) + (delay <= 7 ? "-quick" : "-slow");
+                if (recorded == null || !actual.equals(PROFILE) || delay < 6 || delay > 9)
+                    throw new AssertionError("Unmatched opponent " + PROFILE + " " + style + " " + delay);
+                log("profile " + scene + "," + pattern + "," + PROFILE + "," + delay);
+            }
             int count = scene.charAt(scene.length()-1) - '0';
             for (int i=0; i<count; i++) {
-                var pos = new Location(world, x-1.3-random.nextDouble(), FLOOR, z+new double[]{0, 2, -2}[i]);
+                var pos = new Location(world, x-1.3-random.nextDouble(), FLOOR, z+new double[]{0, 2, -2, 3.5}[i]);
                 pack.add(world.spawn(pos, Wolf.class, w -> {
                     w.setAdult();
                     w.setTamed(true);
@@ -176,7 +242,10 @@ public final class HumanChecks extends DuelChecks {
             owner.bukkit.getInventory().setItemInMainHand(ItemStack.of(Material.COOKED_BEEF));
             owner.draw();
         }
-        if (t > 15) {
+        if (route.equals("gate") || hazards()) {
+            int steps = Math.max(0, t-15) % 120;
+            x = -.5 + speed * Math.min(steps, 120-steps);
+        } else if (t > 15) {
             double step = route.equals("recover") && t >= 40 && t < 72 ? .043 : speed;
             phase += step / radius;
             double heading = route.equals("switchback") ? 2.05 * Math.sin(phase * 1.65) : phase;
@@ -184,10 +253,34 @@ public final class HumanChecks extends DuelChecks {
             z += side * step * Math.sin(heading);
         }
         owner.place(x, FLOOR, z, true);
+        if (route.equals("gate") || route.equals("grove") || hazards()) {
+            // A scripted owner must never be placed in or through a pillar.
+            for (int ix=Location.locToBlock(x-.3); ix<=Location.locToBlock(x+.3); ix++)
+                for (int iz=Location.locToBlock(z-.3); iz<=Location.locToBlock(z+.3); iz++)
+                    if (!world.getBlockAt(ix, FLOOR, iz).isPassable())
+                        throw new AssertionError("Blocked owner path " + scene + " " + t);
+        }
         if (!route.equals("switchback")) owner.look(rival.getEyeLocation());
     }
 
     @Override void play() throws Exception {
+        if (AFTER && t > 220) {
+            // The bout is over. Walk the owner out along the lane and watch
+            // normal following without telling a wolf to move or teleport.
+            x = Math.min(18.5, x + .19);
+            owner.place(x, FLOOR, .5, true);
+            if (t == 480) {
+                if (pack.stream().anyMatch(w -> w.isDead() || !w.isValid() || w.getY() < FLOOR-5.01))
+                    throw new AssertionError("Missing escort in the recovery interval");
+                long back = stranded.stream().filter(w -> w.getY() >= FLOOR-.01).count();
+                long near = stranded.stream().filter(w -> w.getY() >= FLOOR-.01 &&
+                        w.getLocation().distanceSquared(owner.bukkit.getLocation()) <= 64).count();
+                log("homecheck " + scene + "," + pattern + "," + portsDuring + "," + (ports-portsDuring)
+                        + "," + stranded.size() + "," + back + "," + near);
+                finishCourse();
+            }
+            return;
+        }
         if (BOUT && conceded != null) {
             finishBout();
             return;
@@ -216,23 +309,76 @@ public final class HumanChecks extends DuelChecks {
         last = here;
         double d = Math.hypot(x-here.getX(), z-here.getZ());
         distance += d;
+        if (t == 0 && Boolean.getBoolean("escortAudit")) {
+            boolean recovery = route.equals("recover");
+            audit = new EscortAudit(this, recovery ? 40 : 0, recovery ? 72 : 0, 220);
+        }
+        if (audit != null) audit.observe(owner.bukkit, rival, ownerHits, hits);
         if (d<3.2) close++;
+        if (hazards()) {
+            if (route.equals("ridge") && here.getY() < FLOOR-5.01)
+                throw new AssertionError("Rival escaped the bottom of the trench");
+            for (Wolf w : pack) {
+                if (!w.isValid() || w.isDead()) continue;
+                if (route.equals("ridge") && w.getY() < FLOOR-5.01)
+                    throw new AssertionError("Wolf escaped the bottom of the trench");
+                if (w.getY() < FLOOR-1) offRoad++;
+                if (w.getLocation().getBlock().getType() == Material.COBWEB) trapped++;
+            }
+        }
         if (t < 220) return;
+        if (audit != null) audit.report(pattern);
         if (BOUT) {
             conceded = "limit";
             finish = t;
             finishBout();
             return;
         }
+        if (hazards()) log("terrain " + scene + "," + pattern + "," + fallHits + "," + hotHits + "," + trapped + "," + offRoad);
         if (walked < 1 || !Bukkit.dispatchCommand(owner.bukkit, "trailspar stop") ||
                 Bukkit.getPlayerExact("TrailSparBot") != null || field(plugin, "bot") != null)
             throw new AssertionError("walk/cleanup failed " + walked);
+        if (AFTER) {
+            portsDuring = ports;
+            stranded = pack.stream().filter(w -> w.getY() < FLOOR-1).toList();
+            rival = null;
+            return;
+        }
+        finishCourse();
+    }
+
+    private void finishCourse() {
         log("result " + String.join(",", scene, ""+pattern, ""+firstOwnerHit, ""+firstBite, ""+ownerHits,
                 ""+wolfHits, ""+hits, f(distance/221), f(pushes==0 ? 0 : away/pushes), ""+ports,
                 ""+pack.stream().filter(w -> !w.isDead()).count(), ""+close, ""+attacks, f(walked),
                 ""+switch (style) { case "PUSH" -> 1; case "CLEAR" -> 2; case "DART" -> 3; default -> 0; }));
         rival = null;
         cleanUp();
+    }
+
+    @EventHandler(priority=EventPriority.MONITOR, ignoreCancelled=true)
+    public void trackReturn(org.bukkit.event.entity.EntityTeleportEvent e) throws Exception {
+        if (scene == null || !"ridge".equals(route) || !pack.contains(e.getEntity()) || e.getTo() == null) return;
+        Object c = pet((Wolf) e.getEntity());
+        // Collect the originating plugin methods in addition to the base probe's raw count.
+        // Observe the event after cancellation checks. Never interfere with the return itself.
+        String stack = StackWalker.getInstance().walk(frames -> frames
+                .filter(f -> f.getClassName().startsWith("dev.trailfang."))
+                .map(f -> f.getClassName().substring("dev.trailfang.".length()) + "." + f.getMethodName())
+                .limit(10).collect(java.util.stream.Collectors.joining(">")));
+        log("return " + String.join(",", scene, ""+pattern, ""+t, ""+pack.indexOf(e.getEntity()),
+                f(e.getFrom().getY()-FLOOR), f(e.getTo().getY()-FLOOR), ""+field(c, "transferring"),
+                ""+field(c, "emergencyRescue"), stack));
+    }
+
+    @EventHandler(priority=EventPriority.MONITOR, ignoreCancelled=true)
+    public void danger(org.bukkit.event.entity.EntityDamageEvent e) {
+        if (rival == null || !hazards() || e.isCancelled() || e.getFinalDamage() <= 0 || !pack.contains(e.getEntity())) return;
+        switch (e.getCause()) {
+            case FALL -> fallHits++;
+            case HOT_FLOOR -> hotHits++;
+            default -> {}
+        }
     }
 
     @EventHandler(priority=EventPriority.MONITOR, ignoreCancelled=true)

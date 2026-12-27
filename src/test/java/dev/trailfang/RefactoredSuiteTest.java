@@ -219,12 +219,21 @@ public final class RefactoredSuiteTest {
         Settings split = new Settings(loadYaml("compatibility:\n  hitbox-mesh-follow: true\n  hitbox-mesh-combat: false\n"));
         check(split.hitboxMeshFollow && !split.hitboxMeshCombat, "follow only without legacy key");
 
-        check(yaml.getInt("settings-version") == 51, "settings-version is 51");
+        check(yaml.getInt("settings-version") == 52, "settings-version is 52");
         check(s.wardPrediction && new Settings(loadYaml("settings-version: 49\n")).wardPrediction,
                 "moving owner protection for new and existing configurations");
         Settings fixed = new Settings(loadYaml("combat:\n  ward-prediction: false\n"));
         check(fixed.ward && !fixed.wardPrediction, "can restore classic Ward independently");
         check(!new Settings(loadYaml("combat:\n  ward: false\n")).wardPrediction, "no prediction without Ward");
+        check(s.wardCooperation && new Settings(loadYaml("settings-version: 51\n")).wardCooperation,
+                "enable pack escort on new and upgraded servers");
+        Settings separate = new Settings(loadYaml("combat:\n  ward-cooperation: false\n"));
+        check(!separate.wardCooperation && separate.ward && separate.wardPrediction && separate.wardIntent,
+                "can use 3.76 escort with its curved forecast and intent");
+        check(!new Settings(loadYaml("combat:\n  ward: false\n  ward-cooperation: true\n")).wardCooperation,
+                "no group decisions without Ward");
+        check(fixed.wardCooperation && new Settings(loadYaml("combat:\n  ward-intent: false\n")).wardCooperation,
+                "coordination does not require extrapolation or the new intent classifier");
         check(s.wardTrajectory == OwnerLead.Trajectory.CURVE && s.wardIntent, "default curved escort and intent");
         Settings previous = new Settings(loadYaml("settings-version: 50\ncombat:\n  ward-trajectory: linear\n  ward-intent: false\n"));
         check(previous.wardTrajectory == OwnerLead.Trajectory.LINEAR && !previous.wardIntent && previous.wardPrediction,
