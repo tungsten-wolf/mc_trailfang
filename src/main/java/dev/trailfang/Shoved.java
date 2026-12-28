@@ -20,15 +20,28 @@ final class Shoved {
 
     private long since = -1000;
     private boolean on;
+    private int source = -1;
 
     void push(Vector knockback, long now) {
+        push(knockback, now, -1);
+    }
+
+    void push(Vector knockback, long now, int source) {
         if (Math.hypot(knockback.getX(), knockback.getZ()) < LEAST) return;
         this.since = now;
+        this.source = source;
         this.on = true;
+    }
+
+    // A spear can push the wolf even on a hit that did no damage.
+    // This is only a time window. Callers must observe the actual landing.
+    boolean afterPushFrom(long now, int by) {
+        return on && by >= 0 && source == by && now - since >= 6 && now - since <= 14;
     }
 
     void reset() {
         this.on = false;
+        this.source = -1;
     }
 
     boolean on(Wolf w, long now) {

@@ -72,6 +72,8 @@ final class Motion {
     }
     private List<Hazards.Zone> zones = List.of();
     private long reevaluate;
+    // A sideways exit may leave the owner in a spear charge. Once clear, allow a wider turn.
+    private static final int[] LURE = {0, 30, -30, 60, -60, 85, -85, 105, -105, 125, -125};
     private static final int[] TURNS = new int[]{0, 30, -30, 60, -60, 85, -85};
 
     Motion(Companion pet) {
@@ -205,6 +207,14 @@ final class Motion {
     private boolean evadingMobs() {
         return (this.pet.escape != null || this.pet.kite != null || this.pet.intercept != null)
             && !(this.w.getTarget() instanceof Player) && this.pet.grudge.foes.isEmpty() && this.pet.sitHome == null;
+    }
+
+    // A direct walk has replaced the old path. Its 1.0 input already
+    // observes the evade cap, so do not divide by the last follow order.
+    void runningWithSpear() {
+        if (this.pet.sitHome != null || !this.pet.grudge.foes.isEmpty() || this.w.getTarget() instanceof Player) return;
+        if (evadingMobs() || this.pet.retreating || this.w.getHealth() <= .5 * this.pet.maxHP())
+            stride(Math.max(this.app.cfg.evadeSpeed, this.app.cfg.combatSpeed));
     }
 
     boolean fleeingMob() {
@@ -376,9 +386,17 @@ final class Motion {
     }
 
     void evadeHunter(Mob hunter, boolean cross, boolean covered) {
+        if (this.pet.piglin.dodging(this.app.time)) return;
         if (!this.airborne() && this.pet.escape == null && this.pet.intercept == null && !CombatRules.ranged(hunter)) {
             Location here = this.w.getLocation();
             Location enemy = hunter.getLocation();
+            if (this.zones.isEmpty() && SpearRun.cover(this.pet, hunter)) return;
+            if (hunter instanceof org.bukkit.entity.Piglin && this.zones.isEmpty()
+                    && this.pet.piglin.lure(this.pet, hunter, this.pet.owner(), here)) {
+                this.pet.kite = here;
+                this.pet.fetch = null;
+                return;
+            }
             double distance = here.distance(enemy);
             this.pet.fetch = null;
             boolean healthy = this.w.getHealth() >= this.pet.maxHP() * 0.5;
@@ -404,7 +422,12 @@ final class Motion {
             } else {
                 Player owner = this.pet.owner();
                 if (owner != null) {
-                    this.pet.kite = this.escapeRoute(here, enemy, owner.getLocation(), (int)Math.ceil(length));
+                    MeleeSafety.Flight flight = this.app.cfg.meleeEntry && SpearSpace.active(hunter)
+                        && MeleeSafety.pursuit(this.pet, hunter, owner)
+                        ? this.pet.melee.flight(this.pet, hunter, here, enemy) : null;
+                    this.pet.kite = this.escapeRoute(here, enemy, owner.getLocation(), (int)Math.ceil(length), flight);
+                    if (this.pet.kite != null && flight != null)
+                        this.pet.observation.defense(CombatObservation.Defense.PULL, this.app.time);
                     if (this.pet.kite != null) {
                         this.stepHeight(true);
                         this.faceEscape(here, this.pet.kite);
@@ -449,6 +472,10 @@ final class Motion {
     }
 
     private Location escapeRoute(Location at, Location enemy, Location owner, int length) {
+        return escapeRoute(at, enemy, owner, length, null);
+    }
+
+    private Location escapeRoute(Location at, Location enemy, Location owner, int length, MeleeSafety.Flight flight) {
         double angle = Math.atan2(at.getZ() - enemy.getZ(), at.getX() - enemy.getX());
         Location step = this.quickStep(at, angle);
         double before = at.distanceSquared(enemy);
@@ -460,16 +487,28 @@ final class Motion {
             boolean boxedIn = !this.blastRescue && before>=20.25 && Manners.pocket(at);
             double minimum = boxedIn ? Math.max(16, Math.pow(Math.sqrt(before)-.8,2)) : before;
             double ownerSq = owner == null ? 0.0 : at.distanceSquared(owner);
+            boolean lance = flight != null && flight.spear();
+            boolean turnAway = flight != null && flight.tightTurn(ownerSq, before) && this.pet.retreating
+                && !this.app.combat.urgency.tracked(this.pet.ownerId);
+            boolean outrun = lance && (this.pet.retreating || this.pet.pressure.fleeing(this.app.time))
+                && this.w.getHealth() <= this.pet.maxHP() * .5 && !this.app.combat.urgency.tracked(this.pet.ownerId);
+            double radius = outrun ? 15.5 : turnAway ? 14.5 : lance ? 13 : 11;
+            double limit = Math.max(radius * radius, ownerSq + 1);
 
-            for (int turn : TURNS) {
+            for (int turn : lance ? LURE : TURNS) {
                 double dir = angle + Math.toRadians(turn);
 
                 for (int n = length; n >= 1; n--) {
                     Location candidate = at.clone().add(Math.cos(dir) * n, 0.0, Math.sin(dir) * n).toBlockLocation().add(0.5, 0.0, 0.5);
                     if ((Landing.platform(candidate) || Landing.platform(candidate.add(0.0, 1.0, 0.0)) || Landing.platform(candidate.add(0.0, -2.0, 0.0)))
-                        && (owner == null || !(candidate.distanceSquared(owner) > Math.max(121.0, ownerSq + 1.0)))) {
+                        && (owner == null || candidate.distanceSquared(owner) <= limit)) {
                         double gain = candidate.distanceSquared(enemy) - minimum;
                         double value = gain - Math.abs(turn) * (boxedIn?.015:.05);
+                        if (flight != null) {
+                            if (value <= 0 && (!lance || before < 36 || gain < -2.6 * Math.sqrt(before))) continue;
+                            double cost = outrun && before < 8 * 8 ? flight.inwardCost(at, candidate, before) : 0;
+                            value = Math.max(.01, value + flight.score(at, candidate, owner) - cost);
+                        }
                         if (!(value <= score) && Footing.clear(at, candidate) && this.safePath(at, candidate) && !this.w.collidesAt(candidate)) {
                             if (!this.w.hasLineOfSight(candidate.clone().add(0.0, 0.6, 0.0))) {
                                 // A high score on the far side of a wall can pin a wolf
@@ -635,6 +674,11 @@ final class Motion {
                 this.blastRescue = true;
             }
 
+            if (!explosion && !this.app.hazards.spears(at).isEmpty()) {
+                if (this.zones.isEmpty() && SpearFall.dodge(this.pet, owner, at)) return;
+                if (this.pet.spearRun.evade(this.pet, owner, at, this.zones.isEmpty())) return;
+            }
+
             if (worst == null && this.app.combat.rescue.sweep(this.pet)) {
                 this.pet.escape = null;
             } else {
@@ -665,6 +709,24 @@ final class Motion {
                     }
 
                     this.fleeUntil = this.app.time + (explosion ? 12 : 18);
+                    boolean charging = !explosion && this.app.cfg.meleeEntry && worst instanceof Mob spear
+                        && SpearSpace.active(spear);
+                    Mob hunter = !explosion && (this.pet.retreating || this.pet.pressure.fleeing(this.app.time) || charging)
+                        && MeleeSafety.pursuit(this.pet, worst, owner) ? (Mob)worst : null;
+                    if (hunter != null && charging && hunt.count() == 1 && hunt.closest() == hunter
+                            && this.zones.isEmpty() && this.pet.piglin.peel(this.pet, hunter, owner, at)) {
+                        this.pet.escape = at;
+                        this.nextEscape = 0;
+                        this.pet.fetch = null;
+                        return;
+                    }
+                    if (hunter != null && this.zones.isEmpty() && this.pet.melee.hold(this.pet, hunter, at, owner.getLocation(), hunt)) {
+                        this.pet.escape = at;
+                        this.nextEscape = 0;
+                        this.pet.fetch = null;
+                        if (this.w.getPathfinder().hasPath()) this.w.getPathfinder().stopPathfinding();
+                        return;
+                    }
                     if (this.pet.escape == null
                         || this.app.time >= this.nextEscape
                         || this.bombing != explosion
@@ -672,14 +734,28 @@ final class Motion {
                         this.bombing = explosion;
                         this.nextEscape = this.app.time + 6L;
                         Location threat = worst.getLocation();
-                        Location route = this.escapeRoute(at, threat, !explosion && owner != null ? owner.getLocation() : null, 7);
+                        MeleeSafety.Flight flight = hunter == null ? null : this.pet.melee.flight(this.pet, hunter, at, threat);
+                        if (flight != null && (flight.restart() || flight.spear())) this.nextEscape = this.app.time + 2;
+                        Location route = this.escapeRoute(at, threat, !explosion && owner != null ? owner.getLocation() : null, 7, flight);
                         if (route == null && !explosion && owner != null) {
-                            route = this.escapeRoute(at, threat, null, 7);
+                            route = this.escapeRoute(at, threat, null, 7, flight);
+                        }
+                        boolean leavingCorner = false;
+                        if (flight != null && (route == null || at.distanceSquared(route) < 1)) {
+                            Location open = this.pet.melee.opening(this.pet, hunter, at, threat, owner.getLocation(), hunt);
+                            if (open != null) {
+                                route = open;
+                                leavingCorner = true;
+                                this.nextEscape = this.app.time + 9;
+                            }
                         }
 
                         this.pet.fetch = null;
                         this.pet.escape = route != null ? route : at;
                         if (route != null) {
+                            if (flight != null) this.pet.observation.defense(leavingCorner ? CombatObservation.Defense.EXIT
+                                : flight.spear() ? CombatObservation.Defense.PULL
+                                : flight.restart() ? CombatObservation.Defense.RESTART : CombatObservation.Defense.AXIS, this.app.time);
                             this.faceEscape(at, route);
                         } else if (owner != null && this.pet.pressure.fleeing(this.app.time) && this.pet.pressure.failed(this.w, this.app.time)) {
                             this.needsRescue = true;

@@ -173,7 +173,11 @@ class Round:
                    row.get("biteAction") or None,number(row,"biteAge"),precise(row,"targetGap"),
                    {"true":True,"false":False}.get(row.get("targetSight")),number(row,"targetHp"),
                    number(row,"targetImmune"),row.get("targetAim") or None,precise(row,"closingSpeed"),
-                   number(row,"ownerGap"),coords(row.get("quarryPos"))]
+                   number(row,"ownerGap"),coords(row.get("quarryPos")),
+                   row.get("defenseMove") or None,number(row,"defenseAge"),
+                   precise(row,"spearSpeed"),number(row,"spearBonus"),precise(row,"spearRoom"),
+                   row.get("chargeAim") or None,row.get("chargeFocus") or None,
+                   row.get("chargeType") or None,precise(row,"chargeAlignment")]
         while details and details[-1] is None:
             details.pop()
         track.append(vector(row,("x","z","y","hp")) + [flags] + details)

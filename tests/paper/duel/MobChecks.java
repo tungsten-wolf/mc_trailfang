@@ -4,10 +4,13 @@ import io.papermc.paper.event.entity.EntityKnockbackEvent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Consumer;
 import org.bukkit.Difficulty;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.attribute.Attribute;
+import org.bukkit.entity.ArmorStand;
+import org.bukkit.entity.Mob;
 import org.bukkit.entity.Wolf;
 import org.bukkit.entity.Zombie;
 import org.bukkit.event.EventHandler;
@@ -23,6 +26,60 @@ public final class MobChecks extends DuelChecks {
     private double away, size;
     private final boolean tracePack = Boolean.getBoolean("trace");
     private final String formation = System.getProperty("mob.formation", "group");
+    private final Long seed = Long.getLong("mob.seed");
+    private final boolean moves = Boolean.getBoolean("mob.moves");
+    private int firstMove, firstHit;
+    private String move;
+    private long clock;
+
+    // Optional paired control, isolated to disposable test actors. Preserve natural spawns by default.
+    private <T extends Mob> T spawn(Location loc, Class<T> type, Consumer<T> setup) {
+        if (seed == null) return world.spawn(loc, type, setup);
+        T actor = world.spawn(loc, type, false, setup);
+        int slot = pack.size() + mobs.size();
+        if (actor.getEntityId() != 128 + 96 * run + slot) throw new AssertionError("Entity ID changed");
+        if (actor instanceof Zombie) {
+            double resistance = (Math.floorMod(run * 37L + seed + slot * 17L, 100) + .5) * .0005;
+            actor.getAttribute(Attribute.KNOCKBACK_RESISTANCE).setBaseValue(resistance);
+        }
+        try {
+            Object handle = actor.getClass().getMethod("getHandle").invoke(actor);
+            var random = Class.forName("net.minecraft.world.entity.Entity").getDeclaredField("random");
+            random.setAccessible(true);
+            var local = Class.forName("ca.spottedleaf.moonrise.common.util.ThreadUnsafeRandom")
+                .getConstructor(long.class).newInstance(seed + run * 10007L + slot);
+            random.set(handle, local);
+            if (random.get(handle) != local) throw new AssertionError("Cannot isolate actor stream");
+        } catch (ReflectiveOperationException ex) { throw new IllegalStateException(ex); }
+        return actor;
+    }
+
+    private void align() {
+        int expected = 128 + 96 * run;
+        for (int i=0; i<4096; i++) {
+            int id = world.createEntity(new Location(world, .5, FLOOR, .5), ArmorStand.class).getEntityId();
+            if (id == expected-1) return;
+            if (id >= expected) break;
+        }
+        throw new AssertionError("Unable to align test actors");
+    }
+
+    private void observeDefense() throws Exception {
+        if (t == 0) clock = (long) field(fang, "time");
+        if (firstMove >= 0) return;
+        for (Wolf wolf : pack) {
+            Object c = pet(wolf);
+            if (c == null) continue;
+            Object report = field(c, "observation");
+            Object chosen;
+            try { chosen = field(report, "defense"); }
+            catch (NoSuchFieldException olderVersion) { move = "UNAVAILABLE"; return; }
+            if (chosen == null) continue;
+            firstMove = (int) ((long) field(report, "defenseAt") - clock);
+            move = chosen.toString();
+            return;
+        }
+    }
 
     // Only the probe's own lane indices and positions, never player identities.
     private void formation(String event) {
@@ -52,11 +109,14 @@ public final class MobChecks extends DuelChecks {
         mobs.forEach(Zombie::remove);
         mobs.clear();
         ownerHits = wolfHits = bites = pushes = 0;
+        firstMove = firstHit = -1;
+        move = "NONE";
         away = size = 0;
         owner.place(.5, FLOOR, .5, true);
         enemy.place(-28.5, FLOOR, 12.5, true);
         int count = scene.charAt(scene.length() - 1) - '0';
-        for (int i = 0; i < count; i++) pack.add(world.spawn(new Location(world, -1.5, FLOOR, .5 + new double[]{0, 2, -2, 3.5}[i]), Wolf.class, w -> {
+        if (seed != null) align();
+        for (int i = 0; i < count; i++) pack.add(spawn(new Location(world, -1.5, FLOOR, .5 + new double[]{0, 2, -2, 3.5}[i]), Wolf.class, w -> {
             w.setAdult();
             w.setTamed(true);
             w.setOwner(owner.bukkit);
@@ -73,7 +133,7 @@ public final class MobChecks extends DuelChecks {
                 radius = 7 + ((run + 3 * i) % 6) + .25 * i;
                 turn = run * 2.4 + i * 1.13;
             }
-            mobs.add(world.spawn(new Location(world, .5 + radius * Math.cos(turn), FLOOR, .5 + radius * Math.sin(turn)), Zombie.class, z -> {
+            mobs.add(spawn(new Location(world, .5 + radius * Math.cos(turn), FLOOR, .5 + radius * Math.sin(turn)), Zombie.class, z -> {
                 z.setAdult();
                 z.setShouldBurnInDay(false);
                 z.setRemoveWhenFarAway(false);
@@ -85,11 +145,14 @@ public final class MobChecks extends DuelChecks {
         }
     }
 
-    @Override void play() {
+    @Override void play() throws Exception {
+        if (moves && !move.equals("UNAVAILABLE")) observeDefense();
         owner.place(.5, FLOOR, .5, true);
         if (t == 5) for (Zombie z : mobs) z.setTarget(owner.bukkit);
         if (tracePack && t%4==0 && t<125) formation("position");
         if (t >= END) {
+            if (moves) log("moves " + scene + "," + run + "," + pack.getFirst().getEntityId() + "," +
+                clock + "," + firstHit + "," + firstMove + "," + move);
             log("result " + String.join(",", scene, "" + run, "" + ownerHits, "" + wolfHits, "" + bites,
                     f(pushes == 0 ? 0 : away / pushes), f(pushes == 0 ? 0 : size / pushes), "" + ports));
             mobs.forEach(Zombie::remove);
@@ -105,6 +168,7 @@ public final class MobChecks extends DuelChecks {
         if (mobs.contains(e.getDamager())) {
             if (e.getEntity() == owner.bukkit) {
                 if (tracePack) formation("hit"+mobs.indexOf(e.getDamager()));
+                if (firstHit < 0) firstHit = t;
                 ownerHits++;
                 e.setDamage(.01);
             } else if (pack.contains(e.getEntity())) wolfHits++;

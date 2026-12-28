@@ -26,8 +26,10 @@ import org.bukkit.event.entity.EntityDamageEvent;
 
 /** Passive observer. Locations at a damage event may differ from the pre-entity-tick frames. */
 final class EntryTrace implements AutoCloseable {
-    private final BufferedWriter events, frames, starts, decisions;
-    private static final String[] KEYS = "combatState,routeState,entryMove,entryAge,biteAction,biteAge,targetGap,targetSight,targetHp,targetImmune,targetAim,closingSpeed,ownerGap".split(",");
+    private final BufferedWriter events, frames, starts, decisions, actors, ports;
+    private BufferedWriter weapons, strikes, contacts, aspects, footwork;
+    private final TrialStreams streams;
+    private static final String[] KEYS = "combatState,routeState,entryMove,entryAge,biteAction,biteAge,targetGap,targetSight,targetHp,targetImmune,targetAim,closingSpeed,ownerGap,spearSpeed,spearBonus,spearRoom,chargeAim,chargeFocus,chargeType,chargeAlignment,defenseMove,defenseAge".split(",");
     private Field report;
     private Method sample;
     private boolean checked;
@@ -38,6 +40,8 @@ final class EntryTrace implements AutoCloseable {
     private Field attack, goal, leap, started;
 
     EntryTrace() throws Exception {
+        streams = TrialStreams.enabled() ? new TrialStreams() : null;
+        actors = streams == null ? null : file("actors","scene,run,actor,id,pluginTick,worldTick"+streams.columns());
         plugin = Bukkit.getPluginManager().getPlugin("TrailFang");
         pets = (Map<?,?>)field(plugin,"pets").get(plugin);
         clock = field(plugin,"time");
@@ -45,6 +49,7 @@ final class EntryTrace implements AutoCloseable {
             ? file("decisions","scene,run,tick,actor,"+String.join(",",KEYS)) : null;
         starts = file("starts","scene,run,actor,type,mount,speed,knockResist,hp,x,y,z");
         events = file("hits","scene,run,tick,from,to,cause,damage,hp,x,y,z,tx,ty,tz,ox,oz,serverTick");
+        ports = file("ports","scene,run,tick,actor,serverTick,x,y,z,ox,oy,oz,hunter,aim,mx,my,mz,floor,feet,head");
         frames = Boolean.getBoolean("entry.frames") ? file("frames",
             "scene,run,tick,actor,type,x,y,z,vx,vy,vz,hp,immune,ground,target,readyIn,leapAge") : null;
     }
@@ -63,13 +68,20 @@ final class EntryTrace implements AutoCloseable {
     }
 
     @Override public void close() throws IOException {
+        if (weapons != null) weapons.close();
+        if (strikes != null) strikes.close();
+        if (contacts != null) contacts.close();
+        if (aspects != null) aspects.close();
+        if (footwork != null) footwork.close();
+        if (actors != null) actors.close();
         starts.close();
+        ports.close();
         events.close();
         if (frames != null) frames.close();
         if (decisions != null) decisions.close();
     }
 
-    private static String name(FieldProbe.Lane l, Entity who) {
+    static String name(FieldProbe.Lane l, Entity who) {
         if (who == null) return "-";
         if (who == l.owner.bukkit) return "P";
         if (who == l.wolf) return "W";
@@ -78,7 +90,7 @@ final class EntryTrace implements AutoCloseable {
         return (who instanceof Wolf ? "W" : "M")+i;
     }
 
-    private static double r(double v) {
+    static double r(double v) {
         return Math.round(v*10000)/10000.0;
     }
 
@@ -86,10 +98,40 @@ final class EntryTrace implements AutoCloseable {
         return e == null ? ",," : r(e.getX())+","+r(e.getY()-FieldProbe.Y)+","+r(e.getZ()-l.z-.5);
     }
 
+    /** Observe every pack member at the actual event, before the next movement tick. */
+    void port(FieldProbe.Lane l, int t, Wolf w, Location end) {
+        if (!(l instanceof EntryLane) || t < 1 || !l.actors.contains(w) || !end.isChunkLoaded()) return;
+        Mob nearest = null;
+        double best = Double.MAX_VALUE;
+        for (Entity actor : l.actors) {
+            if (!(actor instanceof Mob m) || m instanceof Wolf || !m.isValid() || m.isDead()
+                    || m.getWorld() != end.getWorld()) continue;
+            double d = end.distanceSquared(m.getLocation());
+            if (d < best) {
+                nearest = m;
+                best = d;
+            }
+        }
+        var feet = end.getBlock();
+        try {
+            ports.write(l.kind+","+l.run+","+t+","+name(l,w)+","+(Bukkit.getCurrentTick()-origin)+","
+                +r(end.getX())+","+r(end.getY()-FieldProbe.Y)+","+r(end.getZ()-l.z-.5)+","
+                +xyz(l,l.owner.bukkit)+","+name(l,nearest)+","+name(l,nearest==null ? null : nearest.getTarget())+","
+                +xyz(l,nearest)+","+feet.getRelative(0,-1,0).getType()+","+feet.getType()+","
+                +feet.getRelative(0,1,0).getType()+"\n");
+        } catch (IOException ex) {
+            throw new UncheckedIOException(ex);
+        }
+    }
+
     void hit(FieldProbe.Lane l, int t, EntityDamageEvent e) {
         Entity by = e instanceof EntityDamageByEntityEvent b ? b.getDamager() : null, to = e.getEntity();
         double hp = to instanceof LivingEntity living ? living.getHealth() : -1;
         try {
+            if (l instanceof EntryLane test && test.spear != null && strikes != null)
+                test.spear.hit(test, strikes, contacts, Bukkit.getCurrentTick()-origin, by, e);
+            if (l instanceof EntryLane test && test.spear != null && aspects != null)
+                test.spear.aspect(test, aspects, Bukkit.getCurrentTick()-origin, by, e);
             events.write(l.kind+","+l.run+","+t+","+name(l,by)+","+name(l,to)+","+e.getCause()+","
                 +r(e.getFinalDamage())+","+r(hp)+","+xyz(l,by)+","+xyz(l,to)+","
                 +r(l.owner.bukkit.getX())+","+r(l.owner.bukkit.getZ()-l.z-.5)+","+(Bukkit.getCurrentTick()-origin)+"\n");
@@ -108,7 +150,7 @@ final class EntryTrace implements AutoCloseable {
         if (!"paired".equals(System.getProperty("mount"))) return world.spawn(at,type,prepare);
         return world.spawn(at,type,false,m -> {
             prepare.accept(m);
-            double resist = (Math.floorMod(run*37+slot*17,100)+.5)*.0005;
+            double resist = Boolean.getBoolean("trial.plain_axe") ? 0 : (Math.floorMod(run*37+slot*17,100)+.5)*.0005;
             m.getAttribute(Attribute.KNOCKBACK_RESISTANCE).setBaseValue(resist);
         });
     }
@@ -136,7 +178,22 @@ final class EntryTrace implements AutoCloseable {
 
     void sample(FieldProbe.Lane l, int t) throws Exception {
         if (t == 1) origin = Bukkit.getCurrentTick()-1;
+        if (l instanceof EntryLane test && test.spear != null && weapons == null) {
+            weapons = file("weapons", SpearTrial.HEADER);
+            strikes = file("strikes", SpearTrial.EVENTS);
+            contacts = file("contacts", SpearTrial.CONTACTS);
+        }
+        if (l instanceof EntryLane test && test.footwork != null) {
+            if (footwork == null) footwork = file("footwork", OwnerDodge.HEADER);
+            test.footwork.record(test, t, footwork);
+        }
+        if (streams != null) streams.sample(l, t);
+        if (l instanceof EntryLane test && test.spear != null && aspects == null
+                && (test.spear.flank() || test.spear.falling()))
+            aspects = file("aspects", SpearTrial.ASPECT);
         if (t == 1) for (Entity e : l.actors) if (e instanceof Mob a) {
+            if (actors != null) actors.write(l.kind+","+l.run+","+name(l,a)+","+a.getEntityId()+","
+                +clock.getLong(plugin)+","+a.getWorld().getGameTime()+streams.sensors(a, l.run)+"\n");
             starts.write(l.kind+","+l.run+","+name(l,a)+","+a.getType()+","
                 +(a.getVehicle()==null ? "-" : a.getVehicle().getType())+","
                 +r(a.getAttribute(Attribute.MOVEMENT_SPEED).getValue())+","
@@ -146,6 +203,10 @@ final class EntryTrace implements AutoCloseable {
         if (frames == null) return;
         frame(l,t,l.owner.bukkit);
         for (Entity e : l.actors) if (e instanceof LivingEntity a && a.isValid() && !a.isDead()) frame(l,t,a);
+    }
+
+    void finish(FieldProbe.Lane l) throws IOException {
+        if (l instanceof EntryLane test && test.spear != null) test.spear.finish(test, weapons);
     }
 
     private void decision(FieldProbe.Lane l, int t, LivingEntity a, Object c) throws Exception {

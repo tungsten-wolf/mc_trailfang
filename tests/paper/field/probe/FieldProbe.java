@@ -25,7 +25,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 /** Separate loaded lanes, new actors for each scene. The test world and all actors are disposable. */
 public final class FieldProbe extends JavaPlugin implements Listener {
-    static final int Y = 120, SPACING = 80;
+    static final int Y = Boolean.getBoolean("trial.nether") ? 144 : 120, SPACING = 80;
     private static final int WARM = 56;
     private final List<Lane> lanes = new ArrayList<>();
     private final List<String> kinds = Arrays.asList(System.getProperty("scenes").split(","));
@@ -35,6 +35,7 @@ public final class FieldProbe extends JavaPlugin implements Listener {
     private static final boolean TRACE = Boolean.getBoolean("trace");
     World world;
     private int phase, time = -WARM - 1;
+    private int lead = Integer.getInteger("trial.lead", 0);
     private TickCost timing;
     private EntryTrace entry;
     private final int observe = Integer.getInteger("observe",0);
@@ -42,11 +43,20 @@ public final class FieldProbe extends JavaPlugin implements Listener {
 
     @Override public void onEnable() {
         world = Bukkit.getWorlds().getFirst();
+        if (Boolean.getBoolean("trial.nether")) {
+            world.setGameRule(org.bukkit.GameRules.SPAWN_MOBS, false);
+            world = Bukkit.getWorlds().stream().filter(w -> w.getEnvironment() == World.Environment.NETHER)
+                .findFirst().orElseThrow();
+        }
         world.setDifficulty(Difficulty.NORMAL);
-        world.setTime(18000);
-        world.setStorm(false);
-        world.setGameRule(org.bukkit.GameRules.ADVANCE_TIME, false);
-        world.setGameRule(org.bukkit.GameRules.ADVANCE_WEATHER, false);
+        if (TrialStreams.enabled() && !world.setGameRule(org.bukkit.GameRules.MOB_DROPS, false))
+            throw new IllegalStateException("Cannot isolate random drops");
+        if (world.getEnvironment() == World.Environment.NORMAL) {
+            world.setTime(18000);
+            world.setStorm(false);
+            world.setGameRule(org.bukkit.GameRules.ADVANCE_TIME, false);
+            world.setGameRule(org.bukkit.GameRules.ADVANCE_WEATHER, false);
+        }
         world.setGameRule(org.bukkit.GameRules.NATURAL_HEALTH_REGENERATION, false);
         if (!world.setGameRule(org.bukkit.GameRules.SPAWN_MOBS, false))
             throw new IllegalStateException("Cannot isolate natural spawns");
@@ -58,7 +68,10 @@ public final class FieldProbe extends JavaPlugin implements Listener {
         if (kind.startsWith("PLEA") || kind.startsWith("COAT") || kind.equals("SHEARS") || kind.equals("CRACK"))
             return new SoundLane(this, kind, number);
         if (kind.equals("GROVE") || kind.equals("GULLY")) return new GroveLane(this,kind,number);
-        if (EntryLane.SCENES.contains(kind)) return new EntryLane(this,kind,number);
+        if (kind.equals("IRONCHECK") || kind.equals("GOLDCHECK") || kind.equals("IRONPACE")
+                || kind.equals("GOLDPACE") || kind.equals("GOLDFALL"))
+            return new SpearCalibration(this, kind, number);
+        if (EntryLane.SCENES.contains(kind) || SpearTrial.SCENES.contains(kind)) return new EntryLane(this,kind,number);
         if (RouteLane.SCENES.contains(kind)) return new RouteLane(this, kind, number);
         if (DimensionLane.SCENES.contains(kind)) return new DimensionLane(this, kind, number);
         if (FuseLane.SCENES.contains(kind)) return new FuseLane(this, kind, number);
@@ -83,6 +96,11 @@ public final class FieldProbe extends JavaPlugin implements Listener {
 
     private void step() {
         try {
+            if (lead > 0) {
+                if (lead == Integer.getInteger("trial.lead")) Bukkit.getServerTickManager().setTickRate(Integer.getInteger("rate", 80));
+                lead--;
+                return;
+            }
             if (time == -WARM - 1 && phase == 0 && Boolean.getBoolean("trailfang.measure"))
                 timing = new TickCost();
             if (time == -WARM - 1 && phase == 0 && Boolean.getBoolean("entry"))
@@ -107,8 +125,15 @@ public final class FieldProbe extends JavaPlugin implements Listener {
                     l.build();
                 }
             }
+            if (time == -WARM + 3 && TrialStreams.enabled()) TrialStreams.align(world, phase);
+            if (time == 1 && TrialStreams.enabled()) TrialStreams.beforeRelease(world, phase);
             for (Lane l : lanes) {
-                if (time == -WARM + 3) l.spawn();
+                if (time == -WARM + 3) {
+                    l.spawn();
+                    if (TrialStreams.enabled() && l.index == 0) TrialStreams.check(l, phase);
+                }
+                if (l instanceof EntryLane test && time > 1 && test.footwork != null)
+                    test.footwork.input(test, time);
                 if (l.owner != null) l.owner.tick();
                 else if (!(l instanceof DimensionLane)) continue;
                 if (time > 0) {
@@ -119,6 +144,7 @@ public final class FieldProbe extends JavaPlugin implements Listener {
             }
             if (time >= (observe > 0 ? observe : lanes.getFirst().length())) {
                 for (Lane l : lanes) {
+                    if (entry != null) entry.finish(l);
                     l.close();
                     getLogger().info("PROBE " + l.row());
                 }
@@ -312,6 +338,7 @@ public final class FieldProbe extends JavaPlugin implements Listener {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void teleported(EntityTeleportEvent e) {
         Lane l = lane(e.getEntity());
+        if (entry != null && e.getEntity() instanceof Wolf w && e.getTo() != null) entry.port(l, time, w, e.getTo());
         if (l instanceof HomeLane home) home.crossingPort(e.getEntity(),e.getTo());
         if (l instanceof RouteLane route && route.mates.contains(e.getEntity())) route.packPorts++;
         if (l != null && l.wolf != null && e.getEntity().getUniqueId().equals(l.wolf.getUniqueId()) && e.getTo() != null) l.port(e.getTo(), time);

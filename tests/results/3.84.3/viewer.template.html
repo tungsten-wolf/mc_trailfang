@@ -1,0 +1,821 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>TrailFang 3.84.3 · 전투 비교</title>
+<style>
+:root{--ink:#172c37;--sub:#46616d;--bg:#f3f6f8;--line:#d6e0e6;--teal:#026856;--red:#a73933;--soft:#d9f2eb;--w:#62e1ce;--p:#ffd37a;--m:#ff8879}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.54 "Segoe UI","Malgun Gothic",sans-serif;color:var(--ink);background:var(--bg);word-break:keep-all;letter-spacing:-.018em}
+main{max-width:1244px;padding:24px 24px 40px;margin:auto}
+h1,h2,h3,p{margin:0}
+h1{font-size:29px;letter-spacing:-.05em;font-weight:780;margin:2px 0}
+h2{font-size:18px;letter-spacing:-.025em}
+small,.small{font-size:13px;color:var(--sub)}
+button,input,select{font:inherit;color:inherit}
+button,select,input[type=search]{background:white;border:1px solid #becfd6;border-radius:8px;min-height:39px;padding:6px 12px}
+button{font-weight:620;white-space:nowrap;cursor:pointer}
+button:hover,select:hover{background:#ebf5f4}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #249c99;outline-offset:2px}
+.zoom[aria-pressed="true"]{color:white;background:var(--teal)}.zoom{font-size:14px}button:disabled{opacity:.5;cursor:default}
+button.main{color:white;border-color:var(--teal);background:var(--teal);min-width:84px}
+.main:hover{filter:brightness(1.1)}
+select,input[type=search]{width:100%;min-width:0;text-overflow:ellipsis}
+input[type=range]{width:100%;accent-color:var(--teal);cursor:pointer;margin:0;min-width:90px;height:24px}
+.mono,.digits{font-family:"Cascadia Mono",Consolas,monospace;font-variant-numeric:tabular-nums;letter-spacing:0}
+.overline{font:700 12px/1.3 "Cascadia Mono",monospace;color:var(--teal);letter-spacing:.1em}
+.top,.between,.tools,.tags,.buttons,.legend,.quick,.hitData{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.top,.between{justify-content:space-between}
+.top{margin:0 0 17px}
+.tools{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,.9fr) minmax(0,2.7fr) min-content;gap:10px;align-items:end}
+label span{display:block;font-size:12px;font-weight:650;color:var(--sub);margin-bottom:4px}
+.panel,.player,.chart,details{background:white;border:1px solid var(--line);border-radius:14px;box-shadow:0 1px 1px #19383907}
+.panel{padding:14px 17px}
+.quick{margin-top:12px;gap:7px}
+.quick button{border-radius:30px;min-height:30px;padding:4px 12px;font-size:13px;border-color:var(--line)}
+.quick button[aria-pressed=true]{border-color:var(--teal);color:var(--teal);background:#edfaf7}
+.session{padding:16px 2px 11px;gap:10px}
+.session h2{font-size:20px}
+.tag{font-size:12px;font-weight:650;background:var(--soft);color:var(--teal);border-radius:6px;padding:3px 7px;line-height:1.5}
+.tag.bad{color:var(--red);background:#fce8e7}
+.tag.neutral{background:#dfe9ef;color:#405d6c}
+.session .buttons{min-width:0;max-width:100%}
+.session select{width:auto;min-width:0;max-width:100%;font-size:14px;text-overflow:ellipsis}
+#tags{gap:5px;margin-top:5px;min-height:0}
+.charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
+.chart{overflow:hidden}
+.chart .header{padding:13px 16px 10px}
+.chart h3{font-size:17px;font-weight:750}
+.chart .header b{font-size:13px;color:var(--sub)}
+.chart.new .header b,.chart.new .header h3{color:var(--teal)}
+.chart .score{display:flex;gap:8px 14px;align-items:center;padding-top:7px;flex-wrap:wrap}
+.score span{font-size:13px;color:var(--sub)}
+.score strong{font-weight:780;font-size:17px;color:var(--ink);margin-left:3px}
+.score .dead{color:var(--red)}
+canvas{width:100%;aspect-ratio:1.89;display:block;background:#10232d}
+.last{padding:10px 15px 12px;min-height:84px;line-height:1.55}
+.last > b{font-size:14px}
+.last .small{margin-top:2px;overflow-wrap:anywhere}
+.last .victim{color:var(--red)}
+.last .good{color:var(--teal)}
+.legend{justify-content:center;font-size:12px;color:var(--sub);gap:5px 15px;margin:8px 0 11px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:100%;margin-right:4px;border:1px solid #142f3533}
+.dot.p{background:var(--p);transform:rotate(45deg);border-radius:2px}
+.dot.m{background:var(--m);border-radius:2px}
+.dot.w{background:var(--w)}
+.player{padding:13px 17px 14px}
+#ticklabel{min-width:12em;font-size:14px;text-align:right}
+#ticklabel b{font-size:18px}
+.player .buttons{gap:6px}
+.player button,.player select{font-size:14px;min-height:36px}
+#speed{width:auto}
+.trackbox{padding:4px 4px 0}
+#track{height:29px;position:relative;cursor:pointer;margin:0 4px;background:linear-gradient(to bottom,transparent 13px,#e5ecef 13px,#e5ecef 14px,transparent 14px)}
+#track i{position:absolute;height:9px;width:4px;background:#24816e;border-radius:2px;transform:translateX(-2px);top:2px;pointer-events:none}
+#track i.lower{top:17px}
+#track i.w{background:#c34b44}
+#track i.p{background:#e08c05;width:6px}
+#track i.loss{box-shadow:0 0 0 1px #3a3a3a}
+#track i.port{background:#8a75c7}
+#track .now{position:absolute;width:1px;height:100%;background:#1d3949;pointer-events:none}
+#track .now:before{content:"";position:absolute;top:-3px;left:-2.5px;border-left:3px solid transparent;border-right:3px solid transparent;border-top:4px solid #1d3949}
+#timeline{display:block}
+.legend2{font-size:12px;color:var(--sub);padding-top:3px}
+.explain{font-size:13px;color:#395561;margin:8px 2px 0;line-height:1.7}
+.logs{margin:15px 0}
+.logs .between{margin-bottom:10px}
+.logwrap{max-height:330px;overflow:auto;border-radius:8px;border:1px solid #dce6eb}
+table{width:100%;border-spacing:0;text-align:left;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+td,th{padding:6px 10px;border-bottom:1px solid #e4edf0}
+th{position:sticky;top:0;background:#eef4f6;color:#3d5660;font-size:12px;z-index:1}
+tr:last-child td{border-bottom:0}
+tr.active{background:#d8f4ec}
+td button{font:600 13px/1.2 Consolas,monospace;min-height:26px;border:1px solid #c9d9dd;border-radius:5px;padding:3px 8px;color:var(--teal)}
+td.bad{color:var(--red);font-weight:700}
+summary{cursor:pointer;font-weight:700}
+details{margin-top:12px;padding:13px 17px;font-size:14px}
+details p,details ul{margin:10px 0 4px}
+li+li{margin-top:5px}
+summary+div{margin-top:11px}
+.overviews{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,338px),1fr));gap:8px;margin:0 0 12px;align-items:start}
+.overview{margin:0;min-width:0}
+.overview summary{font-size:13px}
+.overview[open]{grid-column:1 / -1}
+.overview td:not(:first-child),.overview th:not(:first-child){text-align:right}
+.overview .logwrap{max-height:420px;margin-top:12px}
+.overview .better{color:#086658;font-weight:700}
+.overview tr:hover{background:#edf8f7}
+#sample{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:5px;margin:14px 0}
+.column{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--sub);text-align:center}
+.column b{padding:7px 0;border-radius:6px;color:var(--ink);font-size:15px;background:#ecf2f4}
+.column b.iron{background:#cdebe5;color:#035b4e}
+.column b.gold{background:#ffefbc;color:#71440e}
+.column b.fatal{background:#a62a29;color:#fff}
+.grid12{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px 5px;margin:12px 0}
+.laboratory{border-top:1px solid #d7e3e2;margin-top:20px;padding-top:18px}
+.laboratory h3{margin-top:0}
+.laboratory label{max-width:100%}
+.laboratory select{font-size:14px;min-width:0}
+@media(max-width:890px){.grid12{grid-template-columns:repeat(6,minmax(0,1fr))}}
+@media(max-width:470px){.grid12{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.column span{padding-top:3px}
+.sample-head{align-items:flex-end}
+.sample-head select{width:auto;max-width:100%}
+.sample-head strong{font-size:16px;color:var(--teal)}
+.top a{color:var(--teal);text-decoration:underline;text-underline-offset:3px}
+.top>div:nth-child(2){text-align:right}
+.error{font-size:15px;font-weight:600;text-align:center;color:var(--red)}
+[hidden]{display:none!important}
+@media(max-width:880px){
+main{padding:15px}.tools{grid-template-columns:1fr 1fr auto}.tools label:nth-child(2){grid-column:2/4}.tools label:nth-child(3){grid-column:1/3}
+.charts{gap:9px}.chart .header{padding:10px}.chart .score{gap:4px 10px}.score span{font-size:12px}.score strong{font-size:15px}.last{padding:8px 11px}}
+@media(max-width:680px){
+main{padding:12px 10px 26px}h1{font-size:23px}.top{margin-bottom:11px}.overline{font-size:11px}.panel,.player{padding:12px}.charts{grid-template-columns:1fr}.last{min-height:0}.session{padding:13px 1px 9px}.session h2{font-size:17px}.chart .header{padding:9px 12px}.chart h3{font-size:15px}.chart .score{padding-top:3px}canvas{aspect-ratio:2}.last .small{font-size:12px}
+.player .between{justify-content:center}.player .buttons{justify-content:center}.player button,.player select{padding:5px 9px;font-size:13px;min-height:36px}.quick{gap:6px}.quick button{font-size:12px;padding:4px 9px}.tools{gap:7px}#ticklabel{text-align:center}.logs .small{font-size:12px}.tag{font-size:11px}.small,small{font-size:12px}.legend{gap:3px 12px}.legend2{font-size:11px}.chart .header{padding:6px 11px}.player .legend2{gap:0}.last{font-size:12px}.last>b{font-size:13px}.player #play{min-width:67px}.player .buttons{gap:5px}}
+@media(max-width:620px){#sample{grid-template-columns:repeat(7,minmax(0,1fr));row-gap:13px}.top>div:nth-child(2){text-align:left}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<main>
+<header class="top">
+ <div><p class="overline">TRAILFANG　 /　 PAPER 26.4</p><h1>늑대 호위 전투 비교</h1><p class="small">같은 배치의 두 전투를 한 틱씩 나란히 살펴보세요.</p></div>
+ <div class="small"><span id="amount"></span><br><a id="lablink" href="#cal" hidden>창의 거리와 상대속도별 피해 보기 ↓</a></div>
+</header>
+<section class="overviews" aria-label="실험 요약">
+<details class="overview" hidden id="evasion"><summary>주인이 돌진을 보고 피하는 전투</summary>
+ <p class="small">모의 주인은 창을 든 상대가 5.8칸 안에서 다가오는 것을 보고 보통 4~8틱 뒤에 움직입니다. 네 번 중 한 번꼴로 4틱 더 늦고, 허스크가 있으면 2틱을 더 씁니다. 한 번 정한 방향으로 7~11틱 동안 옆뒤로 걷고 10~17틱 쉽니다. ‘4틱 늦게’는 이 지연에 4틱을 더한 실험입니다. ‘회피 끔’에서도 마주 달리는 장면의 처음 달리기는 유지합니다.</p>
+ <p class="small">‘걷다 회피’에서는 처음부터 주인이 걷습니다. 마주 달리던 96판은 같은 방향으로 속도를 낮추고, 나머지 480판은 옆으로 최대 14틱 걷습니다. 맞거나 회피할 때 첫 이동을 멈춥니다. 아래 전투 목록의 기본 비교는 ‘보통’입니다.</p>
+ <p class="small">‘돌진 인지’와 ‘옆걸음’은 한 번이라도 해당된 판 수입니다. 늑대가 먼저 막아 주어 주인이 피할 필요가 없었던 판도 포함합니다. 주인 피격에는 허스크 등 다른 몬스터도 포함하며 창 피격과 피해를 따로 셉니다. 기본 576판, 별도 20 TPS 144판, 20·80 TPS 공통 288판, 최종 검증 20 TPS 288판을 구분하세요. 한 배치가 여러 줄에 들어갑니다.</p>
+ <div class="logwrap"><table><thead><tr><th>조건</th><th>버전</th><th>판 수</th><th>돌진 인지</th><th>옆걸음</th><th>주인 피격</th><th>그중 창</th><th>창 피해 합계</th><th>주인 사망</th><th>늑대 피격</th><th>늑대 사망</th><th>전멸시킨 판</th></tr></thead><tbody id="evasion-rows"></tbody></table></div>
+</details>
+<details class="overview" hidden id="totals"><summary>기존 시나리오의 피격과 사망</summary>
+ <p class="small">왼쪽 수치가 3.83.0입니다. 피격은 횟수, 사망은 개체 수입니다. 마지막 세 열은 같은 배치에서 주인이 더 맞은 판과 새로 숨진 주인 및 늑대를 셉니다. 일부 행은 같은 판을 다른 기준으로 분류한 값입니다.</p>
+ <div class="logwrap"><table><thead><tr><th>시험</th><th>판 수</th><th>주인 피격</th><th>늑대 피격</th><th>주인 사망</th><th>늑대 사망</th><th>주인 피격 증가</th><th>주인 신규 사망</th><th>늑대 신규 사망</th></tr></thead><tbody id="total-rows"></tbody></table></div>
+</details>
+<details class="overview" hidden id="travel"><summary>회피 후 3틱과 5틱의 실제 이동</summary>
+ <p class="small">주인이 피하는 576판과 기존 통과·혼합 전투 360판을 따로 봅니다. 연속된 회피 입력을 한 구간으로 묶고 첫 입력 때 적이나 말이 움직이던 방향을 기준으로 다음 3틱의 늑대 좌표를 봅니다. 같은 쪽으로 0.01칸 넘게 이동하면 전진, 두 방향의 코사인이 0.7 이상이면 나란한 걸음으로 셉니다. 기록이 끝나거나 사망·순간이동이 끼면 제외합니다. 한 구간이 여러 줄에 들어갈 수 있습니다.</p>
+ <p class="small">5틱까지 볼 수 있는 구간은 따로 셉니다. 늦은 전환은 3틱까지 합쳐서 전진하지 못했지만 5틱까지 합치면 처음 돌진하던 방향으로 전진한 경우입니다.</p>
+ <div class="logwrap"><table><thead><tr><th>시작 당시</th><th>구간</th><th>3틱 측정</th><th>3틱 합계 전진</th><th>나란한 걸음 1회 이상</th><th>두 조건 모두</th><th>3틱 합계도 나란함</th><th>5틱 측정</th><th>5틱 합계 전진</th><th>늦은 전환</th></tr></thead><tbody id="travel-rows"></tbody></table></div>
+</details>
+<details class="overview" hidden id="crossings"><summary>회피가 발동하지 않은 순간까지 포함하면</summary>
+ <p class="small">늑대마다 한 판에서 처음으로 적의 진행선 안에 들어온 순간을 좌표로 찾고, 그때 다른 대상을 노리거나 표적이 없던 경우를 셌습니다. 첫 창 사용 이후 둘 다 지면에 있고, 전방 1.15~3.05칸 안에서 옆으로 0.5칸 이내인 경우입니다. 창을 계속 겨누고 있는지, 공격이 가능했는지는 이 기준으로 알 수 없습니다. ‘입력’은 그 순간 전후 1틱 안에 나란히 달리기로 한 횟수이고 ‘피격’은 그 순간부터 3틱 뒤까지 한 번이라도 맞은 경우입니다.</p>
+ <div class="logwrap"><table><thead><tr><th>시험</th><th>설정</th><th>경로 겹침</th><th>입력</th><th>3틱 측정</th><th>합계 전진</th><th>나란함</th><th>역방향</th><th>피격</th></tr></thead><tbody id="crossing-rows"></tbody></table></div>
+ <p class="small">버전에 따라 이동 경로가 달라져 표본 수도 달라집니다. 아래는 같은 배치의 같은 늑대가 같은 틱에 표적, 상대 위치와 양쪽의 수평 속도까지 기록 정밀도 안에서 일치했던 경우입니다. ‘전진’은 3틱 동안 돌진 방향으로 0.01칸 넘게 움직였다는 뜻입니다. 입력 자체나 피격 방지를 뜻하지 않습니다.</p>
+ <div class="logwrap"><table><thead><tr><th>시험</th><th>비교 대상</th><th>일치</th><th>대상 전진</th><th>3.84.3 전진</th><th>3.84.3만 전진</th><th>대상만 전진</th></tr></thead><tbody id="matched-rows"></tbody></table></div>
+</details>
+<details class="overview" hidden id="controls"><summary>자신이 표적일 때만 달리면 어떻게 될까</summary>
+ <p class="small">별도 288판에서 같은 배치로 나란히 달리는 조건을 바꿨습니다. ‘표적 외 회피’는 자신이 표적이 아닌데도 한 번 이상 같은 방향으로 움직이도록 결정한 판 수입니다. 한 번의 판단이 곧 피격 한 번을 막았다는 뜻은 아닙니다.</p>
+ <div class="logwrap"><table><thead><tr><th>설정</th><th>판 수</th><th>표적 외 회피</th><th>주인 피격</th><th>늑대 피격</th><th>주인 사망</th><th>늑대 사망</th><th>적 전멸</th></tr></thead><tbody id="control-rows"></tbody></table></div>
+</details>
+<details class="overview" hidden id="neutral"><summary>표적 없는 좀비의 장비와 이동 방향</summary>
+ <p class="small">좀비의 자율 행동을 끄고 4틱째에 한 번만 이동시켰습니다. 양쪽에 공격 대상이 없는 상태로 12틱까지 기록했습니다. 전진은 좀비의 처음 이동 방향으로 0.01칸 넘게 간 경우, 나란함은 이동 방향의 코사인이 0.7 이상인 경우입니다. 처음부터 정지한 경우에는 방향을 재지 않습니다. 아래 ‘표적 없는 좀비’로 각 장면을 열 수 있습니다.</p>
+ <div class="logwrap"><table><thead><tr><th>조건</th><th>횟수</th><th>회피 선택</th><th>전진</th><th>나란함</th><th>구버전 전진</th><th>평균 전진 거리</th></tr></thead><tbody id="neutral-rows"></tbody></table></div>
+</details>
+<details class="overview" hidden id="distance"><summary>체력 7로 멀리 밀려난 늑대의 생존과 복귀</summary>
+ <p class="small">늑대가 주인에게서 떨어진 채 창 피글린에게 쫓기는 별도 시험입니다. 새 사망은 같은 배치에서 3.83.0이 살아남은 경우입니다. 마지막 조건만 101틱에 피글린을 제거하고 300틱 더 지켜봤습니다. 복귀 시간은 살아남은 늑대가 처음 주인과 5칸 이내가 되기까지 걸린 틱의 중앙값입니다. 마지막 거리도 따로 확인했습니다.</p>
+ <div class="logwrap"><table><thead><tr><th>시험</th><th>버전</th><th>판 수</th><th>주인 피격</th><th>주인 사망</th><th>늑대 피격</th><th>늑대 사망</th><th>새 사망</th><th>순간이동</th><th>걸어서 복귀</th><th>복귀 시간</th><th>종료 때 5칸 밖</th></tr></thead><tbody id="distance-rows"></tbody></table></div>
+</details>
+<details class="overview" hidden id="angles"><summary>세 마리 협공의 진입 방향과 타이밍</summary>
+ <p class="small">동료가 접근할 때 이동 입력을 1에서 0.78로 낮추거나 최대 5틱 기다리는 시험입니다. 창 반대편은 피글린이 바라보는 방향의 뒤쪽입니다. 실제로 물 때의 위치는 피글린이 고개를 돌리면 달라질 수 있습니다. 첫 물기와 첫 도움은 해당 행동이 있었던 판의 중앙값입니다. 도움은 다른 늑대가 표적일 때의 물기입니다.</p>
+ <div class="logwrap"><table><thead><tr><th>접근 방식</th><th>판 수</th><th>첫 물기(틱)</th><th>첫 도움(틱)</th><th>도운 판</th><th>주인 피격</th><th>늑대 피격</th><th>늑대 사망</th><th>처치한 판</th></tr></thead><tbody id="angle-rows"></tbody></table></div>
+</details>
+</section>
+<section class="panel" aria-label="실험 선택">
+ <div class="tools">
+  <label><span>장면 분류</span><select id="filter"><option value="">전체 장면</option></select></label>
+  <label><span>배치 번호 또는 이름</span><input id="query" type="search" placeholder="예) 128540 또는 PIGRUN"></label>
+  <label><span id="count">기록</span><select id="case"></select></label>
+  <div class="buttons" style="flex-wrap:nowrap"><button id="prev" title="이전 판" aria-label="이전 판">‹</button><button id="next" title="다음 판" aria-label="다음 판">›</button></div>
+ </div>
+ <div class="quick" id="quick"></div>
+</section>
+<p id="empty" class="panel" hidden>조건에 맞는 장면이 없습니다. <button id="reset">전체 보기</button></p>
+<p class="error" id="error" role="alert" hidden></p>
+<div id="view" hidden>
+ <div class="between session">
+  <div><h2 id="scene"></h2><div id="tags" class="tags"></div></div>
+  <div class="buttons"><button id="zoom" aria-pressed="true" class="zoom">전체 경로 보기</button><select id="control" aria-label="비교할 대상"><option value="84">3.83.0과 3.84.3 비교</option><option value="aa">3.83.0 두 번 비교</option></select></div>
+ </div>
+ <div class="charts" id="charts"></div>
+ <div class="legend">
+  <span><i class="dot p"></i>P 주인</span><span><i class="dot w"></i>W 늑대</span><span><i class="dot m"></i>M 적</span><span>큰 원은 말</span><span>화살표는 직전 한 틱의 이동 방향</span><span>점선은 현재 표적</span><span>굵은 선은 명중</span><span>격자 한 칸은 1블록</span>
+ </div>
+ <section class="player" aria-label="재생 제어">
+  <div class="between">
+   <div class="buttons">
+    <button id="play" class="main" aria-label="재생하거나 일시정지">▶ 재생</button>
+    <button id="back" title="이전 틱 (←)">−1틱</button><button id="forth" title="다음 틱 (→)">+1틱</button>
+    <button id="before">이전 사건</button><button id="after">다음 사건</button>
+    <button id="footwork" hidden>주인 옆걸음</button>
+    <select id="speed" aria-label="재생 속도"><option value=".25">0.25배</option><option value=".5">0.5배</option><option value="1" selected>1배</option><option value="2">2배</option><option value="4">4배</option></select>
+   </div>
+   <div class="digits" id="ticklabel"></div>
+  </div>
+  <div class="trackbox"><div id="track" aria-hidden="true"></div><input id="timeline" type="range" aria-label="현재 틱" min="1" max="1" value="1"></div>
+  <div class="between legend2"><span>위는 3.83.0 기본 기록 · 아래는 비교 대상</span><span style="color:#8c5100">주인 피격　<span style="color:#b63532">늑대 피격</span>　<span style="color:#176755">물기</span>　<span style="color:#7450a3">순간이동</span></span></div>
+ </section>
+ <p class="explain" id="note"></p>
+ <section class="panel logs">
+  <div class="between"><h2>피해와 순간이동</h2><span class="small">틱 번호를 누르면 해당 시점으로 이동합니다. 피해 단위는 체력입니다.</span></div>
+  <div class="logwrap"><table><thead><tr><th>틱</th><th>버전</th><th>사건</th><th>실제 피해</th><th>맞기 전 체력</th><th>창 상대속도</th><th>창 원피해</th><th>그때의 표적</th><th>공격자 속도</th><th>피해자 속도</th><th>몸이 시작점을 넘은 거리</th></tr></thead><tbody id="events"></tbody></table></div>
+  <p class="small">속도는 창을 겨눈 방향으로 초당 이동한 블록 수입니다. 마주 오는 쪽은 음수로 표시합니다. 마지막 열은 피해자 몸의 가장 먼 지점을 창의 축에 투영한 값에서 최소 사거리를 뺀 거리입니다.</p>
+ </section>
+</div>
+<details id="cal" hidden>
+ <summary>창 피해 실측　·　거리, 나란히 달리기, 낙하</summary>
+ <div class="between sample-head">
+  <label><span>늑대가 움직인 방향과 속도</span><select id="sample-speed"></select></label>
+  <strong aria-live="polite" id="sample-relative"></strong>
+ </div>
+ <p class="small">각 열의 맨 위는 창을 든 몹의 눈에서 늑대 몸 중심까지의 거리입니다. 녹색 줄은 기마 좀비의 철 창, 노란 줄은 피글린의 금 창이 깎은 체력입니다. 회색은 피해가 0인 표본입니다.</p>
+ <div id="sample" role="group" aria-label="거리별 철 창과 금 창의 체력 피해"></div>
+ <p>같은 높이에서 수평으로 겨눈 창의 판정은 1블록 앞에서 시작했습니다. 몸 너비가 0.6블록이라 중심 거리가 0.69일 때는 몸 전체가 그보다 가까웠고, 0.71일 때는 몸이 시작점에 걸쳤습니다. 실제 기마전에서는 높이와 각도까지 달라집니다.</p>
+ <p class="small">두 버전에서 따로 측정한 130개 조건의 결과가 일치했습니다. 서버의 실제 창 판정을 한 번씩 호출하고 사거리의 이동 보정은 0, 피해 계산용 공격자 속도는 초당 4블록으로 고정했습니다. 전투 통계에는 더하지 않았습니다.</p>
+ <section class="laboratory" id="runlab" hidden>
+  <div class="between sample-head">
+   <label><span>나란히 달릴 때 공격자의 속도</span><select id="run-speed" aria-label="공격자의 속도"></select></label>
+   <strong>피해가 생긴 첫 표본은 0.92블록/초</strong>
+  </div>
+  <p class="small">윗줄은 공격자 속도에서 늑대 속도를 뺀 값입니다. 아래 두 줄은 철 창과 금 창의 피해입니다. 1.5블록 거리에서 같은 방향으로 움직였고 음수는 늑대가 더 빠른 경우입니다. 실제 전투에서는 달리는 각도, 넉백, 턱 때문에 속도 차이가 바뀝니다.</p>
+  <div id="run-grid" class="grid12"></div>
+ </section>
+ <section class="laboratory" id="falllab" hidden>
+  <div class="between sample-head">
+   <label><span>떨어지는 금 창을 만났을 때</span><select id="fall-speed" aria-label="늑대의 이동"></select></label>
+   <strong id="fall-reading" aria-live="polite"></strong>
+  </div>
+  <p class="small">윗줄은 피글린의 하강 속도(블록/초), 아랫줄은 늑대가 잃은 체력입니다. 빨간 칸은 40 HP 전부를 잃은 경우입니다. 창을 아래로 40도 기울이고 창 방향 1.5블록 지점에 몸 중심을 맞춘 뒤 속도만 바꿨습니다. 실제 낙하전의 발생률은 이 실험으로 알 수 없습니다.</p>
+  <div id="fall-grid" class="grid12"></div>
+ </section>
+</details>
+<details>
+ <summary>측정값과 해석의 한계</summary>
+ <p>Paper에서 실제로 기록한 위치를 위에서 내려다본 그림입니다. 두 그래프의 축과 시간은 같고, 가로축은 X, 세로축은 Z입니다. 낙하 장면의 높이와 수직 속도는 그래프 아래에 표시합니다. 체력 막대는 첫 관측값을 기준으로 합니다. 아이콘은 위치를 읽기 위한 기호로 실제 충돌 상자의 크기와 다릅니다.</p>
+ <ul>
+ <li>실험 전체 중 주인 피격 횟수나 피해량이 늘어난 판, 생존자가 달라진 판, 대표적인 판단 장면을 담았습니다. 이 목록의 비율로 전체 승률을 계산하면 안 됩니다.</li>
+ <li>위치는 개체 이동 직전, 행동은 늑대가 결정을 내린 틱, 피격선은 실제 피해 이벤트에서 측정합니다. 한 틱 안에서 조금씩 다를 수 있습니다. 사건은 마지막 2틱 동안 강조합니다. 순간이동은 점으로 표시하고 긴 궤적을 연결하지 않습니다.</li>
+ <li>창의 상대속도는 창을 겨눈 쪽의 공격자 속도에서 피해자의 같은 방향 속도를 뺀 값으로, 단위는 블록/초입니다. 명중 때만 표시합니다. 원피해는 방어와 피격 보호를 적용하기 전입니다. 몸 안에 창의 판정 시작점이 들어온 명중은 별도로 표시합니다.</li>
+ <li>다시 실행한 3.83.0 기록이 있는 판에서는 두 구버전을 비교할 수 있습니다. 같은 배치라도 몬스터의 감지·경로·난수 순서로 결과가 달라질 수 있습니다. 3.84.3만 기록한 회피 이유는 그 선택이 피해의 원인이었다는 뜻이 아닙니다.</li>
+ <li>원본 서버 틱을 1배에서 초당 20틱으로 재생합니다. 좌우 화살표로 한 틱씩 이동하고, 스페이스로 재생합니다. 파일은 브라우저 안에서만 열리며 네트워크가 필요 없습니다.</li>
+ </ul>
+</details>
+<noscript>재생에 JavaScript가 필요합니다.</noscript>
+</main>
+<script type="application/json" id="records">__ARCHIVE__</script>
+<script>
+"use strict";
+const el = id=>document.getElementById(id), records = JSON.parse(el("records").textContent);
+const measurements=__CALIBRATION__;
+const parallel=__PACE__,gravity=__GRAVITY__;
+const actions = {SIDE:"옆길 찾기",PASS_OWNER:"주인 곁으로 통과",AXIS:"공격 범위 이탈",RESTART:"재공격 경계",RETURNING:"이전 상대 경계",EXIT:"구석 탈출",HOLD:"거리 유지",RESCUE:"긴급 구조",SPEAR:"창 옆걸음",INSIDE:"창 안쪽 유지",PULL:"돌진 유도",PRESS:"물러날 때 붙기",RUN_WITH:"나란히 달리기",FLANK:"측면 접근",DROP:"낙하 창 회피"};
+const arms={HUNT:"늑대 추격",RUN:"주인 접근",PACK:"세 마리 호위",SPEAR:"주인 호위",LINE:"주인과 일직선",BLADE:"검 대조군",TIP:"근접 시작",REAR:"뒤에서 시작",LURE:"한 마리를 추격",WING:"양쪽에서 시작",DROP:"자연 낙하",DIVE:"창을 든 채 낙하",WOUND:"낙하와 다친 늑대",PLUNGE:"높은 곳에서 낙하"};
+const others={AXECHASE:"변명자 추격",AXEPASS:"외길에서 늑대 추격",AXEGATE:"외길에서 주인 추격",AXEBOX:"막힌 퇴로",AXENEAR:"주인 가까운 막힌 길",AXESEALED:"구조 지점 없는 방",AXENOOK:"막다른 길",AXECLOSE:"주인 곁 막다른 길",AXENOPAD:"출구만 열린 방",HUSKCHASE:"허스크 추격",HUSKSTEP:"한 칸 턱",HUSKSPRINT:"허스크 쪽으로 질주",HUSKPAIR:"허스크 두 마리",HUSKLOW:"저체력 늑대",HUSKGROUP:"무리 호위",HUSKFLANK:"측면 협공",HUSKCROSS:"교차 추격",ZOMBIECHASE:"좀비 추격"};
+arms.EDGE="수평 이동과 낙하";
+arms.EDGELOW="수평 이동과 낙하 · 다친 늑대";
+arms.SCREEN="주인을 향한 돌진선 위의 늑대";
+arms.MATE="동료를 향한 돌진";
+arms.BUSY="허스크와 교전 중 돌진";
+const runs={charge:"14틱 접근 후 정지",closing:"36틱 마주 달리기",away:"24틱 물러나기"};
+const stimuli={TESTMAIN:"주손 창 · 접근",TESTOFF:"보조 손 창 · 접근",TESTDROP:"창을 내려놓고 접근",TESTAWAY:"반대 방향 이동",TESTCROSS:"옆으로 통과",TESTSLOW:"느린 접근",TESTBLADE:"검을 들고 접근",TESTSTILL:"제자리"};
+function title(s,name){
+ if(name==="evasion")return "피하는 주인 · "+title(s,"");
+ if(name==="distance")return "체력 7 · "+({PIGRIM:"가장자리",PIGFAR:"멀어진 늑대",PIGHOME:"걸어서 복귀"})[s];
+ if(name==="zero")return "표적 없는 좀비 · "+stimuli[s];
+ for(const [p,n] of Object.entries({RIDER:"좀비 기마병",PIG:"피글린",FOOT:"보병 좀비"})) if(s.startsWith(p))return n+" · "+(runs[name]||arms[s.slice(p.length)]);
+ return others[s]||s;
+}
+const groups=["주요 장면","주인 이동 비교","세 마리 협공","낙하 경계","돌진선 위의 늑대","표적 없는 좀비","주인을 향한 돌진 회피","동료를 향한 돌진 회피","다른 적과 싸우던 중 회피","주인 피격 증가","주인 피해 증가","늑대 신규 사망","주인 신규 사망","늑대 생존","주인 생존","창에 휘말림","창","구버전 변동","주인 피격 감소","늑대 피격 증가","늑대 피격 감소","동기화",...Object.keys(actions)];
+let list=[], current, data, pair, focus, times=[], clock=1, playing=false, loader=0, last=0, frameID=0, logs=[];
+const fmt = n=>Number(n.toFixed(2)).toString(), color=id=>id==="P"?"#ffd37a":id.startsWith("W")?"#62e1ce":"#ff8879";
+const version=tag=>current?.choices?.[tag]||(tag==="84"?"3.84.3":tag==="aa"?"3.83.0 재실행":"3.83.0");
+const key = r=>r.name+"-"+r.scene+"-"+r.run;
+// Optional local links from the summary carry one comparison and a tick.
+// Only use known options on the first load. Manual changes then take priority.
+const [startKey,startChoice,startTick,startRight]=location.hash.slice(1).split("~");
+const label=r=>"#"+r.run+"　"+title(r.scene,r.name)+"　·　"+r.name+" / "+r.scene;
+const pct=t=>(t-1)*100/(current.ticks-1)+"%";
+const findItem = (a,t)=>a[2][t-a[1]];
+function localFocus(){
+ let left=Infinity,right=-Infinity,front=Infinity,back=-Infinity;
+ for(const p of Object.values(pair))for(const [name,a] of Object.entries(p.actors)){
+  if(current.name==="distance"&&current.scene!=="PIGHOME"&&name==="P")continue;
+  for(let i=clock-10;i<=clock+10;i++){
+   const r=findItem(a,i);
+   if(!r||r[2]<=0)continue;
+   left=Math.min(left,r[0]);right=Math.max(right,r[0]);front=Math.min(front,r[1]);back=Math.max(back,r[1]);
+  }
+ }
+ return Number.isFinite(left)?[(left+right)/2,(front+back)/2,Math.max(8,right-left+3.8),Math.max(6,back-front+3.8)]:focus;
+}
+const num=n=>n.toLocaleString("ko-KR");
+function overview(id,body,rows){
+ if(!rows.length)return;
+ el(id).hidden=false;
+ for(const values of rows){
+  const row=el(body).insertRow();
+  values.forEach((v,i)=>{
+   const cell=row.insertCell();
+   if(Array.isArray(v)){
+    cell.textContent=num(v[0])+" → "+num(v[1]);
+    cell.className=v[0]<v[1]?"bad":v[0]>v[1]?"better":"";
+   }else{
+    cell.textContent=typeof v==="number"?num(v):v||"–";
+    if(i>=6&&v>0&&id==="totals")cell.className="bad";
+   }
+  });
+ }
+}
+overview("evasion","evasion-rows",__EVASION__);
+overview("totals","total-rows",__TOTALS__);
+overview("angles","angle-rows",__ANGLES__);
+overview("travel","travel-rows",__TRAVEL__);
+overview("crossings","crossing-rows",__CROSSINGS__);
+overview("crossings","matched-rows",__MATCHED__);
+overview("distance","distance-rows",__DISTANCE__);
+overview("controls","control-rows",__CONTROLS__);
+overview("neutral","neutral-rows",__NEUTRAL__.map(([s,...v])=>[stimuli[s],...v.map((x,i)=>s==="TESTSTILL"&&i>=2?"–":x)]));
+el("amount").textContent="전체 기록 중 "+num(records.length)+"개 배치 수록　·　오프라인 재생";
+groups.splice(1,0,"피하는 주인","두 번 모두 피격 증가","옆걸음 전 창 피격","옆걸음 시작 후 창 피격","옆걸음 사용 · 창 무피격","주인 사망","회피 조건 비교","동료 진입 비교","체력 7과 퇴로","중간 시험본 사망");
+const rates=records.some(r=>r.choices?.["live-prior"]);
+const compared=rates?{"걷다 회피":"liveWalk-prior","80 TPS":"validation-prior","걷기 80 TPS":"validationWalk-prior"}:
+ {"걷다 회피":"walk-prior","늦게 회피":"late-prior","회피 끔":"hold-prior"};
+if(rates)groups.unshift("최종 검증 20 TPS","같은 배치 20·80 TPS","별도 20 TPS");
+for(const title of Object.keys(compared))groups.push(title+" · 피격 증가",title+" · 새 주인 사망",title+" · 새 늑대 사망");
+function otherSide(k){
+ if(k.startsWith("bank-"))return "bank-84";
+ const same={"walk-prior":"walk-full","late-prior":"late-full","hold-prior":"hold-full",
+             "live-prior":"live-full","liveWalk-prior":"liveWalk-full","liveWalk-full":"live-full",
+             "reserve-prior":"reserve-full","reserveWalk-prior":"reserveWalk-full","reserveWalk-full":"reserve-full",
+             "reserve-again":"reserve-repeat","reserve-repeat":"reserve-full",
+             "reserveWalk-again":"reserveWalk-repeat","reserveWalk-repeat":"reserveWalk-full",
+             "validation-draft":"validation-full","validationWalk-draft":"validationWalk-full","walk-draft":"walk-full",
+             "walk-noarc":"walk-full",
+             "realtime-prior":"realtime-full","validation-prior":"validation-full",
+             "validationWalk-prior":"validationWalk-full","validation-full":"live-full",
+             "validationWalk-full":"liveWalk-full",
+             "normal-again":"normal-repeat","walk-again":"walk-repeat",
+             "walk-norun":"walk-full","walk-selfonly":"walk-full","walk-repeat":"walk-full","walk-previous":"walk-full"};
+ return same[k]||"normal-full";
+}
+for(const tag of groups){
+ const n=records.filter(r=>r.tags.includes(tag)).length;
+ if(n)el("filter").add(new Option((actions[tag]||tag)+"  ("+n+")",tag));
+}
+const picks=["주요 장면","주인을 향한 돌진 회피","동료를 향한 돌진 회피","표적 없는 좀비","다른 적과 싸우던 중 회피","세 마리 협공","낙하 경계","RUN_WITH","주인 피격 증가","늑대 신규 사망","늑대 생존","PASS_OWNER","RESCUE"];
+const shortcuts=rates?["최종 검증 20 TPS","같은 배치 20·80 TPS","별도 20 TPS","돌진선 위의 늑대","주인 피격 증가","걷다 회피 · 피격 증가","주인 사망"]:records.every(r=>r.name==="evasion")?
+ ["돌진선 위의 늑대","옆걸음 전 창 피격","옆걸음 시작 후 창 피격","옆걸음 사용 · 창 무피격","주인 피격 감소","두 번 모두 피격 증가","주인 사망"]:
+ ["피하는 주인","회피 조건 비교","동료 진입 비교","체력 7과 퇴로","중간 시험본 사망",...picks];
+for(const s of shortcuts){
+ if(!records.some(r=>r.tags.includes(s)))continue;
+ const b=document.createElement("button");b.textContent=actions[s]||s;b.dataset.tag=s;
+ b.onclick=()=>{el("query").value="";el("filter").value=el("filter").value===s?"":s;filter()};el("quick").append(b);
+}
+const panels=["left","right"];
+for(const id of panels){
+ const p=document.createElement("article");p.className="chart";p.id=id;
+ p.innerHTML='<div class="header"><div class="between"><h3></h3><b></b></div><div class="score"></div></div><canvas role="img"></canvas><div class="last"></div>';
+ el("charts").append(p);
+}
+function filter(selected=""){
+ stop();
+ const term=el("query").value.trim().toUpperCase(), tag=el("filter").value;
+ // A filter describes a particular pair. Changing it must not inherit
+ // a different pair (for example, an 80 TPS control on a 20 TPS result).
+ if(el("filter").dataset.previous!==tag)el("control").selectedIndex=-1;
+ el("filter").dataset.previous=tag;
+ document.querySelectorAll(".quick button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.tag===tag)));
+ list=records.filter(r=>(!tag||r.tags.includes(tag))&&(!term||label(r).toUpperCase().includes(term)));
+ el("case").replaceChildren(...list.map(r=>new Option(label(r),key(r))));
+ el("count").textContent="기록 "+num(list.length)+"개";
+ if(list.some(r=>key(r)===selected))el("case").value=selected;
+ el("empty").hidden=!!list.length;
+ for(const id of ["case","prev","next"])el(id).disabled=!list.length;
+ if(!list.length){++loader;el("view").hidden=true;return}
+ choose();
+}
+async function choose(){
+ stop(); const epoch=++loader;
+ el("error").hidden=true;
+ const c=list[el("case").selectedIndex];
+ try{
+  const bytes=Uint8Array.from(atob(c.detail),v=>v.charCodeAt(0));
+  const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+  const model=await new Response(stream).json();
+  if(epoch!==loader)return;
+  current=c; data=model;
+  const ctrl=el("control"),old=ctrl.value;
+  if(c.choices){
+    ctrl.replaceChildren(...Object.entries(c.choices).filter(([k])=>!["full","normal-full","live-full","realtime-full","reserve-full","bank-84"].includes(k))
+      .map(([k,v])=>new Option(["evasion","distance"].includes(c.name)?v+"　↔　"+c.choices[otherSide(k)]:v,k)));
+  }else{
+    ctrl.replaceChildren(new Option("3.83.0과 3.84.3 비교","84"),new Option("3.83.0 두 번 비교","aa"));
+    ctrl.options[1].disabled=!data.aa;
+  }
+  if([...ctrl.options].some(o=>o.value===old&&!o.disabled))ctrl.value=old;
+  const profile=compared[el("filter").value.split(" · ")[0]];
+  if(profile&&data[profile])ctrl.value=profile;
+  else if(profile==="liveWalk-prior"&&data["reserveWalk-prior"])ctrl.value="reserveWalk-prior";
+  if(c.name==="distance"){
+    if(el("filter").value==="중간 시험본 사망")ctrl.value="bank-draft";
+    else if(["늑대 생존","늑대 신규 사망"].includes(el("filter").value))ctrl.value="bank-83";
+  }
+  const opened=epoch===1&&key(c)===startKey;
+  if(opened&&[...ctrl.options].some(o=>o.value===startChoice&&!o.disabled))ctrl.value=startChoice;
+  if(opened&&c.name==="evasion"&&startRight&&Object.hasOwn(data,startChoice)&&Object.hasOwn(data,startRight)
+     &&(startRight!==otherSide(startChoice)||ctrl.value!==startChoice)){
+    ctrl.add(new Option(c.choices[startChoice]+"　↔　"+c.choices[startRight],"linked"));
+    ctrl.value="linked";
+  }
+  ctrl.hidden=ctrl.options.length<2;
+  el("view").hidden=false;
+  el("prev").disabled=el("next").disabled=list.length<2;
+  el("scene").textContent=title(c.scene,c.name)+"　#"+c.run;
+  el("timeline").max=c.ticks;
+  resetPair(true);
+  if(opened&&/^\d{1,5}$/.test(startTick))jump(Number(startTick));
+ }catch(e){
+  if(epoch!==loader)return;
+  el("error").hidden=false;el("view").hidden=true;
+  el("error").textContent="이 장면을 읽지 못했습니다. 압축 해제를 지원하는 최신 브라우저에서 열어 주세요.";
+  console.error(e);
+ }
+}
+function eventText(h){
+ const [,a,b,d,hp,,,,,goal,contact]=h;
+ if(a==="@")return b+" 순간이동";
+ if(a.startsWith("!"))return b+" "+(a==="!FALL"?"낙하":a.slice(1))+(d>=hp?" · 사망":"");
+ const key=a+" → "+b+(h[11]?" · "+h[11]:"");
+ return key+(d>=hp?" · 사망":"")+(contact&&b==="P"&&goal?.startsWith("W")?" · 늑대 추격 중 주인 피격":"")+(contact&&contact[2]?" · 판정 시작점이 몸 안":"");
+}
+function resetPair(restart){
+ stop();
+ const moving=["evasion","distance"].includes(current.name), selected=el("control").value;
+ const tag=selected==="linked"?startRight:moving?otherSide(selected):selected;
+ const leftTag=selected==="linked"?startChoice:moving?selected:current.choices?"full":"83",right=data[tag],left=data[leftTag];
+ const beginnings=[...new Set([left,right].flatMap(p=>{
+  const turns=(p.input||[]).filter(a=>a[1]==="DODGE").map(a=>a[0]);
+  return turns.filter((n,i)=>!i||n>turns[i-1]+1);
+ }))].sort((a,b)=>a-b);
+ el("footwork").hidden=!beginnings.length;
+ el("footwork").onclick=()=>jump(beginnings.find(t=>t>clock)??beginnings[0]);
+ document.querySelector(".legend2 > span").textContent="위는 "+version(leftTag)+" · 아래는 "+version(tag);
+ pair={left,right};
+ el("tags").replaceChildren();
+ const x=left.totals,y=right.totals;
+ for(const [name,j] of [["주인 피격",0],["늑대 피격",1],["늑대 사망",4],["주인 사망",3],["물기",2]]){
+  const span=document.createElement("span");span.className="tag "+(x[j]===y[j]||j===2?"neutral":x[j]<y[j]?"bad":"");
+  span.textContent=name+" "+x[j]+" → "+y[j];el("tags").append(span);
+ }
+ let minX=-.5,minZ=-.5,maxX=.5,maxZ=.5;
+ const all=[];
+ for(const id of panels){
+  const p=pair[id], root=el(id), v=id==="left"?leftTag:tag;
+  root.classList.toggle("new",id==="right"&&v!=="aa");
+  root.querySelector("canvas").setAttribute("aria-label",version(v)+"의 위치와 피해");
+  root.querySelector("h3").textContent=version(v);
+  root.querySelector(".header b").textContent=id==="left"?"비교 기준":moving?"비교 대상":v==="84"?"업데이트":v==="aa"||v==="repeat"?"동일 버전 재실행":"실험 조건";
+  for(const a of Object.values(p.actors))for(const [x,z] of a[2]){
+   minX=Math.min(minX,x);maxX=Math.max(maxX,x);minZ=Math.min(minZ,z);maxZ=Math.max(maxZ,z);
+  }
+  for(const h of p.events)all.push([id,v,h]);
+ }
+ focus=[(minX+maxX)/2,(minZ+maxZ)/2,maxX-minX+3.6,maxZ-minZ+3.6];
+ all.sort((a,b)=>a[2][0]-b[2][0]);
+ times=Array.from(new Set(all.map(r=>r[2][0])));
+ el("events").replaceChildren();el("track").replaceChildren();logs=[];
+ for(const [id,v,h] of all){
+  const [t,a,b,d,hp,,,,,goal,c]=h;
+  const bClass=a==="@"?"port":b==="P"?"p":b.startsWith("W")?"w":"";
+  const i=document.createElement("i");i.className=bClass+(id==="right"?" lower":"")+(hp&&d>=hp?" loss":"");
+  i.style.left=pct(t);el("track").append(i);
+  const row=el("events").insertRow(),button=document.createElement("button");
+  button.textContent=t;button.onclick=()=>jump(t);row.insertCell().append(button);
+  const cols=[version(v),eventText(h),a==="@"?"–":fmt(d),a==="@"?"–":fmt(hp),c?c[0].toFixed(2):"–",c?fmt(c[1]):"–",goal||"–",
+   c?c[3].toFixed(2):"–",c?c[4].toFixed(2):"–",c?c[5].toFixed(3):"–"];
+  cols.forEach((s,index)=>{const cell=row.insertCell();cell.textContent=s;if(index===1&&hp&&d>=hp)cell.className="bad"});
+  logs.push([t,row]);
+ }
+ const marker=document.createElement("span");marker.className="now";marker.id="marker";el("track").append(marker);
+ if(!all.length){const c=el("events").insertRow().insertCell();c.colSpan=11;c.textContent="관측 시간 동안 피해와 순간이동이 없었습니다."}
+ const comparison=tag==="aa"?"양쪽 모두 3.83.0입니다. 반복 실행에서 생기는 차이를 확인하세요. ":"상단 배지는 전체 전투 결과입니다. 그래프 위에는 현재 틱까지의 누적값이 표시됩니다. ";
+ const p=current.name;
+ const clue=p==="long"||p==="replay"||p==="replay20"?"같은 출발 장면에서 111틱에 추격자의 난수 흐름을 바꾼 재현 시험입니다. ":p==="nether"?"네더 위의 평지입니다. ":p==="injured"?"전투 개시 직후 체력을 40에서 15로 바꾼 조건입니다. ":"";
+ const pace=runs[p]?"주인이 먼저 맞으면 달리기 입력을 끊고 넉백을 그대로 둡니다. ":"";
+ const fixture=({PIGWOUND:"늑대는 20 HP로 시작하고 피글린은 처음부터 창을 겨눕니다. ",PIGDROP:"높이를 달리해 피글린을 떨어뜨립니다. 창을 언제 들지는 게임이 결정합니다. ",PIGDIVE:"처음에만 창 사용과 조준을 지정합니다. ",PIGPLUNGE:"긴 낙하 도중 바닥 위 54블록 이내에서 한 번만 창 사용과 조준을 지정합니다. "})[current.scene]||"";
+ const flanks=p==="flanks"?"물기 순간 피글린의 표적이 다른 늑대일 때 표적 방향과 45~135도를 이루면 측면입니다. ":"";
+ const edge=p==="edge"?"창 사용과 조준, 늑대 쪽으로 향하는 초기 수평 속도만 지정했습니다. 늑대의 시작 체력은 "+(current.scene==="PIGEDGELOW"?20:40)+" HP입니다. ":"";
+ const neutral=p==="zero"?"좀비와 늑대 모두 공격 대상이 없습니다. 2틱째 장비를 지급했습니다. "+(current.scene==="TESTSTILL"?"좀비를 움직이지 않았습니다. ":
+  (current.scene==="TESTDROP"?"3틱째 창을 회수했습니다. ":"")+"4틱째에 한 번만 이동을 시작시켰습니다. 12틱까지 늑대가 같은 방향으로 이동한 거리는 3.83.0에서 "+current.along["83"].toFixed(2)+"칸, 3.84.3에서 "+current.along["84"].toFixed(2)+"칸입니다. "):"";
+ const experiment=p==="distance"?"체력 7인 늑대가 주인과 멀어진 상황입니다. 위 목록에서 왼쪽의 버전을 바꿀 수 있습니다. "+(current.scene==="PIGHOME"?"101틱에 추격하던 피글린을 제거했습니다. ":""):
+  moving?"위 목록에서 비교할 두 조건을 고르세요. 흰 점선 화살표는 주인의 옆걸음 입력, 노란 화살표는 실제 이동입니다. ":current.choices?"3.84.3 기본 설정과 변형 실험을 비교합니다. 위 목록에서 오른쪽 조건을 바꿀 수 있습니다. "+(p==="formation"?"지원 물기는 피글린이 노리는 방향을 기준으로 구분합니다. ":""):"";
+ el("note").textContent=(experiment||neutral||comparison)+clue+pace+fixture+edge+flanks+current.name+" / "+current.scene+" · "+current.ticks+"틱 관측";
+ if(restart){
+  const tag=el("filter").value;
+  const action=right.actions.find(a=>a[2]===tag
+    ||tag==="다른 적과 싸우던 중 회피"&&a[4]==="OTHER"
+    ||tag==="주인을 향한 돌진 회피"&&a[3]==="OWNER"
+    ||tag==="동료를 향한 돌진 회피"&&a[3]==="PACK"
+    ||tag==="낙하 경계"&&a[2]==="DROP"
+    ||tag==="세 마리 협공"&&a[2]==="FLANK");
+  const interesting=action?action[0]:tag==="늑대 신규 사망"?right.events.find(h=>h[2].startsWith("W")&&h[4]>0&&h[3]>=h[4])?.[0]
+    :tag==="주인 신규 사망"?right.events.find(h=>h[2]==="P"&&h[4]>0&&h[3]>=h[4])?.[0]
+    :tag==="주인 피격 증가"?right.events.find(h=>h[2]==="P")?.[0]:null;
+  const firstRun=p==="passing"&&(!tag||tag==="주요 장면"||tag==="돌진선 위의 늑대")?right.actions.find(a=>a[2]==="RUN_WITH"&&a[3]!=="SELF"):null;
+  const compare=p==="distance"?(left.events.find(h=>h[2]==="W")?.[0]||right.events.find(h=>h[2]==="W")?.[0]||(current.scene==="PIGHOME"?101:15)):
+   current.choices?(p==="formation"?right.events.find(h=>h[2].startsWith("W")&&h[4]>0&&h[3]>=h[4])?.[0]||right.events[0]?.[0]:
+   left.actions.find(a=>a[2]==="RUN_WITH"&&a[3]!=="SELF")?.[0]||left.actions.find(a=>a[2]==="RUN_WITH")?.[0]):0;
+  clock=Math.max(1,interesting||right.input?.find(a=>a[1]==="DODGE")?.[0]||beginnings[0]||compare||firstRun?.[0]||(p==="zero"?6:1));
+ }
+ render();
+}
+function obstacles(s){
+ let w=[];
+ const block=(x,z,width,height,kind=0)=>w.push([x-13.5,z-.5,width,height,kind]);
+ if(["AXEPASS","AXEGATE"].includes(s))for(const i of [-1,1])block(9,i,13,1);
+ if(["AXEBOX","AXESEALED","AXENEAR","AXENOPAD","AXENOOK","AXECLOSE"].includes(s)){
+  const c=s==="AXENEAR"||s==="AXECLOSE"?16:23;
+  block(c-1,-1,1,3);for(const i of [-1,1])block(c,i,4,1);
+  if(["AXEBOX","AXESEALED","AXENEAR"].includes(s))block(c+4,-1,1,3);
+  if(["AXESEALED","AXENOPAD"].includes(s))for(const i of [-1,1]){block(12,i,3,1);block(13+i,0,1,1)}
+ }
+ if(s==="HUSKMOAT")block(16,-23,4,47,2);
+ if(s==="HUSKBAR")block(17,-23,1,47);
+ if(s==="HUSKSTEP")block(17,-7,1,15,1);
+ if(s==="HUSKWALL"){for(const i of [-2,2])block(5,i,17,1);block(21,-1,1,3)}
+ if(s==="HUSKBRIDGE")for(const i of [-2,2])block(16,i,15,1,3);
+ return w;
+}
+function draw(id){
+ const root=el(id), canvas=root.querySelector("canvas"), ctx=canvas.getContext("2d"), w=canvas.clientWidth,h=canvas.clientHeight;
+ if(!w||!h)return;
+ const dpr=Math.min(3,devicePixelRatio||1);
+ if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){
+   canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
+ }
+ ctx.setTransform(dpr,0,0,dpr,0,0);
+ const [cx,cz,fw,fh]=el("zoom").getAttribute("aria-pressed")==="true"?localFocus():focus,scale=Math.min((w-12)/fw,(h-10)/fh,56);
+ const px=x=>w/2+(x-cx)*scale,py=z=>h/2+(z-cz)*scale;
+ function line(x1,y1,x2,y2,col,wide=1){
+  ctx.strokeStyle=col;ctx.lineWidth=wide;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+ }
+ function dot(x,y,r,c,edge=null){
+  ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI);ctx.fill();
+  if(edge){ctx.strokeStyle=edge;ctx.lineWidth=1.4;ctx.stroke()}
+ }
+ const p=pair[id],frame={};
+ const living=Object.entries(p.actors);
+ for(const [name,a] of living){const r=findItem(a,clock);if(r&&r[2]>0)frame[name]=r}
+ ctx.fillStyle="#102630";ctx.fillRect(0,0,w,h);
+ for(let x=Math.floor(cx-w/2/scale);px(x)<w;x++)line(px(x),0,px(x),h,x===0?"#294451":"#1c3540");
+ for(let y=Math.floor(cz-h/2/scale);py(y)<h;y++)line(0,py(y),w,py(y),y===0?"#294451":"#1c3540");
+ if(current.name==="distance"||current.name==="evasion"){
+  // EntryLane.deck(-12,43,23), in coordinates relative to the owner's start.
+  ctx.fillStyle="#060f17";
+  ctx.beginPath();ctx.rect(0,0,w,h);ctx.rect(px(-25.5),py(-23.5),56*scale,47*scale);ctx.fill("evenodd");
+  ctx.strokeStyle="#da9d55";ctx.lineWidth=1.5;ctx.strokeRect(px(-25.5),py(-23.5),56*scale,47*scale);
+ }
+ for(const [x,z,a,b,k] of obstacles(current.scene)){
+   ctx.fillStyle=["#455966","#4b6670","#071a24","#8d4534"][k];ctx.fillRect(px(x),py(z),scale*a,scale*b);
+   ctx.strokeStyle=["#69828d","#a7bfbb","#031119","#ec8059"][k];ctx.lineWidth=1;ctx.strokeRect(px(x),py(z),scale*a,scale*b);
+ }
+ ctx.lineCap="round";
+ const hits=p.events.filter(e=>e[0]<=clock), active=hits.filter(e=>e[0]>=clock-1);
+ for(const [n,a] of living){
+   if(a[0]==="ZOMBIE_HORSE")continue;
+   const r=frame[n];
+   if(r&&n.startsWith("M")&&frame[r[3]]){
+    ctx.setLineDash([4,5]);const q=frame[r[3]];line(px(r[0]),py(r[1]),px(q[0]),py(q[1]),"#ffb1a68a",1.4);ctx.setLineDash([]);
+   }
+   for(let t=clock-14;t<clock;t++){
+    const q=findItem(a,t),v=findItem(a,t+1);
+    if(q&&v&&Math.hypot(q[0]-v[0],q[1]-v[1])<1.55){
+      ctx.globalAlpha=.12+.54*(t-clock+14)/14;
+      line(px(q[0]),py(q[1]),px(v[0]),py(v[1]),color(n),2.6);
+      ctx.globalAlpha=1;
+    }
+   }
+ }
+ const step=p.input?.find(q=>q[0]===clock);
+ if(step?.[1]==="DODGE"&&frame.P){
+   const x=px(frame.P[0]),y=py(frame.P[1]),dx=step[4],dy=step[5],len=Math.max(24,Math.min(55,scale*1.6));
+   const tx=x+dx*len,ty=y+dy*len;
+   ctx.setLineDash([3,4]);
+   line(x,y,tx,ty,"#f1f8ff",1.7);
+   ctx.setLineDash([]);
+   for(const d of [-1,1])line(tx,ty,tx-8*dx+d*4*dy,ty-8*dy-d*4*dx,"#f1f8ff",1.7);
+ }
+ for(const [t,a,b,d,hp,x,z,u,v] of active){
+  if(a==="@"){dot(px(u),py(v),14,"#b37eff33","#c49bff");continue}
+  if(a.startsWith("!")){dot(px(u),py(v),13,"#ff887933","#ff8879");continue}
+  const c=color(a);
+  line(px(x),py(z),px(u),py(v),"#03151d",6);
+  line(px(x),py(z),px(u),py(v),c,3.2);
+  dot(px(u),py(v),11,c+"2e",c);
+ }
+ let labels=[];
+ const size=Math.max(5,Math.min(8,scale*.31));
+ const occupied=[];
+ // Show the last measured displacement, including inertia and knockback.
+ // Hide tiny jitter and discontinuities. A uniform length encodes direction only.
+ for(const [n,a] of living){
+  const r=frame[n],q=findItem(a,clock-1);
+  if(!r||!q||a[0]==="ZOMBIE_HORSE")continue;
+  const dx=r[0]-q[0],dz=r[1]-q[1],length=Math.hypot(dx,dz);
+  if(length<.035||length>1.5)continue;
+  const x=px(r[0]),y=py(r[1]),vx=dx/length,vy=dz/length;
+  const s=size+Math.min(20,Math.max(11,.55*scale)),b=x+vx*s,d=y+vy*s;
+  const c=color(n);
+  for(const [col,l] of [["#0a1f29",4.4],[c,2]]){
+   line(x,y,b,d,col,l);
+   for(const f of [1,-1])line(b,d,b-5*vx+f*3.5*vy,d-5*vy-f*3.5*vx,col,l);
+  }
+  occupied.push([b-5,d-5,b+5,d+5]);
+ }
+ for(const [n,a] of living){
+  if(!frame[n]||a[0]!=="ZOMBIE_HORSE")continue;
+  let [x,z]=frame[n];
+  dot(px(x),py(z),Math.max(10,Math.min(25,scale*.69)),"#aa808041","#bf9588");
+ }
+ for(const n of Object.keys(frame).sort().reverse()){
+  const a=p.actors[n],r=frame[n],c=color(n),x=px(r[0]),y=py(r[1]);
+  if(a[0]==="ZOMBIE_HORSE")continue;
+  ctx.save();ctx.translate(x,y);ctx.fillStyle=c;ctx.lineWidth=1.3;ctx.strokeStyle="#0a202c";
+  if(n==="P"){ctx.rotate(Math.PI/4);ctx.fillRect(-size,-size,2*size,2*size);ctx.strokeRect(-size,-size,2*size,2*size)}
+  else if(n[0]==="W")dot(0,0,size,c,"#0a202c");
+  else{ctx.fillRect(-size,-size,2*size,2*size);ctx.strokeRect(-size,-size,2*size,2*size)}
+  ctx.restore();
+  labels.push([n,x,y,c,Math.max(0,Math.min(1,r[2]/Math.max(1,a[2][0][2])))]);
+  occupied.push([x-7,y-7,x+7,y+7]);
+ }
+ ctx.font="bold 12px Consolas,monospace";ctx.textAlign="center";ctx.textBaseline="middle";
+ for(const [n,x,y,c,f] of labels){
+  let pos=null,best=Infinity;
+  for(const [dx,dy] of [[0,-22],[0,23],[24,0],[-24,0],[23,-20],[-23,-20],[23,20],[-23,20],[0,-39],[0,40],[37,-15],[-37,-15],[38,16],[-38,16]]){
+   const a=Math.min(w-15,Math.max(15,x+dx)),b=Math.min(h-13,Math.max(13,y+dy));
+   const penalty=occupied.reduce((sum,[l,t,r,bottom])=>sum+(a+13>l&&a-13<r&&b+11>t&&b-10<bottom?200:0),0)+Math.hypot(a-x,b-y);
+   if(penalty<best){best=penalty;pos=[a,b]}
+  }
+  const [u,v]=pos;occupied.push([u-13,v-10,u+13,v+11]);
+  line(x,y,u,v,c+"8a",1);
+  ctx.fillStyle="#0a1f29ee";ctx.fillRect(u-12,v-9,24,19);
+  ctx.fillStyle=c;ctx.fillText(n,u,v-1);
+  ctx.fillStyle="#475d64";ctx.fillRect(u-10,v+7,20,2);
+  ctx.fillStyle=c;ctx.fillRect(u-10,v+7,20*f,2);
+ }
+ const oh=hits.filter(e=>e[2]==="P"),wh=hits.filter(e=>e[2].startsWith("W")&&e[1]!=="@");
+ const bites=hits.filter(e=>e[1].startsWith("W")&&e[2].startsWith("M"));
+ const deaths=[...oh,...wh].filter(e=>e[3]>=e[4]).map(e=>e[2]);
+ root.querySelector(".score").innerHTML=[["주인 피격",oh.length],["늑대 피격",wh.length],["물기",bites.length],["사망",deaths.join("·")||"–"]].map(([label,value],i)=>'<span>'+label+' <strong class="'+(i===3&&deaths.length?"dead":"")+'">'+value+"</strong></span>").join("");
+ const simultaneous=hits.filter(e=>e[0]===hits.at(-1)[0]);
+ const event=simultaneous.find(e=>e[4]>0&&e[3]>=e[4]&&(e[2]==="P"||e[2].startsWith("W")))||
+             simultaneous.find(e=>e[2]==="P"||e[2].startsWith("W"))||hits.at(-1);
+ const last=root.querySelector(".last");last.replaceChildren();
+ const heading=document.createElement("b"),detail=document.createElement("div");detail.className="small";
+ if(event){
+  const [t,a,b,d,hp,,,,,g,contact]=event;
+  heading.textContent=t+"틱　"+eventText(event)+(a==="@"?"":" · 피해 "+fmt(d));
+  heading.className=a==="@"||a.startsWith("W")?"good":"victim";
+  if(contact)detail.textContent="창 상대속도 "+contact[0].toFixed(2)+"블록/초 · 원피해 "+fmt(contact[1])+" · 표적 "+g;
+ }else heading.textContent="아직 피해 기록이 없습니다.";
+ last.append(heading,detail);
+ const activity=p.actions.filter(a=>a[0]<=clock&&a[0]>=clock-4).at(-1);
+ const reading=document.createElement("div");reading.className="small";
+ const wolves=Object.entries(frame).filter(([a])=>a.startsWith("W")).map(([n,r])=>n+" "+fmt(r[2]));
+ const summary=["틱 시작 체력",frame.P?"P "+fmt(frame.P[2]):"P –",...wolves].join("　");
+ const charge=activity?.[3]?" · "+(activity[5]==="MOUNT"?"기마병":"보병")+" 돌진 표적 "+({OWNER:"주인",SELF:"자신",PACK:"동료",OTHER:"다른 개체",NONE:"없음"}[activity[3]])+(activity[4]==="OTHER"?" · 다른 적과 교전 중":""):"";
+ reading.textContent=summary+(activity?"　·　"+(activity[0]===clock?"":(clock-activity[0])+"틱 전 ") +activity[1]+" "+actions[activity[2]]+charge:"");
+ last.append(reading);
+ if(step){
+   const extra=document.createElement("div");extra.className="small";
+   const label=({DODGE:"옆걸음",RUN:"달리기",WALK:"걷기",PUSH:"공중·넉백 등으로 입력 보류",EDGE:"가장자리에서 제동"})[step[1]];
+   const wait=step[2]+step[3]-clock, option=el("control").value;
+   const hold=(option==="linked"?(p===pair.left?startChoice:startRight):p===pair.left?option:otherSide(option)).startsWith("hold-");
+   const reaction=hold?"회피 입력 끔":step[2]>0&&wait>0?"회피 예정까지 "+wait+"틱":"";
+   extra.textContent=["주인",step[2]===clock?"돌진 인지":"",label,reaction,label||reaction?"":"이동 입력 없음"].filter(Boolean).join(" · ");
+   last.append(extra);
+ }
+ if(current.name==="drops"||current.name==="plunge"||current.name==="edge"){
+  const mob=Object.entries(frame).find(([n])=>n.startsWith("M"))?.[1];
+  const extra=document.createElement("div");extra.className="small";
+  extra.textContent=mob?"피글린 높이 "+fmt(mob[5])+"블록 · 수직 속도 "+fmt(mob[6])+"블록/초"+(frame.W?" · 늑대 높이 "+fmt(frame.W[5])+"블록":""):"피글린 관측 종료";
+  last.append(extra);
+ }
+}
+function render(){
+ if(!current||el("view").hidden)return;
+ clock=Math.min(current.ticks,Math.max(1,clock));
+ el("timeline").value=clock;
+ el("ticklabel").innerHTML="<b>"+clock+"</b> / "+current.ticks+"틱　"+((clock-1)/20).toFixed(2)+"초";
+ el("marker").style.left=pct(clock);
+ el("before").disabled=!times.some(t=>t<clock);el("after").disabled=!times.some(t=>t>clock);
+ el("back").disabled=clock===1;el("forth").disabled=clock===current.ticks;
+ panels.forEach(draw);
+ for(const [t,row] of logs)row.classList.toggle("active",clock===t);
+}
+function stop(){playing=false;cancelAnimationFrame(frameID);el("play").textContent="▶ 재생"}
+function jump(t){stop();if(Number.isFinite(t))clock=t;render()}
+function animate(now){
+ if(!playing)return;
+ const delay=50/Number(el("speed").value),delta=Math.floor((now-last)/delay);
+ if(delta>0){
+  last+=delta*delay;clock+=delta;render();
+  if(clock>=current.ticks){stop();return}
+ }
+ frameID=requestAnimationFrame(animate);
+}
+function toggle(){
+ if(playing)return stop();
+ if(clock===current.ticks)clock=1;
+ last=performance.now();playing=true;el("play").textContent="Ⅱ 정지";frameID=requestAnimationFrame(animate)
+}
+function browse(i){
+ const s=el("case");s.selectedIndex=(s.selectedIndex+i+list.length)%list.length;choose();
+}
+el("zoom").onclick=()=>{const b=el("zoom");const on=b.getAttribute("aria-pressed")!=="true";b.setAttribute("aria-pressed",String(on));b.textContent=on?"전체 경로 보기":"현재 위치 확대";render()};
+el("prev").onclick=()=>browse(-1);el("next").onclick=()=>browse(1);
+el("case").onchange=choose;el("control").onchange=()=>resetPair(false);
+el("query").oninput=()=>filter();el("filter").onchange=()=>filter();
+el("reset").onclick=()=>{el("filter").value=el("query").value="";filter()};
+el("play").onclick=toggle;
+el("back").onclick=()=>jump(clock-1);el("forth").onclick=()=>jump(clock+1);
+el("before").onclick=()=>jump(times.filter(t=>t<clock).at(-1));
+el("after").onclick=()=>jump(times.find(t=>t>clock));
+el("timeline").oninput=e=>jump(Number(e.target.value));
+el("track").onclick=e=>{
+ const box=el("track").getBoundingClientRect();jump(1+Math.round((current.ticks-1)*(e.clientX-box.left)/box.width));
+};
+window.addEventListener("keydown",e=>{
+ if(el("view").hidden||e.target.matches("select,input,textarea")||e.altKey||e.metaKey||e.ctrlKey)return;
+ if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();jump(clock+(e.key==="ArrowLeft"?-1:1))}
+ if(e.code==="Space"&&!e.target.matches("button,summary")){e.preventDefault();toggle()}
+});
+window.addEventListener("resize",render);document.addEventListener("visibilitychange",()=>{if(document.hidden)stop()});
+if(measurements.length){
+ const control=el("sample-speed");
+ el("cal").hidden=el("lablink").hidden=false;
+ el("lablink").onclick=()=>{stop();el("cal").open=true};
+ for(const v of [...new Set(measurements.map(r=>r[1]))]){
+  control.add(new Option(v===0?"제자리":(v<0?"마주 달리기":"같은 방향으로 이동")+" · "+Math.abs(v)+"블록/초",v));
+ }
+ control.onchange=()=>{
+  const speed=Number(control.value),items=measurements.filter(r=>r[1]===speed);
+  el("sample-relative").textContent="상대속도 "+Math.max(0,items[0][3]-speed)+"블록/초";
+  el("sample").replaceChildren();
+  for(const d of [...new Set(items.map(r=>r[2]))].sort((a,b)=>a-b)){
+   const column=document.createElement("div"), distance=document.createElement("span");
+   column.className="column";distance.textContent=d;column.append(distance);
+   for(const [id,css,name] of [["IRONCHECK","iron","철 창"],["GOLDCHECK","gold","금 창"]]){
+    const loss=items.find(r=>r[0]===id&&r[2]===d)[4],cell=document.createElement("b");
+    cell.textContent=loss;cell.className=loss?css:"";cell.title=d+"블록 · "+name+" 피해 "+loss;
+    cell.setAttribute("aria-label",cell.title);column.append(cell);
+   }
+   el("sample").append(column);
+  }
+ };
+ control.onchange();
+ if(location.hash==="#cal")el("cal").open=true;
+}
+function column(grid,label,items){
+ const slot=document.createElement("div"),head=document.createElement("span");
+ slot.className="column";head.textContent=label;slot.append(head);
+ for(const [damage,kind] of items){
+  const value=document.createElement("b");value.textContent=damage;
+  value.className=damage>=40?"fatal":damage?kind:"";
+  value.title=(kind==="iron"?"철 창":"금 창")+" · 체력 "+damage+" 감소";slot.append(value);
+ }
+ grid.append(slot);
+}
+if(parallel.length){
+ el("runlab").hidden=false;
+ const control=el("run-speed"),grid=el("run-grid");
+ for(const v of [4,6,8])control.add(new Option(v+"블록/초",v));
+ control.onchange=()=>{
+  grid.replaceChildren();
+  const rows=parallel.filter(r=>r[1]===Number(control.value));
+  for(const [,speed,receiving,damage] of rows.filter(r=>r[0]==="IRONPACE")){
+   const gold=rows.find(r=>r[0]==="GOLDPACE"&&r[2]===receiving);
+   column(grid,Number((speed-receiving).toFixed(3)),[[damage,"iron"],[gold[3],"gold"]]);
+  }
+ };
+ control.onchange();
+}
+if(gravity.length){
+ el("falllab").hidden=false;
+ const control=el("fall-speed"),grid=el("fall-grid");
+ const options=[["제자리",0,0],["같은 방향으로 5.9",0,5.9],["마주 달리기 5.9",0,-5.9],["도약 · 위로 8, 앞으로 8",8,-8],["도약 · 위로 8, 앞으로 9",8,-9]];
+ options.forEach(([s],i)=>control.add(new Option(s,i)));control.value=3;
+ control.onchange=()=>{
+  grid.replaceChildren();
+  const [,up,z]=options[control.value],rows=gravity.filter(r=>r[2]===up&&r[3]===z);
+  for(const [,fall,,,loss] of rows)column(grid,fall,[[loss,"gold"]]);
+  el("fall-reading").textContent="초당 64블록 하강 시 "+rows.find(r=>r[1]===64)[4]+" HP 감소";
+ };
+ control.onchange();
+}
+filter(startKey);
+</script>
+</body>
+</html>

@@ -1,8 +1,8 @@
-# TrailFang 3.83.0
+# TrailFang 3.84.3
 
 Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와 평판을 다루는 플러그인입니다. 일반 길은 Paper가 찾습니다. 도보 경로가 끊기면 늑대가 발판과 점프를 연결해 건널 길을 살핍니다.
 
-[**전체 기능 위키**](https://github.com/tungsten-wolf/mc_trailfang/wiki) · [이 브랜치의 위키 원본](docs/wiki/README.md) · [설치용 JAR](releases/TrailFang-3.83.0.jar) · [SHA-256](releases/TrailFang-3.83.0.jar.sha256) · [대련과 관측 도구](tools/duel/README.md) · [변경 내역](docs/RELEASE-3.83.0.md) · [통합 검증](tests/results/3.83.0/README.md) · [검사 방법](tests/paper/README.md)
+[**전체 기능 위키**](https://github.com/tungsten-wolf/mc_trailfang/wiki) · [이 브랜치의 위키 원본](docs/wiki/README.md) · [설치용 JAR](releases/TrailFang-3.84.3.jar) · [SHA-256](releases/TrailFang-3.84.3.jar.sha256) · [대련과 관측 도구](tools/duel/README.md) · [변경 내역](docs/RELEASE-3.84.3.md) · [근접전 비교](tests/results/3.84.3/README.md) · [검사 방법](tests/paper/README.md)
 
 [대련 기록 1~488회와 재생 방법](data/duels/README.md) · [회차별 색인](data/duels/index.csv) · [대련 데이터 ZIP](https://raw.githubusercontent.com/tungsten-wolf/mc_trailfang/main/data/duels/TrailFang-duels-0001-0488.zip)
 
@@ -22,10 +22,21 @@ Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와
 ## 설치
 
 1. 서버를 저장하고 종료합니다. 월드와 `plugins/TrailFang/`을 백업합니다.
-2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.83.0.jar` 한 개를 넣습니다.
-3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.83.0`가 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
+2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.84.3.jar` 한 개를 넣습니다.
+3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.84.3`가 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
 
 3.43.0 이하에서 올릴 때는 아래의 광물 갑옷 전환 안내를 먼저 읽어 주세요. 예전 버전으로 되돌릴 때는 월드와 플러그인 데이터도 함께 복원해야 합니다. `/guard`는 대련 도구 GuardLab의 명령입니다. TrailFang 자체를 설치할 때 GuardLab은 필요하지 않습니다.
+
+## 3.84.3 퇴로와 창 돌진 대응
+
+- 주인이 퇴로에 있으면 옆으로 비킬 곳부터 봅니다. 적이 늑대만 쫓고 다른 길이 없을 때는 주인 곁을 스쳐 갈 수 있습니다.
+- 적의 공격 범위를 빠져나갈 첫걸음, 경로 끝에서 곧바로 다시 들어오는 공격, 방금 상대를 바꾼 뒤 따라오는 이전 적을 살핍니다.
+- 구석에서는 먼저 걸어 나갑니다. 추격이 계속되고 다음 한 대가 치명적일 때만 주인에게 적을 끌고 오지 않을 구조 지점을 찾습니다.
+- 창을 든 좀비 기마병과 피글린을 상대할 때는 창 방향으로 서로 얼마나 빨리 가까워지는지 봅니다. 창이 닿기 시작하는 지점보다 몸 전체가 안쪽이면 다시 거리를 내주지 않고, 돌진을 피할 때는 주인까지 휘말릴 경로를 피합니다.
+- 창을 든 몬스터가 늑대 쪽으로 돌진하면 누구를 쫓고 있든 같은 방향으로 달려 충격을 줄입니다. 피글린이 물러나면 옆으로 파고들고, 동료는 양옆을 노립니다. 위에서 창을 겨누고 떨어지면 뛰어오르지 않고 착지 예상 지점을 피합니다.
+- `/tf wolves detail`과 GuardLab 1.16.0에서 최근 회피 이유를 볼 수 있습니다. [판단과 제한](docs/RELEASE-3.84.3.md) · [3.83.0과 비교한 피격·사망 기록](tests/results/3.84.3/README.md)
+
+창 전투의 기본 비교에서는 모의 주인이 돌진을 본 뒤 한 박자 늦게 옆으로 피합니다. 주인이 피할 틈도 없이 맞거나 늑대가 먼저 막은 판까지 함께 셉니다. 실제 플레이어는 직접 움직입니다. [주인 회피 시험과 리플레이 만드는 방법](tests/results/3.84.3/README.md)
 
 ## 3.83.0 무리 명령과 호위 AI 통합
 

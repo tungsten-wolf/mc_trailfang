@@ -294,6 +294,36 @@ final class Combat {
         PvpIntent.placed(this.app, player, at, type);
     }
 
+    boolean coverBite(Companion c) {
+        return coverBite(c, null);
+    }
+
+    // A side-stepping wolf may still be able to bite its assigned attacker.
+    // Only postpone a counterattack if that attacker is about to pass within reach.
+    private boolean coverBite(Companion c, Mob hunter) {
+        if (this.app.time < c.nextAttack || this.app.time < c.runUntil
+                || !(c.wolf.getTarget() instanceof Mob m) || !(m.getTarget() instanceof Player owner)
+                || !(m instanceof Enemy) || m.isDead() || !m.isValid() || owner.getWorld() != m.getWorld()
+                || !c.ownedBy(owner) || !this.app.cfg.meleeEntry || this.app.cfg.hitboxMeshCombat
+                || !c.canFight() || c.sitHome != null || c.restricted || c.paused || c.transferring
+                || c.motion.airborne() || c.diving.active || c.returningToOwner
+                || !SpearSpace.active(m) || owner.isSneaking()) return false;
+        boolean contact = Tactics.touches(c.wolf, m);
+        if ((!contact && hunter == null)
+                || this.app.dummies.ownerIdOf(m) != null || this.app.dummies.isDummy(c.ownerId)
+                || c.hasNearbyHostilePlayer(24) || !c.wolf.hasLineOfSight(m)
+                || !this.eligible(c, owner, m)) return false;
+        if (contact && !CombatRules.waitHit(c, m)) {
+            this.bite(c, m);
+            return true;
+        }
+        return hunter != null && hunter != m && c.wolf.getHealth() > c.maxHP()*.5
+                && c.wolf.getLocation().distanceSquared(m.getLocation()) <= 4.3*4.3
+                && owner.getLocation().distanceSquared(m.getLocation()) <= 9*9
+                && Math.abs(m.getY()-c.wolf.getY()) <= 1.4 && !SpearSpace.armed(hunter)
+                && SpearSpace.soon(c, m) && c.piglin.saveBite(this.app.time);
+    }
+
     void repel(Companion c, Player owner, Mob hunter) {
         if (owner != null
             && !c.restricted
@@ -303,6 +333,7 @@ final class Combat {
             && this.legal(c, owner, hunter, true)) {
             if (Tactics.touches(c.wolf, hunter) && c.wolf.hasLineOfSight(hunter)) {
                 if (!CombatRules.waitHit(c, hunter)) {
+                    if (coverBite(c, hunter)) return;
                     c.riposte = hunter;
                     try {
                         this.bite(c, hunter);

@@ -271,6 +271,10 @@ final class CombatEvents implements Listener {
                         if (CombatRules.directPlayerAttack(e.getCause(), enemy instanceof Player, CombatRules.pvpAllowed(wxx.getWorld()))) {
                             PvpIntent.receive(this.combat, cxx.ownerId, wxx.getWorld(), wxx.getLocation(), (Player)enemy, finalDamage, e, this.app);
                         } else if (enemy instanceof Mob mob && CombatRules.validMob(mob)) {
+                            if (this.app.cfg.meleeEntry && !wxx.isSitting() && e.getDamager() == mob
+                                    && e.getCause() == DamageCause.ENTITY_ATTACK && MeleeEntry.melee(mob)) {
+                                cxx.melee.hurt(mob.getUniqueId(), this.app.time, finalDamage);
+                            }
                             if (this.app.dummies.isDummy(cxx.ownerId)) {
                                 this.app.dummies.noteMobThreat(cxx.ownerId, mob, this.app.time);
                             } else {
@@ -319,6 +323,8 @@ final class CombatEvents implements Listener {
 
                         if (!swat) {
                             cxxx.memory.landed(victim.getUniqueId(), this.app.time);
+                            if (this.app.cfg.meleeEntry && victim instanceof Mob m && MeleeEntry.melee(m))
+                                cxxx.melee.landed(m.getUniqueId(), this.app.time);
                             if (victim instanceof Player) {
                                 cxxx.grudge.renew(victim.getUniqueId(), this.app.time);
                             }
@@ -535,7 +541,11 @@ final class CombatEvents implements Listener {
         if (event.getEntity() instanceof Wolf w) {
             Companion c = this.app.pet(w);
             if (c == null) return;
-            if (this.app.cfg.edgeKnockback) c.shoved.push(event.getKnockback(), this.app.time);
+            if (this.app.cfg.edgeKnockback) {
+                int source = event instanceof EntityPushedByEntityAttackEvent hit
+                        && hit.getPushedBy() instanceof Mob mob ? mob.getEntityId() : -1;
+                c.shoved.push(event.getKnockback(), this.app.time, source);
+            }
             if (event instanceof EntityPushedByEntityAttackEvent by && CombatRules.source(by.getPushedBy()) instanceof Player p) {
                 if (c.ownedBy(p)) {
                     Pack.state(c).seat.pushed(c, this.app.time);

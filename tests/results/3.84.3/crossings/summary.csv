@@ -1,0 +1,16 @@
+job,group,n,nearby,measured,forward,aligned,against,hurt,entering,mounted
+passing-83,ALL,273,0,273,79,56,182,26,175,111
+passing-83,SELF,136,0,136,72,52,55,24,47,51
+passing-83,NON_TARGET,137,0,137,7,4,127,2,128,60
+passing-83,NON_TARGET_CLEAR,135,0,135,6,4,126,0,127,58
+passing-83,BUSY,25,0,25,13,9,5,8,5,10
+passing-aa,ALL,272,0,272,84,59,180,26,173,111
+passing-aa,SELF,137,0,137,77,55,55,24,47,51
+passing-aa,NON_TARGET,135,0,135,7,4,125,2,126,60
+passing-aa,NON_TARGET_CLEAR,133,0,133,6,4,124,0,125,58
+passing-aa,BUSY,22,0,22,12,9,5,6,5,10
+passing-84,ALL,242,175,242,178,132,62,7,138,140
+passing-84,SELF,119,105,119,113,102,5,6,28,69
+passing-84,NON_TARGET,123,70,123,65,30,57,1,110,71
+passing-84,NON_TARGET_CLEAR,122,69,122,65,30,57,0,109,70
+passing-84,BUSY,27,21,27,26,22,0,6,2,9

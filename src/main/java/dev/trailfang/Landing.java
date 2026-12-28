@@ -48,6 +48,7 @@ final class Landing {
         {-2, -3}
     };
     private static final int[][] OUTER = rings();
+    private static final int[][] FLANK = java.util.Arrays.copyOf(OUTER, 8 * 4); // First ring only.
     private static final int[] LEVELS = new int[]{0, 1, -1, -2};
     private static final int[][] CLOSE = new int[][]{{-1, 0}, {1, 0}, {0, -1}, {0, 1}, {0, 0}};
 
@@ -209,6 +210,15 @@ final class Landing {
     }
 
     private static Location find(Companion c, Player p, Hazards hazards, int[][] offsets, boolean fallback, boolean choosy, boolean help) {
+        return find(c, p, hazards, offsets, fallback, choosy, help, null);
+    }
+
+    static Location flank(Companion c, Player p, Hazards hazards, Location threat) {
+        return find(c, p, hazards, FLANK, true, true, false, threat);
+    }
+
+    private static Location find(Companion c, Player p, Hazards hazards, int[][] offsets, boolean fallback,
+                                 boolean choosy, boolean help, Location threat) {
         Wolf wolf = c.wolf;
         Location facing = p.getLocation();
         Location origin = facing.toBlockLocation().add(0.5, 0.0, 0.5);
@@ -219,6 +229,8 @@ final class Landing {
             for (int i = 0; i < offsets.length; i++) {
                 int[] offset = offsets[(start + i) % offsets.length];
                 Location candidate = origin.clone().add(offset[0], dy, offset[1]);
+                if (threat != null && (dy != 0 || !MeleeSafety.safeFlank(threat.getX() - facing.getX(),
+                        threat.getZ() - facing.getZ(), candidate.getX() - facing.getX(), candidate.getZ() - facing.getZ()))) continue;
                 boolean shared = fallback && offset[0] == 0 && offset[1] == 0;
                 if (shared) {
                     if (dy != 0) {
@@ -241,6 +253,8 @@ final class Landing {
                     && (!choosy || roomy(candidate))
                     && (!c.ownerSneaking() || !touchesSculk(candidate))
                     && c.pressure.safeReturn(candidate, wolf, c.app.time)
+                    && (threat == null || p.getWorld().getNearbyLivingEntities(candidate, 4, 3,
+                        e -> e instanceof org.bukkit.entity.Enemy).isEmpty())
                     && (wolf.getWorld() != p.getWorld() || !wolf.collidesAt(candidate))
                     && (wolf.getWorld() == p.getWorld() || !(wolf.getWidth() > 1.0) && !(wolf.getHeight() > 2.0))
                     && p.getWorld().getNearbyLivingEntities(candidate, 0.5, 0.55, e -> e != wolf && (!shared || e != p)).isEmpty()) {

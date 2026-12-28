@@ -22,10 +22,54 @@ final class CombatObservation {
         Bite(String ko) { this.ko = ko; }
     }
 
+    enum Defense {
+        SIDE("옆으로 피하기"), PASS_OWNER("주인 곁으로 빠져나가기"), AXIS("공격 범위 벗어나기"),
+        RESTART("재접근 경계"), RETURNING("이전 상대 경계"), HOLD("추격자 거리 유지"),
+        EXIT("막다른 길에서 탈출"), RESCUE("추격 중 긴급 구조"),
+        SPEAR("창날 옆으로 피하기"), INSIDE("창끝 안쪽 유지"), PULL("창 돌진 유도"),
+        FLANK("창 옆으로 접근"), PRESS("물러나는 피글린에 붙기"), RUN_WITH("창과 나란히 달리기"),
+        DROP("낙하하는 창 피하기");
+        final String ko;
+        Defense(String ko) { this.ko = ko; }
+    }
+
+    private long spearAt = -100;
+    private String chargeAim, chargeFocus, chargeType;
+    private double chargeAlignment;
+    private int spearTarget;
+    private double speed, bonus, room;
+    private Defense defense;
+    private long defenseAt = -100;
     private Move move;
     private Bite bite;
     private int movingTo, biting;
     private long moveAt = -100, biteAt = -100;
+
+    void spear(Mob target, long now, SpearSpace.Window estimate) {
+        spearTarget = target.getEntityId();
+        spearAt = now;
+        speed = estimate.speed();
+        bonus = estimate.bonus();
+        room = estimate.room();
+    }
+
+    void defense(Defense next, long now) {
+        defense = next;
+        defenseAt = now;
+    }
+
+    // A wolf can be in a charge aimed at someone else. Capture both targets
+    // at the decision, before pack orders or a bite can change either one.
+    void running(Companion c, Mob source, double x, double z) {
+        chargeAim = aim(c, source);
+        var focus = c.wolf.getTarget();
+        chargeFocus = focus == source ? "SOURCE" : focus == null ? "NONE" : "OTHER";
+        var mount = source.getVehicle();
+        chargeType = mount == null ? "FOOT" : "MOUNT";
+        var v = (mount == null ? source : mount).getVelocity();
+        double speed = Math.hypot(v.getX(), v.getZ());
+        chargeAlignment = speed < .001 ? 0 : (v.getX()*x + v.getZ()*z) / speed;
+    }
 
     void move(Move next, LivingEntity target, long now) {
         move = next;
@@ -81,6 +125,16 @@ final class CombatObservation {
         Wolf w = c.wolf;
         var result = new LinkedHashMap<String, String>();
         result.put("combatState", state(c, now));
+        if (defense != null && now - defenseAt <= 4) {
+            result.put("defenseMove", defense.name());
+            result.put("defenseAge", Long.toString(now - defenseAt));
+            if (defense == Defense.RUN_WITH && chargeAim != null) {
+                result.put("chargeAim", chargeAim);
+                result.put("chargeFocus", chargeFocus);
+                result.put("chargeType", chargeType);
+                result.put("chargeAlignment", number(chargeAlignment));
+            }
+        }
         result.put("routeState", c.motion.airborne() ? "AIR" : c.goal.route.active() ? c.goal.route.status()
             : w.getPathfinder().hasPath() ? "PATH" : "NONE");
         var owner = c.owner();
@@ -103,7 +157,14 @@ final class CombatObservation {
         result.put("targetSight", Boolean.toString(w.hasLineOfSight(target)));
         result.put("targetHp", number(target.getHealth()));
         result.put("targetImmune", Integer.toString(target.getNoDamageTicks()));
-        if (target instanceof Mob mob) result.put("targetAim", aim(c, mob));
+        if (target instanceof Mob mob) {
+            result.put("targetAim", aim(c, mob));
+            if (now - spearAt <= 1 && spearTarget == mob.getEntityId() && SpearSpace.active(mob)) {
+                result.put("spearSpeed", number(speed));
+                result.put("spearBonus", number(bonus));
+                result.put("spearRoom", number(room));
+            }
+        }
         delta.setY(0);
         if (delta.lengthSquared() > .0001) {
             var velocity = w.getVelocity().clone().subtract(target.getVelocity());
@@ -151,8 +212,24 @@ final class CombatObservation {
         };
         StringBuilder text = new StringBuilder(LocaleText.msg(phase, mode.toLowerCase(Locale.ROOT)));
         if (!path.isEmpty()) text.append(" · ").append(LocaleText.msg(path, route.toLowerCase(Locale.ROOT)));
+        if (snapshot.containsKey("defenseMove"))
+            text.append(" · ").append(LocaleText.msg(defense.ko, defense.name())).append(age(now - defenseAt));
+        if (snapshot.containsKey("chargeAim")) {
+            String who = switch (chargeAim) {
+                case "SELF" -> "자신";
+                case "PACK" -> "동료";
+                case "OWNER" -> "주인";
+                case "NONE" -> "없음";
+                default -> "다른 개체";
+            };
+            text.append(LocaleText.msg(" · 돌진 표적 " + who, " · charge target " + chargeAim));
+        }
         if (snapshot.containsKey("entryMove")) text.append(" · ").append(LocaleText.msg(move.ko, move.name())).append(age(now - moveAt));
         if (snapshot.containsKey("biteAction")) text.append(" · ").append(LocaleText.msg(bite.ko, bite.name())).append(age(now - biteAt));
+        if (snapshot.containsKey("spearSpeed")) {
+            text.append(LocaleText.msg(" · 창 상대속도 약 ", " · spear closing ~")).append(snapshot.get("spearSpeed"))
+                .append(LocaleText.msg("칸/초 · 예상 추가 피해 ", " blocks/s · estimated bonus ")).append(snapshot.get("spearBonus"));
+        }
         long wait = Math.max(0, c.nextAttack - now);
         text.append(LocaleText.msg(" · 물기 " + wait + "틱", " · bite in " + wait + "t"));
         if (c.wolf.getTarget() instanceof Mob target && snapshot.containsKey("targetGap")) {

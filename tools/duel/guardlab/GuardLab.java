@@ -44,9 +44,9 @@ public final class GuardLab extends JavaPlugin implements Listener {
     private Method track, home, hostile;
     private Field retreat, post, returning, alertUntil, grudge, foes;
     private Field time, nextAttack, restUntil, goal, motion, evading, escape;
-    private static final String[] DECISIONS = "combatState,routeState,entryMove,entryAge,biteAction,biteAge,targetGap,targetSight,targetHp,targetImmune,targetAim,closingSpeed,ownerGap".split(",");
-    private static final String TAIL = ","+String.join(",", DECISIONS)+",quarryPos";
-    private static final String PADDING = ",".repeat(DECISIONS.length+1);
+    private static final String[] DECISIONS = "combatState,routeState,entryMove,entryAge,biteAction,biteAge,targetGap,targetSight,targetHp,targetImmune,targetAim,closingSpeed,ownerGap,quarryPos,defenseMove,defenseAge,spearSpeed,spearBonus,spearRoom,chargeAim,chargeFocus,chargeType,chargeAlignment".split(",");
+    private static final String TAIL = ","+String.join(",", DECISIONS);
+    private static final String PADDING = ",".repeat(DECISIONS.length);
     private static final String EXTRA="yaw,pitch,hand,intent,fireTicks,armor,escapePos,navPos,immune,offhand,oxygen,feet,draw,hook,speed,hooked,lava,sprint,sneak,blast,blastEnemy,blastSelf,blastAt,bodyWidth,bodyHeight,observed,observedAt,bankExit,fluid,mode,seatOrder,reputation,response,postAt,alertLeft,foe,otherTarget,trialStart,instrument,loadout,diveActive,coatWet,shaking,rule,ruleTicks,pause,maxHp,quarry,biteReach,charge";
     private static final int LOADOUT=List.of(EXTRA.split(",")).indexOf("loadout");
     private static final String EMPTY=",".repeat(EXTRA.split(",").length)+PADDING;
@@ -105,27 +105,27 @@ public final class GuardLab extends JavaPlugin implements Listener {
     private Field motive,why,whyAt,whySince,pause,pausedAt;
     private Method reach;
     // Extra columns are optional. A missing observation must not end a recording.
-    private static final String UNAVAILABLE = ",".repeat(DECISIONS.length);
     private Field combatView;
     private Method sampleCombat;
 
     private String decisions(LivingEntity actor) {
-        Object companion = actor instanceof Wolf w ? pack.get(w) : null;
-        if (companion == null || sampleCombat == null) return UNAVAILABLE;
-        try {
-            Map<?,?> snapshot = (Map<?,?>)sampleCombat.invoke(combatView.get(companion), companion);
-            StringBuilder csv = new StringBuilder();
-            for (String key : DECISIONS) {
-                Object value = snapshot.get(key);
-                csv.append(',');
-                if (value != null) csv.append(value);
-            }
-            return csv.toString();
+        if (!(actor instanceof Wolf w)) return PADDING;
+        Object companion = pack.get(w);
+        Map<?,?> snapshot = Map.of();
+        if (companion != null && sampleCombat != null) try {
+            snapshot = (Map<?,?>)sampleCombat.invoke(combatView.get(companion), companion);
         } catch (ReflectiveOperationException | RuntimeException failure) {
             sampleCombat = null;
             getLogger().warning("Combat observation unavailable. Continuing with the base columns.");
-            return UNAVAILABLE;
         }
+        StringBuilder csv = new StringBuilder();
+        for (String key : DECISIONS) {
+            Object value = key.equals("quarryPos") && w.getTarget() != null
+                ? point(w.getTarget().getLocation()) : snapshot.get(key);
+            csv.append(',');
+            if (value != null) csv.append(value);
+        }
+        return csv.toString();
     }
     private static Method method(Class<?> c,String name,Class<?> arg) throws Exception {
         Method m=c.getDeclaredMethod(name,arg);
@@ -888,8 +888,7 @@ public final class GuardLab extends JavaPlugin implements Listener {
                 String.valueOf(e instanceof Player p && p.isSneaking()),risk,other,self,center)+","+observation(e,state,remembered)+","+fluid(e)+","+
                 (e==player?mode:"")+","+seatOrder(e)+standing(e)+","+(e==player?getPluginMeta().getVersion():"")+","+
                 kits.getOrDefault(e,"")+","+(e instanceof Wolf w && pack.get(w)!=null?
-                        String.valueOf(diveActive.getBoolean(diving.get(pack.get(w)))):"")+coat(e)+motive(e,state)+decisions(e)+","
-                +(e instanceof Wolf w && w.getTarget()!=null ? point(w.getTarget().getLocation()) : "");
+                        String.valueOf(diveActive.getBoolean(diving.get(pack.get(w)))):"")+coat(e)+motive(e,state)+decisions(e);
     }
     private int outs;
     private void ringOut(Wolf w){

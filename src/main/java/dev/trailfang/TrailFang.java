@@ -89,6 +89,7 @@ public final class TrailFang extends JavaPlugin implements Listener {
     NamespacedKey burnKey;
     GoalKey<Wolf> goalKey;
     GoalKey<Wolf> pvpGoalKey;
+    GoalKey<Wolf> spearGoalKey;
     Settings cfg;
     Combat combat;
     CombatEvents combatEvents;
@@ -335,6 +336,7 @@ public final class TrailFang extends JavaPlugin implements Listener {
         this.dummyKey = new NamespacedKey(this, "dummy_owner");
         this.goalKey = GoalKey.of(Wolf.class, new NamespacedKey(this, "companion"));
         this.pvpGoalKey = GoalKey.of(Wolf.class, new NamespacedKey(this, "pvp_companion"));
+        this.spearGoalKey = GoalKey.of(Wolf.class, new NamespacedKey(this, "spear_footwork"));
         this.combat = new Combat(this);
         this.combatEvents = new CombatEvents(this, this.combat);
         this.forage = new Forage(this);
@@ -693,6 +695,9 @@ public final class TrailFang extends JavaPlugin implements Listener {
             pack.removeIf(c -> c.wolf.getWorld() != p.getWorld());
             if (!pack.isEmpty()) {
                 this.combat.assign(p, pack, changed);
+                if (this.cfg.meleeEntry) {
+                    for (Companion c : pack) c.goal.continueSpearStep(this.time);
+                }
                 WorkSpace.check(p, pack, this.time);
                 Station.check(p, pack, this.time);
                 if (pack.size()>1 && this.cfg.routeSearch && this.crowded()) RoutePilot.share(pack,p,this.time);
@@ -847,6 +852,7 @@ public final class TrailFang extends JavaPlugin implements Listener {
                 MobGoals goals = this.getServer().getMobGoals();
                 Fire.install(goals, c);
                 goals.addGoal(w, 0, c.pvpGoal);
+                goals.addGoal(w, 3, c.piglin);
                 // Paper starts goals in insertion order. The vanilla leap
                 // applies its impulse in start(), even if the higher priority
                 // PvP goal replaces it in that same tick. Let PvP claim JUMP
@@ -898,6 +904,7 @@ public final class TrailFang extends JavaPlugin implements Listener {
             MobGoals goals = this.getServer().getMobGoals();
             Fire.remove(goals, c);
             goals.removeGoal(c.wolf, c.pvpGoal);
+            goals.removeGoal(c.wolf, c.piglin);
             goals.removeGoal(c.wolf, c.goal);
             Telling.remove(goals, c);
             Errand.Walk.remove(goals, c);
