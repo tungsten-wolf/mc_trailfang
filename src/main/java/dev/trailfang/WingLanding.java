@@ -18,21 +18,27 @@ final class WingLanding {
     private static final int[] RADII = {2, 3, 4, 6, 8, 11, 14, 18, 22, 26};
     private static final int SPOKES = 20;
     static final double LOCAL_THREAT_SQ = 4 * 4;
+    /** Ticks until search() has gone through its five sample patterns, one every ten ticks. */
+    static final int SEARCH = 50;
     private WingLanding() {}
 
     // Folding the wings even for several seconds is not a landing. Share the observation
     // with companions whose original chunk is no longer ticking. Never hold a Player in a value.
     private static final Map<Player, Touchdown> flights = new WeakHashMap<>();
     static final class Touchdown {
-        private long groundSince = -1;
+        /** Sprint-jumping touches the ground for a single tick at a time. That long after the first touch it is no longer a bounce. */
+        static final int SETTLED = 20;
+        private long groundSince = -1, touched = -1;
 
         boolean waiting(boolean gliding, boolean supported, long now) {
+            if (gliding) this.touched = -1;
             if (gliding || !supported) {
                 this.groundSince = -1;
                 return true;
             }
+            if (this.touched < 0 || this.touched > now) this.touched = now;
             if (this.groundSince < 0 || this.groundSince > now) this.groundSince = now;
-            return now - this.groundSince < 3;
+            return now - this.groundSince < 3 && now - this.touched < SETTLED;
         }
     }
 

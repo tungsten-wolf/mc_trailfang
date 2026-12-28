@@ -112,6 +112,13 @@ public final class AdventureTest {
         check(flightState.waiting(false, true, 110) && flightState.waiting(false, true, 112), "skip a short glide bounce");
         check(flightState.waiting(true, false, 113) && flightState.waiting(false, true, 115), "a new glide restarts landing");
         check(!flightState.waiting(false, true, 118), "safe to seek the owner again");
+        WingLanding.Touchdown running = new WingLanding.Touchdown();
+        running.waiting(true, false, 0);
+        for (int i = 1; i < 25; i++) check(running.waiting(false, i % 12 == 1, i), "one jump after landing may still be a bounce");
+        check(!running.waiting(false, true, 25), "an owner who sprint-jumps away has landed");
+        WingLanding.Touchdown again = new WingLanding.Touchdown();
+        check(again.waiting(false, true, 0) && again.waiting(true, false, 10) && again.waiting(false, true, 30),
+            "taking off again forgets the first touch");
         clock.landed(44);
         check(clock.due(45,RecallClock.Cause.HELP,0), "confirmed distress is not ordinary travel");
         for (int i=46; i<144; i++) check(!clock.due(i,RecallClock.Cause.FOLLOW,0), "ordinary recall retains its cooldown");

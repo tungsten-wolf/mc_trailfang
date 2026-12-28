@@ -393,7 +393,7 @@ def run(args):
                     if any(None in r or None in r.values() for r in rows_in_log):
                         raise RuntimeError("Mismatched GuardLab column count in " + f.name)
                     samples = [r for r in rows_in_log if r["event"] == "sample" and r["actor"] != "P"]
-                    if samples and "combatState" in samples[0] and samples[0]["version"] in {"3.82.0", "3.83.0"}:
+                    if samples and "combatState" in samples[0] and samples[0]["version"] in {"3.82.0", "3.83.0", "3.83.1"}:
                         if not any(r["combatState"] and r["routeState"] for r in samples):
                             raise RuntimeError("No wolf state or route in " + f.name)
                 for r in samples:

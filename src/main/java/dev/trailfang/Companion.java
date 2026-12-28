@@ -85,6 +85,8 @@ final class Companion {
     long runUntil;
     boolean urgent;
     long protectUntil;
+    /** Since when, and when last, the search for a wide pad beside an owner with elytra found nothing. */
+    private long padless = -1L, padlessAt;
     final Rejoin rejoin = new Rejoin();
     final Distress distress = new Distress();
     final Pressure pressure = new Pressure();
@@ -1206,6 +1208,29 @@ final class Companion {
         return this.recall(p, emergency, choosy, false);
     }
 
+    /** Elytra are worn in mines and on bridges, too, where no wide pad exists. A wolf in danger then takes the place
+     * it would take beside any other owner. One that only follows tries every sample of the wide search first. */
+    private Location wingSpot(Player p, boolean emergency, boolean choosy, boolean help, boolean different) {
+        boolean danger = emergency || help || !choosy && !different;
+        long now = this.app.time;
+        Location spot = WingLanding.find(this, p, this.app.hazards, emergency || help || !choosy);
+        if (spot != null) {
+            this.padless = -1L;
+            return spot;
+        }
+        if (!danger) {
+            if (this.padless < 0L || now - this.padlessAt > 40L) this.padless = now;
+            this.padlessAt = now;
+            // It may already stand on the nearest pad while the owner is on ice or among fires.
+            if (WingLanding.find(this, p, this.app.hazards, true) != null) this.padless = -1L;
+            return this.padless < 0L || now - this.padless < WingLanding.SEARCH ? null
+                : Landing.near(this, p, this.app.hazards, false, true);
+        }
+        return different ? Landing.across(this, p, this.app.hazards)
+            : help ? Landing.help(this, p, this.app.hazards)
+            : Landing.near(this, p, this.app.hazards, emergency, choosy);
+    }
+
     private boolean recall(Player p, boolean emergency, boolean choosy, boolean help) {
         if (Step.guard(this)) {
             return false;
@@ -1218,7 +1243,7 @@ final class Companion {
         }
 
         boolean different = this.wolf.getWorld() != p.getWorld();
-        Location spot = WingLanding.worn(p) ? WingLanding.find(this, p, this.app.hazards, emergency || help || !choosy)
+        Location spot = WingLanding.worn(p) ? this.wingSpot(p, emergency, choosy, help, different)
             : different ? Landing.across(this, p, this.app.hazards)
             : help ? Landing.help(this, p, this.app.hazards)
             : Landing.near(this, p, this.app.hazards, emergency, choosy);
