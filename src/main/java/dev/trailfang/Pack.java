@@ -13,6 +13,7 @@ final class Pack implements Listener {
   AiTimer.listen(app, new Pack());
   AiTimer.listen(app, new GuardDuty(app));
   AiTimer.listen(app, new WolfForge(app));
+  AiTimer.listen(app, new Unbreaking(app));
   AiTimer.listen(app, new Pincer.Events(app));
   AiTimer.listen(app, new WolfGear.Changes(app));
   PvpIntent.install(app);

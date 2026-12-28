@@ -413,6 +413,7 @@ public final class TrailFang extends JavaPlugin implements Listener {
     public void onDisable() {
         Squad.clear();
         Coat.finish();
+        Unbreaking.restore();
         CollisionPlane.clearAll();
         if (this.interactionGuard != null) {
             this.interactionGuard.restoreAll();

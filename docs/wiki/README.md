@@ -1,9 +1,9 @@
 # TrailFang 사용 안내
 
-**3.84.5 · Paper 26.4 · Java 25**
+**3.86.0 · Paper 26.4 · Java 25**
 길들인 늑대와 원정을 떠나고, 집에 경비를 두고, 여러 마리가 주인을 함께 지키도록 하는 서버 플러그인입니다. 평소처럼 빈손으로 한 마리를 앉히거나 일으키면서 시작할 수 있습니다.
 
-[설치용 JAR](https://raw.githubusercontent.com/tungsten-wolf/mc_trailfang/main/releases/TrailFang-3.84.5.jar) · [SHA-256](https://github.com/tungsten-wolf/mc_trailfang/blob/main/releases/TrailFang-3.84.5.jar.sha256) · [소스 코드](https://github.com/tungsten-wolf/mc_trailfang) · [3.84.5에서 달라진 점](업데이트.md)
+[설치용 JAR](https://raw.githubusercontent.com/tungsten-wolf/mc_trailfang/main/releases/TrailFang-3.86.0.jar) · [SHA-256](https://github.com/tungsten-wolf/mc_trailfang/blob/main/releases/TrailFang-3.86.0.jar.sha256) · [소스 코드](https://github.com/tungsten-wolf/mc_trailfang) · [3.86.0에서 달라진 점](업데이트.md)
 
 ## 처음이라면
 
@@ -28,6 +28,8 @@
 | 서버 운영 | [시작하기](시작하기.md) · [관리와 설정](관리와-설정.md) · [설정 사전](설정-사전.md) · [데이터와 호환성](데이터와-호환성.md) |
 | 별도 연습 도구 | [GuardLab 대련과 관측](대련과-관측.md) · [TrailSpar 연습 봇](연습-봇.md) |
 | 개발과 배포 | [빌드와 검증](빌드와-검증.md) · [버전별 변경과 배포 체크리스트](업데이트.md) |
+
+3.86.0에서는 [내구성 인챈트가 늑대 갑옷을 방어구로 다룹니다](갑옷과-마법.md).
 
 3.84.5에서는 [창을 내렸을 때의 진입과 기마병 옆걸음](몬스터-호위.md)과 [관측 방법](대련과-관측.md)을 살펴보세요. [갑옷과 경사를 바꿔 직접 관전하기](https://github.com/tungsten-wolf/mc_trailfang/blob/main/tools/spear-show/README.md)도 가능합니다.
 
