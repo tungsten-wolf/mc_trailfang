@@ -105,6 +105,14 @@ def run(args):
             options.append("-Dtrial.start_wounded=true")
         if getattr(args, "owner_motion", False):
             options.append("-Dtrial.owner_motion=true")
+        if getattr(args, "posture", False):
+            options.append("-Dentry.posture=true")
+        if getattr(args, "spear_armor", False):
+            options.append("-Dtrial.spear_armor=true")
+        if getattr(args, "spear_wide", False):
+            options.append("-Dtrial.spear_wide=true")
+        if getattr(args, "spear_slope", None):
+            options.append("-Dtrial.spear_slope=" + ("1" if args.spear_slope == "up" else "-1"))
         if getattr(args, "plain_axe", False):
             options.append("-Dtrial.plain_axe=true")
         if getattr(args, "nether", False):
@@ -193,6 +201,10 @@ if __name__ == "__main__":
     p.add_argument("--release-gap", type=int, help="Reserve IDs between first player and first Nether piglin")
     p.add_argument("--plain-axe", action="store_true", help="Use the original zero knockback resistance in an AXECHASE layout")
     p.add_argument("--owner-motion", action="store_true", help="Sample mock player movement every tick in weapon tests")
+    p.add_argument("--posture", action="store_true", help="Add body, head, movement and armor to --frames")
+    p.add_argument("--spear-armor", action="store_true", help="Gold armor on piglins, iron armor on zombies")
+    p.add_argument("--spear-wide", action="store_true", help="77 by 77 platform for prolonged spear pursuit")
+    p.add_argument("--spear-slope", choices=("up", "down"), help="Half a block every four cells towards the mob")
     p.add_argument("--owner-dodge", choices=("hold", "normal", "late", "walk"),
                    help="Delayed sidestep, a walking start, or matched control against a visible charge")
     p.add_argument("--run-ticks", type=int, help="Stop scripted owner input at this tick or the first hit")
@@ -202,7 +214,7 @@ if __name__ == "__main__":
     p.add_argument("--wave-ids", help="Comma-separated first owner numbers, one per wave, for --actor-seed")
     p.add_argument("--lead", type=int, help="Let the test world run empty before a paired trial, in ticks")
     p.add_argument("--no-rescue", action="store_true", help="Set movement.emergency-rescue to false")
-    p.add_argument("--layout", type=int, help="Reuse one AXECHASE or PIGHUNT start, retaining distinct trial numbers")
+    p.add_argument("--layout", type=int, help="Reuse one AXECHASE, PIGHUNT or PIGRUN start, retaining distinct trial numbers")
     p.add_argument("--opening", type=int, help="Initial stream number shared by fixed-layout AXECHASE starts")
     p.add_argument("--split-tick", type=int, help="Resume separate Vindicator random streams at this tick")
     p.add_argument("--observe", type=int, help="Close the field lane at this tick instead of the usual endpoint")
@@ -228,7 +240,7 @@ if __name__ == "__main__":
         p.error("local-scans 0..512")
     if opts.attack_ticks is not None and not 10 <= opts.attack_ticks <= 60:
         p.error("--attack-ticks 10..60")
-    if opts.decisions:
+    if opts.decisions or opts.posture:
         opts.frames = True
     if opts.frames or opts.mount != "original":
         opts.entry = True
@@ -254,6 +266,9 @@ if __name__ == "__main__":
     if opts.owner_motion and (not opts.entry or not all(s.startswith(("RIDER", "PIG", "FOOT"))
                                                        for s in opts.scenes.split(","))):
         p.error("--owner-motion requires weapon entry tests")
+    if opts.spear_armor or opts.spear_slope or opts.spear_wide:
+        if not opts.entry or not all(s.startswith(("PIG","RIDER","FOOTSPEAR")) for s in opts.scenes.split(",")):
+            p.error("Spear terrain and armor require spear encounters with --entry")
     if opts.owner_dodge:
         supported = {start + end for start in ("PIG", "RIDER")
                      for end in ("SPEAR", "RUN", "PACK", "SCREEN", "MATE", "BUSY", "HUNT")}
@@ -273,8 +288,8 @@ if __name__ == "__main__":
             "PIGSPEAR", "PIGPACK", "PIGHUNT", "PIGRUN", "PIGBLADE", "PIGLINE", "PIGTIP"}):
         p.error("--nether requires piglin entry trials")
     if any(x is not None for x in (opts.layout, opts.opening, opts.split_tick)):
-        if opts.scenes not in ("AXECHASE", "PIGHUNT") or opts.layout is None or opts.layout < 0 or opts.actor_seed is None:
-            p.error("Fixed layouts require AXECHASE or PIGHUNT, --layout and --actor-seed")
+        if opts.scenes not in ("AXECHASE", "PIGHUNT", "PIGRUN") or opts.layout is None or opts.layout < 0 or opts.actor_seed is None:
+            p.error("Fixed layouts require AXECHASE, PIGHUNT or PIGRUN, --layout and --actor-seed")
         if opts.scenes != "AXECHASE" and (opts.opening is not None or opts.split_tick is not None):
             p.error("Changing the random stream during the trial is restricted to AXECHASE")
         if (opts.opening is None) != (opts.split_tick is None) or (opts.split_tick is not None

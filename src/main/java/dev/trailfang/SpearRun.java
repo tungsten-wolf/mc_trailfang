@@ -156,6 +156,17 @@ final class SpearRun {
         Vector velocity = c.wolf.getVelocity();
         boolean entering = x*velocity.getX() + z*velocity.getZ() < -.01 || !charge.raised;
         double turn = bend(c, owner, at, charge, entering);
+        // Repeated low-speed contacts can still finish a wounded wolf.
+        // Once running with the tip, gain a little space on the open side.
+        if (!entering && charge.window != null && charge.window.waitTicks() <= 1
+                && charge.mob instanceof Piglin && charge.mob.getTarget() == c.wolf
+                && c.wolf.getHealth() <= c.maxHP()*.5 && charge.line.front() <= 2.95
+                && Step.horizontal(at,owner.getLocation()) > 4*4) {
+            double across = x*velocity.getZ()-z*velocity.getX();
+            double side = Math.abs(charge.line.side()) > .17 ? charge.line.side()
+                : Math.abs(across) > .025 ? across : turn;
+            turn = Math.copySign(.68, side);
+        }
         if (charge.mob instanceof Piglin && Step.horizontal(at, owner.getLocation()) > 13*13
                 && shortRunway(c, at, x*6.4, z*6.4)) {
             double cross = x*(owner.getZ()-at.getZ()) - z*(owner.getX()-at.getX());

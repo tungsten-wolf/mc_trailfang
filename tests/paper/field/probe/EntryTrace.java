@@ -29,6 +29,7 @@ final class EntryTrace implements AutoCloseable {
     private final BufferedWriter events, frames, starts, decisions, actors, ports;
     private BufferedWriter weapons, strikes, contacts, aspects, footwork;
     private final TrialStreams streams;
+    private static final boolean POSTURE = Boolean.getBoolean("entry.posture");
     private static final String[] KEYS = "combatState,routeState,entryMove,entryAge,biteAction,biteAge,targetGap,targetSight,targetHp,targetImmune,targetAim,closingSpeed,ownerGap,spearSpeed,spearBonus,spearRoom,chargeAim,chargeFocus,chargeType,chargeAlignment,defenseMove,defenseAge".split(",");
     private Field report;
     private Method sample;
@@ -51,7 +52,8 @@ final class EntryTrace implements AutoCloseable {
         events = file("hits","scene,run,tick,from,to,cause,damage,hp,x,y,z,tx,ty,tz,ox,oz,serverTick");
         ports = file("ports","scene,run,tick,actor,serverTick,x,y,z,ox,oy,oz,hunter,aim,mx,my,mz,floor,feet,head");
         frames = Boolean.getBoolean("entry.frames") ? file("frames",
-            "scene,run,tick,actor,type,x,y,z,vx,vy,vz,hp,immune,ground,target,readyIn,leapAge") : null;
+            "scene,run,tick,actor,type,x,y,z,vx,vy,vz,hp,immune,ground,target,readyIn,leapAge"
+            + (POSTURE ? ",yaw,body,head,pitch,steerX,steerZ,pace,armor,used,delay,damageEnd,pushEnd" : "")) : null;
     }
 
     private static Field field(Object source, String key) throws ReflectiveOperationException {
@@ -229,6 +231,28 @@ final class EntryTrace implements AutoCloseable {
         decisions.write("\n");
     }
 
+    private static String posture(LivingEntity a) {
+        var n = (net.minecraft.world.entity.LivingEntity)((org.bukkit.craftbukkit.entity.CraftEntity)a).getHandle();
+        String step = ",,,";
+        if (n instanceof net.minecraft.world.entity.Mob m) {
+            var move = m.getMoveControl();
+            step = ","+r(move.getWantedX()-a.getX())+","+r(move.getWantedZ()-a.getZ())+","+r(move.getSpeedModifier());
+        }
+        var armor = a.getAttribute(org.bukkit.attribute.Attribute.ARMOR);
+        String window = ",,,,";
+        if (a instanceof Mob && a.hasActiveItem()) {
+            var weapon = a.getActiveItem().getData(io.papermc.paper.datacomponent.DataComponentTypes.KINETIC_WEAPON);
+            if (weapon != null) {
+                int d = weapon.delayTicks();
+                window = ","+a.getActiveItemUsedTime()+","+d+","
+                    +(weapon.damageConditions() == null ? "" : d+weapon.damageConditions().maxDurationTicks())+","
+                    +(weapon.knockbackConditions() == null ? "" : d+weapon.knockbackConditions().maxDurationTicks());
+            }
+        }
+        return ","+r(n.getYRot())+","+r(n.yBodyRot)+","+r(n.getYHeadRot())+","+r(n.getXRot())
+            +step+","+(armor == null ? "" : r(armor.getValue()))+window;
+    }
+
     private void frame(FieldProbe.Lane l, int t, LivingEntity a) throws Exception {
         long ready = -1, age = -1;
         Object c = a instanceof Wolf ? pets.get(a.getUniqueId()) : null;
@@ -249,6 +273,6 @@ final class EntryTrace implements AutoCloseable {
         var v = a.getVelocity();
         frames.write(l.kind+","+l.run+","+t+","+name(l,a)+","+a.getType()+","+xyz(l,a)+","
             +r(v.getX())+","+r(v.getY())+","+r(v.getZ())+","+r(a.getHealth())+","+a.getNoDamageTicks()+","
-            +(a.isOnGround()?1:0)+","+target+","+ready+","+age+"\n");
+            +(a.isOnGround()?1:0)+","+target+","+ready+","+age+(POSTURE ? posture(a) : "")+"\n");
     }
 }

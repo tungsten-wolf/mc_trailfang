@@ -430,7 +430,7 @@ final class Motion {
                         this.pet.observation.defense(CombatObservation.Defense.PULL, this.app.time);
                     if (this.pet.kite != null) {
                         this.stepHeight(true);
-                        this.faceEscape(here, this.pet.kite);
+                        this.faceEscape(here, this.pet.kite, flight != null && flight.spear());
                     }
                 }
             }
@@ -453,20 +453,28 @@ final class Motion {
                     if (route != null) {
                         this.pet.kite = route;
                         this.stepHeight(true);
-                        this.faceEscape(here, route);
+                        this.faceEscape(here, route, false);
                     }
                 }
             }
         }
     }
 
-    private void faceEscape(Location at, Location goal) {
+    private void faceEscape(Location at, Location goal, boolean spear) {
         if (this.w.isOnGround() && !this.airborne() && !this.w.isInWater()) {
             Vector v = goal.toVector().subtract(at.toVector()).setY(0);
             if (v.lengthSquared() > 0.1
                 && !dangerAhead(at, v.clone().normalize().multiply(0.75))
                 && Math.hypot(this.w.getVelocity().getX(), this.w.getVelocity().getZ()) < 0.38) {
-                this.w.lookAt(goal.clone().add(0.0, 0.4, 0.0), 70.0F, 35.0F);
+                if (spear) {
+                    Vector moving = this.w.getVelocity().setY(0);
+                    if (moving.lengthSquared() > .0064 && v.dot(moving) > 0) {
+                        v.normalize().add(moving.normalize().multiply(1.4));
+                    }
+                    this.w.lookAt(at.clone().add(v).add(0,this.w.getEyeHeight(),0), 22F, 12F);
+                } else {
+                    this.w.lookAt(goal.clone().add(0.0, 0.4, 0.0), 70.0F, 35.0F);
+                }
             }
         }
     }
@@ -756,7 +764,7 @@ final class Motion {
                             if (flight != null) this.pet.observation.defense(leavingCorner ? CombatObservation.Defense.EXIT
                                 : flight.spear() ? CombatObservation.Defense.PULL
                                 : flight.restart() ? CombatObservation.Defense.RESTART : CombatObservation.Defense.AXIS, this.app.time);
-                            this.faceEscape(at, route);
+                            this.faceEscape(at, route, flight != null && flight.spear());
                         } else if (owner != null && this.pet.pressure.fleeing(this.app.time) && this.pet.pressure.failed(this.w, this.app.time)) {
                             this.needsRescue = true;
                         }

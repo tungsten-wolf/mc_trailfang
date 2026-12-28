@@ -86,7 +86,10 @@ final class OwnerDodge {
             action = "PUSH";
             return;
         }
-        if (!p.getLocation().add(dx*1.65, -.5, dz*1.65).getBlock().getType().isSolid()) {
+        // Exactly half a block below can lie on the top boundary of the next
+        // lower full block. Sample just inside it on the half-step course.
+        double floor = lane.slope == null ? .5 : .51;
+        if (!p.getLocation().add(dx*1.65, -floor, dz*1.65).getBlock().getType().isSolid()) {
             action = "EDGE";
             return;
         }

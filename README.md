@@ -1,8 +1,8 @@
-# TrailFang 3.84.3
+# TrailFang 3.84.4
 
 Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와 평판을 다루는 플러그인입니다. 일반 길은 Paper가 찾습니다. 도보 경로가 끊기면 늑대가 발판과 점프를 연결해 건널 길을 살핍니다.
 
-[**전체 기능 위키**](https://github.com/tungsten-wolf/mc_trailfang/wiki) · [이 브랜치의 위키 원본](docs/wiki/README.md) · [설치용 JAR](releases/TrailFang-3.84.3.jar) · [SHA-256](releases/TrailFang-3.84.3.jar.sha256) · [대련과 관측 도구](tools/duel/README.md) · [변경 내역](docs/RELEASE-3.84.3.md) · [근접전 비교](tests/results/3.84.3/README.md) · [검사 방법](tests/paper/README.md)
+[**전체 기능 위키**](https://github.com/tungsten-wolf/mc_trailfang/wiki) · [이 브랜치의 위키 원본](docs/wiki/README.md) · [설치용 JAR](releases/TrailFang-3.84.4.jar) · [SHA-256](releases/TrailFang-3.84.4.jar.sha256) · [대련과 관측 도구](tools/duel/README.md) · [변경 내역](docs/RELEASE-3.84.4.md) · [근접전 비교](tests/results/3.84.4/README.md) · [검사 방법](tests/paper/README.md)
 
 [대련 기록 1~488회와 재생 방법](data/duels/README.md) · [회차별 색인](data/duels/index.csv) · [대련 데이터 ZIP](https://raw.githubusercontent.com/tungsten-wolf/mc_trailfang/main/data/duels/TrailFang-duels-0001-0488.zip)
 
@@ -22,10 +22,18 @@ Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와
 ## 설치
 
 1. 서버를 저장하고 종료합니다. 월드와 `plugins/TrailFang/`을 백업합니다.
-2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.84.3.jar` 한 개를 넣습니다.
-3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.84.3`가 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
+2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.84.4.jar` 한 개를 넣습니다.
+3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.84.4`가 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
 
 3.43.0 이하에서 올릴 때는 아래의 광물 갑옷 전환 안내를 먼저 읽어 주세요. 예전 버전으로 되돌릴 때는 월드와 플러그인 데이터도 함께 복원해야 합니다. `/guard`는 대련 도구 GuardLab의 명령입니다. TrailFang 자체를 설치할 때 GuardLab은 필요하지 않습니다.
+
+## 3.84.4 창을 내린 틈과 완만한 경사
+
+창을 오래 겨눈 적이 실제로 창을 내리면 건강한 늑대가 짧게 어깨 쪽으로 붙습니다. 다시 겨누면 즉시 이 동작을 멈춥니다. 피글린이 돌진하는 동안에는 누구를 노리든 늑대가 같은 방향으로 달리고, 늑대가 물 수 있는 거리와 간격은 그대로입니다.
+
+- 피글린 주위를 돌 때 걸음이 급히 뒤집히는 현상을 줄이고, 느린 기마병의 옆에서는 한쪽으로 내디딘 걸음을 잠깐 유지합니다. 반 블록 높이 변화가 있는 곳에서도 발판과 퇴로를 살핍니다.
+- `/tf wolves detail`과 GuardLab의 `OPENING`으로 진입 시점을 찾을 수 있습니다. [관측 결과와 한계](docs/RELEASE-3.84.4.md) · [피격·떨림·빈틈 비교와 재생](tests/results/3.84.4/README.md)
+- [로컬 연습장](tools/spear-show/README.md)의 `/spear up gap rider`는 오르막에서 철갑 기마병이 창을 내리는 구간을 느리게 보여 줍니다. `/spear`는 연습장 전용 명령입니다.
 
 ## 3.84.3 퇴로와 창 돌진 대응
 

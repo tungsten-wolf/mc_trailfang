@@ -1,0 +1,352 @@
+private static final boolean TRACE=false;
+    World world;
+    int layout=128506,time=-55,next=0,after=0;
+    private EntryLane test;
+    org.bukkit.entity.Player pilot;
+    private boolean botJoins,auto;
+    boolean armored;
+    int grade=1,sceneIndex;
+    boolean cycleGrade=true,alwaysArmor,watchWindow,windowSlow;
+    int windowUntil=-100;
+    int nearEnd=-100,opening=-100,entered=-100;
+    int openings,entries,beforeRaise,withinTwelve,origin,rearmed=-1,shown=-100;
+    private final boolean[] bittenAt=new boolean[522];
+    private final boolean[] hitAt=new boolean[522];
+    private java.util.Map<?,?> companions;
+    private java.lang.reflect.Field report;
+    private java.lang.reflect.Method sample;
+    String weaponStatus="";
+    private final java.util.Set<UUID> users=new java.util.HashSet<>();
+    private static final String[] KEYS={"pig","rider","pack","mixed","mate","drop","line","charge","ridepack","busypig","flank","rush"};
+    private static final String[] KINDS={"PIGSCREEN","RIDERSCREEN","PIGPACK","RIDERBUSY","PIGMATE","PIGDIVE","RIDERMATE","PIGRUN","RIDERPACK","PIGBUSY","PIGWING","RIDERRUN"};
+    private static final String[] NAMES={"창 피글린","좀비 기마병","피글린과 늑대 3마리","좀비 기마병과 허스크","동료를 노리는 피글린","위에서 떨어지는 피글린","동료를 노리는 기마병","피글린과 마주 달리기","기마병과 늑대 3마리","피글린과 허스크","피글린 측면 협공","기마병과 마주 달리기"};
+    int round;
+    String title="";
+    private void tell(String msg){
+        for(var id:users){
+            var who=Bukkit.getPlayer(id);
+            if(who!=null)who.sendMessage("§3[TrailFang] §f"+msg);
+        }
+    }
+    private void buttons(org.bukkit.entity.Player p) {
+        var parts=new String[][]{{"피글린","pig"},{"기마병","rider"},{"세 마리","pack"},{"혼합","mixed"},{"추락","drop"},{"자동 관전","auto"},
+            {"직접 피글린","play pig"},{"직접 기마병","play rider"},{"직접 세 마리","play pack"},{"시점 복귀","view"},{"느리게","slow"},{"정속","normal"},{"종료","stop"},
+            {"금갑 피글린","armor pig"},{"철갑 기마병","armor rider"},{"갑옷 협공","armor pack"},
+            {"직접 금갑","play armor pig"},{"직접 철갑","play armor rider"},{"평지","flat"},{"오르막","up"},{"내리막","down"},{"교대","cycle"},
+            {"피글린 창 빈틈","gap pig"},{"기마병 창 빈틈","gap rider"}};
+        var line=net.kyori.adventure.text.Component.empty();
+        for(int i=0;i<parts.length;i++){
+            var part=parts[i];
+            line=line.append(net.kyori.adventure.text.Component.text("["+part[0]+"] ", i<6?net.kyori.adventure.text.format.NamedTextColor.AQUA:net.kyori.adventure.text.format.NamedTextColor.YELLOW)
+                    .clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/spear "+part[1])));
+            if(i==5||i==8||i==12||i==15||i==17||i==21||i==23){p.sendMessage(line);line=net.kyori.adventure.text.Component.empty();}
+        }
+    }
+    @Override public void onEnable(){
+        world=Bukkit.getWorlds().getFirst();
+        if(!world.getName().equals("practice")||!Bukkit.getIp().equals("127.0.0.1"))throw new IllegalStateException("Practice world on loopback only");
+        world.setDifficulty(Difficulty.NORMAL);
+        world.setTime(18000);
+        world.setStorm(false);
+        world.setGameRule(org.bukkit.GameRules.ADVANCE_TIME,false);
+        world.setGameRule(org.bukkit.GameRules.ADVANCE_WEATHER,false);
+        world.setGameRule(org.bukkit.GameRules.NATURAL_HEALTH_REGENERATION,false);
+        world.setGameRule(org.bukkit.GameRules.SPAWN_MOBS,false);
+        world.setGameRule(org.bukkit.GameRules.MOB_DROPS,false);
+        world.setGameRule(org.bukkit.GameRules.KEEP_INVENTORY,true);
+        for(int x=-12;x<=43;x++)for(int z=-23;z<=23;z++){
+            int u=Math.abs(x-13),v=Math.abs(z);
+            Material m=(u%5==0 && v%5==0)?Material.SEA_LANTERN:
+                (z==0||x==13)?Material.SMOOTH_STONE:
+                (u%5==0||v%5==0)?Material.STONE:Material.ANDESITE;
+            if(x==-12||x==43||v==23)m=(x+z)%3==0?Material.SEA_LANTERN:Material.WARPED_PLANKS;
+            world.getBlockAt(x,Y-1,z).setType(m,false);
+        }
+        world.setSpawnLocation(13,Y,0);
+        Bukkit.getPluginManager().registerEvents(this,this);
+        try {
+            var plugin=Bukkit.getPluginManager().getPlugin("TrailFang");
+            var field=plugin.getClass().getDeclaredField("pets");
+            field.setAccessible(true);
+            companions=(java.util.Map<?,?>)field.get(plugin);
+        } catch(ReflectiveOperationException | RuntimeException ex){
+            getLogger().warning("TrailFang observation unavailable. Only weapon state will be shown.");
+        }
+        registerCommand("spear","늑대 호위 관전과 직접 체험",(src,args)->{
+            var player=src.getSender() instanceof org.bukkit.entity.Player p?p:null;
+            String a=args.length==0?"help":args[0].toLowerCase(Locale.ROOT);
+            if(player!=null&&!users.contains(player.getUniqueId()))return;
+            if(a.equals("help")){if(player!=null)buttons(player);return;}
+            if(a.equals("view")){if(player!=null&&pilot!=player)camera(player);return;}
+            if(a.equals("slow")||a.equals("normal")){
+                if(pilot!=null && a.equals("slow")){tell("느린 재생은 관전 중에만 가능합니다.");return;}
+                watchWindow=windowSlow=false;
+                Bukkit.getServer().getServerTickManager().setTickRate(a.equals("slow")?8:20);
+                tell(a.equals("slow")?"관전 속도 0.4배   §e/spear normal §f로 복귀":"기본 속도 20 TPS");return;
+            }
+            if(a.equals("stop")){auto=false;reset();tell("전투를 마쳤습니다.  §b/spear §f로 다시 선택하세요.");return;}
+            boolean play=false,gear=false,terrain=false,gap=false;
+            String kind="";
+            int requested=grade;
+            for(String token:args)switch(token.toLowerCase(Locale.ROOT)){
+                case "play"->play=true;
+                case "armor"->gear=true;
+                case "gap"->{gap=true;gear=true;}
+                case "up"->{requested=1;terrain=true;}
+                case "down"->{requested=-1;terrain=true;}
+                case "flat"->{requested=0;terrain=true;}
+                case "cycle"->{cycleGrade=true;alwaysArmor=false;auto=true;next=0;begin(next++,null);return;}
+                default ->kind=token.toLowerCase(Locale.ROOT);
+            }
+            if(play&&(player==null||player.isDead()))return;
+            if(terrain){grade=requested;cycleGrade=false;}
+            if(kind.isEmpty()&&terrain&&!play&&!gear){
+                tell("지형 선택  §e"+gradeName());
+                if(pilot==null)begin(sceneIndex,null);
+                return;
+            }
+            if(kind.isEmpty())kind=gap?"rider":"pig";
+            int i=Arrays.asList(KEYS).indexOf(kind);
+            if((!kind.equals("auto")&&i<0)||(kind.equals("auto")&&play)){if(player!=null)buttons(player);return;}
+            auto=kind.equals("auto");
+            alwaysArmor=auto&&gear;
+            armored=gear;
+            if(auto)next=0;
+            begin(auto?next++:i,play?player:null);
+            if(gap&&!play&&!auto&&test!=null){
+                watchWindow=true;
+                tell("오래 조준하면 창을 내리기 전후만 느려집니다. §7/spear normal §f로 해제할 수 있습니다.");
+            }
+        });
+        Bukkit.getScheduler().runTaskTimer(this,this::advance,1,1);
+        getLogger().info("SHOW READY");
+    }
+    private String gradeName(){return grade==0?"평지":grade==1?"오르막":"내리막";}
+    @EventHandler public void joined(org.bukkit.event.player.PlayerJoinEvent e){
+        if(botJoins){e.joinMessage(null);return;}
+        var p=e.getPlayer();
+        users.add(p.getUniqueId());
+        p.setGameMode(org.bukkit.GameMode.SPECTATOR);
+        camera(p);
+        Bukkit.getScheduler().runTaskLater(this,()->{
+            if(!p.isOnline())return;
+            p.sendMessage("§bTrailFang 3.84.4  §f관전 중입니다. 아래 글자를 누르거나 §e/spear §f를 입력하세요.");
+            buttons(p);
+            if(test==null&&!auto){auto=true;alwaysArmor=false;next=1;begin(0,null);}
+        },35);
+    }
+    @EventHandler public void left(org.bukkit.event.player.PlayerQuitEvent e){
+        if(!users.remove(e.getPlayer().getUniqueId())){e.quitMessage(null);return;}
+        if(pilot==e.getPlayer()||users.isEmpty()){pilot=null;auto=false;reset();}
+    }
+    @EventHandler public void respawn(org.bukkit.event.player.PlayerRespawnEvent e){
+        if(!users.contains(e.getPlayer().getUniqueId()))return;
+        e.setRespawnLocation(new Location(world,13.5,Y+5,11));
+        Bukkit.getScheduler().runTask(this,()->{
+            if(e.getPlayer()==pilot){auto=false;reset();}
+            var p=e.getPlayer();
+            if(p.isOnline()){p.setGameMode(org.bukkit.GameMode.SPECTATOR);camera(p);buttons(p);}
+        });
+    }
+    private void camera(org.bukkit.entity.Player p){
+        if(p.isDead())return;
+        if(p.getGameMode()==org.bukkit.GameMode.SPECTATOR)p.setSpectatorTarget(null);
+        double a=layout*2.399963229728653;
+        var at=new Location(world,13.5+3*Math.cos(a)-10.7*Math.sin(a),Y+6,.5+3*Math.sin(a)+10.7*Math.cos(a));
+        at.setDirection(new org.bukkit.util.Vector(10.7*Math.sin(a),-6.8,-10.7*Math.cos(a)));
+        p.teleport(at);
+        light(p);
+    }
+    private void light(org.bukkit.entity.Player p){
+        p.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.NIGHT_VISION,72000,0,false,false));
+    }
+    private void reset(){
+        if(windowSlow)Bukkit.getServer().getServerTickManager().setTickRate(20);
+        watchWindow=windowSlow=false;windowUntil=-100;
+        time=-55;after=0;lanes.clear();nearEnd=opening=entered=-100;weaponStatus="";
+        openings=entries=beforeRaise=withinTwelve=0;
+        rearmed=-1;shown=-100;
+        Arrays.fill(bittenAt,false);
+        Arrays.fill(hitAt,false);
+        var prev=test;test=null;
+        if(prev!=null){
+            for(var e:prev.actors)e.remove();
+            if(prev.owner!=null)prev.owner.leave();
+        }
+        if(pilot!=null&&pilot.isOnline()&&!pilot.isDead()){
+            pilot.setGameMode(org.bukkit.GameMode.SPECTATOR);
+            camera(pilot);
+        }
+        pilot=null;
+        if(!auto)Bukkit.getServer().getServerTickManager().setTickRate(20);
+    }
+    private void begin(int i,org.bukkit.entity.Player real){
+        try{
+            reset();pilot=real;
+            layout=128506+Math.floorMod(round++*7,39);
+            i=Math.floorMod(i,KEYS.length);
+            sceneIndex=i;
+            if(auto){
+                int turn=(next-1)/2+(next-1)/KEYS.length;
+                if(cycleGrade)grade=new int[]{1,-1,0}[Math.floorMod(turn,3)];
+                armored=alwaysArmor||turn%2==0;
+            }
+            title=gradeName()+" · "+(armored?(KINDS[i].startsWith("PIG")?"금갑 ":"철갑 "):"")+NAMES[i];
+            test=new EntryLane(this,KINDS[i],0);
+            new SpearCourse(grade,layout*2.399963229728653).build(test,true);
+            if(real!=null){
+                Bukkit.getServer().getServerTickManager().setTickRate(20);
+                double a=layout*2.399963229728653;
+                var spawn=new Location(world,13.5,Y,.5).setDirection(new org.bukkit.util.Vector(Math.cos(a),0,Math.sin(a)));
+                if(real.getGameMode()==org.bukkit.GameMode.SPECTATOR)real.setSpectatorTarget(null);
+                real.teleport(spawn);
+                real.setGameMode(org.bukkit.GameMode.ADVENTURE);
+                real.setHealth(20);real.setFoodLevel(20);real.setNoDamageTicks(0);real.setFireTicks(0);
+                light(real);
+            }
+            for(UUID id:users){
+                var p=Bukkit.getPlayer(id);
+                if(p!=null&&p!=real&&(!auto||p.getLocation().distanceSquared(new Location(world,13.5,Y,.5))>35*35))camera(p);
+            }
+            lanes.add(test);
+            botJoins=true;
+            try{test.spawn();}finally{botJoins=false;}
+            int n=0;
+            for(var e:test.actors)if(e instanceof Wolf w){
+                w.setCollarColor(new org.bukkit.DyeColor[]{org.bukkit.DyeColor.CYAN,org.bukkit.DyeColor.ORANGE,org.bukkit.DyeColor.LIME}[n++]);
+            }
+            getLogger().info("SHOW START "+KEYS[i]+" "+layout+" "+(real==null?"watch":"play")+" grade="+grade+" armor="+armored);
+            tell("§e"+title+"  §7·  "+(real==null?"자유 관전  /spear view 로 시점 복귀":"직접 전투  창을 보고 피하세요"));
+        }catch(Throwable ex){fail(ex);}
+    }
+    private void fail(Throwable ex){
+        getLogger().log(java.util.logging.Level.SEVERE,"SHOW FAIL",ex);
+        auto=false;reset();tell("실험을 멈췄습니다. /spear 로 다시 선택하세요.");
+    }
+    private void weapon(){
+        weaponStatus="";
+        for(var e:test.actors) {
+            if(!(e instanceof Mob m)||m.isDead()||!m.isValid()||m.getEquipment()==null||
+                    !m.getEquipment().getItemInMainHand().getType().name().endsWith("_SPEAR"))continue;
+            if(!m.hasActiveItem()){
+                if(time-nearEnd==1){opening=time;openings++;rearmed=-1;}
+                weaponStatus=rearmed<0&&time-opening<12?"§a창 내림 +"+(time-opening)+"틱":"§7창 내림";
+                return;
+            }
+            if(opening>=0&&rearmed<0)rearmed=time;
+            var k=m.getActiveItem().getData(io.papermc.paper.datacomponent.DataComponentTypes.KINETIC_WEAPON);
+            if(k==null||k.damageConditions()==null)return;
+            int duration=k.delayTicks()+Math.max(k.damageConditions().maxDurationTicks(), k.knockbackConditions()==null?0:k.knockbackConditions().maxDurationTicks());
+            int used=m.getActiveItemUsedTime();
+            if(watchWindow&&!windowSlow&&used>=duration-19&&used<duration){
+                windowSlow=true;windowUntil=time+44;
+                Bukkit.getServer().getServerTickManager().setTickRate(8);
+            }
+            if(used>=duration-3)nearEnd=time;
+            weaponStatus=(used<k.delayTicks()?"§e준비 ":"§6창 ")+used+"/"+duration;
+            return;
+        }
+    }
+    private void response(){
+        if(companions==null||opening<0||time-opening>=15||entered>=opening)return;
+        try{
+            for(var e:test.actors)if(e instanceof Wolf w){
+                var c=companions.get(w.getUniqueId());
+                if(c==null)continue;
+                if(report==null){
+                    report=c.getClass().getDeclaredField("observation");
+                    report.setAccessible(true);
+                    sample=report.getType().getDeclaredMethod("sample",c.getClass());
+                    sample.setAccessible(true);
+                }
+                var snapshot=(java.util.Map<?,?>)sample.invoke(report.get(c),c);
+                if("OPENING".equals(snapshot.get("defenseMove"))){
+                    int at=time-Integer.parseInt(snapshot.get("defenseAge").toString());
+                    if(at<opening||at-opening>=12||rearmed>=0&&at>=rearmed)continue;
+                    entered=at;
+                    entries++;
+                    getLogger().info("SHOW OPENING "+entered+" after "+(entered-opening));
+                    return;
+                }
+            }
+        }catch(ReflectiveOperationException | RuntimeException ex){
+            companions=null;
+            getLogger().warning("Cannot sample wolf response. Only weapon state will be shown.");
+        }
+    }
+    // Match the replay's server tick even when the combat task ran before
+    // our observer. Ignore the horse, extra husk, player attacks and zero damage.
+    @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
+    public void recordContact(EntityDamageByEntityEvent e){
+        if(test==null||time<0||after>0||e.getFinalDamage()<=0)return;
+        int t=Bukkit.getCurrentTick()-origin;
+        if(t<1||t>=bittenAt.length)return;
+        boolean bite=e.getDamager() instanceof Wolf;
+        Entity target=bite?e.getEntity():e.getDamager();
+        Entity pet=bite?e.getDamager():e.getEntity();
+        if(!(pet instanceof Wolf)||!test.actors.contains(pet)||!test.actors.contains(target)
+                ||!(target instanceof Mob m)||m.getEquipment()==null
+                ||!m.getEquipment().getItemInMainHand().getType().name().endsWith("_SPEAR"))return;
+        (bite?bittenAt:hitAt)[t]=true;
+    }
+    private int firstContact(boolean[] ticks) {
+        for(int t=opening;t<Math.min(ticks.length,opening+12);t++)if(ticks[t])return t;
+        return -1;
+    }
+    private String elapsed(int event){
+        return event<opening?"없음":"+"+(event-opening)+"틱";
+    }
+    private void showResult(){
+        if(opening<0||shown==opening||time-opening<12&&after==0)return;
+        shown=opening;
+        int bite=firstContact(bittenAt),hit=firstContact(hitAt);
+        boolean early=bite>=opening&&(rearmed<0||bite<rearmed);
+        if(early)beforeRaise++;
+        if(bite>=opening)withinTwelve++;
+        String result=bite<0?"물기 없음":(early?"§a재조준 전 물기 ":"§e재조준 후 물기 ")+elapsed(bite);
+        tell("§e"+opening+"틱에 창 내림 §f· 진입 "+(companions==null?"미확인":elapsed(entered))+
+            " · 재조준 "+elapsed(rearmed)+" · "+result+"§f · 늑대 피격 "+elapsed(hit));
+        getLogger().info("SHOW WINDOW lowered="+opening+" entered="+(entered>=opening?entered:-1)+
+            " rearmed="+rearmed+" bite="+bite+" before="+early+" hit="+hit+" through="+Math.min(opening+11,time));
+    }
+    private void advance(){
+        try{
+            if(test==null)return;
+            time++;
+            if(time==1)origin=Bukkit.getCurrentTick()-1;
+            if(time>1&&test.footwork!=null)test.footwork.input(test,time);
+            if(!test.owner.bukkit.isDead())test.owner.tick();
+            if(time>0&&after==0){
+                test.play(time);
+                weapon();
+                response();
+                if(windowSlow&&time>=windowUntil){
+                    windowSlow=false;
+                    Bukkit.getServer().getServerTickManager().setTickRate(20);
+                }
+                if(test.reached>=0||test.owner.bukkit.isDead()||time>=521)after=1;
+                showResult();
+            }
+            if(time%3==0){
+                int hp=(int)Math.ceil(test.owner.bukkit.getHealth());
+                int wolves=(int)test.actors.stream().filter(e->e instanceof Wolf && !e.isDead() && e.isValid()).count();
+                String msg="§e"+title+"   §f"+(time<=0?("시작까지 "+(1-time/20)+"초"):"주인 §c♥ "+hp+"   §b늑대 "+wolves+"마리   §f피격  주인 "+test.ownerHits+" · 늑대 "+(test.wolfHits+test.allyHits)+"   §a적중 "+test.shots);
+                if(!weaponStatus.isEmpty())msg+="  "+weaponStatus;
+                if(time-entered<20)msg+="  §b틈에 진입";
+                if(windowSlow)msg+="  §7×0.4";
+                for(var id:users){var p=Bukkit.getPlayer(id);if(p!=null)p.sendActionBar(net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection().deserialize(msg));}
+            }
+            if(after==1){
+                getLogger().info("SHOW RESULT "+title+" "+time+" "+test.ownerHits+" "+(test.wolfHits+test.allyHits)+" "+test.shots+" opening="+openings+" entry="+entries);
+                tell("주인 피격 "+test.ownerHits+"회 · 늑대 피격 "+(test.wolfHits+test.allyHits)+"회 · 늑대 적중 "+test.shots+"회");
+                if(openings>0)tell("창 내림 "+openings+"회"+(companions==null?"":" · 진입 "+entries+"회")+
+                    " · 재조준 전 물기 "+beforeRaise+"회 · 12틱 안에 물기 "+withinTwelve+"회");
+            }
+            if(after>0&&++after>=46){
+                reset();
+                if(auto&&!users.isEmpty())begin(next++,null);
+                else auto=false;
+            }
+        }catch(Throwable ex){fail(ex);}
+    }
+    @Override public void onDisable(){auto=false;reset();}

@@ -4,6 +4,19 @@ TrailFang의 [기본 대련](duel/README.md), [폭발물·붕괴·연속 피격�
 
 TrailFang 자체의 빌드와 오프라인 검사는 저장소 루트에서 `python scripts/test.py`로 실행합니다. 처음에는 [빌드 안내](../../README.md#빌드)를 따라 의존성을 준비하세요. 이 폴더는 실제 Paper의 충돌과 경로, 피해 이벤트를 보는 별도 실험입니다.
 
+## 3.84.4 장시간 창 사용과 단차
+
+[실험 절차](../results/3.84.4/README.md)에서 창을 내린 시점과 실제 물기, 움직임의 반전을 비교할 수 있습니다. 관전과 직접 체험은 별도 [TrailShow 연습장](../../tools/spear-show/README.md)에서만 실행합니다.
+
+```sh
+python -B tests/results/3.84.4/verify.py
+python -B tests/results/3.84.4/report.py openings.html
+python -B tests/results/3.84.4/trials.py PAPER OUT --only up-live-base up-live-off up-live-full
+python -B tests/results/3.84.4/collect.py OUT --only up-live-base up-live-off up-live-full
+```
+
+필드 인수 `--spear-wide`는 77×77칸, `--spear-slope up`과 `down`은 주인이 적을 바라보는 쪽을 기준으로 4칸마다 반 블록의 높이 변화, `--spear-armor`는 피글린에게 금 갑옷, 기마병에게 철 갑옷을 적용합니다. `--posture`는 위치와 함께 몸·머리 회전, 이동 목표, 갑옷 수치, 창 사용 시간과 무기별 종료 기준을 남깁니다. `PIGRUN` 한 장면과 `--layout`을 사용하면 출발 배치만 고정하고 전투와 주인 반응의 난수는 배치 번호에 따라 바꿀 수 있습니다.
+
 ## 3.84.3 퇴로와 창 돌진 대응
 
 **창 전투에서는 모의 주인이 직접 피하는 조건을 기본으로 봅니다.** 주인이 돌진을 알아챈 뒤 옆뒤로 걷는 동안 몸이 실제로 얼마나 움직였는지 봅니다. 주인은 공격하거나 막지 않습니다. 창을 든 피글린, 좀비 기마병과의 대치, 마주 달리기, 세 마리 호위, 주인·동료 쪽으로 향하는 돌진과 허스크가 섞인 전투를 함께 봅니다. 반응이 늦어 맞은 판, 늑대가 먼저 접근해 피할 필요가 없어진 판도 결과에 포함합니다.

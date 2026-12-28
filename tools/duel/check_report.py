@@ -506,7 +506,8 @@ def details(folder):
     assert "돌진 표적 동료" in matching and "다른 상대와 교전 중" in matching
     note=watch.decision(spear)
     for code,label in (("FLANK","창 옆으로 접근"),("PRESS","물러나는 피글린에 붙기"),
-                       ("RUN_WITH","창과 나란히 달리기"),("DROP","낙하하는 창 피하기")):
+                       ("RUN_WITH","창과 나란히 달리기"),("DROP","낙하하는 창 피하기"),
+                       ("OPENING","창을 내린 틈에 옆으로 붙기")):
         assert label in watch.decision(dict(spear,defenseMove=code))
         assert code in page and label in page
     assert "창끝 안쪽 유지" in note and "7.5칸/초" in note and "예상 추가 피해 5" in note and "안쪽 약 0.11칸" in note

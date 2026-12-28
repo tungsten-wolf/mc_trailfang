@@ -28,7 +28,7 @@ final class CombatObservation {
         EXIT("막다른 길에서 탈출"), RESCUE("추격 중 긴급 구조"),
         SPEAR("창날 옆으로 피하기"), INSIDE("창끝 안쪽 유지"), PULL("창 돌진 유도"),
         FLANK("창 옆으로 접근"), PRESS("물러나는 피글린에 붙기"), RUN_WITH("창과 나란히 달리기"),
-        DROP("낙하하는 창 피하기");
+        DROP("낙하하는 창 피하기"), OPENING("창을 내린 틈에 옆으로 붙기");
         final String ko;
         Defense(String ko) { this.ko = ko; }
     }

@@ -236,6 +236,8 @@ final class TrackGoal extends WolfGoal {
     /** MOVE sometimes runs every second tick. Recheck the one intervening step after
      * pack orders. Never start a path, attack, or renew the step from this callback. */
     void continueSpearStep(long now) {
+        this.pet.spearPause.observe(this.pet, now);
+        if (this.pet.spearPause.stride(this.pet, now)) return;
         if (this.spearAt != now - 1 || !this.app.cfg.meleeEntry || this.pet.escape != null
                 || !(this.w.getTarget() instanceof Mob mob) || mob.getEntityId() != this.spearTarget
                 || mob.getWorld() != this.w.getWorld() || !mob.isValid() || mob.isDead()

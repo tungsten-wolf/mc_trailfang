@@ -25,7 +25,8 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 /** Separate loaded lanes, new actors for each scene. The test world and all actors are disposable. */
 public final class FieldProbe extends JavaPlugin implements Listener {
-    static final int Y = Boolean.getBoolean("trial.nether") ? 144 : 120, SPACING = 80;
+    static final boolean WIDE = Boolean.getBoolean("trial.spear_wide");
+    static final int Y = Boolean.getBoolean("trial.nether") ? 144 : 120, SPACING = WIDE ? 96 : 80;
     private static final int WARM = 56;
     private final List<Lane> lanes = new ArrayList<>();
     private final List<String> kinds = Arrays.asList(System.getProperty("scenes").split(","));
@@ -94,8 +95,17 @@ public final class FieldProbe extends JavaPlugin implements Listener {
         };
     }
 
+    private int prepared;
+
     private void step() {
         try {
+            if (WIDE && prepared < repeat) {
+                // Prepare the larger arena in batches before recording any encounter.
+                for (int x=-2; x<=3; x++) for (int z=-3; z<=2; z++)
+                    world.getChunkAt(x,(prepared*SPACING >> 4)+z).addPluginChunkTicket(this);
+                prepared++;
+                return;
+            }
             if (lead > 0) {
                 if (lead == Integer.getInteger("trial.lead")) Bukkit.getServerTickManager().setTickRate(Integer.getInteger("rate", 80));
                 lead--;
@@ -110,7 +120,7 @@ public final class FieldProbe extends JavaPlugin implements Listener {
             if (time == -WARM) {
                 if (phase == 0) {
                     Bukkit.getServerTickManager().setTickRate(Integer.getInteger("rate", 80));
-                    for (int i = 0; i < repeat; i++)
+                    if (!WIDE) for (int i = 0; i < repeat; i++)
                         for (int x = -2; x <= 3; x++) for (int z = -2; z <= 2; z++)
                             world.getChunkAt(x, (i * SPACING >> 4) + z).addPluginChunkTicket(this);
                 }

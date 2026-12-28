@@ -112,6 +112,7 @@ final class MeleeEntry {
 
     static Step approach(Companion c, LivingEntity target, Location from, Location end, long now) {
         if (!(target instanceof Mob mob)) return Step.NORMAL;
+        if (c.spearPause.approach(c,mob,from,now)) return Step.SHIFT;
         if (PiglinGuard.applies(c, mob)) return c.piglin.approach(c, mob, from, now, false);
         boolean spear = c.app.cfg.meleeEntry && SpearSpace.active(mob);
         if (spear) {
@@ -223,6 +224,17 @@ final class MeleeEntry {
     static boolean step(Companion c, Player owner, Location from, double dx, double dz, double pace) {
         Location wish = from.clone().add(dx, 0, dz);
         return wish.distanceSquared(owner.getLocation()) >= 1 && walk(c, from, wish, pace);
+    }
+
+    // Keep the ordinary flat-ground route unchanged. Only a spear maneuver
+    // may also follow a half step after checking the whole body and floor.
+    static boolean spearStep(Companion c, Player owner, Location from, double dx, double dz, double pace) {
+        Location wish = from.clone().add(dx, 0, dz);
+        if (wish.distanceSquared(owner.getLocation()) < 1 || !Traversal.loaded(wish)) return false;
+        Location to = Traversal.walk(c, from, wish, true);
+        if (to == null || Math.abs(to.getY()-from.getY()) > .501 || to.distanceSquared(owner.getLocation()) < 1
+                || !c.motion.safeCombatPath(from,to) || c.hazardAt(to)) return false;
+        return Precision.steer(c.wolf, to, pace);
     }
 
     static boolean walk(Companion c, Location from, Location wish, double pace) {

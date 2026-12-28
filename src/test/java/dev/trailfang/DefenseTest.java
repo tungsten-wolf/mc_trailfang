@@ -2,6 +2,7 @@ package dev.trailfang;
 
 import java.util.UUID;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.util.Vector;
 
 /** When a wolf takes a blow or a chase for an attack on its owner, how it bites back, and when it leaps out of a corner. */
@@ -293,7 +294,52 @@ public final class DefenseTest {
         }
     }
 
+    private static void openings() {
+        check(SpearPause.nearEnd(286,14,275,170) && !SpearPause.nearEnd(285,14,275,170),
+            "gold spear uses delay and the last three ticks");
+        check(SpearPause.nearEnd(234,12,225,135) && !SpearPause.nearEnd(234,12,225,230)
+                && !SpearPause.nearEnd(12,12,2,0) && !SpearPause.nearEnd(290,14,0,170),
+            "read per-item timing, never arm on wind-up or before knockback ends");
+        var pause = new SpearPause();
+        var gold = Material.GOLDEN_SPEAR;
+        pause.sample(21,5,gold,false,false);
+        check(!pause.ready(21,5), "seeing a lowered spear is not evidence of exhaustion");
+        pause.sample(21,6,gold,true,false);
+        pause.sample(21,7,gold,false,false);
+        check(!pause.ready(21,7), "ordinary short interruption is not a release");
+        pause.sample(21,8,gold,true,true);
+        pause.sample(21,9,gold,true,true);
+        check(!pause.ready(21,9), "a long held spear is still dangerous");
+        for (int i = 0; i <= 12; i++) {
+            pause.sample(21,10+i,gold,false,false);
+            check(pause.ready(21,10+i) == (i<12) && !pause.ready(22,10+i),
+                "opening belongs to one opponent and cannot renew itself");
+        }
+        pause.sample(21,23,gold,true,true);
+        pause.sample(21,24,gold,false,false);
+        pause.sample(21,25,gold,true,false);
+        check(!pause.ready(21,25), "cancel immediately when the weapon comes back up");
+        pause.sample(21,26,gold,true,true);
+        pause.sample(22,27,gold,false,false);
+        check(!pause.ready(22,27) && !pause.ready(21,27), "a change of opponent cancels the read");
+        pause.sample(21,28,gold,true,true);
+        pause.sample(21,29,Material.IRON_SPEAR,false,false);
+        check(!pause.ready(21,29), "weapon swap cannot manufacture a release");
+        pause.sample(21,30,gold,true,true);
+        pause.sample(21,32,gold,false,false);
+        check(!pause.ready(21,32), "losing a frame breaks continuity");
+        var turn = new SpearSpace.Shoulder();
+        check(turn.prefer(21,0,.01,-1)<0, "use the free side before a turn");
+        turn.accepted(21,20,.32);
+        check(turn.prefer(21,21,-.03,-1)>0 && turn.prefer(21,23,-.01,-1)>0,
+            "tiny fluctuations cannot reverse a short shoulder turn");
+        check(turn.prefer(22,21,-.03,-1)<0 && turn.prefer(21,24,-.03,-1)<0
+                && turn.prefer(21,21,-.14,-1)<0,
+            "a new horse, expired stride or real sideways motion can change direction");
+    }
+
     public static void main(String[] args) {
+        openings();
         charges();
         piglin();
         escape();

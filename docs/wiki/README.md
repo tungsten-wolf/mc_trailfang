@@ -1,9 +1,9 @@
 # TrailFang 사용 안내
 
-**3.84.3 · Paper 26.4 · Java 25**
+**3.84.4 · Paper 26.4 · Java 25**
 길들인 늑대와 원정을 떠나고, 집에 경비를 두고, 여러 마리가 주인을 함께 지키도록 하는 서버 플러그인입니다. 평소처럼 빈손으로 한 마리를 앉히거나 일으키면서 시작할 수 있습니다.
 
-[설치용 JAR](https://raw.githubusercontent.com/tungsten-wolf/mc_trailfang/main/releases/TrailFang-3.84.3.jar) · [SHA-256](https://github.com/tungsten-wolf/mc_trailfang/blob/main/releases/TrailFang-3.84.3.jar.sha256) · [소스 코드](https://github.com/tungsten-wolf/mc_trailfang) · [3.84.3에서 달라진 점](업데이트.md)
+[설치용 JAR](https://raw.githubusercontent.com/tungsten-wolf/mc_trailfang/main/releases/TrailFang-3.84.4.jar) · [SHA-256](https://github.com/tungsten-wolf/mc_trailfang/blob/main/releases/TrailFang-3.84.4.jar.sha256) · [소스 코드](https://github.com/tungsten-wolf/mc_trailfang) · [3.84.4에서 달라진 점](업데이트.md)
 
 ## 처음이라면
 
@@ -29,7 +29,7 @@
 | 별도 연습 도구 | [GuardLab 대련과 관측](대련과-관측.md) · [TrailSpar 연습 봇](연습-봇.md) |
 | 개발과 배포 | [빌드와 검증](빌드와-검증.md) · [버전별 변경과 배포 체크리스트](업데이트.md) |
 
-3.84.3에서는 [몹에게 쫓길 때의 판단](몬스터-호위.md)과 [길이 막혔을 때의 구조](이동과-구조.md)를 살핍니다. [최근 판단을 읽는 법](대련과-관측.md)도 참고하세요.
+3.84.4에서는 [창을 내린 틈에 옆으로 붙는 행동](몬스터-호위.md)과 [관측 방법](대련과-관측.md)을 살펴보세요. [갑옷과 경사를 바꿔 직접 관전하기](https://github.com/tungsten-wolf/mc_trailfang/blob/main/tools/spear-show/README.md)도 가능합니다.
 
 3.83.0은 기존 메인의 목걸이 팀·갑옷 설명과 호위 개발판의 이동·전투·관측을 통합한 버전입니다. 구버전을 쓰고 있다면 [3.75.0 두 배포본의 구분과 이전 안내](데이터와-호환성.md)를 확인하세요.
 

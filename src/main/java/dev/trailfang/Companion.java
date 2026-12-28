@@ -39,6 +39,8 @@ final class Companion {
     final TrackGoal goal;
     final PiglinGuard piglin;
     final SpearRun spearRun = new SpearRun();
+    final SpearSpace.Shoulder shoulder = new SpearSpace.Shoulder();
+    final SpearPause spearPause = new SpearPause();
     final PvpTrackGoal pvpGoal;
     final Motion motion;
     final WolfCare care;

@@ -15,6 +15,22 @@ import org.bukkit.util.Vector;
 final class SpearSpace {
     private SpearSpace() {}
 
+    // Against the mount, recoil can alternate the sign of a near-zero
+    // lateral velocity on every goal tick. Finish a short shoulder step.
+    static final class Shoulder {
+        private int target, side;
+        private long last = -100;
+        int prefer(int id, long now, double projected, double fallback) {
+            if (target == id && now >= last && now - last <= 3 && Math.abs(projected) < .10) return side;
+            return (Math.abs(projected) < .025 ? fallback : projected) < 0 ? -1 : 1;
+        }
+        void accepted(int id, long now, double across) {
+            last = now;
+            target = id;
+            side = across < 0 ? -1 : 1;
+        }
+    }
+
     static boolean armed(Mob mob) {
         var gear = mob.getEquipment();
         return gear != null && (Rush.spear(gear.getItemInMainHand().getType())
@@ -136,7 +152,7 @@ final class SpearSpace {
         double pace = Math.clamp(speed / .19, .48, .85);
         double forward = (mob.getX()-at.getX())*x + (mob.getZ()-at.getZ())*z;
         if (forward > .45) pace = Math.min(Pace.WALK, pace+.18);
-        if (!MeleeEntry.step(c,owner,at,x,z,pace)) return false;
+        if (!MeleeEntry.spearStep(c,owner,at,x,z,pace)) return false;
         c.observation.move(CombatObservation.Move.WALK, mob, c.app.time);
         return true;
     }
@@ -163,17 +179,25 @@ final class SpearSpace {
         }
 
         double side, forward;
+        double pace = Pace.WALK;
+        boolean shoulder = false;
         if (rider) {
             // Avoid leaping into the elevated ray. Follow the mount's shoulder while there
             // is time to approach, then turn across it. The real bite still needs contact.
             boolean recovering = c.melee.sinceHit(mob, now) < w.recovery;
             if (gap > 4.35 && !w.dangerous() && !recovering) return MeleeEntry.Step.NORMAL;
             Vector v = c.wolf.getVelocity();
-            side = (v.getX() * dz - v.getZ() * dx) / gap;
-            if (Math.abs(side) < .025)
-                side = ((at.getX() - owner.getX()) * dz - (at.getZ() - owner.getZ()) * dx) / gap;
+            double drift = (v.getX() * dz - v.getZ() * dx) / gap;
+            double away = ((at.getX() - owner.getX()) * dz - (at.getZ() - owner.getZ()) * dx) / gap;
             boolean exposed = !recovering && w.waitTicks <= 3 && (w.speed >= 2 || w.dangerous());
             forward = gap < .68 ? .12 : exposed && gap > 1.35 ? .3 : .95;
+            shoulder = gap <= 1.26 && mob.getVehicle().getVelocity().lengthSquared() < .0225;
+            side = shoulder ? c.shoulder.prefer(mob.getEntityId(), now, drift, away)
+                : Math.abs(drift) < .025 ? away : drift;
+            if (shoulder) {
+                forward = Math.clamp((gap - .91) * 2.6, .10, .81);
+                pace = .51;
+            }
         } else {
             // The faster the two bodies close along the shaft, the more of this step goes
             // with the charge. At very short range, slip sideways to avoid reopening a run.
@@ -188,7 +212,8 @@ final class SpearSpace {
         double x = forward * dx / gap + across * dz / gap;
         double z = forward * dz / gap - across * dx / gap;
         double length = Math.hypot(x, z);
-        if (!MeleeEntry.step(c, owner, at, x / length, z / length, Pace.WALK)) return MeleeEntry.Step.NORMAL;
+        if (!MeleeEntry.spearStep(c, owner, at, x / length, z / length, pace)) return MeleeEntry.Step.NORMAL;
+        if (shoulder) c.shoulder.accepted(mob.getEntityId(), now, across);
         c.observation.move(CombatObservation.Move.EVADE, mob, now);
         c.observation.defense(Defense.SPEAR, now);
         if (!rider) c.goal.spearStep(mob, now);

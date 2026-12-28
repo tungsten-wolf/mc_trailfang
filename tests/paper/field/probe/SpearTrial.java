@@ -37,6 +37,7 @@ final class SpearTrial {
     static final String HEADER = "scene,run,enemy,mount,weapon,alive,mounted,uses,using,firstUse,ownerTarget,wolfTarget,maxSpeed,endHp,horseHp,horseBites";
     static final String EVENTS = "scene,run,serverTick,attacker,victim,damageType,damage,vehicle,target,held,active,elapsed,gap,speed";
     private static final boolean OWNER_MOTION = Boolean.getBoolean("trial.owner_motion");
+    private static final boolean ARMORED = Boolean.getBoolean("trial.spear_armor");
     static final String CONTACTS = "scene,run,serverTick,attacker,victim,forward,receiving,relative,factor,base,raw,finalDamage,min,max,margin,projected,back,front,inside,elapsed,delay"
         + (OWNER_MOTION ? ",lookX,lookY,lookZ,ownerDX,ownerDY,ownerDZ,prevX,prevY,prevZ,curX,curY,curZ" : "");
     private Vec3 before, current, step;
@@ -95,6 +96,7 @@ final class SpearTrial {
             m.getEquipment().clear();
             if (stimulus()) m.setAware(false);
             else m.getEquipment().setItemInMainHand(new ItemStack(weapon));
+            if (ARMORED && !stimulus()) armor(m, pig);
             m.setCanPickupItems(false);
             m.setPersistent(true);
             // The top half of this height sweep starts outside the normal despawn radius.
@@ -123,6 +125,15 @@ final class SpearTrial {
 
     // Stress fixture. One aim and start of item use, either on release or during a long fall.
     // No subsequent rotation, velocity, gravity, immunity or damage changes.
+    /** Ordinary, unenchanted equipment. Do not change attributes or the mount. */
+    static void armor(Mob monster, boolean gold) {
+        var equipment = monster.getEquipment();
+        equipment.setHelmet(new ItemStack(gold ? Material.GOLDEN_HELMET : Material.IRON_HELMET));
+        equipment.setChestplate(new ItemStack(gold ? Material.GOLDEN_CHESTPLATE : Material.IRON_CHESTPLATE));
+        equipment.setLeggings(new ItemStack(gold ? Material.GOLDEN_LEGGINGS : Material.IRON_LEGGINGS));
+        equipment.setBoots(new ItemStack(gold ? Material.GOLDEN_BOOTS : Material.IRON_BOOTS));
+    }
+
     private void prime(Wolf target) {
         primed = true;
         if (fighter.hasActiveItem()) return;

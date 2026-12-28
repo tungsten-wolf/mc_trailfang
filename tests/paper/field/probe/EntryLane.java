@@ -28,6 +28,7 @@ final class EntryLane extends FieldProbe.Lane {
     private final int layout;
     private final boolean waiting;
     final SpearTrial spear;
+    final SpearCourse slope;
     final OwnerDodge footwork;
     private int firstTarget = -1;
     private double ownerDamage, packDamage;
@@ -44,6 +45,8 @@ final class EntryLane extends FieldProbe.Lane {
         };
         angle = corridor() || pocket() || patrol() || kind.equals("HUSKWALL") || kind.equals("HUSKSTEP") || kind.equals("HUSKBRIDGE")
             ? 0 : layout*2.399963229728653;
+        int grade = Integer.getInteger("trial.spear_slope", 0);
+        slope = spear != null && grade != 0 ? new SpearCourse(grade, angle) : null;
         gap = spear != null ? spear.distance(layout) : switch (kind) {
             case "AXEPASS","AXEGATE" -> 3.5 + .32*(layout % 12);
             case "AXENOOK","AXECLOSE","AXENOPAD","AXEBOX","AXESEALED","AXENEAR" -> back() + 1.8 + .17*(layout % 8);
@@ -68,8 +71,14 @@ final class EntryLane extends FieldProbe.Lane {
 
     @Override int length() { return 201; }
 
+    @Override org.bukkit.Location at(double x, double y, double dz) {
+        return super.at(x, y + (slope == null ? 0 : slope.support(x,dz,.31)), dz);
+    }
+
     @Override void build() {
-        deck(-12,43,23);
+        if (slope != null) slope.build(this,false);
+        else if (FieldProbe.WIDE && spear != null) deck(-25,51,38);
+        else deck(-12,43,23);
         if (corridor()) {
             for (int y=0;y<=2;y++) for (int i : new int[]{-1,1}) fill(9,21,y,i,i,Material.STONE);
         } else if (pocket()) {
@@ -219,7 +228,9 @@ final class EntryLane extends FieldProbe.Lane {
 
     private void release() {
         if (spear != null) {
-            foes.add(spear.spawn(this, at(X+gap*Math.cos(angle), spear.height(layout), gap*Math.sin(angle)), layout));
+            double x = X+gap*Math.cos(angle), dz = gap*Math.sin(angle);
+            double rise = slope == null ? 0 : slope.support(x,dz,kind.startsWith("RIDER") ? .71 : .31);
+            foes.add(spear.spawn(this, super.at(x, spear.height(layout)+rise, dz), layout));
             if (kind.endsWith("BUSY")) {
                 // A second attacker can occupy the defender before the charge.
                 // Neither the wolf's focus nor the attacker's subsequent aim is forced.

@@ -24,6 +24,8 @@ final class PiglinGuard extends WolfGoal {
     private long dodged = -100, turned = -100, deadline, contactAt = -100, ran = -100;
     private long savedAt = -100;
     private int enemy, shoulder, turning, runningFrom;
+    private long lastStep = -100;
+    private int circling;
 
     PiglinGuard(Companion pet) {
         super(pet);
@@ -215,6 +217,14 @@ final class PiglinGuard extends WolfGoal {
             && l.front > Math.hypot(owner.getX()-mob.getX(), owner.getZ()-mob.getZ()) + .5;
         double lateral = sign * (l.flank() || behind ? .82 : guard ? 1.05 : 1.65) - l.side;
         double f = l.front < -.67*l.gap ? .12 - .66*l.front : (behind ? 1.33 : guard ? .28 : .15) - l.front;
+        // A moving shoulder crosses the wolf's path before its next turn.
+        // Meet it on the owner's side instead of stepping right past it.
+        if (guard && !behind && w != null && l.gap < 2.95 && l.front > -.4 && l.front < 1.8
+                && Math.abs(l.side) > 1.2) {
+            Vector v = mob.getVelocity();
+            double speed = v.getX()*l.x+v.getZ()*l.z;
+            if (speed > .05) f += Math.min(.56,speed*3.6);
+        }
         if (behind && Math.abs(l.side) < .73) {
             lateral = sign * Math.max(1, Math.abs(lateral));
             f = Math.max(f, -Math.abs(lateral)*2.3);
@@ -371,16 +381,44 @@ final class PiglinGuard extends WolfGoal {
         if (length < .06) return false;
         x /= length;
         z /= length;
+        PiglinGuard guard = c.piglin;
+        long elapsed = c.app.time - guard.lastStep;
+        if (action == Defense.FLANK && mob.getEntityId() == guard.circling && elapsed >= 0 && elapsed <= 2
+                && c.wolf.getHealth() > c.maxHP() * .5 && horizontal(at,owner.getLocation()) < 12*12) {
+            Vector v = c.wolf.getVelocity();
+            double pace = Math.hypot(v.getX(),v.getZ());
+            double dot = v.getX()*x + v.getZ()*z;
+            if (pace > .055 && pace < .24 && dot < .86*pace && dot > -.86*pace) {
+                double sx = v.getX()*.63/pace + x*.37, sz = v.getZ()*.63/pace + z*.37;
+                double n = Math.hypot(sx,sz);
+                double dx = mob.getX()-at.getX(), dz = mob.getZ()-at.getZ();
+                // Ease out of the turn only if it won't cut closer across the spear.
+                if ((sx*dx+sz*dz)/n <= x*dx+z*dz + .03 && dx*dx+dz*dz > (mob.getTarget()==owner ? 9 : 2.25)
+                        && step(c,owner,mob,at,sx/n,sz/n,action)) return true;
+            }
+        }
+        return step(c,owner,mob,at,x,z,action);
+    }
+
+    private static boolean step(Companion c, Player owner, Mob mob, Location at, double x, double z, Defense action) {
+        PiglinGuard guard = c.piglin;
         if (action == Defense.RUN_WITH || action == Defense.PRESS
                 || action == Defense.FLANK && horizontal(at, owner.getLocation()) > 12*12) {
             // Leave room for inertia and knockback after the next stride.
             // On a long chase, leave space to land after a possible second
             // knockback. A wolf in midair cannot correct a step at the lip.
             double reserve = action == Defense.RUN_WITH && horizontal(at, owner.getLocation()) > 10*10 ? 4.3 : 2.9;
+            Location prev = at;
             for (double i = 1.4; i <= reserve; i += .7) {
                 Location stop = at.clone().add(x*i,0,z*i);
-                if (!Traversal.loaded(stop) || !Landing.platform(stop) || !c.motion.safeCombatPath(at,stop)
-                        || c.hazardAt(stop) || !Footing.clear(at,stop)) return false;
+                if (!Traversal.loaded(stop)) return false;
+                if (prev.getY() != at.getY() || !Landing.platform(stop)) {
+                    stop.setY(prev.getY());
+                    stop = Traversal.walk(c, prev, stop, true);
+                    if (stop == null || Math.abs(stop.getY()-prev.getY()) > .501) return false;
+                }
+                if (!c.motion.safeCombatPath(at,stop) || c.hazardAt(stop) || !Footing.clear(at,stop)) return false;
+                prev = stop;
             }
         }
         // Do not outrun the horse and surrender the space next to the owner.
@@ -399,8 +437,19 @@ final class PiglinGuard extends WolfGoal {
             Vector stride = c.wolf.getVelocity();
             if (stride.getX()*x + stride.getZ()*z > .025) pace = .48;
         }
-        if (!MeleeEntry.step(c,owner,at,x,z,pace)) return false;
+        if (!MeleeEntry.spearStep(c,owner,at,x,z,pace)) return false;
         long now = c.app.time;
+        guard.lastStep = now;
+        guard.circling = mob.getEntityId();
+        if ((action == Defense.PULL || action == Defense.FLANK || action == Defense.RUN_WITH)
+                && x*(mob.getX()-at.getX())+z*(mob.getZ()-at.getZ()) < .35) {
+            // Keep the nose on the outgoing path rather than whipping the
+            // head between both shoulders to stare at a pursuer behind us.
+            Vector v = c.wolf.getVelocity();
+            double speed = Math.hypot(v.getX(),v.getZ());
+            double bias = speed > .06 && v.getX()*x+v.getZ()*z > -.6*speed ? 1.4/speed : 0;
+            c.wolf.lookAt(at.clone().add(x+v.getX()*bias,c.wolf.getEyeHeight(),z+v.getZ()*bias), 22F, 12F);
+        }
         if (action == Defense.RUN_WITH) {
             c.motion.runningWithSpear();
             c.piglin.ran = now;
