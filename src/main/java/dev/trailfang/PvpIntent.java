@@ -286,6 +286,7 @@ final class PvpIntent implements Listener {
             h.observed=app.time;
             if (h.outgoing.observe(world.getUID(),blow,c.grudge.foes.contains(id),helper)!=Reaction.DEFEND) continue;
             h.watched=false;
+            Truce.end(c); // The owner starts the fight again.
             c.makeHostile(id);
             h.incoming.clear();
             h.order=app.time;
