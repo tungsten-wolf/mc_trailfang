@@ -26,6 +26,7 @@ import org.bukkit.entity.Tameable;
 import org.bukkit.entity.ThrownPotion;
 import org.bukkit.entity.Warden;
 import org.bukkit.entity.Wolf;
+import org.bukkit.entity.ZombieVillager;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
 import org.bukkit.event.entity.EntityDamageEvent.DamageModifier;
@@ -38,9 +39,17 @@ final class CombatRules {
     private CombatRules() {
     }
 
+    static boolean carrier(Entity vehicle) {
+        return vehicle instanceof Boat || vehicle instanceof Minecart;
+    }
+
+    static boolean curing(LivingEntity e) {
+        return e instanceof ZombieVillager patient && patient.isConverting();
+    }
+
     static boolean protectedMob(LivingEntity e) {
         return e instanceof Mob mob
-            && (mob instanceof AbstractVillager || mob.getVehicle() instanceof Boat || mob.getVehicle() instanceof Minecart || mob.customName() != null);
+            && (mob instanceof AbstractVillager || curing(mob) || carrier(mob.getVehicle()) || mob.customName() != null);
     }
 
     static boolean pvpAllowed(World world) {
@@ -168,9 +177,11 @@ final class CombatRules {
     }
 
     /** An owner's harmless hit moves every wolf equally far. Armor and enchantments resist enemies, not the owner. */
+    static final double OWNER_PUSH = .38;
+
     static double ownerPush(Wolf wolf) {
         AttributeInstance held = wolf.getAttribute(Attribute.KNOCKBACK_RESISTANCE);
-        return 0.38 / (1.0 - (held == null ? 0.0 : Math.clamp(held.getValue(), 0.0, 0.95)));
+        return OWNER_PUSH / (1.0 - (held == null ? 0.0 : Math.clamp(held.getValue(), 0.0, 0.95)));
     }
 
     static Vector outward(Vector before, Vector away) {

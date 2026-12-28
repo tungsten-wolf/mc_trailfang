@@ -1,0 +1,95 @@
+probe,check,passed,result
+TeamProbe,middle click on red raises red,1,stands stands sits sits
+TeamProbe,and seats red,1,sits sits sits sits
+TeamProbe,middle click on blue raises blue,1,sits sits stands sits
+TeamProbe,sneaking middle click raises both teams,1,stands stands stands sits
+TeamProbe,and seats both,1,sits sits sits sits
+TeamProbe,right click raises one wolf,1,sits stands sits sits
+TeamProbe,and seats it,1,sits sits sits sits
+TeamProbe,food goes to the red team in range,1,6 left
+TeamProbe,repairs go to the red team in range,1,6 left
+TeamProbe,the blue armor stays damaged,1,
+TeamProbe,a horn with blue dye calls blue,1,- - called
+TeamProbe,a horn alone calls everybody,1,called called called
+TeamProbe,a hit raises a seated wolf,1,
+TeamProbe,it is back in its place although its owner is near,1,
+TeamProbe,/tf wolves names the teams,1,
+SeatProbe,BARE,1,"pushed 1.89, sideways 0.00, then moved 0.00, 1.89 from the old seat, y 101.0, seated"
+SeatProbe,RESISTANT,1,"pushed 1.89, sideways 0.00, then moved 0.00, 1.89 from the old seat, y 101.0, seated"
+SeatProbe,TWICE,1,"pushed 3.78, sideways 0.00, then moved 0.00, 3.78 from the old seat, y 101.0, seated"
+SeatProbe,SNEAKING,1,"pushed 1.99, sideways 0.00, then moved 0.00, 1.99 from the old seat, y 101.0, seated"
+SeatProbe,LEDGE,1,"pushed 2.14, sideways 0.00, then moved 0.00, 2.14 from the old seat, y 99.0, seated"
+SeatProbe,WALL,1,"pushed 0.20, sideways 0.00, then moved 0.00, 0.20 from the old seat, y 101.0, seated"
+SeatProbe,DIAGONAL,1,"pushed 1.62, sideways 0.97, then moved 0.00, 1.89 from the old seat, y 101.0, seated"
+SeatProbe,BUILDING,1,"pushed 0.00, sideways 1.18, then moved 0.00, 1.18 from the old seat, y 101.0, seated"
+SeatProbe,SHOVED,1,"pushed 0.18, sideways 0.05, then moved 0.00, 0.19 from the old seat, y 101.0, seated"
+SeatProbe,MAGMA,1,"pushed -0.12, sideways 1.33, then moved 6.08, 5.10 from the old seat, y 101.0, seated"
+SeatProbe,STANDING,1,"pushed 1.10, sideways 0.76, then moved 1.21, 2.21 from the old seat, y 101.0, standing"
+PushProbe,ONCE,1,"at most 0.46 away, away for 2 ticks, back at 77, standing 0, bites 0"
+PushProbe,AGAIN,1,"at most 0.51 away, away for 11 ticks, back at 848, standing -30, bites 0"
+PushProbe,OCCUPY,1,"at most 0.82 away, away for 10 ticks, back at 227 (free at 300), standing -12, bites 0"
+PushProbe,OWNER,1,"at most 0.00 away, away for 0 ticks, back at 1, standing 0, bites 0"
+PushProbe,WITH_OWNER,1,"at most 0.46 away, away for 2 ticks, back at 77, standing 2, bites 0"
+PushProbe,FAR,1,"at most 5.08 away, away for 28 ticks, back at 30, standing 0, bites 0"
+PushProbe,POOL,1,"at most 4.09 away, away for 120 ticks, back at 122, standing 0, bites 0"
+PushProbe,FOLLOW,1,"at most 12.75 away, away for 920 ticks, back at -1, standing 0, bites 0, wet at 66, leap 1.15, beside the owner at 66, first bite at -1"
+PushProbe,RESCUE,1,"at most 9.68 away, away for 917 ticks, back at -1, standing -60, bites 48, wet at 19, leap 1.15, beside the owner at 24, first bite at 49"
+EdgeProbe,over the edge,1,"wild 12, tamed 12 of 12"
+EdgeProbe,ticks a tamed wolf hung in the air,1,0
+WatchProbe,the visitor killed a guard,1,
+WatchProbe,three events on disk,1,
+WatchProbe,"both messages at login, in order",1,"[death.attack.player, death.attack.lava]"
+WatchProbe,the guard is back in its seat,1,
+WatchProbe,nothing while the owner sneaks,1,
+WatchProbe,"first it looks at the owner, off by 0",1,
+WatchProbe,one whine for a lost mate,1,[entity.wolf_grumpy.whine]
+WatchProbe,"then at the place, off by 0",1,
+WatchProbe,still seated,1,
+WatchProbe,told only once,1,[entity.wolf_grumpy.whine]
+WatchProbe,nothing in the chat,1,[]
+WatchProbe,the command runs,1,
+WatchProbe,the list has all of it,1,
+WatchProbe,one growl for a visitor who was only warned,1,[entity.wolf_grumpy.growl]
+WatchProbe,the command runs,1,
+WatchProbe,the list names the second visitor first,1,
+WatchProbe,nothing new with the owner there,1,
+WildProbe,HUNT,1,"sent 41, at once 2, killed 4 of 6, protected killed 0 of 15, food 6, home true, enemy at -1 (killed 0, chased 0), pups 0 born -1 food then 0 at -, chunk loaded true"
+WildProbe,ENEMY,1,"sent 41, at once 1, killed 0 of 6, protected killed 0 of 0, food 0, home false, enemy at 81 (killed 0, chased 3319), pups 0 born -1 food then 0 at -, chunk loaded true"
+WildProbe,LOSS,1,"sent 641, at once 2, killed 0 of 0, protected killed 0 of 0, food 10, home true, enemy at -1 (killed 0, chased 0), pups 1 born 702 food then 14 at 0.309282270719386,-60.0,328.35824235596147 sits, chunk loaded true"
+WildProbe,OWNER,1,"sent -1, at once 0, killed 0 of 0, protected killed 0 of 0, food 16, home true, enemy at -1 (killed 0, chased 0), pups 0 born -1 food then 0 at -, chunk loaded true"
+WildProbe,AWAY,1,"sent 141, at once 1, killed 3 of 6, protected killed 0 of 0, food 5, home true, enemy at -1 (killed 0, chased 0), pups 0 born -1 food then 0 at -, chunk loaded true"
+WildProbe,chunks,1,"at most 21, at the end 21"
+BoatProbe,STANDING,1,"rode false, aboard at the end false, 2.3 from the owner, farthest 0.0, standing"
+BoatProbe,SEATED,1,"rode true, aboard at the end true, 2.0 from the owner, farthest 0.0, standing"
+BoatProbe,CHEST,1,"rode true, aboard at the end true, 1.9 from the owner, farthest 0.0, standing"
+BoatProbe,RAFT,1,"rode true, aboard at the end true, 2.1 from the owner, farthest 0.0, standing"
+BoatProbe,AWAY,1,"rode false, aboard at the end false, 10.5 from the owner, farthest 0.0, seated"
+BoatProbe,WILD,1,"rode true, aboard at the end true, 7.5 from the owner, farthest 0.0, standing"
+BoatProbe,CART,1,"rode true, aboard at the end true, 2.0 from the owner, farthest 0.0, seated"
+BoatProbe,RAISED,1,"rode true, aboard at the end false, 6.0 from the owner, farthest 0.0, standing"
+BoatProbe,ABOARD,1,"rode true, aboard at the end false, 4.8 from the owner, farthest 0.0, standing"
+BoatProbe,SAIL,1,"rode false, aboard at the end false, 6.9 from the owner, farthest 36.3, standing"
+BoatProbe,FERRY,1,"rode true, aboard at the end false, 1.2 from the owner, farthest 0.8, seated"
+SquadProbe,WALL,1,"up [5, 4, 8], back [-1, -1, -1], farthest [15, 22, 21], spread on arrival 1.3, two targets 0 of 1297, bites 66"
+SquadProbe,THIEF,1,"up [1, 205, 204, 203], back [-1, -1, -1, -1], farthest [4, 5, 4, 5], spread on arrival 3.7, two targets 0 of 1100, bites 21"
+SquadProbe,MARCH,1,"up [1, 5, 4], back [-1, -1, -1], farthest [19, 22, 21], spread on arrival 3.8, two targets 0 of 1300, bites 67"
+SquadProbe,TWO,1,"up [2, 1, 5, 4], back [-1, -1, -1, -1], farthest [12, 13, 9, 10], spread on arrival 1.5, two targets 0 of 1300, bites 69"
+SquadProbe,HOME,1,"up [1, 5, 4], back [293, 305, 312], farthest [38, 38, 38], spread on arrival 4.1, two targets 0 of 161, bites 6"
+SquadProbe,TEAMS,1,"up [2, 1, -1, -1], back [496, 483, -1, -1], farthest [62, 62, 0, 0], spread on arrival 24.1, two targets 0 of 265, bites 13"
+SquadProbe,APART,1,"up [2, -1], back [-1, -1], farthest [22, 0], spread on arrival 27.3, two targets 0 of 1299, bites 69"
+GearProbe,bare,1,"expected 4.44 blows of 9.0, took 5, bite 4.0"
+GearProbe,iron,1,"expected 7.66 blows of 9.0, took 8, bite 5.0"
+GearProbe,"iron, protection 4",1,"expected 9.12 blows of 9.0, took 10, bite 5.0"
+GearProbe,"netherite, protection 4",1,"expected 15.99 blows of 9.0, took 16, bite 6.0"
+GearProbe,vanilla,1,"expected 13.59 blows of 9.0, took 15, bite 4.0"
+GearProbe,"vanilla, protection 4",1,"expected 15.11 blows of 9.0, took 16, bite 4.0"
+GearProbe,"vanilla, unbreaking 3",1,"expected 41.02 blows of 9.0, took 42, bite 4.0"
+TemperamentProbe,normal GUEST,1,"at first 0 wolves after the visitor, 0 bites, growl true; later 0 wolves, 0 bites, growl false"
+TemperamentProbe,normal THIEF,1,"at first 0 wolves after the visitor, 1 bites, growl true; later 4 wolves, 15 bites, growl true"
+TemperamentProbe,normal BLOW,1,"at first 4 wolves after the visitor, 15 bites, growl false; later 4 wolves, 17 bites, growl true"
+TemperamentProbe-lenient,lenient GUEST,1,"at first 0 wolves after the visitor, 0 bites, growl false; later 0 wolves, 0 bites, growl false"
+TemperamentProbe-lenient,lenient THIEF,1,"at first 0 wolves after the visitor, 0 bites, growl true; later 0 wolves, 0 bites, growl true"
+TemperamentProbe-lenient,lenient BLOW,1,"at first 0 wolves after the visitor, 0 bites, growl true; later 4 wolves, 17 bites, growl true"
+TemperamentProbe-exclusive,exclusive GUEST,1,"at first 4 wolves after the visitor, 13 bites, growl true; later 4 wolves, 17 bites, growl true"
+TemperamentProbe-exclusive,exclusive THIEF,1,"at first 4 wolves after the visitor, 16 bites, growl true; later 4 wolves, 17 bites, growl true"
+TemperamentProbe-exclusive,exclusive BLOW,1,"at first 4 wolves after the visitor, 23 bites, growl true; later 4 wolves, 16 bites, growl true"

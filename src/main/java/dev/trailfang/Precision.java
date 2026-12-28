@@ -33,16 +33,20 @@ final class Precision {
         }
         if(escaping || rushing || resting || stealth || c.kite!=null ||
                 c.sitHome!=null || c.escape!=null || c.intercept!=null || c.rest.deepOwner) return planned;
+        boolean crossing=false;
         if(tunnel!=null) {
             // TrackGoal already resolved its waiting lane and behind-spot.
             // Only a trailing animal outside that lane may align with a flap.
             var owner=c.owner();
             if(owner==null || owner.getWorld()!=from.getWorld() ||
                     Terrain.forwardGap(owner.getLocation(),from,tunnel)>-3.5)return planned;
-        } else if (!fighting && c.goal.followingOwner() && Quiet.waitTurn(c,from,end)) return Long.MAX_VALUE;
-        if(tunnel==null && !fighting && c.goal.followingOwner() && Passage.waiting(c,from,end))return Long.MAX_VALUE;
+        } else if (!fighting && c.goal.followingOwner()) {
+            crossing = Passage.crossing(c,from,end);
+            if (!crossing && (Quiet.waitTurn(c,from,end) || Passage.waiting(c,from,end))) return Long.MAX_VALUE;
+        }
         double speed=fighting || !c.goal.followingOwner() ? Pace.WALK : Pace.selected(c.app.cfg,true,
                 c.retreating || c.app.time<c.recallUntil,c.goal.followSpeed(),false);
+        if(crossing && Passage.pass(c,from,end))return Long.MAX_VALUE;
         if(!fighting && c.goal.followingOwner()
                 && c.app.cfg!=null && c.app.cfg.initialized && c.app.cfg.enhancedFollowPathfinding) {
             if(GuardDuty.untangleFollow(c,from,end,speed))return Long.MAX_VALUE;

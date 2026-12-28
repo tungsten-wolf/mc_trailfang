@@ -108,6 +108,15 @@ final class RestingPost {
         if(destination==null){seat=null;return false;}
         return true;
     }
+    /** The safe exit was checked by StepAside. A hazard can lift a wolf
+     * from its seat one tick before the owner asks it to move. */
+    void nudge(Companion c, Location exit, long now) {
+        if (destination != null || !c.wolf.isSitting() && c.sitHome == null) return;
+        seat=exit;
+        start(c,exit,true,now);
+        if (destination==null) seat=null;
+        else c.sitAlertUntil=now+3;
+    }
     /** The owner hit this wolf or reeled it in. Its place will be wherever it comes to rest. */
     void pushed(Companion c,long now){
         Wolf w=c.wolf;

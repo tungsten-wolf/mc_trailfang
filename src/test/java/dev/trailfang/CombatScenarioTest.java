@@ -230,6 +230,9 @@ public final class CombatScenarioTest {
             case "isSolid", "isCollidable" -> solid;
             case "isEmpty" -> type == Material.AIR;
             case "isLiquid" -> type == Material.WATER || type == Material.LAVA;
+            // The reference scenes are open daylight. An unset byte proxy
+            // would mark *all* fights pitch-black. Night has separate Paper lanes.
+            case "getLightLevel" -> (byte)15;
             case "getCollisionShape" -> shape;
             case "getBoundingBox" -> solid ? new BoundingBox(x+lo, y, z+lo, x+hi, y+hi, z+hi) : new BoundingBox();
             case "getBlockData" -> data;
@@ -286,6 +289,7 @@ public final class CombatScenarioTest {
             case "getMaxHeight" -> 320;
             case "isChunkLoaded", "getPVP" -> true;
             case "getEnvironment" -> World.Environment.NORMAL;
+            case "getDifficulty" -> org.bukkit.Difficulty.NORMAL;
             case "getWorldBorder" -> border;
             case "getPersistentDataContainer" -> data;
             case "getGameRuleValue" -> null;
@@ -452,6 +456,7 @@ public final class CombatScenarioTest {
                 case "getFireTicks" -> this.fire;
                 case "getFuseTicks" -> this.fuse;
                 case "getMaxFuseTicks" -> 30;
+                case "getExplosionRadius" -> 3;
                 case "getSoundPitch" -> 1.0F;
                 case "isInWater", "isInWaterOrBubbleColumn" -> this.in(Material.WATER);
                 case "isInLava" -> this.in(Material.LAVA);
@@ -494,7 +499,7 @@ public final class CombatScenarioTest {
                 case "getPassengers", "getActivePotionEffects", "getMetadata" -> List.of();
                 case "getTrackedBy" -> java.util.Set.of();
                 case "getInventory" -> this.inventory();
-                case "getEquipment" -> this.entity instanceof Player ? this.inventory() : this.equipment();
+                case "getEquipment" -> this.equipment();
                 case "getPathfinder" -> this.pathfinder();
                 case "attack", "lookAt", "setRotation", "setJumping", "swingMainHand", "knockback", "heal", "addPotionEffect", "leaveVehicle" -> {
                     this.note(method, args);
@@ -916,8 +921,17 @@ public final class CombatScenarioTest {
         PursuitPolicy.afterTick(app);
     }
 
-    private String play() throws Exception {
-        TrailFang app = this.boot(emptyConfig());
+    private String play(List<String> options) throws Exception {
+        FileConfiguration config = emptyConfig();
+        if (options.contains("--old-entry") || options.contains("--legacy-ward")) config.set("combat.melee-entry", false);
+        if (options.contains("--legacy-ward") || options.contains("--linear")) config.set("combat.ward-trajectory", "linear");
+        if (options.contains("--legacy-ward") || options.contains("--legacy-intent")) config.set("combat.ward-intent", false);
+        if (options.contains("--legacy-ward") || options.contains("--no-pack-ward")) config.set("combat.ward-cooperation", false);
+        if (options.contains("--legacy-ward") || options.contains("--no-pack-ward") || options.contains("--no-ward-turns")) {
+            config.set("combat.ward-shield-release", false);
+            config.set("combat.ward-rush", false);
+        }
+        TrailFang app = this.boot(config);
         for (int i = this.random.nextInt(5) * 3; i > 0; i--) {
             int x = this.random.nextInt(-14, 15), z = this.random.nextInt(-14, 15);
             Material type = switch (this.random.nextInt(4)) {
@@ -1074,6 +1088,11 @@ public final class CombatScenarioTest {
     public static void main(String[] args) throws Exception {
         List<String> options = List.of(args);
         Path dump = options.contains("--dump") ? Path.of(options.get(options.indexOf("--dump") + 1)) : null;
+        boolean oldWard = options.contains("--legacy-ward");
+        if (dump == null && (options.contains("--linear") || options.contains("--legacy-intent")))
+            throw new IllegalArgumentException("Partial ablations require --dump DIR");
+        if ((oldWard || options.contains("--old-entry") || options.contains("--no-pack-ward") || options.contains("--no-ward-turns"))
+                && options.contains("--update")) throw new IllegalArgumentException("The earlier references are frozen");
         Field seed = Thread.class.getDeclaredField("threadLocalRandomSeed");
         seed.setAccessible(true);
         TreeMap<String, Integer> actions = new TreeMap<>();
@@ -1083,7 +1102,7 @@ public final class CombatScenarioTest {
             seed.setLong(Thread.currentThread(), 42L + i);
             CombatScenarioTest game = new CombatScenarioTest(i, actions);
             installServer(game);
-            String trace = game.play();
+            String trace = game.play(options);
             if (dump != null) Files.writeString(Files.createDirectories(dump).resolve(i + ".txt"), trace);
             digests.add(i + " " + HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(trace.getBytes("UTF-8")), 0, 8));
         }
@@ -1092,6 +1111,7 @@ public final class CombatScenarioTest {
             System.out.println("Error during simulation: " + where + ": " + cause.getMessage());
             if (options.contains("--stack")) cause.printStackTrace(System.out);
         });
+        if (!FAILURES.isEmpty()) throw new AssertionError("Simulation errors in " + FAILURES.keySet());
         if (dump != null) return;
         if (options.contains("--update")) {
             Files.createDirectories(GOLDEN.getParent());
@@ -1099,14 +1119,17 @@ public final class CombatScenarioTest {
             System.out.println("Updated " + GOLDEN);
             return;
         }
-        List<String> expected = Files.readAllLines(GOLDEN);
+        // Earlier baselines predate the ground melee approach.
+        Path reference = oldWard ? GOLDEN.resolveSibling("combat-golden-3.80.0-legacy-ward.txt")
+            : options.contains("--old-entry") ? GOLDEN.resolveSibling("combat-golden-3.81.0.txt") : GOLDEN;
+        List<String> expected = Files.readAllLines(reference);
         List<String> changed = new ArrayList<>();
         for (int i = 0; i < digests.size(); i++) {
             if (i >= expected.size() || !digests.get(i).equals(expected.get(i))) changed.add(digests.get(i).split(" ")[0]);
         }
         if (!changed.isEmpty() || expected.size() != digests.size()) {
             throw new AssertionError("FAILED: wolf decisions changed in fights " + changed
-                + ". If this is intended, rerun with --update; use --dump DIR to compare traces.");
+                + ". Use --dump DIR to review the traces before updating a reference.");
         }
         System.out.println("[PASS] " + digests.size() + " simulated fights match the recorded decisions");
     }

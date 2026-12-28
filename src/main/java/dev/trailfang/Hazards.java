@@ -57,6 +57,7 @@ final class Hazards implements Listener {
     private final Map<Hazards.Cell, List<Creeper>> bombs = new HashMap<>();
     private final Map<Hazards.Cell, List<AbstractArrow>> burningArrows = new HashMap<>();
     final CartWatch carts = new CartWatch();
+    final Missiles missiles = new Missiles();
     private final Map<UUID, Hazards.Seen> dragons = new HashMap<>();
     private final Map<UUID, Set<Entity>> special = new HashMap<>();
     private final Map<UUID, Set<UUID>> creepers = new HashMap<>();
@@ -85,6 +86,7 @@ final class Hazards implements Listener {
     }
 
     void add(Entity e) {
+        if (e instanceof org.bukkit.entity.Projectile shot) this.missiles.add(shot);
         if (e instanceof Creeper) {
             this.creepers.computeIfAbsent(e.getWorld().getUID(), k -> new HashSet<>()).add(e.getUniqueId());
         } else if (relevant(e) && !(e instanceof EnderDragonPart)) {
@@ -93,6 +95,7 @@ final class Hazards implements Listener {
     }
 
     void remove(Entity e) {
+        this.missiles.remove(e);
         if (relevant(e)) {
             UUID world = e.getWorld().getUID();
             if (e instanceof Creeper) {
@@ -279,6 +282,7 @@ final class Hazards implements Listener {
         this.bombs.clear();
         this.burningArrows.clear();
         this.carts.reset();
+        this.missiles.tick();
         if (now % 40L == 0L) {
             this.dragons.values().removeIf(s -> now - s.tick > 40L);
         }

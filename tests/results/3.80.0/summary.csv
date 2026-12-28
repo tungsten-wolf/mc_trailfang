@@ -1,0 +1,327 @@
+key,group,label,unit,stat,better,old_n,new_n,old,new,delta,old_yes,new_yes,batch,scenes,source
+air_port,동행,착지 전 추종 순간이동,%,rate,lower,288,288,44.097222,0.0,-44.097222,127,0,journey,AIRTRIP LOWTRIP SKIPTRIP CLIFFTRIP HITTRIP WALKTRIP SWOOPTRIP PACKTRIP HOVERTRIP,field
+air_chase,동행,활공 중 5블록 초과 추격,%,rate,lower,288,288,100.0,0.0,-100.0,288,0,journey,AIRTRIP LOWTRIP SKIPTRIP CLIFFTRIP HITTRIP WALKTRIP SWOOPTRIP PACKTRIP HOVERTRIP,field
+air_forward,동행,활공 중 대표 늑대의 최대 전진 거리,블록,mean,lower,288,288,32.161462,0.025778,-32.135684,,,journey,AIRTRIP LOWTRIP SKIPTRIP CLIFFTRIP HITTRIP WALKTRIP SWOOPTRIP PACKTRIP HOVERTRIP,field
+rejoin,동행,착지 후 전원 5블록 이내 합류,%,rate,higher,288,288,94.791667,100.0,5.208333,273,288,journey,AIRTRIP LOWTRIP SKIPTRIP CLIFFTRIP HITTRIP WALKTRIP SWOOPTRIP PACKTRIP HOVERTRIP,field
+after_land,동행,전원 합류까지 걸린 시간,틱,median,context,273,288,0.0,18.0,18.0,,,journey,AIRTRIP LOWTRIP SKIPTRIP CLIFFTRIP HITTRIP WALKTRIP SWOOPTRIP PACKTRIP HOVERTRIP,field
+remote,동행,비행 중 먼 공격자에게 추격 경로 생성,%,rate,lower,24,24,100.0,0.0,-100.0,24,0,rescue,DANGERTRIP LOCALTRIP,field
+local,동행,비행 중 바로 옆 몬스터 대응,%,rate,higher,12,12,100.0,100.0,0.0,12,12,rescue,GUARDTRIP,field
+fire_rescue,동행,비행 중 늑대 화재 구조 발동,%,rate,higher,12,12,100.0,100.0,0.0,12,12,rescue,EMBERTRIP,field
+fire_arrival,동행,화재 구조 뒤 355틱 내 5블록 이내 도착,%,rate,higher,12,12,100.0,91.666667,-8.333333,12,11,rescue,EMBERTRIP,field
+asleep,동행,활공 중 원래 청크를 다시 읽은 경우,%,rate,lower,12,12,100.0,0.0,-100.0,12,0,chunks,TOUCHDOWN UNLOADED,field
+touchdown,동행,언로드 뒤 착지 전까지 대기하고 합류,%,rate,higher,6,6,0.0,100.0,100.0,0,6,chunks,TOUCHDOWN,field
+across,차원 이동,차원 간 첫 합류 및 상태 유지,%,rate,higher,32,32,100.0,96.875,-3.125,32,31,dimensions,NETHERHOME ENDHOME TOHELLHOME TOENDHOME,field
+across_wait,차원 이동,차원 간 첫 합류 및 상태 유지 대기 시간,틱,mean,lower,32,31,12.25,1.903226,-10.346774,,,dimensions,NETHERHOME ENDHOME TOHELLHOME TOENDHOME,field
+mix,차원 이동,네더와 엔드에 나뉜 세 마리 전원 합류,%,rate,higher,8,8,100.0,100.0,0.0,8,8,dimensions,MIXHOME,field
+mix_wait,차원 이동,네더와 엔드에 나뉜 세 마리 전원 합류 대기 시간,틱,mean,lower,8,8,35.75,3.5,-32.25,,,dimensions,MIXHOME,field
+cross_wing,차원 이동,차원 간 착지 후 안전 합류,%,rate,higher,8,8,0.0,100.0,100.0,0,8,dimensions,WINGHOME,field
+cross_wing_wait,차원 이동,차원 간 착지 후 안전 합류 대기 시간,틱,mean,lower,0,8,,8.125,,,,dimensions,WINGHOME,field
+cross_late,차원 이동,발판이 생긴 뒤 안전 합류,%,rate,higher,8,8,100.0,100.0,0.0,8,8,dimensions,LATEHOME,field
+cross_late_wait,차원 이동,발판이 생긴 뒤 안전 합류 대기 시간,틱,mean,lower,8,8,2.125,1.75,-0.375,,,dimensions,LATEHOME,field
+retry,차원 이동,두 번째 언로드 뒤 재합류,%,rate,higher,8,8,100.0,100.0,0.0,8,8,dimensions,RETRYHOME,field
+retry_wait,차원 이동,두 번째 언로드 뒤 재합류 대기 시간,틱,mean,lower,8,8,109.5,10.25,-99.25,,,dimensions,RETRYHOME,field
+restart,차원 이동,재시작 후 저장 목록으로 합류,%,rate,higher,16,16,37.5,100.0,62.5,6,16,roster,ARCHIVEHOME,field
+restart_wait,차원 이동,재시작 후 저장 목록으로 합류 대기 시간,틱,mean,lower,6,16,5.333333,6.0625,0.729167,,,roster,ARCHIVEHOME,field
+import,차원 이동,플러그인 설치 전부터 있던 늑대 합류,%,rate,higher,16,16,100.0,100.0,0.0,16,16,import,DISCOVERHOME,field
+import_wait,차원 이동,플러그인 설치 전부터 있던 늑대 합류 대기 시간,틱,mean,lower,16,16,31.5,6.0,-25.5,,,import,DISCOVERHOME,field
+initial_dim,차원 이동,원래 개체가 주인 차원에 실제 도착,%,rate,higher,64,64,100.0,100.0,0.0,64,64,dimensions,NETHERHOME ENDHOME TOHELLHOME TOENDHOME MIXHOME WINGHOME LATEHOME RETRYHOME,field
+safe_dim,차원 이동,발판 준비 뒤 도착하고 관찰 종료까지 상태 유지,%,rate,higher,64,64,87.5,98.4375,10.9375,56,63,dimensions,NETHERHOME ENDHOME TOHELLHOME TOENDHOME MIXHOME WINGHOME LATEHOME RETRYHOME,field
+end_central,합류 확인,엔드 중앙 반복 원래 모습으로 도착,%,rate,higher,30,30,60.0,100.0,40.0,18,30,central,TOENDHOME,audit
+end_central_later,합류 확인,엔드 중앙 반복 도착 뒤 변화,%,rate,lower,18,30,0.0,3.333333,3.333333,0,1,central,TOENDHOME,audit
+end_central_hurt,합류 확인,엔드 중앙 반복 피해 발생,%,rate,context,18,30,0.0,6.666667,6.666667,0,2,central,TOENDHOME,audit
+end_central_two,합류 확인,엔드 중앙 교차 실험 원래 모습으로 도착,%,rate,higher,24,24,100.0,100.0,0.0,24,24,paired,TOENDHOME,audit
+end_central_two_later,합류 확인,엔드 중앙 교차 실험 도착 뒤 변화,%,rate,lower,24,24,0.0,0.0,0.0,0,0,paired,TOENDHOME,audit
+end_central_two_hurt,합류 확인,엔드 중앙 교차 실험 피해 발생,%,rate,context,24,24,0.0,0.0,0.0,0,0,paired,TOENDHOME,audit
+end_far,합류 확인,중앙에서 640블록 떨어진 엔드 발판 원래 모습으로 도착,%,rate,higher,24,24,100.0,100.0,0.0,24,24,paired,TOFARHOME,audit
+end_far_later,합류 확인,중앙에서 640블록 떨어진 엔드 발판 도착 뒤 변화,%,rate,lower,24,24,0.0,0.0,0.0,0,0,paired,TOFARHOME,audit
+end_far_hurt,합류 확인,중앙에서 640블록 떨어진 엔드 발판 피해 발생,%,rate,context,24,24,0.0,0.0,0.0,0,0,paired,TOFARHOME,audit
+stay,차원 이동,앉기·AI 비활성 상태 유지,%,rate,higher,16,16,100.0,100.0,0.0,16,16,dimensions,SITHOME NOAIHOME,field
+wing_load,차원 이동,활공 중 다른 차원의 청크가 일찍 열림,%,rate,lower,8,8,100.0,0.0,-100.0,8,0,dimensions,WINGHOME,field
+original_copy,차원 이동,합류 뒤 원래 위치에 남은 복제본,%,rate,lower,86,96,0.0,0.0,0.0,0,0,dimensions roster import,NETHERHOME ENDHOME TOHELLHOME TOENDHOME MIXHOME LATEHOME WINGHOME RETRYHOME ARCHIVEHOME DISCOVERHOME,field
+identity,차원 이동,관찰 중 소유권·장비·표식 등 변화,%,rate,lower,86,96,0.0,1.041667,1.041667,0,1,dimensions roster import,NETHERHOME ENDHOME TOHELLHOME TOENDHOME MIXHOME LATEHOME WINGHOME RETRYHOME ARCHIVEHOME DISCOVERHOME,field
+tickets,차원 이동,검사 종료 때 남은 원본 청크 티켓,개,total,lower,112,112,0.0,0.0,0.0,,,dimensions roster import,*,field
+cart,일상,서 있는 늑대의 광산 수레 탑승,%,rate,lower,64,64,100.0,0.0,-100.0,64,0,journey,CART CARTROLL,field
+cart_sit,일상,앉힌 늑대의 광산 수레 탑승,%,rate,higher,32,32,100.0,100.0,0.0,32,32,journey,CARTSIT,field
+cart_out,일상,일으킨 다음 틱까지 수레에서 내림,%,rate,higher,32,32,0.0,100.0,100.0,0,32,journey,CARTSTAND,field
+open,출입,열린 문·울타리 문 전원 걸어서 통과,%,rate,higher,528,528,65.909091,100.0,34.090909,348,528,open,PASS THREEPASS NEARPASS REOPEN TURNPASS GATEPASS WALKPASS BENDPASS SHORTPASS RUSHDOORPASS MONSTERPASS,field
+stop,출입,문 통과 직후 주인이 멈추는 조건,%,rate,higher,96,96,0.0,100.0,100.0,0,96,open,NEARPASS SHORTPASS,field
+rush,출입,주인이 뛰어 들어가는 조건,%,rate,higher,48,48,45.833333,100.0,54.166667,22,48,open,RUSHDOORPASS,field
+turn,출입,주인이 문 너머에서 꺾는 조건,%,rate,higher,48,48,72.916667,100.0,27.083333,35,48,open,BENDPASS,field
+turn_again,출입,같은 회전 조건 추가 반복,%,rate,higher,120,120,70.0,100.0,30.0,84,120,bend,BENDPASS,field
+monster,출입,몬스터가 주변에 있는 문 통과,%,rate,higher,48,48,97.916667,100.0,2.083333,47,48,open,MONSTERPASS,field
+real_door,출입,20 TPS 열린 문 통과,%,rate,higher,96,96,53.125,100.0,46.875,51,96,normal,*,field
+longbend110,출입,회전 추가 관찰 중 110틱까지 전원 보행,%,rate,higher,240,240,66.666667,100.0,33.333333,160,240,longbend,BENDPASS,field
+longbend160,출입,회전 추가 관찰 중 160틱까지 전원 보행,%,rate,higher,240,240,68.333333,100.0,31.666667,164,240,longbend,BENDPASS,field
+longbend220,출입,회전 추가 관찰 중 220틱까지 전원 보행,%,rate,higher,240,240,72.083333,100.0,27.916667,173,240,longbend,BENDPASS,field
+closed,출입,닫힌 문을 먼저 건넌 경우,%,rate,lower,48,48,0.0,0.0,0.0,0,0,open,SHUTDOOR,field
+reclosed,출입,도중에 닫힌 뒤 일반 합류 순간이동,마리,mean,context,48,48,1.5625,2.8125,1.25,,,open,CLOSEPASS,field
+door_span,출입,세 마리가 직진할 때 첫 통과부터 마지막까지,틱,mean,lower,48,48,20.541667,31.479167,10.9375,,,open,THREEPASS,field
+pvp_span,출입,PvP 첫 통과부터 세 마리 전원 통과까지,틱,mean,lower,24,24,25.75,25.666667,-0.083333,,,pvpdoor,*,door
+pvp_solo,출입,PvP 혼자 통과한 횟수,회,mean,lower,24,24,0.75,0.791667,0.041667,,,pvpdoor,*,door
+nudge_push,비켜 주기,서 있는 늑대가 위험 지형에서 넉백을 받음,%,rate,lower,480,480,100.0,0.0,-100.0,480,0,nudge,CORNERPUSH POCKETPUSH BOXPUSH EDGEPUSH LAVAPUSH FIREPUSH MAGMAPUSH SNOWPUSH TRAPPEDPUSH SNEAKPUSH,field
+nudge_clear,비켜 주기,서 있는 늑대가 위험 지형에서 넉백 없이 비킴,%,rate,higher,480,480,0.0,100.0,100.0,0,480,nudge,CORNERPUSH POCKETPUSH BOXPUSH EDGEPUSH LAVAPUSH FIREPUSH MAGMAPUSH SNOWPUSH TRAPPEDPUSH SNEAKPUSH,field
+sit_nudge_push,비켜 주기,앉힌 늑대가 위험 지형에서 넉백을 받음,%,rate,lower,144,144,100.0,0.0,-100.0,144,0,nudge,SEATEDGEPUSH SEATCORNERPUSH SEATLAVAPUSH,field
+sit_nudge_clear,비켜 주기,앉힌 늑대가 위험 지형에서 넉백 없이 비킴,%,rate,higher,144,144,0.0,100.0,100.0,0,144,nudge,SEATEDGEPUSH SEATCORNERPUSH SEATLAVAPUSH,field
+sit_back,비켜 주기,위험 회피 후 앉기 상태,%,rate,higher,144,144,66.666667,100.0,33.333333,96,144,nudge,SEATEDGEPUSH SEATCORNERPUSH SEATLAVAPUSH,field
+blocked,비켜 주기,출구가 없을 때 밀림 없이 제자리 유지,%,rate,higher,48,48,0.0,100.0,100.0,0,48,nudge,CAGEDPUSH,field
+unblock,비켜 주기,주인이 통로를 비운 뒤 이동,%,rate,higher,96,96,0.0,100.0,100.0,0,96,unblock,OPENBOXPUSH TWICEBOXPUSH,field
+offset,비켜 주기,통로의 서로 다른 위치에서 비켜 주기,%,rate,higher,48,48,0.0,100.0,100.0,0,48,unblock,OFFSETBOXPUSH,field
+nudge_harm,비켜 주기,피격 뒤 추락·연소·용암 접촉,%,rate,lower,624,624,61.538462,0.0,-61.538462,384,0,nudge,CORNERPUSH POCKETPUSH BOXPUSH EDGEPUSH LAVAPUSH FIREPUSH MAGMAPUSH SNOWPUSH TRAPPEDPUSH SNEAKPUSH SEATEDGEPUSH SEATCORNERPUSH SEATLAVAPUSH,field
+safe_push,비켜 주기,평지에서 기존 주인 넉백 유지,%,rate,higher,240,240,100.0,100.0,0.0,240,240,nudge,PUSH WALLPUSH TUNNELPUSH FARFIREPUSH SIDELAVAPUSH,field
+enemy_push,비켜 주기,다른 플레이어 넉백 유지,%,rate,higher,48,48,100.0,100.0,0.0,48,48,nudge,FOEPUSH,field
+sneak_damage,비켜 주기,웅크려 때린 실제 피해,체력,mean,context,48,48,1.0,1.0,0.0,,,nudge,SNEAKPUSH,field
+side,비켜 주기,평지·벽 앞에서 밀린 뒤 옆길로 비킴,%,rate,higher,48,48,16.666667,100.0,83.333333,8,48,shift,PUSH WALLPUSH,field
+boxed,비켜 주기,막다른 한 칸 통로에서 원래 칸 비움,%,rate,higher,24,24,0.0,100.0,100.0,0,24,shift,BOXPUSH,field
+real_nudge,비켜 주기,20 TPS 위험한 주인 넉백과 피해 회피,%,rate,higher,60,60,0.0,100.0,100.0,0,60,normalNudge,CORNERPUSH EDGEPUSH LAVAPUSH SEATLAVAPUSH SEATCORNERPUSH,field
+real_mining,비켜 주기,20 TPS 추가 시험에서 블록 파괴 전 발판 이탈,%,rate,higher,36,36,47.222222,100.0,52.777778,17,36,normalNudge,REALDIG OTHERDIG LAVADIG,field
+mine,비켜 주기,블록 파괴 전 네 발이 모두 벗어남,%,rate,higher,240,240,79.583333,100.0,20.416667,191,240,mining,REALDIG OTHERDIG FASTMINEDIG REALSLABDIG LAVADIG,field
+mine_lava,비켜 주기,용암 옆 발판 파괴 전 이탈,%,rate,higher,48,48,0.0,100.0,100.0,0,48,mining,LAVADIG,field
+mine_other,비켜 주기,다른 사람이 캔 블록에서 이탈,%,rate,higher,48,48,100.0,100.0,0.0,48,48,mining,OTHERDIG,field
+mine_harm,비켜 주기,채굴 중 추락·연소·용암 접촉,%,rate,lower,240,240,8.333333,0.0,-8.333333,20,0,mining,REALDIG OTHERDIG FASTMINEDIG REALSLABDIG LAVADIG,field
+alcove,일상,휴식 중 구석에 머문 시간,틱,mean,lower,48,48,88.666667,10.75,-77.916667,,,rest,ALCOVE,field
+still,일상,앉힌 늑대가 구석에 머문 시간,틱,mean,context,48,48,110.0,110.0,0.0,,,rest,SITALCOVE,field
+flat,일상,평지 산책의 최대 이동 거리,블록,mean,context,48,48,7.255958,7.220729,-0.035229,,,rest,ROAM,field
+hill,일상,산책 중 주인보다 높은 칸에 올라섬,%,rate,lower,48,48,75.0,0.0,-75.0,36,0,rest,HILL,field
+hill_path,일상,오르막이 있는 산책 경로를 강제로 준 뒤 올라섬,%,rate,lower,48,48,100.0,0.0,-100.0,48,0,rest,HILLPATH,field
+flat_path,일상,평평한 산책 경로를 끝까지 따라감,%,rate,higher,48,48,95.833333,95.833333,0.0,46,46,rest,FLATPATH,field
+room_corner,탈출,좁은 방 구석 근처 체류,틱,mean,lower,72,72,55.291667,0.0,-55.291667,,,escape,BAYROOM,field
+room_hit,탈출,좁은 방 늑대가 받은 피해,체력,mean,lower,72,72,1.0,1.0,0.0,,,escape,BAYROOM,field
+chase_corner,탈출,적이 추격하는 방 구석 근처 체류,틱,mean,lower,72,72,27.833333,12.194444,-15.638889,,,escape,BAYROOMCHASE,field
+chase_hit,탈출,적이 추격하는 방 늑대가 받은 피해,체력,mean,lower,72,72,4.5,4.5,0.0,,,escape,BAYROOMCHASE,field
+forward_gap,진행 방향,진행 방향 6종 첫 표적 지정 거리,블록,mean,context,288,288,9.717833,11.771375,2.053542,,,direction,WALKWAY LOOKBACKWAY STRAFEWAY SPRINTWAY TURNWAY CURVEWAY,field
+forward_tick,진행 방향,진행 방향 6종 출현 후 첫 표적 지정,틱,mean,lower,288,288,17.5,7.729167,-9.770833,,,direction,WALKWAY LOOKBACKWAY STRAFEWAY SPRINTWAY TURNWAY CURVEWAY,field
+forward_contact,진행 방향,진행 방향 6종 관찰 중 한 번 이상 물기,%,rate,higher,288,288,54.861111,61.805556,6.944444,158,178,direction,WALKWAY LOOKBACKWAY STRAFEWAY SPRINTWAY TURNWAY CURVEWAY,field
+forward_bite,진행 방향,진행 방향 6종 출현 후 첫 물기까지,틱,mean,lower,158,178,106.012658,96.466292,-9.546366,,,direction,WALKWAY LOOKBACKWAY STRAFEWAY SPRINTWAY TURNWAY CURVEWAY,field
+walkway_gap,진행 방향,걷기 첫 표적 지정 거리,블록,mean,context,48,48,9.7,11.7,2.0,,,direction,WALKWAY,field
+walkway_tick,진행 방향,걷기 출현 후 첫 표적 지정,틱,mean,lower,48,48,19.0,9.0,-10.0,,,direction,WALKWAY,field
+walkway_contact,진행 방향,걷기 관찰 중 한 번 이상 물기,%,rate,higher,48,48,52.083333,60.416667,8.333333,25,29,direction,WALKWAY,field
+walkway_bite,진행 방향,걷기 출현 후 첫 물기까지,틱,mean,lower,25,29,109.6,99.344828,-10.255172,,,direction,WALKWAY,field
+sprintway_gap,진행 방향,달리기 첫 표적 지정 거리,블록,mean,context,48,48,9.58,12.1,2.52,,,direction,SPRINTWAY,field
+sprintway_tick,진행 방향,달리기 출현 후 첫 표적 지정,틱,mean,lower,48,48,14.0,5.0,-9.0,,,direction,SPRINTWAY,field
+sprintway_contact,진행 방향,달리기 관찰 중 한 번 이상 물기,%,rate,higher,48,48,52.083333,68.75,16.666667,25,33,direction,SPRINTWAY,field
+sprintway_bite,진행 방향,달리기 출현 후 첫 물기까지,틱,mean,lower,25,33,110.68,104.242424,-6.437576,,,direction,SPRINTWAY,field
+backlook_gap,진행 방향,뒤를 보며 걷기 첫 표적 지정 거리,블록,mean,context,48,48,9.7,11.7,2.0,,,direction,LOOKBACKWAY,field
+backlook_tick,진행 방향,뒤를 보며 걷기 출현 후 첫 표적 지정,틱,mean,lower,48,48,19.0,9.0,-10.0,,,direction,LOOKBACKWAY,field
+backlook_contact,진행 방향,뒤를 보며 걷기 관찰 중 한 번 이상 물기,%,rate,higher,48,48,50.0,47.916667,-2.083333,24,23,direction,LOOKBACKWAY,field
+backlook_bite,진행 방향,뒤를 보며 걷기 출현 후 첫 물기까지,틱,mean,lower,24,23,109.791667,100.043478,-9.748188,,,direction,LOOKBACKWAY,field
+strafe_gap,진행 방향,옆을 보며 걷기 첫 표적 지정 거리,블록,mean,context,48,48,9.7,11.7,2.0,,,direction,STRAFEWAY,field
+strafe_tick,진행 방향,옆을 보며 걷기 출현 후 첫 표적 지정,틱,mean,lower,48,48,19.0,9.0,-10.0,,,direction,STRAFEWAY,field
+strafe_contact,진행 방향,옆을 보며 걷기 관찰 중 한 번 이상 물기,%,rate,higher,48,48,50.0,64.583333,14.583333,24,31,direction,STRAFEWAY,field
+strafe_bite,진행 방향,옆을 보며 걷기 출현 후 첫 물기까지,틱,mean,lower,24,31,107.875,98.645161,-9.229839,,,direction,STRAFEWAY,field
+curvedway_gap,진행 방향,곡선 이동 첫 표적 지정 거리,블록,mean,context,48,48,9.827,11.70325,1.87625,,,direction,CURVEWAY,field
+curvedway_tick,진행 방향,곡선 이동 출현 후 첫 표적 지정,틱,mean,lower,48,48,19.0,9.0,-10.0,,,direction,CURVEWAY,field
+curvedway_contact,진행 방향,곡선 이동 관찰 중 한 번 이상 물기,%,rate,higher,48,48,58.333333,56.25,-2.083333,28,27,direction,CURVEWAY,field
+curvedway_bite,진행 방향,곡선 이동 출현 후 첫 물기까지,틱,mean,lower,28,27,113.678571,102.259259,-11.419312,,,direction,CURVEWAY,field
+turnway_gap,진행 방향,직각 회전 첫 표적 지정 거리,블록,mean,context,48,48,9.8,11.725,1.925,,,direction,TURNWAY,field
+turnway_tick,진행 방향,직각 회전 출현 후 첫 표적 지정,틱,mean,lower,48,48,15.0,5.375,-9.625,,,direction,TURNWAY,field
+turnway_contact,진행 방향,직각 회전 관찰 중 한 번 이상 물기,%,rate,higher,48,48,66.666667,72.916667,6.25,32,35,direction,TURNWAY,field
+turnway_bite,진행 방향,직각 회전 출현 후 첫 물기까지,틱,mean,lower,32,35,88.625,78.0,-10.625,,,direction,TURNWAY,field
+caveway_gap,진행 방향,어두운 길 첫 표적 지정 거리,블록,mean,context,48,48,9.8,13.8,4.0,,,direction,CAVEWAY,field
+caveway_tick,진행 방향,어두운 길 출현 후 첫 표적 지정,틱,mean,lower,48,48,25.0,5.0,-20.0,,,direction,CAVEWAY,field
+caveway_contact,진행 방향,어두운 길 관찰 중 한 번 이상 물기,%,rate,higher,48,48,62.5,77.083333,14.583333,30,37,direction,CAVEWAY,field
+caveway_bite,진행 방향,어두운 길 출현 후 첫 물기까지,틱,mean,lower,30,37,80.466667,60.243243,-20.223423,,,direction,CAVEWAY,field
+visionway_gap,진행 방향,야간 투시가 있는 어두운 길 첫 표적 지정 거리,블록,mean,context,48,48,9.800021,11.8,1.999979,,,direction,VISIONWAY,field
+visionway_tick,진행 방향,야간 투시가 있는 어두운 길 출현 후 첫 표적 지정,틱,mean,lower,48,48,25.020833,15.0,-10.020833,,,direction,VISIONWAY,field
+visionway_contact,진행 방향,야간 투시가 있는 어두운 길 관찰 중 한 번 이상 물기,%,rate,higher,48,48,79.166667,79.166667,0.0,38,38,direction,VISIONWAY,field
+visionway_bite,진행 방향,야간 투시가 있는 어두운 길 출현 후 첫 물기까지,틱,mean,lower,38,38,80.394737,71.105263,-9.289474,,,direction,VISIONWAY,field
+huntway_gap,진행 방향,주인을 노리는 앞쪽 적 첫 표적 지정 거리,블록,mean,context,96,96,11.62,11.9,0.28,,,direction,HUNTWAY HUNTRUNWAY,field
+huntway_tick,진행 방향,주인을 노리는 앞쪽 적 출현 후 첫 표적 지정,틱,mean,lower,96,96,8.0,7.0,-1.0,,,direction,HUNTWAY HUNTRUNWAY,field
+huntway_contact,진행 방향,주인을 노리는 앞쪽 적 관찰 중 한 번 이상 물기,%,rate,higher,96,96,97.916667,97.916667,0.0,94,94,direction,HUNTWAY HUNTRUNWAY,field
+huntway_bite,진행 방향,주인을 노리는 앞쪽 적 출현 후 첫 물기까지,틱,mean,lower,94,94,95.957447,95.723404,-0.234043,,,direction,HUNTWAY HUNTRUNWAY,field
+liveway_gap,진행 방향,달려오는 적 첫 표적 지정 거리,블록,mean,context,48,48,11.699625,11.7,0.000375,,,direction,LIVEWAY,field
+liveway_tick,진행 방향,달려오는 적 출현 후 첫 표적 지정,틱,mean,lower,48,48,9.041667,9.0,-0.041667,,,direction,LIVEWAY,field
+liveway_contact,진행 방향,달려오는 적 관찰 중 한 번 이상 물기,%,rate,higher,48,48,100.0,97.916667,-2.083333,48,47,direction,LIVEWAY,field
+liveway_bite,진행 방향,달려오는 적 출현 후 첫 물기까지,틱,mean,lower,48,47,59.541667,60.787234,1.245567,,,direction,LIVEWAY,field
+way_both,진행 방향,앞뒤 동시 출현 시 전방 우선,%,rate,higher,48,48,6.25,100.0,93.75,3,48,direction,BOTHWAY,field
+way_back,진행 방향,뒤에 남은 먼 적을 새로 추격,%,rate,lower,96,96,100.0,0.0,-100.0,96,0,direction,REARWAY TURNBACKWAY,field
+way_defend,진행 방향,뒤의 실제 위협·근거리 대응,%,rate,higher,192,192,100.0,100.0,0.0,192,192,direction,HUNTREARWAY HITREARWAY PACKREARWAY CLOSEREARWAY,field
+way_no,진행 방향,정지·옆·막힌 길 등에서 과잉 반응,%,rate,lower,384,384,0.0,0.0,0.0,0,0,direction,SIDEWAY STILLWAY STOPWAY JOLTWAY HOLEWAY WALLWAY SNEAKWAY FARWAY,field
+way_accidental,진행 방향,비교용 정지 몬스터가 먼저 주인을 노린 시간,틱,total,lower,960,960,0.0,0.0,0.0,,,direction,WALKWAY LOOKBACKWAY STRAFEWAY SPRINTWAY TURNWAY CURVEWAY REARWAY TURNBACKWAY SIDEWAY STILLWAY STOPWAY JOLTWAY HOLEWAY WALLWAY SNEAKWAY FARWAY BOTHWAY CAVEWAY VISIONWAY CLOSEREARWAY,field
+way_harm,진행 방향,달려오는 적에게 주인이 맞은 횟수,회,mean,lower,48,48,0.0,0.0,0.0,,,direction,LIVEWAY,field
+real_front,진행 방향,20 TPS 전방 첫 표적 지정 거리,블록,mean,context,80,80,9.7214,11.7781,2.0567,,,normalWay,WALKWAY SPRINTWAY LOOKBACKWAY TURNWAY CURVEWAY,field
+real_latency,진행 방향,20 TPS 전방 첫 표적 지정까지,틱,mean,lower,80,80,17.2,7.5125,-9.6875,,,normalWay,WALKWAY SPRINTWAY LOOKBACKWAY TURNWAY CURVEWAY,field
+real_contact,진행 방향,20 TPS 전방에서 한 번 이상 물기,%,rate,higher,80,80,57.5,55.0,-2.5,46,44,normalWay,WALKWAY SPRINTWAY LOOKBACKWAY TURNWAY CURVEWAY,field
+real_stopped,진행 방향,20 TPS 정지한 뒤 먼 적 추격,%,rate,lower,16,16,0.0,0.0,0.0,0,0,normalWay,STOPWAY,field
+real_live,진행 방향,20 TPS 달려오는 적에게 한 번 이상 물기,%,rate,higher,16,16,100.0,100.0,0.0,16,16,normalWay,LIVEWAY,field
+real_harm,진행 방향,20 TPS 달려오는 적에게 주인이 맞은 횟수,회,total,lower,16,16,0.0,0.0,0.0,,,normalWay,LIVEWAY,field
+real_rear,진행 방향,20 TPS 뒤에 남은 먼 적 추격,%,rate,lower,16,16,100.0,0.0,-100.0,16,0,normalWay,REARWAY,field
+real_either,진행 방향,20 TPS 앞뒤에서 전방 우선,%,rate,higher,16,16,6.25,100.0,93.75,1,16,normalWay,BOTHWAY,field
+real_threat,진행 방향,20 TPS 뒤에서 오는 위협 대응,%,rate,higher,16,16,100.0,100.0,0.0,16,16,normalWay,HUNTREARWAY,field
+again_gap,진행 방향,20 TPS 추가 시험 전방 6종 첫 표적 거리,블록,mean,context,384,384,9.717836,11.260823,1.542987,,,travel20,WALKWAY SPRINTWAY LOOKBACKWAY STRAFEWAY TURNWAY CURVEWAY,travel
+again_latency,진행 방향,20 TPS 추가 시험 전방 6종 표적 지정까지,틱,mean,lower,384,384,17.5,10.15625,-7.34375,,,travel20,WALKWAY SPRINTWAY LOOKBACKWAY STRAFEWAY TURNWAY CURVEWAY,travel
+again_all,진행 방향,20 TPS 추가 시험 전방 6종 물기,%,rate,higher,384,384,58.59375,61.197917,2.604167,225,235,travel20,WALKWAY SPRINTWAY LOOKBACKWAY STRAFEWAY TURNWAY CURVEWAY,travel
+again_walk,진행 방향,20 TPS 추가 시험 걷기 물기,%,rate,higher,64,64,64.0625,68.75,4.6875,41,44,travel20,WALKWAY,travel
+again_sprint,진행 방향,20 TPS 추가 시험 달리기 물기,%,rate,higher,64,64,51.5625,40.625,-10.9375,33,26,travel20,SPRINTWAY,travel
+again_turn,진행 방향,20 TPS 추가 시험 직각 회전 물기,%,rate,higher,64,64,64.0625,78.125,14.0625,41,50,travel20,TURNWAY,travel
+again_curve,진행 방향,20 TPS 추가 시험 곡선 물기,%,rate,higher,64,64,54.6875,59.375,4.6875,35,38,travel20,CURVEWAY,travel
+again_look,진행 방향,20 TPS 추가 시험 뒤를 보며 걷기 물기,%,rate,higher,64,64,56.25,59.375,3.125,36,38,travel20,LOOKBACKWAY,travel
+again_side,진행 방향,20 TPS 추가 시험 옆을 보며 걷기 물기,%,rate,higher,64,64,60.9375,60.9375,0.0,39,39,travel20,STRAFEWAY,travel
+again_live,진행 방향,20 TPS 추가 시험 달려오는 적 물기,%,rate,higher,64,64,96.875,96.875,0.0,62,62,travel20,LIVEWAY,travel
+again_both,진행 방향,20 TPS 추가 시험 앞뒤에서 전방 우선,%,rate,higher,64,64,3.125,75.0,71.875,2,48,travel20,BOTHWAY,travel
+again_harm,진행 방향,20 TPS 추가 시험 달려오는 적에게 주인 피격,회,total,lower,64,64,0.0,0.0,0.0,,,travel20,LIVEWAY,travel
+outward,협동,주인 반대쪽으로 미는 첫 공격,%,rate,higher,192,192,50.0,99.479167,49.479167,96,191,strikes,PAIRBITE ANGLEBITE LIVEBITE PACKBITE,field
+duo,협동,두 마리 배치에서 주인 반대쪽으로 미는 첫 공격,%,rate,higher,48,48,50.0,100.0,50.0,24,48,strikes,PAIRBITE,field
+trio,협동,세 마리 배치에서 바깥 방향 첫 공격,%,rate,higher,48,48,50.0,100.0,50.0,24,48,strikes,PACKBITE,field
+live,협동,움직이는 적에게 바깥 방향 첫 공격,%,rate,higher,48,48,50.0,100.0,50.0,24,48,strikes,LIVEBITE,field
+real_pair,협동,20 TPS 바깥 방향 첫 공격,%,rate,higher,60,60,50.0,100.0,50.0,30,60,normalFight,PAIRBITE LIVEBITE PACKBITE,field
+extra,협동,첫 공격 후 9틱 내 바깥쪽 최대 이동,블록,mean,higher,192,192,0.748656,0.939719,0.191063,,,strikes,PAIRBITE ANGLEBITE LIVEBITE PACKBITE,field
+vector,협동,첫 이동의 바깥 방향 성분,내적,mean,higher,192,192,0.691016,0.999828,0.308813,,,strikes,PAIRBITE ANGLEBITE LIVEBITE PACKBITE,field
+speed,협동,첫 물기까지 걸린 시간,틱,mean,lower,192,192,10.375,10.411458,0.036458,,,strikes,PAIRBITE ANGLEBITE LIVEBITE PACKBITE,field
+lone,협동,적절한 동료가 없어도 직접 공격,%,rate,higher,192,192,100.0,100.0,0.0,192,192,strikes,LONEBITE BADPAIR DOWNBITE SEATBITE,field
+kill,협동,한 번에 끝낼 수 있는 적을 한 번에 처리,%,rate,higher,48,48,100.0,100.0,0.0,48,48,strikes,FINISHBITE,field
+dark,경계,어두운 동굴 표적 선택,%,rate,higher,48,48,0.0,100.0,100.0,0,48,dark,CAVE,field
+night,경계,야외 밤 표적 선택,%,rate,higher,48,48,0.0,100.0,100.0,0,48,dark,NIGHT,field
+vision,경계,야간 투시 상태 표적 선택,%,rate,lower,48,48,0.0,0.0,0.0,0,0,dark,VISION,field
+lit,경계,밝은 동굴 표적 선택,%,rate,lower,48,48,0.0,0.0,0.0,0,0,dark,LIT,field
+hidden,경계,벽에 가려진 적 표적 선택,%,rate,lower,96,96,0.0,0.0,0.0,0,0,dark,HIDDENCAVE UNREACHABLE,field
+sneak,경계,주인이 웅크린 상태 표적 선택,%,rate,lower,48,48,0.0,0.0,0.0,0,0,dark,SNEAKCAVE,field
+neutral,경계,중립 몹 표적 선택,%,rate,lower,48,48,0.0,0.0,0.0,0,0,dark,NEUTRAL,field
+hunt,경계,어두운 곳에서 주인을 겨눈 적에게 실제 물기,%,rate,higher,48,48,0.0,95.833333,95.833333,0,46,dark,HUNTDARK,field
+see,경계,야간 투시 상태에서 주인을 겨눈 적에게 실제 물기,%,rate,context,48,48,0.0,0.0,0.0,0,0,dark,HUNTVISION,field
+light,경계,밝은 곳에서 주인을 겨눈 적에게 실제 물기,%,rate,context,48,48,0.0,0.0,0.0,0,0,dark,HUNTLIT,field
+cure_rate,경계,치료 중 좀비 주민을 한 번이라도 공격,%,rate,lower,200,200,100.0,0.0,-100.0,200,0,cured,CURING TREAT CUREHIT PATIENT RECOVER,field
+cure_hits,경계,치료 도중 물기 총합,회,total,lower,200,200,693.0,0.0,-693.0,,,cured,CURING TREAT CUREHIT PATIENT RECOVER,field
+switched,경계,싸우다 치료가 시작된 뒤 물기,회,mean,lower,40,40,2.975,0.0,-2.975,,,cured,TREAT,field
+untreated,경계,치료 전 또는 치료 취소 뒤 정상 방어,%,rate,higher,80,80,100.0,100.0,0.0,80,80,cured,UNTREATED RECOVER,field
+real_cure,경계,20 TPS 치료 중 물기 총합,회,total,lower,40,40,131.0,0.0,-131.0,,,normalFight,CURING TREAT,field
+near_damage,크리퍼,일반 1.6블록 주인 피해,체력,mean,lower,48,48,27.651,7.087333,-20.563667,,,blast,NEARFUSE,field
+near_death,크리퍼,일반 1.6블록 주인 사망,%,rate,lower,48,48,100.0,0.0,-100.0,48,0,blast,NEARFUSE,field
+near_wolf,크리퍼,일반 1.6블록 늑대 피해,체력,mean,lower,48,48,0.0,0.0,0.0,,,blast,NEARFUSE,field
+close_damage,크리퍼,일반 2.6블록 주인 피해,체력,mean,lower,48,48,19.384,2.409,-16.975,,,blast,CLOSEFUSE,field
+close_death,크리퍼,일반 2.6블록 주인 사망,%,rate,lower,48,48,0.0,0.0,0.0,0,0,blast,CLOSEFUSE,field
+close_wolf,크리퍼,일반 2.6블록 늑대 피해,체력,mean,lower,48,48,0.0,0.0,0.0,,,blast,CLOSEFUSE,field
+edge_damage,크리퍼,일반 4.1블록 주인 피해,체력,mean,lower,48,48,9.785333,0.0,-9.785333,,,blast,EDGEFUSE,field
+edge_death,크리퍼,일반 4.1블록 주인 사망,%,rate,lower,48,48,0.0,0.0,0.0,0,0,blast,EDGEFUSE,field
+edge_wolf,크리퍼,일반 4.1블록 늑대 피해,체력,mean,lower,48,48,0.0,0.0,0.0,,,blast,EDGEFUSE,field
+lethal_damage,크리퍼,주인의 체력이 5일 때 주인 피해,체력,mean,lower,48,48,6.164333,0.0,-6.164333,,,blast,LETHALFUSE,field
+lethal_death,크리퍼,주인의 체력이 5일 때 주인 사망,%,rate,lower,48,48,100.0,0.0,-100.0,48,0,blast,LETHALFUSE,field
+lethal_wolf,크리퍼,주인의 체력이 5일 때 늑대 피해,체력,mean,lower,48,48,0.0,0.0,0.0,,,blast,LETHALFUSE,field
+charge_damage,크리퍼,충전 5.8블록 주인 피해,체력,mean,lower,48,48,33.521667,14.964333,-18.557333,,,blast,POWERFUSE,field
+charge_death,크리퍼,충전 5.8블록 주인 사망,%,rate,lower,48,48,100.0,0.0,-100.0,48,0,blast,POWERFUSE,field
+charge_wolf,크리퍼,충전 5.8블록 늑대 피해,체력,mean,lower,48,48,9.969583,0.948833,-9.02075,,,blast,POWERFUSE,field
+run_damage,크리퍼,충전 5.8블록에서 늑대가 달려들 때 주인 피해,체력,mean,lower,48,48,33.521667,15.0145,-18.507167,,,blast,RUNFUSE,field
+run_death,크리퍼,충전 5.8블록에서 늑대가 달려들 때 주인 사망,%,rate,lower,48,48,100.0,0.0,-100.0,48,0,blast,RUNFUSE,field
+run_wolf,크리퍼,충전 5.8블록에서 늑대가 달려들 때 늑대 피해,체력,mean,lower,48,48,0.0,16.435,16.435,,,blast,RUNFUSE,field
+quick_damage,크리퍼,짧은 점화 주인 피해,체력,mean,lower,48,48,19.384,8.986,-10.398,,,blast,QUICKFUSE,field
+quick_death,크리퍼,짧은 점화 주인 사망,%,rate,lower,48,48,0.0,0.0,0.0,0,0,blast,QUICKFUSE,field
+quick_wolf,크리퍼,짧은 점화 늑대 피해,체력,mean,lower,48,48,23.585417,13.8005,-9.784917,,,blast,QUICKFUSE,field
+block_damage,크리퍼,바로 뒤에 벽이 있을 때 주인 피해,체력,mean,lower,48,48,16.022333,8.431667,-7.590667,,,blast,BACKSTOP,field
+block_death,크리퍼,바로 뒤에 벽이 있을 때 주인 사망,%,rate,lower,48,48,0.0,0.0,0.0,0,0,blast,BACKSTOP,field
+block_wolf,크리퍼,바로 뒤에 벽이 있을 때 늑대 피해,체력,mean,lower,48,48,0.0,0.0,0.0,,,blast,BACKSTOP,field
+two_damage,크리퍼,동시 점화 두 마리 주인 피해,체력,mean,lower,48,48,43.224667,22.402333,-20.822333,,,blast,TWOFUSES,field
+two_death,크리퍼,동시 점화 두 마리 주인 사망,%,rate,lower,48,48,100.0,100.0,0.0,48,48,blast,TWOFUSES,field
+two_wolf,크리퍼,동시 점화 두 마리 늑대 피해,체력,mean,lower,48,48,10.5915,3.41875,-7.17275,,,blast,TWOFUSES,field
+tight_damage,크리퍼,충전 2.2블록 주인 피해,체력,mean,lower,48,48,62.806333,37.976667,-24.829667,,,blast,TIGHTFUSE,field
+tight_death,크리퍼,충전 2.2블록 주인 사망,%,rate,lower,48,48,100.0,100.0,0.0,48,48,blast,TIGHTFUSE,field
+tight_wolf,크리퍼,충전 2.2블록 늑대 피해,체력,mean,lower,48,48,10.394917,0.2615,-10.133417,,,blast,TIGHTFUSE,field
+late_damage,크리퍼,이미 늦은 충전 크리퍼 주인 피해,체력,mean,lower,48,48,33.521667,33.521667,0.0,,,blast,LATEFUSE,field
+late_death,크리퍼,이미 늦은 충전 크리퍼 주인 사망,%,rate,lower,48,48,100.0,100.0,0.0,48,48,blast,LATEFUSE,field
+late_wolf,크리퍼,이미 늦은 충전 크리퍼 늑대 피해,체력,mean,lower,48,48,32.647917,32.647917,0.0,,,blast,LATEFUSE,field
+front_damage,크리퍼,정면 접근 주인 피해,체력,mean,lower,72,72,18.338,0.330181,-18.007819,,,approach,FRONTFUSE,field
+front_death,크리퍼,정면 접근 주인 사망,%,rate,lower,72,72,0.0,0.0,0.0,0,0,approach,FRONTFUSE,field
+front_wolf,크리퍼,정면 접근 늑대 피해,체력,mean,lower,72,72,0.0,0.0,0.0,,,approach,FRONTFUSE,field
+rear_damage,크리퍼,후방 접근 주인 피해,체력,mean,lower,72,72,0.250972,0.251014,4.2e-05,,,approach,REARFUSE,field
+rear_death,크리퍼,후방 접근 주인 사망,%,rate,lower,72,72,0.0,0.0,0.0,0,0,approach,REARFUSE,field
+rear_wolf,크리퍼,후방 접근 늑대 피해,체력,mean,lower,72,72,0.0,0.0,0.0,,,approach,REARFUSE,field
+team_damage,크리퍼,세 마리 호위와 정면 접근 주인 피해,체력,mean,lower,72,72,18.336333,0.719375,-17.616958,,,approach,TEAMFUSE,field
+team_death,크리퍼,세 마리 호위와 정면 접근 주인 사망,%,rate,lower,72,72,0.0,0.0,0.0,0,0,approach,TEAMFUSE,field
+team_wolf,크리퍼,세 마리 호위와 정면 접근 늑대 피해,체력,mean,lower,72,72,0.0,0.0,0.0,,,approach,TEAMFUSE,field
+strong_damage,크리퍼,충전 크리퍼 정면 접근 주인 피해,체력,mean,lower,72,72,58.537667,0.0,-58.537667,,,approach,CHARGEFRONT,field
+strong_death,크리퍼,충전 크리퍼 정면 접근 주인 사망,%,rate,lower,72,72,100.0,0.0,-100.0,72,0,approach,CHARGEFRONT,field
+strong_wolf,크리퍼,충전 크리퍼 정면 접근 늑대 피해,체력,mean,lower,72,72,6.903347,0.0,-6.903347,,,approach,CHARGEFRONT,field
+shield_damage,크리퍼,방패를 계속 듦 주인 피해,체력,mean,lower,48,48,0.0,0.0,0.0,,,shields,HOLDFUSE,field
+shield_death,크리퍼,방패를 계속 듦 주인 사망,%,rate,lower,48,48,0.0,0.0,0.0,0,0,shields,HOLDFUSE,field
+shield_wolf,크리퍼,방패를 계속 듦 늑대 피해,체력,mean,lower,48,48,0.0,0.0,0.0,,,shields,HOLDFUSE,field
+lower_damage,크리퍼,점화 후 방패를 내림 주인 피해,체력,mean,lower,48,48,14.471667,0.664687,-13.806979,,,shields,DROPFUSE,field
+lower_death,크리퍼,점화 후 방패를 내림 주인 사망,%,rate,lower,48,48,0.0,0.0,0.0,0,0,shields,DROPFUSE,field
+lower_wolf,크리퍼,점화 후 방패를 내림 늑대 피해,체력,mean,lower,48,48,0.0,0.100417,0.100417,,,shields,DROPFUSE,field
+turn_shield_damage,크리퍼,방패 방향을 돌림 주인 피해,체력,mean,lower,48,48,14.408813,0.309083,-14.099729,,,shields,SHIELDFUSE,field
+turn_shield_death,크리퍼,방패 방향을 돌림 주인 사망,%,rate,lower,48,48,0.0,0.0,0.0,0,0,shields,SHIELDFUSE,field
+turn_shield_wolf,크리퍼,방패 방향을 돌림 늑대 피해,체력,mean,lower,48,48,0.0,0.0,0.0,,,shields,SHIELDFUSE,field
+normal_close_damage,크리퍼,20 TPS 일반 2.6블록 주인 피해,체력,mean,lower,20,20,19.4249,2.4307,-16.9942,,,normalFuse,CLOSEFUSE,field
+normal_close_death,크리퍼,20 TPS 일반 2.6블록 주인 사망,%,rate,lower,20,20,0.0,0.0,0.0,0,0,normalFuse,CLOSEFUSE,field
+normal_close_wolf,크리퍼,20 TPS 일반 2.6블록 늑대 피해,체력,mean,lower,20,20,0.0,0.0,0.0,,,normalFuse,CLOSEFUSE,field
+normal_power_damage,크리퍼,20 TPS 충전 5.8블록 주인 피해,체력,mean,lower,20,20,33.5607,14.9937,-18.567,,,normalFuse,POWERFUSE,field
+normal_power_death,크리퍼,20 TPS 충전 5.8블록 주인 사망,%,rate,lower,20,20,100.0,0.0,-100.0,20,0,normalFuse,POWERFUSE,field
+normal_power_wolf,크리퍼,20 TPS 충전 5.8블록 늑대 피해,체력,mean,lower,20,20,11.6398,1.12335,-10.51645,,,normalFuse,POWERFUSE,field
+normal_run_damage,크리퍼,20 TPS 늑대가 달려들 때 주인 피해,체력,mean,lower,20,20,33.5607,15.0427,-18.518,,,normalFuse,RUNFUSE,field
+normal_run_death,크리퍼,20 TPS 늑대가 달려들 때 주인 사망,%,rate,lower,20,20,100.0,0.0,-100.0,20,0,normalFuse,RUNFUSE,field
+normal_run_wolf,크리퍼,20 TPS 늑대가 달려들 때 늑대 피해,체력,mean,lower,20,20,0.0,16.45145,16.45145,,,normalFuse,RUNFUSE,field
+one_bite,크리퍼,주된 여섯 조건에서 점화 중 정확히 한 번 밀침,%,rate,higher,288,288,0.0,100.0,100.0,0,288,blast,NEARFUSE CLOSEFUSE EDGEFUSE LETHALFUSE POWERFUSE RUNFUSE,field
+cancel_bite,크리퍼,취소된 첫 공격 뒤 동료의 한 번의 물기,%,rate,higher,48,48,0.0,100.0,100.0,0,48,shields,CANCELFUSE,field
+no_rush,크리퍼,엄폐·갑옷·방패·이름표·앉기·부상 조건에서 돌진 자제,%,rate,higher,288,288,100.0,100.0,0.0,288,288,shields,HOLDFUSE TANKFUSE WALLFUSE NAMEFUSE SITFUSE WEAKFUSE,field
+gate1_hits,회귀 시험,PvP 문 전투 한 마리 주인 피격,회,mean,lower,24,24,2.833333,2.541667,-0.291667,,,gate,gate1,duel
+gate3_hits,회귀 시험,PvP 문 전투 세 마리 주인 피격,회,mean,lower,24,24,1.458333,1.583333,0.125,,,gate,gate3,duel
+mob1_hits,회귀 시험,좀비전 늑대 한 마리 주인 피격,회,mean,lower,60,60,29.25,30.116667,0.866667,,,mobs,zombie1 mortal1,duel
+mob3_hits,회귀 시험,좀비전 늑대 세 마리 주인 피격,회,mean,lower,60,60,0.4,0.033333,-0.366667,,,mobs,zombie3 mortal3,duel
+ward_hits,회귀 시험,호위 대련 주인 피격,회,mean,lower,160,160,0.03125,0.01875,-0.0125,,,ward,*,duel
+defense_hits,회귀 시험,수비 대련 주인 피격,회,mean,lower,128,128,3.71875,3.71875,0.0,,,defense,*,duel
+release_hits,회귀 시험,방패를 내린 직후 세 마리 주인 피격,회,mean,lower,48,48,0.229167,0.208333,-0.020833,,,release,release3,duel
+bait_hits,회귀 시험,치고 빠지는 상대 세 마리 주인 피격,회,mean,lower,48,48,0.041667,0.0,-0.041667,,,release,bait3,duel
+bot1_hits,회귀 시험,이동 봇 한 마리 호위 주인 피격,회,mean,lower,48,48,1.5625,1.604167,0.041667,,,human,orbit1 switchback1 recover1,duel
+bot3_hits,회귀 시험,이동 봇 세 마리 호위 주인 피격,회,mean,lower,48,48,0.5,0.395833,-0.104167,,,human,orbit3 switchback3 recover3,duel
+gate1_extra_hits,회귀 시험,PvP 문 전투 1마리 추가 표본의 주인 피격,회,mean,lower,168,168,2.809524,2.809524,0.0,,,extraGate1 extraGate2,gate1,duel
+gate1_extra_safe,회귀 시험,PvP 문 전투 1마리 추가 표본의 주인 무피격,%,rate,higher,168,168,14.285714,16.071429,1.785714,24,27,extraGate1 extraGate2,gate1,duel
+mob1_extra_hits,회귀 시험,좀비전 1마리 추가 표본의 주인 피격,회,mean,lower,180,180,27.955556,27.85,-0.105556,,,extraMobs1 extraMobs2 extraMobs3,zombie1 mortal1,duel
+mob1_extra_safe,회귀 시험,좀비전 1마리 추가 표본의 주인 무피격,%,rate,higher,180,180,1.666667,1.111111,-0.555556,3,2,extraMobs1 extraMobs2 extraMobs3,zombie1 mortal1,duel
+gate1_all_hits,회귀 시험,PvP 문 전투 1마리 전체 표본의 주인 피격,회,mean,lower,192,192,2.8125,2.776042,-0.036458,,,gate extraGate1 extraGate2,gate1,duel
+gate1_all_safe,회귀 시험,PvP 문 전투 1마리 전체 표본의 주인 무피격,%,rate,higher,192,192,13.020833,14.583333,1.5625,25,28,gate extraGate1 extraGate2,gate1,duel
+mob1_all_hits,회귀 시험,좀비전 1마리 전체 표본의 주인 피격,회,mean,lower,240,240,28.279167,28.416667,0.1375,,,mobs extraMobs1 extraMobs2 extraMobs3,zombie1 mortal1,duel
+mob1_all_safe,회귀 시험,좀비전 1마리 전체 표본의 주인 무피격,%,rate,higher,240,240,1.25,0.833333,-0.416667,3,2,mobs extraMobs1 extraMobs2 extraMobs3,zombie1 mortal1,duel
+gate3_extra_hits,회귀 시험,PvP 문 전투 3마리 추가 표본의 주인 피격,회,mean,lower,168,168,1.761905,1.755952,-0.005952,,,extraGate1 extraGate2,gate3,duel
+gate3_extra_safe,회귀 시험,PvP 문 전투 3마리 추가 표본의 주인 무피격,%,rate,higher,168,168,20.238095,20.833333,0.595238,34,35,extraGate1 extraGate2,gate3,duel
+mob3_extra_hits,회귀 시험,좀비전 3마리 추가 표본의 주인 피격,회,mean,lower,180,180,0.372222,0.072222,-0.3,,,extraMobs1 extraMobs2 extraMobs3,zombie3 mortal3,duel
+mob3_extra_safe,회귀 시험,좀비전 3마리 추가 표본의 주인 무피격,%,rate,higher,180,180,81.111111,95.555556,14.444444,146,172,extraMobs1 extraMobs2 extraMobs3,zombie3 mortal3,duel
+gate3_all_hits,회귀 시험,PvP 문 전투 3마리 전체 표본의 주인 피격,회,mean,lower,192,192,1.723958,1.734375,0.010417,,,gate extraGate1 extraGate2,gate3,duel
+gate3_all_safe,회귀 시험,PvP 문 전투 3마리 전체 표본의 주인 무피격,%,rate,higher,192,192,20.3125,20.3125,0.0,39,39,gate extraGate1 extraGate2,gate3,duel
+mob3_all_hits,회귀 시험,좀비전 3마리 전체 표본의 주인 피격,회,mean,lower,240,240,0.379167,0.0625,-0.316667,,,mobs extraMobs1 extraMobs2 extraMobs3,zombie3 mortal3,duel
+mob3_all_safe,회귀 시험,좀비전 3마리 전체 표본의 주인 무피격,%,rate,higher,240,240,80.0,95.833333,15.833333,192,230,mobs extraMobs1 extraMobs2 extraMobs3,zombie3 mortal3,duel
+group1_owner,다중 위협,한쪽 무리 · 늑대 1마리 주인 피격,회,mean,lower,120,120,28.1,28.183333,0.083333,,,group6000 group18000,zombie1 mortal1,formation
+group1_wolf,다중 위협,한쪽 무리 · 늑대 1마리 늑대 피격,회,mean,lower,120,120,4.475,4.366667,-0.108333,,,group6000 group18000,zombie1 mortal1,formation
+group1_safe,다중 위협,한쪽 무리 · 늑대 1마리 주인 무피격,%,rate,higher,120,120,0.833333,0.0,-0.833333,1,0,group6000 group18000,zombie1 mortal1,formation
+stagger1_owner,다중 위협,거리가 다른 무리 · 늑대 1마리 주인 피격,회,mean,lower,120,120,26.358333,27.366667,1.008333,,,stagger6000 stagger18000,zombie1 mortal1,formation
+stagger1_wolf,다중 위협,거리가 다른 무리 · 늑대 1마리 늑대 피격,회,mean,lower,120,120,4.225,4.575,0.35,,,stagger6000 stagger18000,zombie1 mortal1,formation
+stagger1_safe,다중 위협,거리가 다른 무리 · 늑대 1마리 주인 무피격,%,rate,higher,120,120,0.0,0.0,0.0,0,0,stagger6000 stagger18000,zombie1 mortal1,formation
+ring1_owner,다중 위협,사방 포위 · 늑대 1마리 주인 피격,회,mean,lower,120,120,27.575,28.216667,0.641667,,,ring6000 ring18000,zombie1 mortal1,formation
+ring1_wolf,다중 위협,사방 포위 · 늑대 1마리 늑대 피격,회,mean,lower,120,120,4.391667,4.316667,-0.075,,,ring6000 ring18000,zombie1 mortal1,formation
+ring1_safe,다중 위협,사방 포위 · 늑대 1마리 주인 무피격,%,rate,higher,120,120,0.0,0.0,0.0,0,0,ring6000 ring18000,zombie1 mortal1,formation
+group3_owner,다중 위협,한쪽 무리 · 늑대 3마리 주인 피격,회,mean,lower,120,120,0.375,0.05,-0.325,,,group6000 group18000,zombie3 mortal3,formation
+group3_wolf,다중 위협,한쪽 무리 · 늑대 3마리 늑대 피격,회,mean,lower,120,120,5.633333,5.666667,0.033333,,,group6000 group18000,zombie3 mortal3,formation
+group3_safe,다중 위협,한쪽 무리 · 늑대 3마리 주인 무피격,%,rate,higher,120,120,81.666667,96.666667,15.0,98,116,group6000 group18000,zombie3 mortal3,formation
+stagger3_owner,다중 위협,거리가 다른 무리 · 늑대 3마리 주인 피격,회,mean,lower,120,120,0.375,0.075,-0.3,,,stagger6000 stagger18000,zombie3 mortal3,formation
+stagger3_wolf,다중 위협,거리가 다른 무리 · 늑대 3마리 늑대 피격,회,mean,lower,120,120,5.041667,5.191667,0.15,,,stagger6000 stagger18000,zombie3 mortal3,formation
+stagger3_safe,다중 위협,거리가 다른 무리 · 늑대 3마리 주인 무피격,%,rate,higher,120,120,80.0,95.0,15.0,96,114,stagger6000 stagger18000,zombie3 mortal3,formation
+ring3_owner,다중 위협,사방 포위 · 늑대 3마리 주인 피격,회,mean,lower,120,120,0.416667,0.008333,-0.408333,,,ring6000 ring18000,zombie3 mortal3,formation
+ring3_wolf,다중 위협,사방 포위 · 늑대 3마리 늑대 피격,회,mean,lower,120,120,4.716667,5.233333,0.516667,,,ring6000 ring18000,zombie3 mortal3,formation
+ring3_safe,다중 위협,사방 포위 · 늑대 3마리 주인 무피격,%,rate,higher,120,120,71.666667,99.166667,27.5,86,119,ring6000 ring18000,zombie3 mortal3,formation
+reach,회귀 시험,기존 허용 거리 밖 물기,회,total,lower,14,14,0.0,0.0,0.0,,,gate body mobs ward defense release human corners pvpdoor extraMobs1 extraMobs2 extraMobs3 extraGate1 extraGate2,*,reach
+heat,회귀 시험,고정 불·용암에서 연소 또는 용암 접촉,%,rate,lower,176,176,0.0,0.0,0.0,0,0,Heat,*,field
+park,회귀 시험,턱·짧은 점프 통과,%,rate,higher,288,288,100.0,100.0,0.0,288,288,Park,STEP DOUBLE LOW STAIR JUMP TWO UP DOWN HALF TWICE OFFSET ZIG SLABLIP SLABRISE TOPSLAB STAIRWAY SNOWSTEP BEND,field
+changing_floor,회귀 시험,이륙 후 발판·벽이 바뀌어도 추락 없이 통과,%,rate,higher,64,64,100.0,100.0,0.0,64,64,Broken,*,field
+priority_alone,회귀 시험,혼자 쫓기는 동료의 공격자를 선택,%,rate,higher,32,32,100.0,100.0,0.0,32,32,Pack,TALONE TLIVE,field
+priority_call,회귀 시험,직접 지정하거나 위급한 주인을 먼저 호위,%,rate,higher,32,32,100.0,100.0,0.0,32,32,Pack,TORDER TDANGER,field
+priority_armor,회귀 시험,"갑옷을 입은 늑대가 동료 지원, 다른 늑대는 주인 호위",%,rate,higher,32,32,100.0,100.0,0.0,32,32,Pack,TFIT TSWAP,field
+priority_self,회귀 시험,자신도 쫓기고 갑옷이 없으면 자기 방어,%,rate,higher,16,16,100.0,100.0,0.0,16,16,Pack,TSELF,field
+priority_protected,회귀 시험,자신도 쫓기고 갑옷이 온전하면 동료 지원,%,rate,higher,16,16,100.0,100.0,0.0,16,16,Pack,TARMED,field
+live_aid,회귀 시험,동료에게 달려오는 적을 한 번 이상 물기,%,rate,higher,16,16,100.0,100.0,0.0,16,16,Pack,TLIVE,field
+live_defense,회귀 시험,동료를 쫓아오는 적에게 지원 늑대가 가한 물기,회,total,context,16,16,34.0,24.0,-10.0,,,Pack,TLIVE,field
+live_ally,회귀 시험,쫓기던 동료가 맞은 횟수,회,total,lower,16,16,17.0,18.0,1.0,,,Pack,TLIVE,field
+coat_sound,회귀 시험,갑옷 파손음이 주인에게 전달됨,%,rate,higher,48,48,100.0,100.0,0.0,48,48,Sound,COAT COATIRON COATNEAR COATIRONNEAR,field
+whine_sound,회귀 시험,낑낑거리는 소리가 주인에게 전달됨,%,rate,higher,48,48,100.0,100.0,0.0,48,48,Sound,PLEA PLEANEAR PLEAPACK PLEABURST,field
+other_sound,회귀 시험,별도 관찰자에게 파손음이나 낑낑거림이 전달됨,%,rate,lower,132,132,0.0,0.0,0.0,0,0,Sound,*,field
+aim,회귀 시험,지정한 투사체 직접 명중,%,rate,lower,144,144,9.722222,9.722222,0.0,14,14,Aim,ARROW ANGLE BOLT SHORT SPEAR BLAZE,field
+normal_median,부하,문 통과 AI 시간 중앙값,ms,median,lower,594,594,1.76935,1.67985,-0.0895,,,normal,*,timing
+normal_p95,부하,문 통과 AI 시간 95백분위,ms,p95,lower,594,594,8.0417,8.3407,0.299,,,normal,*,timing
+normal_server,부하,문 통과 서버 틱 전체 95백분위,ms,p95,lower,594,594,13.5106,13.6721,0.1615,,,normal,*,timing
+normalNudge_median,부하,비켜 주기 AI 시간 중앙값,ms,median,lower,350,350,1.064,0.87275,-0.19125,,,normalNudge,*,timing
+normalNudge_p95,부하,비켜 주기 AI 시간 95백분위,ms,p95,lower,350,350,5.2537,3.8283,-1.4254,,,normalNudge,*,timing
+normalNudge_server,부하,비켜 주기 서버 틱 전체 95백분위,ms,p95,lower,350,350,9.5572,6.9249,-2.6323,,,normalNudge,*,timing
+normalFight_median,부하,몬스터 전투 AI 시간 중앙값,ms,median,lower,673,673,1.0895,1.1805,0.091,,,normalFight,*,timing
+normalFight_p95,부하,몬스터 전투 AI 시간 95백분위,ms,p95,lower,673,673,5.3648,5.4081,0.0433,,,normalFight,*,timing
+normalFight_server,부하,몬스터 전투 서버 틱 전체 95백분위,ms,p95,lower,673,673,10.012,9.7922,-0.2198,,,normalFight,*,timing
+normalWay_median,부하,진행 방향 AI 시간 중앙값,ms,median,lower,1382,1382,0.96825,1.0635,0.09525,,,normalWay,*,timing
+normalWay_p95,부하,진행 방향 AI 시간 95백분위,ms,p95,lower,1382,1382,4.1173,3.4174,-0.6999,,,normalWay,*,timing
+normalWay_server,부하,진행 방향 서버 틱 전체 95백분위,ms,p95,lower,1382,1382,7.5236,7.0324,-0.4912,,,normalWay,*,timing
+normalFuse_median,부하,크리퍼 AI 시간 중앙값,ms,median,lower,591,591,1.0506,1.5693,0.5187,,,normalFuse,*,timing
+normalFuse_p95,부하,크리퍼 AI 시간 95백분위,ms,p95,lower,591,591,3.4245,3.8311,0.4066,,,normalFuse,*,timing
+normalFuse_server,부하,크리퍼 서버 틱 전체 95백분위,ms,p95,lower,591,591,9.4224,9.0775,-0.3449,,,normalFuse,*,timing

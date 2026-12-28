@@ -1,8 +1,8 @@
-# TrailFang 3.50.0 경비 대련 서버와 분석 도구
+# TrailFang 3.83.0 경비 대련 서버와 GuardLab 1.15.0
 
 혼자 연습할 수 있는 Paper 26.4 서버에 경비 대련장과 야생집을 만듭니다. 서버가 기록한 시선, 늑대의 몸 크기와 지형을 바탕으로 실시간 관측실과 다시 보기를 제공합니다. 화면 녹화나 클라이언트 모드는 필요 없습니다.
 
-[대련용 ZIP](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-duel.zip) · [파일 검증값](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-duel.zip.sha256) · [소스](https://github.com/tungsten-wolf/mc_trailfang/tree/v3.50.0/tools/duel)
+이 묶음은 TrailFang 3.83.0과 GuardLab 1.15.0을 포함합니다. 같은 버전으로 비교할 때는 연습 서버의 플러그인 버전을 유지하세요.
 
 ## 시작하기
 
@@ -13,6 +13,35 @@
 5. 같은 PC에서 [조준선 보기](http://127.0.0.1:18765/?pov=1) 또는 [지도 보기](http://127.0.0.1:18765/)를 엽니다. `/guard stop`은 기록을 끝냅니다. 서버를 닫을 때는 서버 창에 `stop`을 입력하거나 `stop.cmd`를 실행하고 저장이 끝날 때까지 기다립니다.
 
 **기존 월드에 넣지 마세요.** GuardLab은 전용 평지 월드 `practice`의 대련장을 재구성합니다. 처음 설치할 때 빈 공간에만 대련장을 만들고, 재시작할 때는 그대로 둡니다. 일반 서버에는 TrailFang JAR만 설치하세요.
+
+## 1.15.0 전투 관측
+
+연습 서버에서 `/guard owner`로 시작해 늑대를 일으키거나 `/guard raid 1 2`로 습격을 막아 보세요. 지도나 참가자 목록에서 늑대를 고르면 시간 이동 막대 아래에 전투 패널이 나타납니다. 지도와 1인칭 화면 모두에서 쓸 수 있습니다.
+
+- **지금 보는 상대** 옆에 늑대가 실제로 노리는 대상과 그 상대가 노리는 대상을 보여 줍니다. 기존 `los`는 관측 플레이어와 늑대 사이의 시야입니다. 표적과의 시야는 새 `targetSight`를 봅니다.
+- **이전과 다음**으로 판단 전환, 사거리 진입, 물기 시도, 공격권 교대, 적중, 피격, 회피·후퇴를 찾습니다. 그래프는 선택한 시점 전후의 최대 100틱을 보여줍니다. 흰 선이 현재 틱이고 파란 선이 표적 거리, 초록 점선이 사거리, 주황 띠가 대기 시간입니다. 그래프를 누르면 해당 틱으로 이동합니다.
+- **물기 대기**는 늑대 자신의 공격 간격입니다. 표적의 피격 타이머와 독립적입니다. 이미 물 수 있는 거리라도 시야가 가렸거나, 다른 늑대가 먼저 물었거나, 피할 이유가 있으면 기다릴 수 있습니다.
+- **적중 순간**은 서버의 피해 이벤트에서 잰 거리입니다. 물린 뒤 같은 틱 안에 적이 밀려나면 현재 거리와 달라집니다. 최근 적중 버튼을 누르면 해당 순간으로 돌아갑니다. 실제 피해와 늑대의 공격 시도는 따로 집계합니다.
+- 일반 서버에서는 TrailFang만 설치해도 `/tf wolves detail`로 자신이 소유한 늑대 중 로드된 개체의 상태를 볼 수 있습니다. 현재 행동 옆의 ‘1틱 전’과 ‘2틱 전’은 최근에 내렸던 이동·물기 판단을 뜻합니다. 이 명령은 위치 알림, 발광, 짖는 소리를 내지 않습니다. GuardLab은 연습 서버 전용입니다.
+
+### 기록 읽기
+
+1.15.0부터 CSV 끝에 14열을 추가했습니다. 전투 판단은 TrailFang 3.82.0 이상에서 기록하며, 알 수 없는 항목은 비웁니다. 이전 버전의 기록에서 누락된 판단을 사후에 추정하지 않습니다.
+
+| 열 또는 이벤트 | 읽는 법 |
+| --- | --- |
+| `combatState`, `routeState` | 현재 역할과 이동 상태. 경로 없음은 짧은 직접 조절, 감속, 대기 중에도 나타납니다. |
+| `entryMove`, `entryAge` | 최근 접근 동작과 지난 틱 수. `PENDING`은 경로 탐색 순서를 기다리며 주인을 보호하는 한 걸음입니다. |
+| `biteAction`, `biteAge` | `ATTEMPT` 시도, `PASS` 양보, `TAKE` 인수, `WAIT` 공격 간격 대기, `IMMUNE` 상대 피격 보호 대기. 같은 판단이 최대 2틱 뒤까지 보일 수 있습니다. |
+| `targetGap`, `targetSight`, `quarryPos` | 표적과의 발 위치 간 직선거리, 늑대의 시야, 표적의 X·Y·Z 좌표. `sample`은 틱 끝에서 측정합니다. |
+| `targetHp`, `targetImmune`, `targetAim` | 상대 체력, 남은 피격 타이머, 상대가 노리는 대상. `OWNER`는 주인, `SELF`는 이 늑대, `PACK`은 동료 늑대입니다. |
+| `closingSpeed`, `ownerGap` | 표적 방향으로 잰 수평 상대 속도(칸/틱, 양수면 접근)와 주인까지의 직선거리입니다. |
+| `mobBite` | 늑대의 공격으로 외부 몹이 실제로 피해를 받은 순간입니다. `actor`는 늑대, `cause`는 몹의 종류입니다. 기존 대련과 습격의 점수에 섞지 않습니다. |
+| `damage` | 참가자가 피해를 받았습니다. `actor`는 기존과 같이 피해자입니다. 외부 몹의 공격이면 원인에 몹의 종류가 표시됩니다. |
+
+늑대가 적중시킨 `mobBite`와 `damage` 행에서 `x, y, z`는 공격한 늑대의 좌표입니다. `quarryPos`는 피격자 좌표이고, `targetGap`, `targetSight`, `biteReach`는 이 순간에 측정합니다. **피해 건수**는 양수 피해 이벤트를 세며 환경 피해도 포함합니다.
+
+`watch.cmd` 또는 `python watch.py --once`로도 최근 상태와 적중 거리를 봅니다. 한 판을 HTML로 보관하려면 같은 이름의 `.terrain`이 있는 폴더에서 CSV를 선택해 `python replay.py 경로/round-기록번호.csv replay.html`을 실행합니다. HTML과 CSV에 전투 좌표가 들어가므로 공유할 때 확인하세요.
 
 ## 명령과 초기화 범위
 
@@ -135,7 +164,7 @@ python check_kit.py
 
 `ground_study.py`는 일반 대련 시작점이 확인된 경기의 측면 이동 공간과 점프 전후를 추출합니다. `mesh_probe.py`는 마른 대련장 바닥에서 같은 높이의 충돌면을 합쳐 경로를 찾는 실험입니다. 기록된 위치 가까이에서 목적지 X, Z를 골라야 합니다. 실제 늑대의 목적지를 바꾸지 않습니다. `mesh_shapes.py`는 격리 검사 `--shapes`의 `paper.log` 또는 추출한 도형 자료를 읽습니다.
 
-`check_kit.py`는 내려받기나 약관 동의 없이 합성 기록, 접속 제한, 설치 파일, 피해 집계와 충돌면을 검사합니다. GuardLab 소스는 `guardlab/`에 있습니다. [전체 저장소](https://github.com/tungsten-wolf/mc_trailfang/tree/v3.50.0)에서 컴파일 의존성을 받은 후 `python tools/duel/compile_lab.py`로 재빌드합니다. 습격자의 행동은 실제 Paper에서 `tests/paper/raid/run.sh`로 확인합니다. 배포용 묶음은 저장소 루트에서 `python scripts/package_duel.py TrailFang-3.50.0-duel.zip`으로 생성합니다.
+`check_kit.py`는 내려받기나 약관 동의 없이 합성 기록, 접속 제한, 설치 파일, 피해 집계와 충돌면을 검사합니다. GuardLab 소스는 `guardlab/`에 있습니다. 같은 버전의 전체 저장소에서 컴파일 의존성을 받은 후 `python tools/duel/compile_lab.py`로 재빌드합니다. 습격자의 행동은 실제 Paper에서 `tests/paper/raid/run.sh`로 확인합니다. 배포용 묶음은 저장소 루트에서 `python scripts/package_duel.py TrailFang-3.83.0-duel.zip`으로 생성합니다.
 
 ## 데이터 보관
 

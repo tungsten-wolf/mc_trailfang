@@ -1,0 +1,50 @@
+mode,scenario,cause,sha379,sha380,first379,first380
+default,7,creeper,dfc0056ed81d1b3e,07511d73cb98143d,1055 wolf8 stopPathfinding,"1055 world playSound (3.8879,64.0000,5.7223)"
+default,11,creeper+direction,a1b50c6b344c47c7,b066433eb94abe20,1014 wolf11 setTarget Zombie#5,1014 wolf11 lookAt Creeper#4 35.00000 35.00000
+default,13,intercept,0b77ef77f818185e,c22abbf70ca45319,1038 wolf7 setTarget Zombie#2,1038 wolf8 setTarget Zombie#2
+default,14,creeper,0d1f2793e22c0504,aeb06ee20b24e11a,1064 wolf5 lookAt Player#2 35.00000 35.00000,1064 wolf5 setTarget null
+default,22,creeper,370ef043a540d33e,78c4a1a1b9d8945c,1095 wolf10 unmodify movement_speed trailfang:emergency_speed,1095 wolf10 setTarget null
+default,32,creeper,0919381b28091273,550b4cd7e7ec460b,1014 wolf10 lookAt Player#2 35.00000 35.00000,1014 wolf8 stopPathfinding
+default,41,creeper,8ab70cdc44a3e1f2,d1e4c39af98f8b05,1084 wolf8 lookAt Zombie#4 35.00000 35.00000,1084 wolf8 setTarget null
+default,46,creeper,40bdbc1485f8d322,d8f0680c62dd05c5,1097 wolf7 unmodify movement_speed trailfang:emergency_speed,1097 wolf7 setTarget null
+default,48,creeper,3770babe608aee31,4f1897423225b980,1082 wolf7 setTarget null,1082 wolf7 stopPathfinding
+default,54,intercept,4f93cc1a1535b669,658042f4691c7617,"1024 wolf5 state (-0.1925,64.0000,-0.2721) 13.00000 test-entity#4 false false false false false null null 0 1032 0",1024 wolf5 setTarget Zombie#2
+default,60,creeper,a342bae5064bd4c0,74cc9f18c446e1ff,"1033 wolf9 moveTo (1.0790,64.0000,-0.4737) 1.22000",1033 wolf9 lookAt Creeper#5 35.00000 35.00000
+default,68,intercept,d1e61900e696990f,2ff6367924227360,1053 wolf8 setTarget Zombie#2,1053 wolf7 setTarget Zombie#2
+default,75,creeper,c872c1ecefad4fc9,4cb75bf89d0990cb,1096 wolf6 stopPathfinding,1096 wolf6 setTarget null
+default,83,creeper,51d4789d195e71f4,5822273536635750,1026 wolf5 unmodify movement_speed trailfang:combat_speed,1026 wolf4 setTarget null
+default,87,creeper,8718b09f1e0a71e6,2b23cadcfec1533c,1053 wolf7 setTarget null,"1053 wolf7 lookAt (6.5000,64.4000,-6.5000) 70.00000 35.00000"
+default,91,creeper,f879323e63b952df,e1e18d3ba844bd54,1159 wolf8 lookAt Player#2 35.00000 35.00000,1159 wolf8 setTarget null
+default,92,escape,79545f4d480951b5,856dc7249106881a,"1113 wolf9 lookAt (14.5000,64.4000,0.5000) 70.00000 35.00000","1113 wolf9 lookAt (13.5000,64.4000,-0.5000) 70.00000 35.00000"
+default,95,escape,e7707bb8e2f1d05f,5eefb3b8893c6cd8,"1151 wolf10 lookAt (14.5000,64.4000,6.5000) 70.00000 35.00000","1151 wolf10 lookAt (14.5000,64.4000,2.5000) 70.00000 35.00000"
+default,100,creeper,36922fc0ffa89130,d6dbf086a68d050c,"1032 world playSound (0.5000,64.0000,0.5000)","1032 wolf4 lookAt (-1.5000,64.4000,-6.5000) 70.00000 35.00000"
+default,108,creeper,e812f5a73e408020,8f477178b735c6da,1115 wolf8 setTarget null,1115 wolf8 stopPathfinding
+default,109,escape,aade080098851b04,b7d0faf74097eb3a,"1141 wolf6 lookAt (-2.5000,64.4000,16.5000) 70.00000 35.00000","1141 wolf6 lookAt (-8.5000,64.4000,14.5000) 70.00000 35.00000"
+default,111,creeper,3e8dbb3002665fa3,cf2053236e42ad22,1002 wolf8 setAngry true,"1002 world playSound (-2.6073,64.0000,0.2445)"
+default,115,intercept,a8d47e4f4290b171,22bee50c4c299624,1001 wolf7 setTarget Skeleton#3,1001 wolf7 setTarget Zombie#4
+default,116,intercept,600e816b30d7d4d2,9d3384402a98edea,1002 wolf7 setTarget Skeleton#3,1002 wolf6 setTarget Skeleton#3
+legacy-ward,7,creeper,dfc0056ed81d1b3e,07511d73cb98143d,1055 wolf8 stopPathfinding,"1055 world playSound (3.8879,64.0000,5.7223)"
+legacy-ward,11,creeper+direction,a1b50c6b344c47c7,b066433eb94abe20,1014 wolf11 setTarget Zombie#5,1014 wolf11 lookAt Creeper#4 35.00000 35.00000
+legacy-ward,13,intercept,0b77ef77f818185e,c22abbf70ca45319,1038 wolf7 setTarget Zombie#2,1038 wolf8 setTarget Zombie#2
+legacy-ward,14,creeper,0d1f2793e22c0504,aeb06ee20b24e11a,1064 wolf5 lookAt Player#2 35.00000 35.00000,1064 wolf5 setTarget null
+legacy-ward,22,creeper,370ef043a540d33e,78c4a1a1b9d8945c,1095 wolf10 unmodify movement_speed trailfang:emergency_speed,1095 wolf10 setTarget null
+legacy-ward,32,creeper,0919381b28091273,550b4cd7e7ec460b,1014 wolf10 lookAt Player#2 35.00000 35.00000,1014 wolf8 stopPathfinding
+legacy-ward,41,creeper,8ab70cdc44a3e1f2,d1e4c39af98f8b05,1084 wolf8 lookAt Zombie#4 35.00000 35.00000,1084 wolf8 setTarget null
+legacy-ward,46,creeper,40bdbc1485f8d322,d8f0680c62dd05c5,1097 wolf7 unmodify movement_speed trailfang:emergency_speed,1097 wolf7 setTarget null
+legacy-ward,48,creeper,591e97406a1802b8,f8faf895c12587c8,1082 wolf7 setTarget null,1082 wolf7 stopPathfinding
+legacy-ward,54,intercept,4f93cc1a1535b669,658042f4691c7617,"1024 wolf5 state (-0.1925,64.0000,-0.2721) 13.00000 test-entity#4 false false false false false null null 0 1032 0",1024 wolf5 setTarget Zombie#2
+legacy-ward,60,creeper,a342bae5064bd4c0,74cc9f18c446e1ff,"1033 wolf9 moveTo (1.0790,64.0000,-0.4737) 1.22000",1033 wolf9 lookAt Creeper#5 35.00000 35.00000
+legacy-ward,62,creeper,c137aa926fbe3605,5a70bcfe07f4b95d,1113 wolf7 setAngry true,1113 wolf6 lookAt Creeper#4 35.00000 35.00000
+legacy-ward,68,intercept,d1e61900e696990f,2ff6367924227360,1053 wolf8 setTarget Zombie#2,1053 wolf7 setTarget Zombie#2
+legacy-ward,75,creeper,c872c1ecefad4fc9,4cb75bf89d0990cb,1096 wolf6 stopPathfinding,1096 wolf6 setTarget null
+legacy-ward,83,creeper,51d4789d195e71f4,5822273536635750,1026 wolf5 unmodify movement_speed trailfang:combat_speed,1026 wolf4 setTarget null
+legacy-ward,87,creeper,aa4cc6eb888297fa,404348c06647e4b4,1053 wolf7 setTarget null,"1053 wolf7 lookAt (6.5000,64.4000,-6.5000) 70.00000 35.00000"
+legacy-ward,91,creeper,f879323e63b952df,e1e18d3ba844bd54,1159 wolf8 lookAt Player#2 35.00000 35.00000,1159 wolf8 setTarget null
+legacy-ward,92,escape,79545f4d480951b5,856dc7249106881a,"1113 wolf9 lookAt (14.5000,64.4000,0.5000) 70.00000 35.00000","1113 wolf9 lookAt (13.5000,64.4000,-0.5000) 70.00000 35.00000"
+legacy-ward,95,escape,e7707bb8e2f1d05f,5eefb3b8893c6cd8,"1151 wolf10 lookAt (14.5000,64.4000,6.5000) 70.00000 35.00000","1151 wolf10 lookAt (14.5000,64.4000,2.5000) 70.00000 35.00000"
+legacy-ward,100,creeper,36922fc0ffa89130,d6dbf086a68d050c,"1032 world playSound (0.5000,64.0000,0.5000)","1032 wolf4 lookAt (-1.5000,64.4000,-6.5000) 70.00000 35.00000"
+legacy-ward,108,creeper,e812f5a73e408020,8f477178b735c6da,1115 wolf8 setTarget null,1115 wolf8 stopPathfinding
+legacy-ward,109,escape,aade080098851b04,b7d0faf74097eb3a,"1141 wolf6 lookAt (-2.5000,64.4000,16.5000) 70.00000 35.00000","1141 wolf6 lookAt (-8.5000,64.4000,14.5000) 70.00000 35.00000"
+legacy-ward,111,creeper,2b83577006924203,cf2053236e42ad22,1002 wolf8 setAngry true,"1002 world playSound (-2.6073,64.0000,0.2445)"
+legacy-ward,115,intercept,a8d47e4f4290b171,22bee50c4c299624,1001 wolf7 setTarget Skeleton#3,1001 wolf7 setTarget Zombie#4
+legacy-ward,116,intercept,600e816b30d7d4d2,9d3384402a98edea,1002 wolf7 setTarget Skeleton#3,1002 wolf6 setTarget Skeleton#3

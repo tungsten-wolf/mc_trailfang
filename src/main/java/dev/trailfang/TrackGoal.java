@@ -11,6 +11,7 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Wolf;
 import org.bukkit.util.Vector;
@@ -33,6 +34,11 @@ final class TrackGoal extends WolfGoal {
     private boolean stealth;
     private boolean running;
     private final Leap leap = new Leap();
+    final RoutePilot route = new RoutePilot();
+    private long closingAt = -100;
+    private long orderAt = -100;
+    private long directedAt = -100;
+    private int directedTo;
     private static final double STOP = 2.8;
     private static final int[][] SIDES = new int[][]{{1, 0}, {0, 1}, {-1, 0}, {0, -1}, {1, 1}, {-1, 1}, {-1, -1}, {1, -1}};
 
@@ -65,7 +71,7 @@ final class TrackGoal extends WolfGoal {
         Decision.refresh(this.pet);
         if (!this.pet.free()) {
             return null;
-        } else if (this.pet.escape != null || this.pet.motion.airborne()) {
+        } else if (this.pet.escape != null || this.pet.motion.airborne() || this.pet.sidestep.leads(this.app.time)) {
             return this.w;
         } else if (this.pet.sitHome == null) {
             Player owner = this.pet.owner();
@@ -102,6 +108,9 @@ final class TrackGoal extends WolfGoal {
             LivingEntity opponent = this.w.getTarget();
             if (opponent != null && this.app.combat.eligible(this.pet, owner, opponent)) {
                 return opponent;
+            } else if (WingLanding.waiting(owner, this.app.time)) {
+                // Keep MOVE ahead of vanilla FollowOwner. Escape and combat can still take over.
+                return owner;
             } else if (this.pet.called() && !this.pet.rest.deepOwner) {
                 return this.w.getLocation().distanceSquared(owner.getLocation()) > 2.25 ? owner : null;
             } else if (!this.pet.rest.deepOwner && this.pet.rest.spot == null) {
@@ -120,7 +129,8 @@ final class TrackGoal extends WolfGoal {
                     }
                 }
 
-                if (FollowPace.needed(this.pet, owner, distance)) {
+                if (FollowPace.needed(this.pet, owner, distance)
+                        || Passage.crossing(this.pet, this.w.getLocation(), owner.getLocation())) {
                     return owner;
                 } else if (this.pet.fetch != null
                     && this.pet.fetch.isValid()
@@ -167,6 +177,8 @@ final class TrackGoal extends WolfGoal {
     }
 
     void reset() {
+        this.route.reset();
+        this.closingAt = this.orderAt = this.directedAt = -100;
         this.destination = null;
         this.detourAttempt = 0;
         this.previous = this.anchor = null;
@@ -214,8 +226,63 @@ final class TrackGoal extends WolfGoal {
             : this.followSpeed();
     }
 
+    void steeredAt(LivingEntity target, long now) {
+        this.directedAt = now;
+        this.directedTo = target.getEntityId();
+    }
+
+    /** A deliberate brake or short step is not a failed follow. Never carry it over to another target. */
+    boolean steering(long now) {
+        return now >= this.directedAt && now - this.directedAt <= 2 && this.app.cfg.meleeEntry
+            && this.w.getTarget() instanceof Mob mob && mob.getEntityId() == this.directedTo;
+    }
+
+    void newOrder(long now) {
+        this.orderAt = now;
+    }
+
+    /** Some movement goals run every other tick. Make the first step of an urgent order,
+     * or recheck a close approach chosen on the last tick, after pack orders are final. */
+    void checkContact(Player owner, long now) {
+        boolean fresh = this.orderAt == now;
+        if ((!fresh && this.closingAt != now - 1) || now < this.pet.nextAttack || this.pet.returningToOwner
+                || this.pet.motion.airborne() || this.pet.diving.active
+                || this.pet.transferring || this.pet.paused || !this.pet.canFight()) return;
+        LivingEntity target = this.w.getTarget();
+        if (!(target instanceof Mob mob) || mob.getWorld() != this.w.getWorld()
+                || !mob.getUniqueId().equals(this.pet.focus) || owner.getWorld() != mob.getWorld()) return;
+        if (fresh) {
+            if (!MeleeEntry.pressing(mob, owner)) return;
+        } else if (!mob.getUniqueId().equals(this.destination)) return;
+        if (!MeleeEntry.ground(this.pet, mob) || !this.app.combat.eligible(this.pet, owner, target)) return;
+        if (!this.contact(target, now, this.w.getPathfinder()) && fresh)
+            MeleeEntry.firstStep(this.pet, mob, owner, CombatObservation.Move.START);
+    }
+
+    private boolean contact(LivingEntity target, long now, Pathfinder nav) {
+        if (!Tactics.touches(this.w, target) || !this.w.hasLineOfSight(target)) return false;
+        this.pet.pursuit.reset();
+        if (nav.hasPath()) nav.stopPathfinding();
+        this.movedAt = now;
+        if (target instanceof Mob mob) {
+            this.pet.observation.move(CombatObservation.Move.CONTACT, mob, now);
+            if (this.route.active() && this.w.isOnGround() && this.app.cfg.meleeEntry && MeleeEntry.melee(mob))
+                this.route.reset();
+        }
+        if (now < this.pet.nextAttack) {
+            if (target instanceof Mob) this.pet.observation.bite(CombatObservation.Bite.WAIT, target, now);
+        } else if (CombatRules.waitHit(this.pet, target)) {
+            if (target instanceof Mob) this.pet.observation.bite(CombatObservation.Bite.IMMUNE, target, now);
+        } else {
+            this.app.combat.bite(this.pet, target);
+        }
+        return true;
+    }
+
     @Override
     void run() {
+        if (this.pet.sidestep.leads(this.app.time) || this.app.cfg.meleeEntry && this.pet.reflex.leads(this.app.time)
+                && this.w.getTarget() instanceof Mob) return;
         if (!this.pet.motion.airborne() && !this.pet.diving.active) {
             Entity to = this.destination();
             PvpManeuvers.respond(this.pet, to);
@@ -228,7 +295,11 @@ final class TrackGoal extends WolfGoal {
                 boolean own = to instanceof Player && Rules.isOwner(to.getUniqueId(), this.pet.ownerId);
                 boolean dummyOwner = !own && this.pet.ownerId.equals(this.app.dummies.ownerIdOf(to));
                 boolean resting = own && this.pet.rest.spot != null;
-                if (own && this.pet.rest.deepOwner && !resting) {
+                if (resting && this.pet.aside != null && this.pet.aside.leading(this.pet.rest.spot)) {
+                    if (this.destination != null) this.reset();
+                    return;
+                }
+                if (own && (WingLanding.waiting((Player)to, now) || this.pet.rest.deepOwner && !resting)) {
                     if (this.w.getPathfinder().hasPath()) {
                         this.w.getPathfinder().stopPathfinding();
                     }
@@ -281,7 +352,8 @@ final class TrackGoal extends WolfGoal {
                                     end = rim;
                                 }
                             } else {
-                                tunnel = Decision.tunnel(Terrain.tunnelDir(this.app, (Player)to), this.pet);
+                                tunnel = Passage.crossing(this.pet, from, end) ? null
+                                    : Decision.tunnel(Terrain.tunnelDir(this.app, (Player)to), this.pet);
                                 if (tunnel != null) {
                                     Location ol = to.getLocation();
                                     double fwd = Terrain.forwardGap(ol, from, tunnel);
@@ -377,22 +449,22 @@ final class TrackGoal extends WolfGoal {
                         if ((!resting || !(from.distanceSquared(end) <= 0.27040000000000003)) && (!rushing || !(from.distanceSquared(end) <= 2.25))) {
                             if (fighting) {
                                 LivingEntity target = (LivingEntity)to;
-                                if (Tactics.touches(this.w, target) && this.w.hasLineOfSight(target)) {
-                                    this.pet.pursuit.reset();
-                                    if (nav.hasPath()) {
-                                        nav.stopPathfinding();
-                                    }
+                                if (this.contact(target, now, nav)) return;
 
+                                MeleeEntry.Step step = MeleeEntry.approach(this.pet, target, from, end, now);
+                                if (step != MeleeEntry.Step.NORMAL) this.closingAt = now;
+                                if (step == MeleeEntry.Step.COAST || step == MeleeEntry.Step.SHIFT) {
+                                    this.steeredAt(target, now);
+                                    if (nav.hasPath()) nav.stopPathfinding();
+                                    this.previous = null;
+                                    this.nextPath = now;
                                     this.movedAt = now;
-                                    if (now >= this.pet.nextAttack && !CombatRules.waitHit(this.pet, target)) {
-                                        this.pet.nextAttack = now + this.app.cfg.attackTicks;
-                                        this.app.combat.strike(this.pet, target);
-                                    }
-
                                     return;
                                 }
 
-                                if (this.leap.flying(this.w, now) || this.leap.start(this.pet, target, now)) {
+                                if (this.leap.flying(this.w, now)
+                                        || step == MeleeEntry.Step.NORMAL && this.leap.start(this.pet, target, now)) {
+                                    this.pet.observation.move(CombatObservation.Move.LEAP, target, now);
                                     this.movedAt = now;
                                     this.previous = null;
                                     return;
@@ -405,6 +477,19 @@ final class TrackGoal extends WolfGoal {
                                 }
                             }
 
+                            boolean routing = this.app.cfg != null && this.app.cfg.initialized && this.app.cfg.routeSearch
+                                && (fighting && !(to instanceof Player) || this.following && own && enhancedFollow)
+                                && !rushing && !resting && !escaping && !kiting && !nowStealth && tunnel == null;
+                            if (this.route.active()) {
+                                if (!routing) this.route.reset();
+                                else {
+                                    this.order = Pace.selected(this.app.cfg, this.following,
+                                        this.pet.retreating || now < this.pet.recallUntil, this.followSpeed(from,end), false);
+                                    if (this.route.move(this.pet,from,end,this.order,fighting)) return;
+                                    this.nextPath = now;
+                                    this.previous = null;
+                                }
+                            }
                             if (now >= Precision.next(this.nextPath, this.pet, from, end, escaping, rushing, resting, fighting, nowStealth, tunnel)) {
                                 boolean blocked = stall >= 20L;
                                 if (this.following && nav.hasPath() && now - this.plannedAt < 24L && Takeoff.overEdge(this.w)) {
@@ -430,6 +515,9 @@ final class TrackGoal extends WolfGoal {
                                 } else if ((fighting || this.following || homing) && this.pet.far.keep(nav, from, end, now, blocked)) {
                                     this.nextPath = now + 1L;
                                 } else if (!rushing && (!escaping || homing) && !this.app.reservePath()) {
+                                    if (routing && !fighting) this.route.waitForSlot(now);
+                                    if (fighting && !blocked && !nav.hasPath() && to instanceof Mob mob)
+                                        MeleeEntry.pending(this.pet, mob);
                                     this.nextPath = now + 1L;
                                 } else {
                                     Location aim = end;
@@ -464,6 +552,10 @@ final class TrackGoal extends WolfGoal {
                                         if (aim != null && (fighting || this.following || homing)) {
                                             FarRoute.Leg leg = this.pet.far.find(this.pet, nav, from, aim, p -> this.usable(p, false));
                                             if (leg.deferred()) {
+                                                // The long-path fallback spent this tick's last native query. Queue
+                                                // the nearby survey now so rotating fallback aims cannot starve it.
+                                                // begin() must still acquire both budgets before reading any terrain.
+                                                if (routing && !nav.hasPath()) this.route.begin(this.pet,from,end,speed,fighting,false);
                                                 this.nextPath = now + 1L;
                                                 return;
                                             }
@@ -480,7 +572,32 @@ final class TrackGoal extends WolfGoal {
                                         } else if (aim != null) {
                                             path = Routes.pick(nav, aim, this.pet);
                                         }
-                                        boolean direct = this.usable(path, escaping && this.pet.escape != null);
+                                        // Paper allocates a fresh location list for getPoints(). Reuse it
+                                        // when checking for hot shoulders on a complete walking route.
+                                        List<Location> nodes = routing && path != null && path.canReachFinalPoint()
+                                            ? PathNodes.steps(this.pet,path) : null;
+                                        boolean direct = this.usable(path, escaping && this.pet.escape != null,nodes);
+                                        boolean tight = direct && nodes != null
+                                            && this.route.narrow(this.pet,from,end,nodes,path.getNextPointIndex());
+                                        if (routing && (tight || !direct || !path.canReachFinalPoint() || stall >= 12)
+                                                && this.route.begin(this.pet,from,end,speed,fighting,tight)) {
+                                            this.previous = null;
+                                            this.nextPath = now + 1;
+                                            return;
+                                        }
+                                        boolean deadEnd = routing && this.route.deadEnd(end,now);
+                                        if (deadEnd && !fighting && this.route.waitHere(this.pet,end,direct && path.canReachFinalPoint())) {
+                                            this.previous = null;
+                                            this.nextPath = now + 4;
+                                            return;
+                                        }
+                                        if (!deadEnd && (fighting || this.following && own) && !rushing && !resting && !escaping && !kiting
+                                                && (!direct || !path.canReachFinalPoint()) && (stall >= 2 || !nav.hasPath())
+                                                && this.pet.motion.cross(end)) {
+                                            this.previous = null;
+                                            this.nextPath = now + 3;
+                                            return;
+                                        }
                                         if (!parkour(
                                                 stall,
                                                 direct && path.canReachFinalPoint(),
@@ -488,7 +605,7 @@ final class TrackGoal extends WolfGoal {
                                                 fighting || this.following || escaping
                                             )
                                             || nav.hasPath() && this.usable(nav.getCurrentPath(), escaping && this.pet.escape != null)
-                                            || !this.pet.motion.descend(end, fighting) && !this.pet.motion.jump(end)) {
+                                            || !this.pet.motion.descend(end, fighting) && (deadEnd || !this.pet.motion.jump(end))) {
                                             if (fighting) {
                                                 boolean advancing = direct
                                                     && (path.canReachFinalPoint() || path.getFinalPoint().distance(end) < from.distance(end) - 1.0);
@@ -597,9 +714,13 @@ final class TrackGoal extends WolfGoal {
         return targetShiftSq < (distantFollow ? 0.64 : 0.25);
     }
 
-    private boolean usable(PathResult path, boolean escaping) {
+    boolean usable(PathResult path, boolean escaping) {
+        return this.usable(path,escaping,null);
+    }
+
+    private boolean usable(PathResult path, boolean escaping, List<Location> known) {
         if (path != null && path.getFinalPoint() != null) {
-            List<Location> points = PathNodes.steps(this.pet, path);
+            List<Location> points = known == null ? PathNodes.steps(this.pet,path) : known;
             int start = Math.max(0, path.getNextPointIndex());
             if (start >= points.size()) {
                 return false;
@@ -627,7 +748,7 @@ final class TrackGoal extends WolfGoal {
                             || (escaping ? !this.pet.motion.safeCombatPath(last, point) : !this.pet.motion.safePath(last, point))) {
                             return false;
                         }
-                    } else if (point.getBlock().getType() == Material.LAVA && !this.w.isInLava()) {
+                    } else if (Heat.entering(last, point, this.w.getWidth() * .5 + .035)) {
                         return false;
                     }
 

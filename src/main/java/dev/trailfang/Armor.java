@@ -707,6 +707,23 @@ final class Armor implements Listener {
         return WolfForge.normalize(item);
     }
 
+    /** A shear, a swap and a cancelled durability event are not breaks. Confirm the empty slot next tick. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void shell(io.papermc.paper.event.entity.EntityDamageItemEvent e) {
+        if (!(e.getEntity() instanceof Wolf w) || !w.isTamed() || e.getDamage() <= 0
+                || e.getItem().getType() != Material.WOLF_ARMOR
+                || loss(e.getItem()) + e.getDamage() < Vitals.durability(e.getItem())
+                || w.getEquipment().getItem(EquipmentSlot.BODY).getType() != Material.WOLF_ARMOR) return;
+        Location at = w.getLocation();
+        UUID owner = w.getOwnerUniqueId();
+        AiTimer.later(this.app, () -> {
+            if (!w.isValid() || w.isDead() || w.getWorld() != at.getWorld() || !Objects.equals(owner, w.getOwnerUniqueId())
+                    || !w.getEquipment().getItem(EquipmentSlot.BODY).isEmpty()) return;
+            Companion c = this.app.pet(w);
+            if (c != null) OwnerCall.vanillaBreak(c, at);
+        });
+    }
+
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void worn(EntityDamageEvent e) {
         if (e.getEntity() instanceof Wolf w && w.isTamed() && !(e.getFinalDamage() <= 0.0)) {
@@ -747,7 +764,7 @@ final class Armor implements Listener {
                             Location at = w.getLocation().add(0.0, w.getHeight() * 0.5, 0.0);
                             if (damage < 0) {
                                 equipment.setItem(EquipmentSlot.BODY, ItemStack.empty(), true);
-                                w.getWorld().playSound(at, Sound.ITEM_WOLF_ARMOR_BREAK, 1.0F, 1.0F);
+                                OwnerCall.local(this.app.pet(w), at, Sound.ITEM_WOLF_ARMOR_BREAK, 1.0F, 1.0F);
                                 w.getWorld().spawnParticle(Particle.ITEM, at, 16, 0.3, 0.25, 0.3, 0.08, current);
                             } else {
                                 ItemStack updated = normalize(current, t);

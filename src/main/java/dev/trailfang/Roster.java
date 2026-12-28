@@ -52,6 +52,12 @@ final class Roster implements Listener {
     private final Map<Roster.Region, Long> retry = new HashMap<>();
     private final Map<Roster.Region, Long> tickets = new HashMap<>();
     private final Set<Roster.Region> pending = new HashSet<>();
+    // A new, confirmed unload can supersede an older lookup delay for this wolf.
+    private final Map<UUID, Long> departures = new HashMap<>();
+    private final Set<UUID> landing = new HashSet<>();
+    private final LinkedHashSet<UUID> waiting = new LinkedHashSet<>();
+    private final Map<Roster.Region, Long> transientMiss = new HashMap<>();
+    private static final int LOAD_LIMIT = 4;
     private final ConcurrentLinkedQueue<Roster.Ready> ready = new ConcurrentLinkedQueue<>();
     private final ExecutorService writer = Executors.newSingleThreadExecutor(Thread.ofPlatform().daemon().name("TrailFang-roster").factory());
     private final Object ioLock = new Object();
@@ -97,6 +103,7 @@ final class Roster implements Listener {
         }
 
         this.missing.remove(id);
+        this.departures.remove(id);
         return prev;
     }
 
@@ -249,6 +256,9 @@ final class Roster implements Listener {
         for (Entity entity : event.getEntities()) {
             if (entity instanceof Wolf w) {
                 this.note(w);
+                Roster.Entry e = this.index.get(w.getUniqueId());
+                if (w.isTamed() && !w.isDead() && e != null && e.follows && this.retry.containsKey(e.region))
+                    this.departures.put(w.getUniqueId(), this.app.time);
             }
         }
     }
@@ -290,12 +300,18 @@ final class Roster implements Listener {
         if (p.isOnline() && !p.isDead() && p.getGameMode() != GameMode.SPECTATOR) {
             Set<UUID> owned = this.byOwner.get(p.getUniqueId());
             if (owned != null && !owned.isEmpty()) {
+                if (WingLanding.waiting(p, this.app.time)) {
+                    this.landing.add(p.getUniqueId());
+                    return;
+                }
+                this.landing.remove(p.getUniqueId());
                 UUID ownerWorld = p.getWorld().getUID();
 
                 for (UUID id : new ArrayList<>(owned)) {
                     Roster.Entry entry = this.index.get(id);
                     if (entry != null && entry.owner.equals(p.getUniqueId())) {
                         if (Bukkit.getEntity(id) instanceof Wolf w && w.isValid()) {
+                            this.departures.remove(id);
                             if (w.isTamed() && entry.owner.equals(w.getOwnerUniqueId())) {
                                 Companion pet = this.app.track(w);
                                 if (pet != null && pet.free()) {
@@ -311,10 +327,11 @@ final class Roster implements Listener {
                                     this.note(w);
                                 }
                             }
-                        } else if (entry.follows
-                            && !this.app.failed.contains(id)
-                            && canLoadFor(entry.region.world.equals(ownerWorld), p.isGliding(), p.isFlying(), p.isInLava())) {
-                            this.request(entry.region, urgent);
+                        } else if (entry.follows && !this.app.failed.contains(id)) {
+                            boolean same = entry.region.world.equals(ownerWorld);
+                            if (canLoadFor(same, p.isGliding(), p.isFlying(), p.isInLava())) {
+                                this.request(entry.region, urgent, same ? null : id);
+                            }
                         }
                     }
                 }
@@ -322,15 +339,26 @@ final class Roster implements Listener {
         }
     }
 
-    private void request(Roster.Region r, boolean urgent) {
-        if (this.pending.size() < 4 && !this.pending.contains(r) && !this.tickets.containsKey(r) && this.retry.getOrDefault(r, 0L) <= this.app.time) {
-            World world = Bukkit.getWorld(r.world);
-            if (world != null) {
-                this.pending.add(r);
-                this.retry.put(r, this.app.time + 1200L);
-                world.getChunkAtAsync(r.x, r.z, false, urgent).whenComplete((chunk, error) -> this.ready.add(new Roster.Ready(r, chunk, error)));
-            }
+    static boolean canRetry(long now, long next, Long unloaded) {
+        return next <= now || unloaded != null && now - unloaded >= 5 && now - unloaded < 1200;
+    }
+
+    private void request(Roster.Region r, boolean urgent, UUID across) {
+        Long unloaded = across == null ? null : this.departures.get(across);
+        if (this.pending.contains(r) || this.tickets.containsKey(r)
+                || !canRetry(this.app.time, this.retry.getOrDefault(r, 0L), unloaded)) return;
+        if (this.pending.size() >= LOAD_LIMIT) {
+            if (across != null) this.waiting.add(this.index.get(across).owner);
+            return;
         }
+        World world = Bukkit.getWorld(r.world);
+        if (world == null) return;
+        if (across != null) this.departures.remove(across);
+        this.pending.add(r);
+        this.retry.put(r, this.app.time + 1200L);
+        // A specific saved chunk, never generation or a search of neighbouring chunks.
+        world.getChunkAtAsync(r.x, r.z, false, urgent || across != null)
+            .whenComplete((chunk, error) -> this.ready.add(new Roster.Ready(r, chunk, error, across != null)));
     }
 
     /** Whether this has a ticket for the chunk. */
@@ -355,7 +383,15 @@ final class Roster implements Listener {
         while ((done = this.ready.poll()) != null) {
             Roster.Region r = done.region;
             this.pending.remove(r);
-            if (done.error == null && done.chunk != null && Bukkit.getWorld(r.world) != null) {
+            if (done.error != null || done.chunk == null || Bukkit.getWorld(r.world) != done.chunk.getWorld()) {
+                // One early retry after a transient read failure. A stale or
+                // missing world must not trigger an endless stream of loads.
+                if (done.across && this.transientMiss.getOrDefault(r,0L) <= this.app.time) {
+                    this.transientMiss.put(r,this.app.time+1200L);
+                    this.retry.put(r,this.app.time+60L);
+                }
+            } else {
+                this.transientMiss.remove(r);
                 Chunk chunk = done.chunk;
                 if (chunk.addPluginChunkTicket(this.app)) {
                     this.tickets.put(r, this.app.time + 140L);
@@ -377,13 +413,16 @@ final class Roster implements Listener {
                 AiTimer.later(this.app, () -> {
                     Set<UUID> owners = new HashSet<>();
                     World world = Bukkit.getWorld(r.world);
-                    boolean entitiesReady = world != null && world.isChunkLoaded(r.x, r.z) && chunk.isEntitiesLoaded();
+                    if (world == null || chunk.getWorld() != world) return;
+                    boolean entitiesReady = world.isChunkLoaded(r.x, r.z) && chunk.isEntitiesLoaded();
+                    boolean hasFollower = false;
 
                     for (Map.Entry<UUID, Roster.Entry> pair : new ArrayList<>(this.index.entrySet())) {
                         Roster.Entry entry = pair.getValue();
                         if (entry.region.equals(r)) {
                             UUID id = pair.getKey();
                             owners.add(entry.owner);
+                            if (entry.follows) hasFollower = true;
                             if (entitiesReady && entry.follows) {
                                 if (Bukkit.getEntity(id) instanceof Wolf wx && wx.isValid()) {
                                     this.missing.remove(id);
@@ -400,6 +439,7 @@ final class Roster implements Listener {
                         }
                     }
 
+                    if (entitiesReady && !hasFollower) this.tickets.computeIfPresent(r, (region, end) -> Math.min(end, this.app.time + 5));
                     for (UUID uuid : owners) {
                         Player px = Bukkit.getPlayer(uuid);
                         if (px != null) {
@@ -418,8 +458,30 @@ final class Roster implements Listener {
             this.release(entry.getKey());
             return true;
         });
+        // Cross-dimension arrivals share the same four asynchronous requests.
+        // Re-read the live owner and roster when a slot opens, never an old destination.
+        int budget = Math.min(LOAD_LIMIT, this.waiting.size());
+        while (budget-- > 0 && this.pending.size() < LOAD_LIMIT && !this.waiting.isEmpty()) {
+            Player owner = Bukkit.getPlayer(this.waiting.removeFirst());
+            if (owner != null) this.seek(owner, true);
+        }
+        // With the entire pack on disk there is no active wolf to observe
+        // touchdown. Do not wait for two separate 20-tick roster scans.
+        if (!this.landing.isEmpty()) {
+            for (UUID id : new ArrayList<>(this.landing)) {
+                Player p = Bukkit.getPlayer(id);
+                if (p == null || !p.isOnline() || p.isDead() || !this.byOwner.containsKey(id)) {
+                    this.landing.remove(id);
+                } else if (!WingLanding.waiting(p, this.app.time)) {
+                    this.landing.remove(id);
+                    this.seek(p, true);
+                }
+            }
+        }
         if (this.app.time % 20L == 0L) {
             this.retry.values().removeIf(at -> at <= this.app.time);
+            this.departures.values().removeIf(at -> this.app.time - at >= 1200L);
+            this.transientMiss.values().removeIf(at -> at <= this.app.time);
 
             for (Player p : Bukkit.getOnlinePlayers()) {
                 this.seek(p, false);
@@ -488,7 +550,7 @@ final class Roster implements Listener {
         }
     }
 
-    record Ready(Roster.Region region, Chunk chunk, Throwable error) {
+    record Ready(Roster.Region region, Chunk chunk, Throwable error, boolean across) {
     }
 
     record Region(UUID world, int x, int z) {

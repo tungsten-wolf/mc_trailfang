@@ -32,9 +32,64 @@ final class Takeoff {
     private static final double OVER = 0.2;
 
     private long jumped = -1;
+    private Location lip;
+
+    /**
+     * A path node rounded to the whole block above a slab can be a block too high.
+     * Use the top under the actual paws. Keep the heading through a short, checked jump
+     * even when Paper drops its path on the first airborne tick.
+     */
+    static boolean partial(Companion c, Location from, int bx, int bz, double dx, double dz, double run) {
+        if (!applies(c) || c.sitHome != null || c.escape != null || c.kite != null || c.diving.active
+                || c.ownerSneaking() || c.wolf.getNoDamageTicks() > 0 || c.shoved.on(c.wolf, c.app.time)
+                || c.wolf.getFireTicks() > 0 || !from.getWorld().isChunkLoaded(bx >> 4, bz >> 4)) return false;
+        int y = from.getBlockY();
+        if (y <= from.getWorld().getMinHeight() || y+2 >= from.getWorld().getMaxHeight()) return false;
+        Material obstacle = from.getWorld().getBlockAt(bx, y, bz).getType();
+        if (Math.abs(from.getY()-y) < .01 && obstacle != Material.SNOW && obstacle != Material.MUD
+                && obstacle != Material.FARMLAND && obstacle != Material.DIRT_PATH) return false;
+        Step state = Step.states.get(c);
+        long now = c.app.time;
+        // An aligned vanilla jump can be dropped by the next steering order.
+        // Reassert it for up to three grounded ticks, within the original cooldown.
+        boolean retry = state != null && now < state.next && state.next != now + 10;
+        if (retry && (state.next - now < 7 || state.takeoff.jumped != now - 1
+                || state.takeoff.lip == null || state.takeoff.lip.getWorld() != from.getWorld())) return false;
+        Location center = new Location(from.getWorld(),bx+.5,from.getY(),bz+.5);
+        Location top = Traversal.surface(c,center,1.001,0);
+        if (top == null || top.getY()-from.getY() <= .6001 || Landing.touchesSculk(top)
+                || !LowStep.overhead(c,from,top,top.getY()) || !Heat.arc(c,from,top)
+                || !c.motion.safePath(from,top) || !Footing.clear(from,top)) return false;
+        Location stop = top.clone().add(.38*dx,0,.38*dz);
+        if (Traversal.surface(c,stop,.05,.05) == null
+                || !top.getWorld().getNearbyLivingEntities(top,.36,.6,e -> e != c.wolf).isEmpty()) return false;
+        if (state == null) { state = new Step(); Step.states.put(c,state); }
+        if (retry && top.distanceSquared(state.takeoff.lip) > .01) return false;
+        WolfGear.jump(c.wolf,true,c);
+        state.pressed = true;
+        if (!retry) state.next = now + 10;
+        Takeoff step = state.takeoff;
+        step.lip = top;
+        step.jumped = now;
+        step.x = dx;
+        step.z = dz;
+        step.pace = run >= SLOW && Traversal.surface(c,top.clone().add(dx,0,dz),.1,.6) != null ? run * KEEP : 0;
+        return true;
+    }
     private double pace;
     private double x;
     private double z;
+
+    /** Fine steering may veto an automatic hop. This one was requested for a checked lip on this tick. */
+    static boolean requested(Companion c, Location at, Location turn) {
+        Step state = Step.states.get(c);
+        if (state == null || !state.pressed || state.takeoff.jumped != c.app.time
+                || turn.getWorld() != at.getWorld() || !applies(c)) return false;
+        Takeoff t = state.takeoff;
+        return t.lip != null && t.lip.getWorld() == at.getWorld() && t.lip.distanceSquared(at) <= 6.25
+            && (turn.getX()-at.getX())*t.x + (turn.getZ()-at.getZ())*t.z > .02
+            && Traversal.surface(c,t.lip,.02,.02) != null && c.motion.safePath(at,t.lip);
+    }
 
     static boolean applies(Companion c) {
         return !(c.wolf.getTarget() instanceof Player);
@@ -73,6 +128,7 @@ final class Takeoff {
 
     void ready(Companion c, int blockX, int y, int blockZ, double dirX, double dirZ, double run) {
         this.jumped = c.app.time;
+        this.lip = null;
         this.x = dirX;
         this.z = dirZ;
         this.pace = run >= SLOW && this.onward(c, blockX, y, blockZ, dirX, dirZ) ? run * KEEP : 0;
@@ -83,7 +139,8 @@ final class Takeoff {
         int dx = Math.abs(dirX) > 0.38 ? (int)Math.signum(dirX) : 0, dz = Math.abs(dirZ) > 0.38 ? (int)Math.signum(dirZ) : 0;
         for (int up = 2; up >= 0; up--) {
             Location at = new Location(c.wolf.getWorld(), blockX + dx + 0.5, y + up, blockZ + dz + 0.5);
-            if (Landing.platform(at)) return !c.hazardAt(at);
+            if (!Traversal.loaded(at)) return false;
+            if (Landing.platform(at)) return !c.hazardAt(at) && Heat.arc(c, c.wolf.getLocation(), at);
             if (up < 2 && !at.getBlock().isPassable()) return false;
         }
         return false;
@@ -97,7 +154,15 @@ final class Takeoff {
         if (!leaving && (v.getY() <= 0 || v.getY() > 0.2) || w.isOnGround() || w.isInWater() || w.isInLava()
             || w.getNoDamageTicks() > 0 || c.motion.airborne() || !applies(c)) return;
         double wanted = this.pace;
-        if (!leaving) {
+        long age = c.app.time - jumped;
+        if (lip != null && age > 0 && age <= 6 && lip.getWorld() == w.getWorld()) {
+            Location at = w.getLocation();
+            if (c.escape != null || c.shoved.on(w,c.app.time) || !Traversal.loaded(lip)
+                    || Traversal.surface(c,lip,.01,.01) == null || !c.motion.safePath(at,lip)) return;
+            double left = (lip.getX()-at.getX())*x + (lip.getZ()-at.getZ())*z;
+            if (left < .12 || left > 2.1) return;
+            if (!leaving && at.getY() >= lip.getY()-.005) wanted = Math.min(OVER, left*.55);
+        } else if (!leaving) {
             PathResult path = w.getPathfinder().getCurrentPath();
             Location next = path == null ? null : PathNodes.next(c, path), here = w.getLocation();
             if (next == null || next.getWorld() != here.getWorld() || Math.abs(next.getY() - here.getY() + 0.12) > 0.14) return;

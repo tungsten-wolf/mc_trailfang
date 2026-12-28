@@ -163,6 +163,7 @@ public final class TrailFang extends JavaPlugin implements Listener {
 
     int reloadPluginConfig() {
         boolean mineralArmor = WolfGear.mineralArmorEnabled;
+        Settings previous = this.cfg;
         this.reloadConfig();
         this.cfg = new Settings(this.getConfig());
         this.applySubsystemSettings(this.cfg);
@@ -171,6 +172,8 @@ public final class TrailFang extends JavaPlugin implements Listener {
         Reputation.onSettingsReload(this);
         if (!this.cfg.foresight) Pack.clearPredictions(this.time);
         if (!this.cfg.concert) Pack.clearConcerts();
+        if (previous.wardRush != this.cfg.wardRush || previous.wardShieldRelease != this.cfg.wardShieldRelease)
+            Pack.clearWardTurns();
         this.contact.markDirty();
         if (this.interactionGuard != null) {
             this.interactionGuard.restoreAll();
@@ -465,6 +468,31 @@ public final class TrailFang extends JavaPlugin implements Listener {
         return true;
     }
 
+    private long routeTick = -1;
+    private int routeSlices;
+
+    // Bound the total to 288 expansions a tick. Small installations can spend more of that
+    // on the few searches their path and scan budgets admit. Zero local limit means unlimited.
+    static int routeAllowance(int paths, int scans) {
+        int slots = scans > 0 ? Math.min(paths,scans) : paths;
+        return 288 / Math.max(4,Math.min(6,slots));
+    }
+
+    /** Charge one native path slot and one local scan for each slice. */
+    boolean reserveRouteSlice() {
+        if (routeTick != time) {
+            routeTick = time;
+            routeSlices = 0;
+        }
+        if (routeSlices >= 6 || !reservePath()) return false;
+        if (!CollisionPlane.reserveLocalScan(this)) {
+            paths--;
+            return false;
+        }
+        routeSlices++;
+        return true;
+    }
+
     boolean reservePath() {
         if (this.paths >= this.cfg.pathBudget) {
             this.crowdedUntil = this.time + 20;
@@ -493,12 +521,12 @@ public final class TrailFang extends JavaPlugin implements Listener {
                     if (!(dx * dx + dz * dz < 1.0E-7)) {
                         World world = from.getWorld();
                         double half = w.getWidth() * 0.5 + 0.035;
-                        boolean burn = c.escape == null
-                            && !Footing.sameBox(from.getX(), from.getY(), from.getZ(), to.getX(), to.getY(), to.getZ(), half)
-                            && Footing.heat(world, to.getX(), to.getY(), to.getZ(), half)
-                            && !Footing.heat(world, from.getX(), from.getY(), from.getZ(), half)
-                            && !WeakGround.settled(c, to)
-                            && !WeakGround.falls(c, from, to);
+                        boolean changed = !Footing.sameBox(from.getX(), from.getY(), from.getZ(), to.getX(), to.getY(), to.getZ(), half);
+                        boolean burn = changed && Footing.heat(world, to.getX(), to.getY(), to.getZ(), half)
+                            && (Heat.entering(from, to, half) || c.escape == null
+                                && !Footing.heat(world, from.getX(), from.getY(), from.getZ(), half)
+                                && !WeakGround.settled(c, to)
+                                && !WeakGround.falls(c, from, to));
                         boolean edge = !c.motion.airborne()
                             && !w.isInWater()
                             && w.getFallDistance() < 0.8
@@ -667,6 +695,7 @@ public final class TrailFang extends JavaPlugin implements Listener {
                 this.combat.assign(p, pack, changed);
                 WorkSpace.check(p, pack, this.time);
                 Station.check(p, pack, this.time);
+                if (pack.size()>1 && this.cfg.routeSearch && this.crowded()) RoutePilot.share(pack,p,this.time);
             }
         } else if (this.dummies.isDummy(ownerId)) {
             this.dummies.assignCombat(ownerId, pack);

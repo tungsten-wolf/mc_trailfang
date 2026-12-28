@@ -302,6 +302,9 @@ final class Pack implements Listener {
    role.ambush.end(now,0);
   }
  }
+ static void clearWardTurns(){
+  for(var byOwner:roles.values())for(var role:byOwner.values())role.wardTurn.reset();
+ }
  static void clearConcerts(){
   for(var byOwner:roles.values())for(var role:byOwner.values())role.concert.end(0);
  }
@@ -311,6 +314,8 @@ final class Pack implements Listener {
   final Foresight foresight=new Foresight();
   final Ambush ambush=new Ambush();
   final Drift drift=new Drift();
+  final OwnerLead ownerLead=new OwnerLead();
+  final WardTurn wardTurn=new WardTurn();
   /** When one of this pack last bit this opponent, and when a bite was last seen to throw it off the owner. */
   long bitten=-100,flung=-100;
   /** The last blow either way, and when the pack last ended a stand-off. */

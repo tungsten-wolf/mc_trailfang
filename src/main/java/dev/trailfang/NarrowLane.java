@@ -81,6 +81,20 @@ final class NarrowLane {
         return Math.min(left,right);
     }
 
+    /** An isolated doorway is safe to walk through, but two wolves cannot
+     * spread across it. Check only the short line of an active interception. */
+    static boolean singleFile(Location a, Location b) {
+        double dx = b.getX() - a.getX(), dz = b.getZ() - a.getZ();
+        boolean x = Math.abs(dx) >= Math.abs(dz);
+        int steps = Math.max(1, (int) Math.ceil(Math.max(Math.abs(dx), Math.abs(dz))));
+        for (int i = 0; i <= steps; i++) {
+            double f = (double) i / steps;
+            Location cell = a.clone().add(dx * f, (b.getY() - a.getY()) * f, dz * f);
+            if (!Traversal.loaded(cell) || width(cell, x) == 2) return true;
+        }
+        return false;
+    }
+
     // Two consecutive exposed cells or a three-cell walled passage.
     // One doorway or a single post on a normal floor is not a bridge.
     private static boolean thin(Location q,boolean x){

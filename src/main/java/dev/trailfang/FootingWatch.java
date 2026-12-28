@@ -66,7 +66,7 @@ final class FootingWatch implements Listener {
         for(var id:pets){
             var c=rep.app.pets.get(id);
             if(c==null)continue;
-            Pack.state(c).seat.mining(c,b,t);
+            if (c.sitHome != null || c.wolf.isSitting()) Pack.state(c).seat.mining(c,b,t);
             if(c.wolf.getTarget() instanceof Player p)CrackingFloor.warn(c,b,p,pets,t);
         }
     }
@@ -82,6 +82,15 @@ final class FootingWatch implements Listener {
         if(cuts.size()>=128)forget(cuts.keySet().iterator().next());
         cue(b,pets,t);
         remember(e.getPlayer(),b,pets,t);
+        if (!e.getInstaBreak()) signal(e.getPlayer(), cuts.get(id), false);
+    }
+    // The same collision boxes identify a seated sentry and a standing companion.
+    // A stranger needs a real crack. A tap from the owner is enough.
+    private void signal(Player miner, Dig d, boolean cracked) {
+        for (var id : d.pets) {
+            var c = rep.app.pets.get(id);
+            if (c != null && (cracked || c.ownedBy(miner))) StepAside.mined(c, miner, d.block, d.until);
+        }
     }
     @EventHandler(priority=EventPriority.MONITOR)
     public void crack(BlockBreakProgressUpdateEvent e){
@@ -90,6 +99,7 @@ final class FootingWatch implements Listener {
         Dig d=cuts.get(id);
         if(d==null || !e.getBlock().equals(d.block) || d.type!=e.getBlock().getType())return;
         remember(p,d.block,d.pets,rep.app.time);
+        signal(p, cuts.get(id), true);
     }
     private static void cancelSplit(Player player,Block b){
         var roles=Pack.roles.get(player);
@@ -133,7 +143,13 @@ final class FootingWatch implements Listener {
         if(d==null)return;
         for(var pet:d.pets){
             var c=rep.app.pets.get(pet);
-            if(c!=null)Pack.state(c).seat.end(d.block,rep.app.time);
+            if(c!=null) {
+                Pack.state(c).seat.end(d.block,rep.app.time);
+                if (c.aside != null && c.aside.matches(id, d.block)) {
+                    c.aside.release(c);
+                    c.aside = null;
+                }
+            }
         }
     }
     void tick(long now){

@@ -335,7 +335,7 @@ final class Reflex {
         return loaded(p.getInventory().getItemInMainHand()) || loaded(p.getInventory().getItemInOffHand()) ? 0 : -1;
     }
 
-    private static boolean loaded(ItemStack item) {
+    static boolean loaded(ItemStack item) {
         return item.getType() == Material.CROSSBOW && item.getItemMeta() instanceof CrossbowMeta bow && bow.hasChargedProjectiles();
     }
 

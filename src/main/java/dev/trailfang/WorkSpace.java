@@ -220,6 +220,7 @@ final class WorkSpace implements Listener {
 
     // Called before Rest.tick. Never retain a ground destination as a water/shore goal.
     static void clear(Companion c) {
+        if (c.aside != null) c.aside.release(c);
         Quiet.release(c);
         Station.release(c);
         if (steps.isEmpty()) return;
@@ -246,7 +247,7 @@ final class WorkSpace implements Listener {
     /** Breaking blocks now or a moment ago, whichever way they look by now. */
     static boolean digging(Player owner, long now) {
         Job job = jobs.get(owner);
-        return job != null && job.dug && now - job.time < 40 && job.world.equals(owner.getWorld().getUID());
+        return job != null && job.dug && !job.aborted && now - job.time < 40 && job.world.equals(owner.getWorld().getUID());
     }
 
     static boolean available(Companion c, long now) {
@@ -254,6 +255,9 @@ final class WorkSpace implements Listener {
     }
 
     static void check(Player owner, List<Companion> pack, long now) {
+        Passage.notice(owner, pack, now);
+        for (Companion c : pack)
+            if (c.aside != null && !c.aside.walk(c, owner, pack, now)) c.aside = null;
         Job job = jobs.get(owner);
         if (job == null || now - job.time >= 48 || !job.world.equals(owner.getWorld().getUID())) {
             if (job != null) jobs.remove(owner);

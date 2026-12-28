@@ -144,6 +144,36 @@ final class BlastRisk {
         };
     }
 
+    /** Owner damage estimate for a creeper. Sample three heights along the near
+     * and far sides before committing a wolf. No world access across a chunk gap. */
+    static double creeper(Player owner, Creeper bomb, double closing) {
+        Location at = owner.getLocation(), src = bomb.getLocation();
+        double power = bomb.getExplosionRadius() * (bomb.isPowered() ? 2.0 : 1.0);
+        double distance = Math.max(0, at.distance(src) - closing);
+        if (power <= 0 || distance > 2 * power || distance >= 12 || owner.isMarkedInvulnerable()
+                || owner.getGameMode() == org.bukkit.GameMode.CREATIVE
+                || owner.getGameMode() == org.bukkit.GameMode.SPECTATOR) return 0;
+        Vector center = src.toVector().add(new Vector(0, .02, 0));
+        World world = at.getWorld();
+        double half = Math.min(owner.getWidth() * .45, .6);
+        if (!loaded(world, center, at, half)) return 0;
+        Vector side = new Vector(src.getZ() - at.getZ(), 0, at.getX() - src.getX());
+        if (side.lengthSquared() > 1e-6) side.normalize().multiply(half);
+        int visible = 0;
+        for (int n = -1; n <= 1; n += 2) {
+            Location edge = at.clone().add(side.clone().multiply(n));
+            for (int i = 0; i < 3; i++) {
+                Location point = edge.clone().add(0, owner.getHeight() * (.10 + i * .40), 0);
+                Vector ray = center.clone().subtract(point.toVector());
+                if (ray.lengthSquared() < 1e-9 || world.rayTraceBlocks(point, ray, ray.length(),
+                        FluidCollisionMode.NEVER, true) == null) visible++;
+            }
+        }
+        if (visible == 0) return 0;
+        double hit = difficulty(raw(power, distance, visible / 6.0), world.getDifficulty());
+        return new Body(owner).impact(hit);
+    }
+
     // Per-wolf, one server tick only. Values contain no entity or world
     // reference. A changed target must not inherit the previous comparison.
     private long sampled=Long.MIN_VALUE;

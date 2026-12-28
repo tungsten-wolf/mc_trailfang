@@ -1,0 +1,66 @@
+stage,check
+1,stored
+2,"chest slot 0: ItemStack{LEATHER_HORSE_ARMOR x 1, LEATHER_ARMOR_META:{meta-type=LEATHER_ARMOR, item-name=""철 늑대 갑옷"", custom-model-data=CraftCustomModelDataComponent{component=CustomModelData[floats=[], flags=[], strings=[trailfang:iron], colors=[]]}, enchants={trailfang:bite=3}, attribute-modifiers={minecraft:armor=[AttributeModifier{key=trailfang:mineral_defense, operation=ADD_NUMBER, amount=15.0, slot=body}]}, ItemFlags=[HIDE_DYE], item-model=minecraft:wolf_armor, equippable=CraftEquippableComponent{componentEquippable[slot=BODY, equipSound=Optional[Reference{ResourceKey[minecraft:sound_event / minecraft:item.armor.equip_wolf]=SoundEvent[location=minecraft:item.armor.equip_wolf, fixedRange=Optional.empty]}], assetId=Optional[ResourceKey[minecraft:equipment_asset / minecraft:armadillo_scute]], cameraOverlay=Optional.empty, allowedEntities=Optional[DirectSet[[Reference{ResourceKey[minecraft:entity_type / minecraft:wolf]=entity.minecraft.wolf}]]], dispensable=true, swappable=true, damageOnHurt=false, equipOnInteract=false, canBeSheared=true, shearingSound=Optional[Reference{ResourceKey[minecraft:sound_event / minecraft:item.armor.unequip_wolf]=SoundEvent[location=minecraft:item.armor.unequip_wolf, fixedRange=Optional.empty]}]]}, Damage=0, max-damage=240, color=Color:[argb0xFFE7E7E7]}}"
+2,"chest slot 1: ItemStack{LEATHER_HORSE_ARMOR x 1, LEATHER_ARMOR_META:{meta-type=LEATHER_ARMOR, item-name=""다이아몬드 늑대 갑옷"", custom-model-data=CraftCustomModelDataComponent{component=CustomModelData[floats=[], flags=[], strings=[trailfang:diamond], colors=[]]}, enchants={trailfang:resistance=2}, attribute-modifiers={minecraft:armor=[AttributeModifier{key=trailfang:mineral_defense, operation=ADD_NUMBER, amount=18.0, slot=body}], minecraft:armor_toughness=[AttributeModifier{key=trailfang:mineral_toughness, operation=ADD_NUMBER, amount=2.0, slot=body}]}, ItemFlags=[HIDE_DYE], item-model=minecraft:wolf_armor, equippable=CraftEquippableComponent{componentEquippable[slot=BODY, equipSound=Optional[Reference{ResourceKey[minecraft:sound_event / minecraft:item.armor.equip_wolf]=SoundEvent[location=minecraft:item.armor.equip_wolf, fixedRange=Optional.empty]}], assetId=Optional[ResourceKey[minecraft:equipment_asset / minecraft:armadillo_scute]], cameraOverlay=Optional.empty, allowedEntities=Optional[DirectSet[[Reference{ResourceKey[minecraft:entity_type / minecraft:wolf]=entity.minecraft.wolf}]]], dispensable=true, swappable=true, damageOnHurt=false, equipOnInteract=false, canBeSheared=true, shearingSound=Optional[Reference{ResourceKey[minecraft:sound_event / minecraft:item.armor.unequip_wolf]=SoundEvent[location=minecraft:item.armor.unequip_wolf, fixedRange=Optional.empty]}]]}, Damage=0, max-damage=528, color=Color:[argb0xFF2DEFD1]}}"
+2,"chest slot 2: ItemStack{WOLF_ARMOR x 1, COLORABLE_ARMOR_META:{meta-type=COLORABLE_ARMOR, enchants={trailfang:sprint=1}}}"
+2,wolves left 3
+2,wolf sprint wears WOLF_ARMOR [trailfang:sprint]
+2,wolf bite wears LEATHER_HORSE_ARMOR [trailfang:bite]
+2,"wolf resist wears LEATHER_HORSE_ARMOR [trailfang:resistance, minecraft:protection]"
+3,"leather: no color in the tooltip, still colored"
+3,"copper: no color in the tooltip, still colored"
+3,"gold: no color in the tooltip, still colored"
+3,"chainmail: no color in the tooltip, still colored"
+3,"iron: no color in the tooltip, still colored"
+3,"diamond: no color in the tooltip, still colored"
+3,"netherite: no color in the tooltip, still colored"
+3,armor from an older version shows its color
+3,until a wolf wears it
+3,"or somebody opens the chest, there and in the pack"
+3,"all on: armor, toughness, boost, van speed, bare speed, hit, magic [15.0, 8.0, 3.0, 0.342, 0.3, 5.04, 8.4, 0.0]"
+3,all on: recipe and table offers
+3,"iron: full cost gives 2 to 6, mostly 3 [0, 0, 258, 414, 202, 81, 45, 0, 0]"
+3,"iron 15 shelves: every button gives what it shows, wrong 0 empty 0 conflicting 0 paid 3000"
+3,"iron 15 shelves: vanilla enchantments, wolf enchantment on some button in 1000/1000"
+3,"iron 0 shelves: every button gives what it shows, wrong 0 empty 0 conflicting 0 paid 1200"
+3,"iron 0 shelves: vanilla enchantments, wolf enchantment on some button in 400/400"
+3,"vanilla: full cost gives 2 to 6, mostly 3 [0, 0, 26, 35, 24, 12, 3, 0, 0]"
+3,"vanilla 15 shelves: every button gives what it shows, wrong 0 empty 0 conflicting 0 paid 300"
+3,"vanilla 15 shelves: vanilla enchantments, wolf enchantment on some button in 100/100"
+3,all on: plain horse armor still cannot be enchanted
+3,all on: book -> LEATHER_HORSE_ARMOR damage 0 [protection2]
+3,all on: armor passes bite on -> LEATHER_HORSE_ARMOR damage 0 [bite1]
+3,all on: book on vanilla armor -> WOLF_ARMOR damage 0 [protection1]
+3,"iron: armor then lapis shows the buttons [6, 11, 30]"
+3,"vanilla: armor then lapis shows the buttons [6, 11, 30]"
+3,"iron: lapis then armor shows the buttons [6, 11, 30]"
+3,"vanilla: lapis then armor shows the buttons [6, 11, 30]"
+3,mineral off: armor 0.0 tough 0.0 boost 0.0
+3,"mineral off: hit 10.0 bare 10.0, magic 10.0 bare 10.0, fall 10.0"
+3,"mineral off: armor stays worn, no wear"
+3,"mineral off: no recipe, table"
+3,mineral off: vanilla armor unaffected
+3,"mineral off: cannot put on, item stays in hand: AIR LEATHER_HORSE_ARMOR"
+3,mineral off: repair -> nothing
+3,mineral off: book -> nothing
+3,mineral off: joining -> nothing
+3,mineral off: book on vanilla armor -> WOLF_ARMOR damage 0 [protection1]
+3,"mineral off: thorns [20.0, 16.06399917602539]"
+3,mineral off: vanilla armor can be put on
+3,"mineral back on: everything returns, armor 15.0 toughness 8.0 boost 3.0"
+3,mineral back on: can put on
+3,enchanting off: table closed
+3,enchanting off: old enchantments still work
+3,enchanting off: book -> nothing
+3,enchanting off: book on vanilla armor -> nothing
+3,enchanting off: transfer -> nothing
+3,enchanting off: repair -> LEATHER_HORSE_ARMOR damage 140 [bite2]
+3,enchanting off: joining -> LEATHER_HORSE_ARMOR damage 0 [bite2]
+3,custom off: boost 1.0 toughness 2.0
+3,"custom off: still on the item, table open"
+3,"custom off: full cost gives 2 to 6, mostly 3 [0, 0, 19, 42, 25, 11, 3, 0, 0]"
+3,"custom off 15 shelves: every button gives what it shows, wrong 0 empty 0 conflicting 0 paid 300"
+3,"custom off 15 shelves: vanilla enchantments, wolf enchantment on some button in 0/100"
+3,custom off: transfer -> nothing
+3,custom off: vanilla book -> LEATHER_HORSE_ARMOR damage 0 [protection1]
+3,custom back on: returns

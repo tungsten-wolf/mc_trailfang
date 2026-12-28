@@ -56,7 +56,11 @@ final class Fake {
     final java.util.List<net.kyori.adventure.text.Component> read = new java.util.ArrayList<>();
 
     void leave() {
-        this.nms.getBukkitEntity().kick();
+        // Embedded channels have no network tick to finish a kick before a reconnect.
+        this.nms.level().getServer().getPlayerList().remove(this.nms);
+        if (Bukkit.getPlayer(this.nms.getUUID()) != null) {
+            throw new IllegalStateException("Test player still online after leaving");
+        }
         this.channel.close();
     }
 

@@ -11,7 +11,7 @@ import org.bukkit.entity.*;
 import org.bukkit.potion.PotionEffectType;
 
 final class ThreatCheck {
-    private record Route(Location start,Location goal,long until,Location end) {}
+    private record Route(Location start,Location goal,long until,Location end,boolean grounded) {}
     private final Map<UUID,Route> paths=new HashMap<>();
     private long sweep;
     static double attr(LivingEntity e,Attribute a) {
@@ -64,7 +64,31 @@ final class ThreatCheck {
         return open(eye,box.getCenter(),reach) || open(eye,owner.getEyeLocation().toVector(),reach)
                 || open(eye,nearest,reach);
     }
-    boolean canThreaten(Mob mob,Player owner,boolean ranged,long now,Reach reach) {
+    // A mob may already be walking somewhere else. Paper can hand back that same path
+    // on a query for the player. Only accept a short, fully supported straight approach.
+    private static boolean levelApproach(TrailFang app, Mob mob, Player owner, Location a, Location b) {
+        int y = a.getBlockY();
+        if (a.distanceSquared(b) > TargetAssignment.MEET * TargetAssignment.MEET || Math.abs(a.getY() - y) > .01 || Math.abs(b.getY() - y) > .01
+                || !mob.isOnGround() || mob.isInsideVehicle() || mob.getHeight() > 2 || mob.getWidth() > 1
+                || attr(mob, Attribute.MOVEMENT_SPEED) <= 0
+                || !mob.hasLineOfSight(owner) || !CollisionPlane.reserveLocalScan(app)) return false;
+
+        var world = a.getWorld();
+        if (y <= world.getMinHeight() || y + 1 >= world.getMaxHeight()) return false;
+        double x = a.getX(), z = a.getZ(), dx = b.getX() - x, dz = b.getZ() - z;
+        double half = mob.getWidth() * .5;
+        int x1 = Location.locToBlock(Math.min(x, x+dx) - half), x2 = Location.locToBlock(Math.max(x, x+dx) + half);
+        int z1 = Location.locToBlock(Math.min(z, z+dz) - half), z2 = Location.locToBlock(Math.max(z, z+dz) + half);
+        for (int i = x1; i <= x2; i++) for (int k = z1; k <= z2; k++) {
+            if (!Traversal.crosses(x, z, dx, dz, i-half, k-half, i+1+half, k+1+half)) continue;
+            if (!world.isChunkLoaded(i >> 4, k >> 4)) return false;
+            var base = CollisionPlane.sample(world, i, y-1, k);
+            if (base.danger || !base.fullCube() || !CollisionPlane.sample(world, i, y, k).air
+                    || !CollisionPlane.sample(world, i, y+1, k).air) return false;
+        }
+        return true;
+    }
+    boolean canThreaten(TrailFang app,Mob mob,Player owner,boolean ranged,long now,Reach reach) {
         if (now>=sweep) {
             paths.values().removeIf(r->r.until<=now);
             sweep=now+40;
@@ -78,15 +102,26 @@ final class ThreatCheck {
         var path=nav.getCurrentPath();
         Location actual=path==null?null:path.getFinalPoint();
         if (actual!=null && attackFrom(mob,owner,actual,ranged,reach)) return true;
+        boolean entry = app.cfg.meleeEntry && !app.cfg.hitboxMeshCombat && !ranged && reach==null
+                && mob.getTarget()==owner && !mob.isInWater() && !mob.isInLava()
+                && !mob.isInsideVehicle() && MeleeEntry.melee(mob);
+        // A fresh query on an active mob may replace the target remembered for its current path.
+        // Let the mob replan on its own. A clear, level lane proves it can approach in the meantime.
+        if (entry && actual!=null) return levelApproach(app,mob,owner,a,b);
+
         var old=paths.get(mob.getUniqueId());
+        // A newly spawned melee mob can have no path until its feet touch the ground.
+        // Recheck a failed sample once on landing. Reach and sight tests still apply.
+        boolean landed = entry && old!=null && !old.grounded && old.end==null && mob.isOnGround();
         Location end;
         if (old!=null && now<old.until && old.start.getWorld()==a.getWorld()
-                && old.start.distanceSquared(a)<1 && old.goal.distanceSquared(b)<1)
+                && old.start.distanceSquared(a)<1 && old.goal.distanceSquared(b)<1
+                && !landed)
             end=old.end;
         else {
             path=nav.findPath(owner);
             end=path==null?null:path.getFinalPoint();
-            paths.put(mob.getUniqueId(),new Route(a,b,now+8,end));
+            paths.put(mob.getUniqueId(),new Route(a,b,now+8,end,mob.isOnGround()));
         }
         // Avoid testing the same blocked endpoint twice without caching line of sight.
         return end!=null && !end.equals(actual) && !end.equals(a) && attackFrom(mob,owner,end,ranged,reach);

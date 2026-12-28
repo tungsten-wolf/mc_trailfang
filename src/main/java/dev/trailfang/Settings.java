@@ -57,6 +57,12 @@ final class Settings {
     final boolean doorway;
     final boolean cling;
     final boolean ward;
+    final boolean wardPrediction;
+    final OwnerLead.Trajectory wardTrajectory;
+    final boolean wardIntent;
+    final boolean wardCooperation;
+    final boolean wardShieldRelease;
+    final boolean wardRush;
     final boolean lure;
     final boolean squads;
     final boolean edgeKnockback;
@@ -84,12 +90,14 @@ final class Settings {
     final double combatSpeed;
     final boolean dive;
     final boolean enhancedFollowPathfinding;
+    final boolean routeSearch;
 
     // Combat
     final int guardRadius;
     final int chaseLimit;
     final int playerChase;
     final int attackTicks;
+    final boolean meleeEntry;
     final double retreat;
     final boolean ownerProtection;
     final double engageDistance;
@@ -196,6 +204,7 @@ final class Settings {
         this.followSwimSpeed = (!legacy || speed != 1.25) && (!prevSwim || speed != 1.5) ? speed : 1.2;
         this.dive = flag(c, "movement.dive", false);
         this.enhancedFollowPathfinding = flag(c, "movement.enhanced-follow-pathfinding", true);
+        this.routeSearch = flag(c, "movement.route-search", true);
         this.burnReduction = legacy && c.getInt("movement.extra-fire-decay", 3) == 0 ? 0.0 : read(c, "movement.burn-time-reduction", 0.5, 0.0, 0.95);
         boolean oldDefaults = !c.contains("settings-version", true) || c.getInt("settings-version") < 32;
         this.burstRatio = migrate(c, oldDefaults, "combat.burst-damage-ratio", 0.3, 0.4, 0.1, 1.0);
@@ -228,6 +237,7 @@ final class Settings {
         this.guardAdjustment = read(c, "combat.guard-health-adjustment", 1.5, 0.0, 4.0);
         this.assistRatio = read(c, "combat.assist-health-ratio", 0.65, 0.1, 1.0);
         this.assistRadius = read(c, "combat.assist-radius", 10.0, 0.0, this.chaseLimit);
+        this.meleeEntry = flag(c, "combat.melee-entry", true);
         this.attackTicks = (int) migrate(c, before48, "combat.attack-interval-ticks", 20.0, 18.0, 10.0, 60.0);
         this.retreat = read(c, "combat.retreat-ratio", 0.3, 0.05, 0.75);
         this.ownerProtection = flag(c, "combat.protect-from-owner", true);
@@ -240,6 +250,16 @@ final class Settings {
         this.juke = flag(c, "combat.juke", true);
         this.cling = flag(c, "combat.cling", true);
         this.ward = flag(c, "combat.ward", true);
+        this.wardPrediction = flag(c, "combat.ward-prediction", true) && this.ward;
+        this.wardTrajectory = switch (choice(c, "combat.ward-trajectory", "curve", "linear", "current").trim().toLowerCase(Locale.ROOT)) {
+            case "current" -> OwnerLead.Trajectory.CURRENT;
+            case "linear" -> OwnerLead.Trajectory.LINEAR;
+            default -> OwnerLead.Trajectory.CURVE;
+        };
+        this.wardIntent = flag(c, "combat.ward-intent", true) && this.ward;
+        this.wardCooperation = flag(c, "combat.ward-cooperation", true) && this.ward;
+        this.wardShieldRelease = flag(c, "combat.ward-shield-release", true) && this.ward;
+        this.wardRush = flag(c, "combat.ward-rush", true) && this.ward;
         this.lure = flag(c, "combat.lure", true);
         this.squads = flag(c, "combat.squads", true);
         this.sweepSpacing = flag(c, "combat.sweep-spacing", true);

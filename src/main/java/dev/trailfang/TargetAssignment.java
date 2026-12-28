@@ -26,7 +26,7 @@ import org.bukkit.util.Vector;
 /** Chooses which enemy each wolf of one owner fights, guards against or avoids this tick. */
 final class TargetAssignment {
     /** Blocks from the owner at which wolves meet a mob that comes to hit them. */
-    private static final double MEET = 12.0;
+    static final double MEET = 12.0;
     private final TrailFang app;
     private final Combat combat;
 
@@ -76,7 +76,7 @@ final class TargetAssignment {
         private final List<Companion> pack;
         private final CombatContext ctx;
         private final long now = app.time;
-        private final boolean quiet;
+        private final boolean quiet, flight;
         private final Location center;
         private final double range = app.cfg.chaseLimit;
 
@@ -99,7 +99,11 @@ final class TargetAssignment {
 
         private Coverage coverage;
         private Companion guard;
+        private Triage.Aid relief;
+        private boolean volley, exposedOwner;
+        private boolean commanded;
         private boolean defendingPack;
+        private boolean watch;
         private int[] load;
         private int[] sides;
         /** The wolf already on an enemy that only one may attack. */
@@ -115,6 +119,7 @@ final class TargetAssignment {
             this.quiet = ctx.localScan(this.now, changed, combat.urgency.tracked(owner.getUniqueId()));
             ctx.quietUntil = 0L;
             this.center = owner.getLocation();
+            this.flight = WingLanding.waiting(owner, now);
         }
 
         void run() {
@@ -136,13 +141,28 @@ final class TargetAssignment {
 
             this.chooseGuard();
             this.pickTargets();
+            this.offerBites();
             this.sendOrders();
             this.answerHunters();
+            if (app.cfg.meleeEntry) {
+                for (Companion pet : available) pet.goal.checkContact(owner, now);
+            }
         }
 
         private boolean ownerRetreating() {
             boolean pvpActive = pack.stream()
                 .anyMatch(pet -> pet.wolf.getTarget() instanceof Player || !pet.grudge.foes.isEmpty() && pet.hasNearbyHostilePlayer(PursuitPolicy.range(true)));
+            boolean scouting = !pvpActive && !owner.isSneaking() && !flight;
+            if (scouting && owner.isOnGround() && !owner.isInWater() && !owner.isInsideVehicle()
+                    && !owner.isFlying() && now - ctx.hurtAt > 6) {
+                if (ctx.travel == null) ctx.travel = new TravelGuard();
+                ctx.travel.observe(center, now);
+            } else {
+                ctx.travel = null;
+            }
+            watch = scouting
+                && !owner.hasPotionEffect(org.bukkit.potion.PotionEffectType.NIGHT_VISION)
+                && owner.getEyeLocation().getBlock().getLightLevel() <= 7;
             boolean scheduled = now % 5L == 0L;
             boolean fleeing = false;
             boolean stillRunning = false;
@@ -230,9 +250,14 @@ final class TargetAssignment {
             }
         }
 
+        private double watchRadius() {
+            return app.cfg.guardRadius + (watch ? 2.0 : 0.0);
+        }
+
         private Set<LivingEntity> scanNearby() {
+            double lookAhead = ctx.travel == null ? 0 : ctx.travel.extra();
             double radius = quiet && hunts.isEmpty() && !critical && ctx.shots.isEmpty() && now % 5L != 0L
-                ? Math.min(range, Math.max(12.0, Math.max(app.cfg.assistRadius, (double)app.cfg.guardRadius)))
+                ? Math.min(range, Math.max(12.0, Math.max(app.cfg.assistRadius, watchRadius() + lookAhead)))
                 : range;
             LinkedHashSet<LivingEntity> nearby = new LinkedHashSet<>(
                 owner.getWorld().getNearbyLivingEntities(center, radius, radius, e -> e instanceof Mob || e instanceof Player)
@@ -351,11 +376,26 @@ final class TargetAssignment {
             boolean urgent = hit || emergency || distant || rangedThreat;
             boolean allyUrgent = !aggro && aims instanceof Player p && p != owner && (ranged || combat.urgency.urgent(p, mob));
             if (!(d2 > range * range) || urgent || allyUrgent) {
-                boolean check = aims == owner
-                    || !marked && !aggro && aims == null && d2 <= app.cfg.guardRadius * app.cfg.guardRadius && CombatRules.hostile(mob);
+                // A rear threat already attacking the owner or pack is never
+                // screened out. Orders, recent hits and shots keep their priority.
+                boolean idle = aims == null && !aggro && !marked;
+                double guardRadius = app.cfg.guardRadius;
+                double maximum = watchRadius() + (ctx.travel == null ? 0 : ctx.travel.extra());
+                boolean visible = !marked && !shot && !hit && (idle || aims == owner)
+                    && (watch || ctx.travel != null && ctx.travel.extra() > 0) && d2 <= maximum * maximum
+                    && !mob.isInvisible() && CombatRules.hostile(mob)
+                    && (owner.hasLineOfSight(mob) || available.stream().anyMatch(c -> c.wolf.hasLineOfSight(mob)));
+                double shift = visible && ctx.travel != null ? ctx.travel.adjust(app, owner, center, loc) : 0;
+                double radius = TravelGuard.radius(watchRadius(), range, shift, idle);
+                boolean early = visible && (watch || shift > 0) && d2 <= radius * radius;
+                boolean inside = d2 <= guardRadius * guardRadius && (!idle || shift >= 0 || d2 <= radius * radius);
+                boolean check = aims == owner || idle && (early || inside && CombatRules.hostile(mob));
                 ThreatCheck.Reach weapon = check ? ThreatCheck.weapon(mob) : null;
-                boolean capable = !check || ctx.routes.canThreaten(mob, owner, ranged, now, weapon);
-                if (capable && aims == owner && weapon != null && ThreatCheck.attackFrom(mob, owner, loc, false, weapon)) {
+                boolean capable = !check || ctx.routes.canThreaten(app, mob, owner, ranged, now, weapon);
+                // Seeing a mob on the route authorizes an earlier assignment.
+                // Keep the normal closing path unless the fight itself is urgent.
+                if (capable && aims == owner && (watch && early
+                        || weapon != null && ThreatCheck.attackFrom(mob, owner, loc, false, weapon))) {
                     urgent = true;
                 }
 
@@ -396,7 +436,7 @@ final class TargetAssignment {
                 }
 
                 if (marked || !(!aggro && aims instanceof Player ally) || ally == owner) {
-                    boolean close = d2 <= app.cfg.guardRadius * app.cfg.guardRadius && (aggro || member || CombatRules.hostile(mob));
+                    boolean close = early && capable || inside && (aggro || member || CombatRules.hostile(mob));
                     if ((marked || aggro || close || member)
                         && (
                             marked
@@ -413,8 +453,9 @@ final class TargetAssignment {
                             base = Math.max(base, rangedThreat ? 95 : 60);
                         }
 
+                        if (idle && capable) base += (int)Math.round(4 * shift);
                         int tier = (!critical || !aggro) && !hit ? (marked ? 2 : 1) : 3;
-                        boolean screen = capable && aims == owner && !marked && !shot && !hit && !urgent && !blind;
+                        boolean screen = capable && aims == owner && !marked && !shot && !hit && !urgent && !early && !blind;
                         Threat t = new Threat(
                             mob,
                             loc,
@@ -515,12 +556,34 @@ final class TargetAssignment {
             }
 
             defendingPack = targets.stream().anyMatch(threat -> threat.ally == null);
-            available.sort(Comparator.comparingInt(pet -> pet == guard ? -1 : (pet.focus != null ? 0 : 1)));
             if (targets.isEmpty()) {
                 return;
             }
+            commanded = targets.stream().anyMatch(t -> t.entity instanceof Player
+                || now < ctx.markUntil && t.entity.getUniqueId().equals(ctx.mark));
+            volley = !commanded && !nearbyBomb && !alert && targets.size() > 1
+                && targets.stream().filter(t -> t.ranged && t.ally == null).limit(2).count() == 2;
+            if (!commanded && !nearbyBomb && pack.size() > 1) {
+                exposedOwner = ownerHunters > 0 && targets.size() > 1 && Triage.ownerReserve(owner) < .62;
+                // Some mobs land a hit while their navigation reports no path.
+                int pressure = ownerHunters;
+                if (now - ctx.hurtAt <= 24 && pressure == 0 && targets.stream().anyMatch(t ->
+                        t.entity instanceof Mob m && m.getTarget() == owner && m.getUniqueId().equals(ctx.attacker))) {
+                    pressure = 1;
+                }
+                boolean exposed = targets.stream().anyMatch(t -> t.entity instanceof Mob m
+                    && m.getTarget() == owner && t.loc.distanceSquared(center) <= 4);
+                relief = Triage.choose(owner, available, targets, hunts.keySet(), pressure,
+                    critical || alert || fastHunters > 0 || exposed, now);
+            }
+            available.sort(Comparator.comparingInt(pet -> pet == guard ? -2
+                : relief != null && relief.helper() == pet ? -1 : pet.focus != null ? 0 : 1));
 
+            if (!commanded && !nearbyBomb && !flight && available.size() > 1 && targets.size() > 1 && ownerHunters > 0) {
+                this.screenHunters();
+            }
             for (Companion pet : available) {
+                if (orders.containsKey(pet)) continue;
                 Integer best = new Choice(pet).best();
                 if (best != null) {
                     Threat selected = targets.get(best);
@@ -528,10 +591,87 @@ final class TargetAssignment {
                         ownHunters.put(pet, selected);
                         if (CombatRules.fearsWolves(selected.entity)) load[best]++;
                     } else {
-                        load[best]++;
-                        coverage.send(sides[best]);
-                        orders.put(pet, selected);
+                        this.send(pet, best);
                     }
+                }
+            }
+        }
+
+        private void send(Companion pet, int index) {
+            load[index]++;
+            coverage.send(sides[index]);
+            orders.put(pet, targets.get(index));
+        }
+
+        /** A wolf busy with its own hunter can take the last unguarded side in the
+         * ordinary pass even when it has no time to get back. Match the nearest
+         * incoming melee threats first, with at most one responder per threat.
+         * The normal pass still assigns helpers and wolves covering their own rear. */
+        private void screenHunters() {
+            List<Integer> incoming = new ArrayList<>();
+            for (int i = 0; i < targets.size(); i++) {
+                Threat t = targets.get(i);
+                if (charging(t) && t.loc.distanceSquared(center) <= 64 && !CombatRules.fearsWolves(t.entity)) {
+                    incoming.add(i);
+                }
+            }
+            if (incoming.isEmpty()) return;
+            incoming.sort(Comparator.comparingDouble(i -> targets.get(i).loc.distanceSquared(center)));
+            List<Choice> guards = new ArrayList<>();
+            for (Companion pet : available) {
+                if (pet.restricted || pet.diving.active || relief != null && relief.helper() == pet
+                        || Triage.reserve(pet) < .55) continue;
+                guards.add(new Choice(pet));
+            }
+            for (int i : incoming) {
+                if (guards.isEmpty()) break;
+                Threat t = targets.get(i);
+                if (!t.entity.hasLineOfSight(owner)) continue;
+                // Estimate who can meet this mob on its approach to the owner.
+                Location meet = t.loc.clone().multiply(.7).add(center.clone().multiply(.3));
+                Choice responder = null;
+                double best = Double.POSITIVE_INFINITY;
+                for (Choice choice : guards) {
+                    Companion pet = choice.pet;
+                    double cost = Triage.interceptCost(choice.here.distance(meet), pet.nextAttack - now,
+                        t.entity.getUniqueId().equals(pet.focus));
+                    if (cost < best && choice.consider(i, t, false) && pet.wolf.hasLineOfSight(t.entity)) {
+                        responder = choice;
+                        best = cost;
+                    }
+                }
+                if (responder != null) {
+                    this.send(responder.pet, i);
+                    guards.remove(responder);
+                }
+            }
+        }
+
+        /** Let a free escort and an attacker trade places without spending another coverage slot. */
+        private void offerBites() {
+            if (orders.isEmpty() || orders.size() == available.size() || available.size() < 2) return;
+            for (Companion from : available) {
+                Threat t = orders.get(from);
+                if (t == null || !(t.entity instanceof Mob) || t.hunted != null || t.ally != null
+                        || from == guard || hunts.containsKey(from) || now < from.nextAttack
+                        || !Tactics.touches(from.wolf, t.entity) || CombatRules.waitHit(from, t.entity)) continue;
+                BiteTurn turn = BiteTurn.offer(from, t.entity, owner);
+                if (turn == null || !from.wolf.hasLineOfSight(t.entity)) continue;
+                Companion best = null;
+                double score = .40;
+                for (Companion mate : available) {
+                    if (mate == guard || orders.containsKey(mate) || hunts.containsKey(mate)
+                            || mate.wolf.getTarget() != null || mate.focus != null) continue;
+                    double dot = turn.angle(mate, now);
+                    if (dot > score && combat.legal(mate, owner, t.entity, t.urgent)
+                            && !mate.pursuit.avoid(mate, t.entity, mate.wolf.getLocation(), t.loc)) {
+                        best = mate;
+                        score = dot;
+                    }
+                }
+                if (best != null) {
+                    orders.remove(from);
+                    orders.put(best, t);
                 }
             }
         }
@@ -662,12 +802,12 @@ final class TargetAssignment {
 
             Integer best() {
                 for (int i = 0; i < targets.size(); i++) {
-                    this.consider(i, targets.get(i));
+                    this.consider(i, targets.get(i), true);
                 }
                 return pick.best;
             }
 
-            private void consider(int i, Threat t) {
+            private boolean consider(int i, Threat t, boolean score) {
                 UUID id = t.entity.getUniqueId();
                 boolean current = id.equals(pet.focus);
                 boolean marked = now < ctx.markUntil && id.equals(ctx.mark);
@@ -679,10 +819,10 @@ final class TargetAssignment {
                     || t.entity instanceof Player
                     || ctx.remoteMark(id, now);
                 if (!worthLeaving || pet.restricted && !current) {
-                    return;
+                    return false;
                 }
                 if (finishOnly.contains(id) && !ThreatCheck.lethal(power, t.entity)) {
-                    return;
+                    return false;
                 }
 
                 double ownerSq = t.loc.distanceSquared(center);
@@ -692,15 +832,16 @@ final class TargetAssignment {
                 boolean priority = Alarm.priority(alert, aimsAtOwner || repeat, ownerSq, rapid, repeat);
                 boolean defend = pet == guard && t.ally == null && Tactics.guardThreat(ownerSq, aimsAtOwner);
                 if (!this.guardMayLeave(t, id, ownerSq, priority, defend) || !this.healthyEnough(t, ownerSq, rapid)) {
-                    return;
+                    return false;
                 }
 
                 boolean self = wolf.equals(t.hunted);
                 if (!this.open(i, t, ownerSq, self, priority, rapid) || !this.permitted(t, ownerSq)) {
-                    return;
+                    return false;
                 }
 
-                this.score(i, t, id, ownerSq, current, self, priority, rapid, repeat, defend);
+                if (score) this.score(i, t, id, ownerSq, current, self, priority, rapid, repeat, defend);
+                return true;
             }
 
             private boolean guardMayLeave(Threat t, UUID id, double ownerSq, boolean priority, boolean defend) {
@@ -728,6 +869,10 @@ final class TargetAssignment {
                 if (self && (!hunted || hunts.get(pet).closest() != t.entity)) {
                     return false;
                 }
+                // Do not send the owner's remaining cover after the helper when its
+                // own opponent turns on it. If the helper could not go, keep the slot open.
+                if (!self && relief != null && t.entity == relief.enemy() && load[i] > 0
+                        && (ownerHunters > 0 || hunted)) return false;
                 boolean room = self
                     || t.entity instanceof Player
                     || priority
@@ -737,6 +882,7 @@ final class TargetAssignment {
             }
 
             private boolean permitted(Threat t, double ownerSq) {
+                if (flight && here.distanceSquared(t.loc) > WingLanding.LOCAL_THREAT_SQ) return false;
                 if (t.entity instanceof Player) {
                     if (!combat.legal(pet, owner, t.entity)) {
                         return false;
@@ -810,6 +956,29 @@ final class TargetAssignment {
                     t.loc.getX() - center.getX(),
                     t.loc.getZ() - center.getZ()
                 );
+                // Do not chase one retreating archer while another has a clear shot at
+                // the owner. Choose just one fit responder, still subject to the normal checks.
+                if (volley && t.ranged && !self && load[i] == 0 && t.entity instanceof Mob archer
+                        && archer.getTarget() == owner && !pet.restricted && Triage.reserve(pet) >= .55
+                        && pet.wolf.hasLineOfSight(archer) && archer.hasLineOfSight(owner)) {
+                    tier = 4;
+                    score += 30;
+                }
+                // The wolf still has to reach the attacker. Recheck a close threat before
+                // chasing the mob that last hurt a packmate after it has changed targets.
+                if (exposedOwner && !self && load[i] == 0 && charging(t) && ownerSq <= 36
+                        && !pet.restricted && Triage.reserve(pet) >= .55 && pet.wolf.hasLineOfSight(t.entity)
+                        && t.entity.hasLineOfSight(owner)) {
+                    tier = 5;
+                    score = Triage.coverScore(ownerSq, distance, current);
+                }
+                if (relief != null && relief.helper() == pet && relief.enemy() == t.entity) {
+                    tier = 5;
+                } else if (self && !commanded && !critical && !alert && t.entity instanceof Mob hunter
+                        && (Triage.protectSelf(pet, hunter, now) || !flight && !nearbyBomb && ownerHunters == 0
+                        && relief == null && hunts.size() > 1 && MeleeEntry.counter(pet, hunts.get(pet), hunter, distance, now))) {
+                    tier = 5;
+                }
                 pick.offer(i, tier, score, current, t.blind, distance, t.entity.getEntityId());
             }
         }
@@ -832,6 +1001,7 @@ final class TargetAssignment {
         c.focusUntil = this.app.time + 12L;
         if (c.wolf.getTarget() != t.entity) {
             c.wolf.setTarget(t.entity);
+            if (app.cfg.meleeEntry && t.entity instanceof Mob && c.wolf.getTarget() == t.entity) c.goal.newOrder(app.time);
         }
 
         if (c.wolf.getTarget() == t.entity) {
@@ -842,7 +1012,7 @@ final class TargetAssignment {
         return false;
     }
 
-    private record Threat(
+    record Threat(
         LivingEntity entity,
         Location loc,
         int base,

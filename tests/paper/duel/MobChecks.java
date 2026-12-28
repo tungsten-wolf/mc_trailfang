@@ -21,6 +21,21 @@ public final class MobChecks extends DuelChecks {
     private final List<Zombie> mobs = new ArrayList<>();
     private int run, ownerHits, wolfHits, bites, pushes;
     private double away, size;
+    private final boolean tracePack = Boolean.getBoolean("trace");
+    private final String formation = System.getProperty("mob.formation", "group");
+
+    // Only the probe's own lane indices and positions, never player identities.
+    private void formation(String event) {
+        if (!tracePack || pack.size()!=3) return;
+        StringBuilder text = new StringBuilder("MOBTRACE ").append(scene).append(" ").append(run).append(" ")
+            .append(t).append(" ").append(owner.bukkit.getEyeLocation().getBlock().getLightLevel()).append(" ").append(event);
+        for (Wolf w : pack) text.append(" w").append(pack.indexOf(w)).append(">").append(mobs.indexOf(w.getTarget()))
+            .append("/").append(f(w.getX()-.5)).append("/").append(f(w.getZ()-.5));
+        for (Zombie z : mobs) text.append(" z").append(mobs.indexOf(z)).append(">")
+            .append(z.getTarget()==owner.bukkit?"o":pack.indexOf(z.getTarget()))
+            .append("/").append(f(z.getX()-.5)).append("/").append(f(z.getZ()-.5));
+        getLogger().info(text.toString());
+    }
 
     @Override void prepare() {
         resetScene();
@@ -28,6 +43,11 @@ public final class MobChecks extends DuelChecks {
             fill(-31, 31, FLOOR, FLOOR + 4, -14, 14, Material.AIR);
             fill(-31, 31, FLOOR - 2, FLOOR - 1, -14, 14, Material.GRASS_BLOCK);
             world.setDifficulty(Difficulty.NORMAL);
+            int time = Integer.getInteger("mob.time", -1);
+            if (time>=0) {
+                world.setGameRule(org.bukkit.GameRules.ADVANCE_TIME, false);
+                world.setTime(time);
+            }
         }
         mobs.forEach(Zombie::remove);
         mobs.clear();
@@ -45,8 +65,15 @@ public final class MobChecks extends DuelChecks {
         }));
         for (int i = 0; i < 4; i++) {
             // Another side for every run, the same for every JAR.
+            double radius = 10;
             double turn = run * 2.4 + i * .5;
-            mobs.add(world.spawn(new Location(world, .5 + 10 * Math.cos(turn), FLOOR, .5 + 10 * Math.sin(turn)), Zombie.class, z -> {
+            if (formation.equals("ring")) {
+                turn = run * 2.4 + i * Math.PI / 2;
+            } else if (formation.equals("stagger")) {
+                radius = 7 + ((run + 3 * i) % 6) + .25 * i;
+                turn = run * 2.4 + i * 1.13;
+            }
+            mobs.add(world.spawn(new Location(world, .5 + radius * Math.cos(turn), FLOOR, .5 + radius * Math.sin(turn)), Zombie.class, z -> {
                 z.setAdult();
                 z.setShouldBurnInDay(false);
                 z.setRemoveWhenFarAway(false);
@@ -61,6 +88,7 @@ public final class MobChecks extends DuelChecks {
     @Override void play() {
         owner.place(.5, FLOOR, .5, true);
         if (t == 5) for (Zombie z : mobs) z.setTarget(owner.bukkit);
+        if (tracePack && t%4==0 && t<125) formation("position");
         if (t >= END) {
             log("result " + String.join(",", scene, "" + run, "" + ownerHits, "" + wolfHits, "" + bites,
                     f(pushes == 0 ? 0 : away / pushes), f(pushes == 0 ? 0 : size / pushes), "" + ports));
@@ -76,11 +104,15 @@ public final class MobChecks extends DuelChecks {
         if (scene == null) return;
         if (mobs.contains(e.getDamager())) {
             if (e.getEntity() == owner.bukkit) {
+                if (tracePack) formation("hit"+mobs.indexOf(e.getDamager()));
                 ownerHits++;
                 e.setDamage(.01);
             } else if (pack.contains(e.getEntity())) wolfHits++;
         }
-        if (pack.contains(e.getDamager()) && mobs.contains(e.getEntity())) bites++;
+        if (pack.contains(e.getDamager()) && mobs.contains(e.getEntity())) {
+            if (tracePack) formation("bite"+pack.indexOf(e.getDamager())+"-"+mobs.indexOf(e.getEntity()));
+            bites++;
+        }
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

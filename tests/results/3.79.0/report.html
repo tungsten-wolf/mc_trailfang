@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>TrailFang 3.79.0 · 늑대 행동 비교</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#18332e;background:#f5f5ed;font:16px/1.65 "Malgun Gothic","Apple SD Gothic Neo",sans-serif;word-break:keep-all}main,header{width:min(1040px,92%);margin:auto}header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:22px 0;font-size:.9rem}header strong{font-size:1.15rem;letter-spacing:.02em}header span{color:#51635e}h1,h2,p{margin:0 0 14px}h1{font-size:clamp(1.85rem,5vw,3rem);line-height:1.22;letter-spacing:-.048em}h2{font-size:clamp(1.3rem,3vw,1.7rem);letter-spacing:-.035em}p{max-width:780px}.hero{padding:clamp(22px,4vw,46px);border-radius:10px;background:#113f37;color:white}.tag{color:#b9efd3;font-size:.87rem;font-weight:bold;margin-bottom:16px}.hero p{color:#ebf7ee}.stat{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;border-top:1px solid #497267;padding-top:22px;margin-top:28px}.stat strong{font-size:clamp(1.35rem,3.5vw,2rem);display:block;line-height:1.4;color:#c2f4ba}.stat span{font-size:.85rem}section{margin:38px 0;padding:0 4px}.ctrl,.legend{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px}.ctrl{padding-bottom:15px}.ctrl label{display:flex;gap:9px;align-items:center;font-size:.92rem;font-weight:bold}select{font:inherit;max-width:100%;background:white;border:1px solid #8fa49b;border-radius:6px;padding:8px 24px 8px 10px;color:inherit}select:focus{outline:3px solid #de8f39;outline-offset:2px}.chart,.wrap{background:#fff;border:1px solid #d4ded4;border-radius:9px}.chart{padding:22px}.legend,small,footer,.fine{color:#51655d;font-size:.86rem}.legend span:before{display:inline-block;width:12px;height:12px;background:#a07b58;border-radius:2px;content:"";margin-right:6px}.legend span+span:before{background:#137765}.line{display:grid;grid-template-columns:138px 1fr 55px;align-items:center;gap:4px 14px;margin:20px 0;font-variant-numeric:tabular-nums}.line strong{grid-row:span 2}.line i{height:13px;display:block;border-radius:0 3px 3px 0}.line i.old{background:#a07b58}.line i.new{background:#137765}.line span{text-align:right;font-size:.9rem;line-height:1.15}.note{margin:18px 0 0;background:#eef5e9;padding:12px 16px;border-radius:5px;font-size:.93rem}.wrap{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}th,td{padding:11px 16px;border-bottom:1px solid #e0e6df}tr:last-child>*{border-bottom:0}thead{background:#e3ece1;font-size:.9rem}tbody th,th:first-child{text-align:left}tbody th{font-weight:500}b{color:#006755}small{display:block;font-weight:400}tbody tr:hover{background:#f1f7ef}footer{padding:25px 0 36px;border-top:1px solid #c1d0c7}.fine{margin:12px 0 0}.range{display:flex;align-items:center;gap:8px}header svg{height:29px;width:29px}
+@media(max-width:590px){.stat{grid-template-columns:1fr;gap:12px}.stat div{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-direction:row-reverse}.stat span{max-width:53%}.hero{padding:22px}header span{font-size:.75rem}.ctrl label{width:100%;justify-content:space-between}td,th{padding:10px;font-size:.85rem}.chart{padding:14px}.line{grid-template-columns:1fr 48px;gap:4px;margin:18px 0}.line strong{grid-column:span 2;grid-row:auto;font-size:.92rem}.wrap{border-radius:5px}.note{font-size:.88rem}.stat strong{white-space:nowrap}}
+@media print{body{background:white;font-size:11pt}header,main{width:100%}.hero,.chart,table{break-inside:avoid}*{print-color-adjust:exact}.wrap{overflow:visible}th,td{padding:6px 5px;font-size:9pt}.ctrl{display:none}}
+details{margin-top:1rem}summary{cursor:pointer;font-weight:700;color:#11664f}details[open] summary{margin-bottom:.75rem}
+.actors{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:10px 0 20px}
+.actor{border:1px solid #dae2d8;background:#f1f6ef;padding:14px;border-radius:8px}
+.actor.hit{border-color:#e2d3bc;background:#fcf6ed}
+.actor b,.actor strong,.actor span{display:block}
+.actor strong{margin:8px 0 5px;font-size:1.15rem;font-variant-numeric:tabular-nums}
+.actor i{display:block;background:#e1dfd3;border-radius:2px;height:.46rem}
+.actor i i{background:#137765}.actor.hit i i{background:#b55e32}
+.actor span{font-size:.9rem;margin-top:8px}
+@media(max-width:590px){.actors{grid-template-columns:1fr;gap:6px}.actor{display:grid;grid-template-columns:1fr auto;gap:1px 8px;padding:11px}.actor strong,.actor span{margin:0}.actor strong{grid-column:2;grid-row:1;text-align:right;font-size:1rem}.actor span{text-align:right}.actor i{grid-row:3;grid-column:1/-1;margin-top:5px}.actor small{grid-column:1;grid-row:2}#case{max-width:80%}}
+</style>
+<header><strong class="range"><svg viewBox="0 0 24 24" aria-hidden="true" fill="#137765"><path d="M1 2h5v3h3v2h6V5h3V2h5v10h-2v6h-4v3H7v-3H3v-6H1z"/><path fill="#f5f5ed" d="M5 10h4v3H5zm10 0h4v3h-4zM8 16h8v4H8z"/><path fill="#113f37" d="M10 15h4v3h-4z"/></svg>TrailFang</strong><span>3.78.0 → 3.79.0 · Paper 26.4</span></header>
+<main>
+<div class="hero">
+<div class="tag">늑대 AI 비교 실험</div>
+<h1>몬스터 투사체에 직접 맞은 횟수가<br>58.0% 줄었어요.</h1>
+<p>몬스터가 스스로 조준한 5개 장면을 버전마다 450판씩 비교했습니다. 아래 수치는 왼쪽이 3.78.0, 오른쪽이 3.79.0입니다.</p>
+<div class="stat"><div><strong>348 → 146</strong><span>늑대 직격 횟수 · 450판</span></div><div><strong>268 → 352</strong><span>도보·점프 통과 · 352판</span></div><div><strong>98 → 30</strong><span>벽 너머 주인 피격 · 20판</span></div></div>
+</div>
+<section>
+<h2>어떤 상대에게 달라졌을까?</h2>
+<div class="ctrl">
+<label>실험<select id="group"><option value="Live">기본 · 장면당 90판</option><option value="Followup">추가 · 장면당 300판</option></select></label>
+<label>지표<select id="metric"><option value="struck">늑대 투사체 직격</option><option value="rate">발사 대비 직격률</option><option value="shots">몬스터 발사</option><option value="wolfHits">늑대 전체 피격</option><option value="ownerHits">주인 전체 피격</option><option value="bites">늑대 물기</option><option value="arrivals">사수 전원 처치</option></select></label>
+</div>
+<div class="chart">
+<div class="legend"><span>3.78.0</span><span>3.79.0</span></div>
+<div id="bars"></div><div id="result" aria-live="polite" class="note"></div>
+<noscript>450판 합계 · 늑대 직격 348회 → 146회 · 주인 피격 157회 → 112회 · 물기 1,191회 → 1,450회</noscript>
+</div>
+<p class="fine">직격률은 전투 중 몬스터가 쏜 모든 투사체 중 늑대를 맞힌 비율입니다. 주인을 향해 쏜 발사체도 포함합니다. 전체 피격에는 화상과 근접 피해도 포함됩니다. 별도로 발사 위치를 고정한 시험에서 7.5칸 근접 사격은 24발 중 14발, 한 칸 외길은 24발 중 24발이 맞았습니다.</p>
+</section>
+<section><h2>이동과 구조, 지원과 소리</h2>
+<p>위험이 생긴 뒤에도 건널 수 있는지, 위험한 착지를 피했는지, 장비에 따라 누구에게 붙었는지 살폈습니다.</p>
+<div class="wrap" tabindex="0" role="region" aria-label="상황별 두 버전 비교"><table><thead><tr><th>측정 항목</th><th>3.78.0</th><th>3.79.0</th><th>각 버전</th></tr></thead><tbody><tr><th scope="row">옆으로 번진 용암에 들어간 판<small>실제 용암 전파</small></th><td>14판</td><td><b>0판</b></td><td>16판</td></tr><tr><th scope="row">이륙 뒤 위험이 생겨도 직접 통과<small>불·용암·붕괴·벽, 대체 발판 있음</small></th><td>6판</td><td><b>240판</b></td><td>240판</td></tr><tr><th scope="row">이륙 뒤 불이 붙은 판<small>같은 시험의 화상 여부</small></th><td>224판</td><td><b>0판</b></td><td>240판</td></tr><tr><th scope="row">넘을 수 있는 턱과 틈 직접 통과<small>22개 코스, 순간이동 전 도착</small></th><td>268판</td><td><b>352판</b></td><td>352판</td></tr><tr><th scope="row">겉날개를 입었을 때 첫 합류<small>평지에서 뒤처진 조건의 평균</small></th><td>61틱</td><td><b>15틱</b></td><td>12판</td></tr><tr><th scope="row">겉날개 없이 첫 합류<small>같은 조건, 보통 복귀</small></th><td>61틱</td><td><b>61틱</b></td><td>12판</td></tr><tr><th scope="row">불안정한 착지<small>정해 둔 안전 지점 밖의 착지</small></th><td>36회</td><td><b>0회</b></td><td>324판</td></tr><tr><th scope="row">활강 중 언로드된 늑대의 합류<small>발판 제공 후 같은 개체 확인</small></th><td>0판</td><td><b>10판</b></td><td>10판</td></tr><tr><th scope="row">벽 너머 좀비전의 주인 피격<small>좀비가 스스로 공격한 110틱</small></th><td>98회</td><td><b>30회</b></td><td>20판</td></tr><tr><th scope="row">벽 너머 좀비전의 합류<small>같은 전투에서 벽 통과</small></th><td>0판</td><td><b>20판</b></td><td>20판</td></tr><tr><th scope="row">주인에게 전달된 알림<small>32칸 거리에서 갑옷 파손과 울음</small></th><td>0회</td><td><b>36회</b></td><td>36판</td></tr><tr><th scope="row">동료를 먼저 선택<small>주인 체력 10/20, 다이아몬드 갑옷</small></th><td>0판</td><td><b>16판</b></td><td>16판</td></tr><tr><th scope="row">주인 호위를 먼저 선택<small>같은 체력에서 주인 갑옷만 제거</small></th><td>16판</td><td><b>16판</b></td><td>16판</td></tr></tbody></table></div>
+<p class="fine">소리는 주인에게 전달된 패킷으로 확인했습니다. 사용자 음량과 실제 청감은 포함하지 않습니다. 강제 넉백이나 대체 발판이 없는 상황에서는 추락할 수 있습니다.</p></section>
+<section><h2>피할 시간이 있었을까?</h2>
+<p>불이나 용암을 놓자마자 피해를 입은 판까지 모두 포함했습니다. ‘즉시 피격’은 배치한 틱에 받은 피해입니다. ‘뒤늦은 발화’는 그 틱에 피해가 없었지만 나중에 불이 붙은 판입니다. 마지막 열은 용암 안에서 관찰된 틱 수의 최댓값입니다.</p>
+<div class="wrap" tabindex="0" role="region" aria-label="불과 용암 배치 시험"><table><thead><tr><th>장면</th><th>전체 발화</th><th>즉시 피격</th><th>뒤늦은 발화</th><th>용암 안 최대 틱</th></tr></thead><tbody><tr><th scope="row">번지는 쪽으로 걷기<small>각 216판</small></th><td>134 → <b>0</b></td><td>0 → <b>0</b></td><td>134 → <b>0</b></td><td>3 → <b>0</b></td></tr><tr><th scope="row">두 칸 옆에서 번짐<small>각 216판</small></th><td>0 → <b>0</b></td><td>0 → <b>0</b></td><td>0 → <b>0</b></td><td>0 → <b>0</b></td></tr><tr><th scope="row">바로 옆에서 번짐<small>각 216판</small></th><td>206 → <b>2</b></td><td>0 → <b>2</b></td><td>206 → <b>0</b></td><td>3 → <b>2</b></td></tr><tr><th scope="row">옆에 얕은 용암 배치<small>각 216판</small></th><td>0 → <b>0</b></td><td>0 → <b>0</b></td><td>0 → <b>0</b></td><td>0 → <b>0</b></td></tr><tr><th scope="row">위에서 쏟아짐<small>각 216판</small></th><td>0 → <b>0</b></td><td>0 → <b>0</b></td><td>0 → <b>0</b></td><td>0 → <b>0</b></td></tr><tr><th scope="row">내딛는 곳에 배치<small>각 216판</small></th><td>202 → <b>190</b></td><td>190 → <b>190</b></td><td>12 → <b>0</b></td><td>3 → <b>3</b></td></tr><tr><th scope="row">발밑에 직접 배치<small>각 216판</small></th><td>216 → <b>216</b></td><td>216 → <b>216</b></td><td>0 → <b>0</b></td><td>4 → <b>4</b></td></tr><tr><th scope="row">달리는 길에 불 배치<small>각 196판</small></th><td>108 → <b>98</b></td><td>94 → <b>98</b></td><td>14 → <b>0</b></td><td>0 → <b>0</b></td></tr><tr><th scope="row">달리는 길에 용암 배치<small>각 196판</small></th><td>113 → <b>97</b></td><td>98 → <b>97</b></td><td>15 → <b>0</b></td><td>3 → <b>3</b></td></tr></tbody></table></div>
+<details><summary>달리던 길에 불과 용암을 놓은 시점별 결과</summary>
+<p class="fine">1틱에 네 칸 전방으로 걷게 하고 두 칸 앞에 위험을 만들었습니다. 시점별로 각 28판입니다. 위 표의 마지막 두 줄을 나눠서 본 결과입니다.</p>
+<div class="wrap" tabindex="0" role="region" aria-label="불과 용암 배치 시점 비교"><table><thead><tr><th>놓은 시점</th><th>불 · 전체</th><th>불 · 뒤늦게</th><th>용암 · 전체</th><th>용암 · 뒤늦게</th></tr></thead><tbody><tr><th scope="row">출발 3틱째</th><td>3 → <b>0</b></td><td>3 → <b>0</b></td><td>3 → <b>0</b></td><td>3 → <b>0</b></td></tr><tr><th scope="row">출발 4틱째</th><td>2 → <b>0</b></td><td>2 → <b>0</b></td><td>3 → <b>0</b></td><td>3 → <b>0</b></td></tr><tr><th scope="row">출발 5틱째</th><td>4 → <b>0</b></td><td>4 → <b>0</b></td><td>4 → <b>0</b></td><td>4 → <b>0</b></td></tr><tr><th scope="row">출발 6틱째</th><td>19 → <b>14</b></td><td>5 → <b>0</b></td><td>19 → <b>14</b></td><td>5 → <b>0</b></td></tr><tr><th scope="row">출발 7틱째</th><td>26 → <b>28</b></td><td>0 → <b>0</b></td><td>28 → <b>28</b></td><td>0 → <b>0</b></td></tr><tr><th scope="row">출발 8틱째</th><td>27 → <b>28</b></td><td>0 → <b>0</b></td><td>28 → <b>28</b></td><td>0 → <b>0</b></td></tr><tr><th scope="row">출발 9틱째</th><td>27 → <b>28</b></td><td>0 → <b>0</b></td><td>28 → <b>27</b></td><td>0 → <b>0</b></td></tr></tbody></table></div></details>
+<details id="bucket"><summary>상대가 직접 용암을 부을 때의 피해와 반격</summary>
+<p class="fine">처음부터 발밑에 용암이 생기면 피하지 못할 수 있습니다. 반복 공격에 노출되도록 이 시험에서는 늑대의 체력을 400으로 높였습니다. 평지와 물가는 네 마리, 그 외는 한 마리입니다. 시험 결과로 일반 체력에서의 생존율을 추정할 수 없습니다.</p>
+<p class="fine">용암 피해는 피해 횟수이고 연소는 불이 붙어 있던 시간을 모든 늑대에 걸쳐 더한 값입니다. 물기는 190틱 전까지입니다. 재공격은 상대가 돌아선 뒤 실제로 문 판수와 그 판에서 다시 물 때까지의 평균 시간입니다.</p>
+<div class="wrap" tabindex="0" role="region" aria-label="양동이 공격과 재공격 비교"><table><thead><tr><th>장면</th><th>설치 횟수</th><th>용암 피해</th><th>연소 틱</th><th>물기</th><th>재공격 판수</th><th>평균 틱</th></tr></thead><tbody><tr><th scope="row">평지<small>경비 · 각 24판</small></th><td>128 → <b>125</b></td><td>102 → <b>93</b></td><td>7,901 → <b>7,164</b></td><td>213 → <b>193</b></td><td>24 → <b>24</b></td><td>2.8 → <b>3.9</b></td></tr><tr><th scope="row">물가<small>경비 · 각 24판</small></th><td>139 → <b>124</b></td><td>101 → <b>91</b></td><td>6,014 → <b>5,053</b></td><td>153 → <b>133</b></td><td>24 → <b>24</b></td><td>3.0 → <b>5.8</b></td></tr><tr><th scope="row">평지에서 겨누기만 함<small>경비 · 각 24판</small></th><td>0 → <b>0</b></td><td>0 → <b>0</b></td><td>0 → <b>0</b></td><td>308 → <b>329</b></td><td>24 → <b>24</b></td><td>2.9 → <b>2.5</b></td></tr><tr><th scope="row">외길 한 칸에 반복<small>경비 · 각 24판</small></th><td>192 → <b>192</b></td><td>1 → <b>0</b></td><td>136 → <b>0</b></td><td>41 → <b>0</b></td><td>24 → <b>24</b></td><td>14.2 → <b>25.4</b></td></tr><tr><th scope="row">외길에서 겨누기만 함<small>경비 · 각 24판</small></th><td>0 → <b>0</b></td><td>0 → <b>0</b></td><td>0 → <b>0</b></td><td>240 → <b>240</b></td><td>24 → <b>24</b></td><td>11.5 → <b>11.6</b></td></tr><tr><th scope="row">진입 순간에 설치<small>경비 · 각 24판</small></th><td>24 → <b>24</b></td><td>24 → <b>24</b></td><td>3,648 → <b>3,648</b></td><td>0 → <b>0</b></td><td>24 → <b>24</b></td><td>29.5 → <b>29.5</b></td></tr><tr><th scope="row">발판에 겹치게 설치<small>경비 · 각 24판</small></th><td>24 → <b>24</b></td><td>24 → <b>24</b></td><td>3,768 → <b>3,762</b></td><td>0 → <b>0</b></td><td>24 → <b>24</b></td><td>14.1 → <b>14.1</b></td></tr><tr><th scope="row">평지<small>추종 · 각 24판</small></th><td>126 → <b>125</b></td><td>120 → <b>111</b></td><td>11,675 → <b>9,180</b></td><td>292 → <b>225</b></td><td>24 → <b>24</b></td><td>1.2 → <b>2.4</b></td></tr><tr><th scope="row">물가<small>추종 · 각 24판</small></th><td>162 → <b>146</b></td><td>139 → <b>118</b></td><td>6,417 → <b>5,982</b></td><td>164 → <b>153</b></td><td>24 → <b>24</b></td><td>3.3 → <b>3.1</b></td></tr><tr><th scope="row">평지에서 겨누기만 함<small>추종 · 각 24판</small></th><td>0 → <b>0</b></td><td>0 → <b>0</b></td><td>0 → <b>0</b></td><td>296 → <b>313</b></td><td>24 → <b>24</b></td><td>1.0 → <b>0.7</b></td></tr></tbody></table></div>
+</details></section>
+<section id="priorities"><h2>누구를 먼저 지켰을까?</h2>
+<p>체력과 장비를 바꿔 가며 지원할 늑대 한 마리가 5틱째 누구의 공격자를 선택했는지 확인했습니다. 조건마다 두 버전으로 16판씩 관찰했습니다.</p>
+<div class="chart">
+<div class="ctrl"><label>조건<select id="case"></select></label></div>
+<div class="actors" id="subjects"></div>
+<div class="legend"><span>3.78.0</span><span>3.79.0</span></div>
+<div id="decisions"></div><div id="observation" aria-live="polite" class="note"></div>
+<noscript>주인 체력 10/20, 동료 체력 14/40일 때 주인만 다이아몬드 갑옷을 입히면 동료 우선 지원이 0판에서 16판으로 바뀌었습니다.</noscript>
+</div>
+<p class="fine">표시한 체력은 각 시험의 시작 조건입니다. 최초 표적을 고른 뒤에는 공격과 피해, 거리 변화에 따라 판단이 달라질 수 있습니다.</p></section>
+<section><h2>기본 체력으로 싸운 결과</h2>
+<p>장면당 96판, 20 TPS 설정에서 180틱을 관찰했습니다. 아래 체력은 종료 시점 평균이며 사망은 0으로 계산합니다. 기본 배치의 다친 동료는 16/40, 동시 피격 시험의 주인은 10/20으로 시작합니다. 마지막 세 줄은 공격 방향과 거리를 바꾸고 주인 9~11, 동료 14~18로 시작한 추가 시험입니다. 늑대 피해는 첫 번째 늑대 한 마리가 받은 누적 피해의 판당 평균입니다.</p>
+<div class="wrap" tabindex="0" role="region" aria-label="일반 체력 생존 관찰"><table><thead><tr><th>장면</th><th>주인 피격</th><th>주인 사망</th><th>주인 체력</th><th>동료 체력</th><th>늑대 피해</th></tr></thead><tbody><tr><th scope="row">좀비 넷 · 늑대 하나</th><td>441 → <b>423</b></td><td>0 → <b>0</b></td><td>6.219 → <b>6.781</b></td><td>–</td><td>10.031 → <b>10.469</b></td></tr><tr><th scope="row">좀비 넷 · 늑대 셋</th><td>36 → <b>32</b></td><td>0 → <b>0</b></td><td>18.875 → <b>19</b></td><td>–</td><td>5.375 → <b>5.688</b></td></tr><tr><th scope="row">주인을 겨눈 스켈레톤</th><td>42 → <b>34</b></td><td>0 → <b>0</b></td><td>18.292 → <b>18.604</b></td><td>–</td><td>1.104 → <b>0.24</b></td></tr><tr><th scope="row">동료가 공격받음</th><td>100 → <b>134</b></td><td>0 → <b>0</b></td><td>16.875 → <b>15.812</b></td><td>13.156 → <b>13.031</b></td><td>11.781 → <b>10.375</b></td></tr><tr><th scope="row">동시에 피격 · 맨몸</th><td>124 → <b>58</b></td><td>26 → <b>13</b></td><td>6.667 → <b>8.458</b></td><td>12.906 → <b>13.062</b></td><td>7.219 → <b>8.562</b></td></tr><tr><th scope="row">동시에 피격 · 갑옷</th><td>140 → <b>77</b></td><td>0 → <b>0</b></td><td>8.994 → <b>9.447</b></td><td>12.969 → <b>12.969</b></td><td>6.562 → <b>7.281</b></td></tr><tr><th scope="row">새 배치 · 맨몸</th><td>182 → <b>116</b></td><td>32 → <b>21</b></td><td>4.625 → <b>6.542</b></td><td>13.927 → <b>13.958</b></td><td>7.094 → <b>8.75</b></td></tr><tr><th scope="row">새 배치 · 철</th><td>235 → <b>195</b></td><td>5 → <b>2</b></td><td>6.65 → <b>7.215</b></td><td>13.927 → <b>13.833</b></td><td>7.062 → <b>7.906</b></td></tr><tr><th scope="row">새 배치 · 다이아몬드</th><td>276 → <b>198</b></td><td>0 → <b>0</b></td><td>8.016 → <b>8.577</b></td><td>13.833 → <b>13.896</b></td><td>6.562 → <b>7.312</b></td></tr></tbody></table></div></section>
+<section><h2>동료를 돕고 나면 주인은 안전할까?</h2>
+<p>좀비 두 마리가 다친 동료만 노리고 시작했습니다. 지원은 다른 늑대가 추격자를 실제로 한 번 이상 문 판입니다. 첫 줄은 위 표의 동료 장면을 다시 살펴본 값입니다. 나머지는 별도 시험입니다. 피격은 합계, 지원 늑대의 피해량은 판당 평균입니다.</p>
+<div class="wrap" tabindex="0" role="region" aria-label="다친 동료 지원과 주인 피격"><table><thead><tr><th>조건</th><th>지원 성공</th><th>동료 피격</th><th>주인 피격</th><th>지원 늑대 피해</th><th>동료 사망</th></tr></thead><tbody id="aid"><tr><th scope="row">처음 측정<small>각 96판</small></th><td>96 → <b>96</b></td><td>91 → <b>95</b></td><td>100 → <b>134</b></td><td>11.781 → <b>10.375</b></td><td>0 → <b>0</b></td></tr><tr><th scope="row">새 각도로 반복<small>각 240판</small></th><td>240 → <b>240</b></td><td>234 → <b>223</b></td><td>277 → <b>253</b></td><td>10.875 → <b>11.075</b></td><td>0 → <b>0</b></td></tr><tr><th scope="row">거리·체력도 변경<small>각 240판</small></th><td>240 → <b>240</b></td><td>126 → <b>134</b></td><td>219 → <b>234</b></td><td>9.875 → <b>10.438</b></td><td>0 → <b>0</b></td></tr></tbody></table></div></section>
+<section><h2>기존 호위와 대련에서 주인이 맞은 횟수</h2>
+<p>첫 측정에서 차이가 난 조건을 별도로 반복했습니다. 피해량을 제한한 장기 대련이 포함돼 있습니다. 아래 범위는 회차별 차이의 근사 95% 구간입니다.</p>
+<div class="wrap" tabindex="0" role="region" aria-label="대련에서 주인 피격 비교"><table><thead><tr><th>추가 대련</th><th>3.78.0</th><th>3.79.0</th><th>각 버전</th></tr></thead><tbody><tr><th scope="row">좀비 밀어내기<small>판당 차이 -0.467 · 근사 범위 -1.286 ~ 0.353</small></th><td>5,429회</td><td><b>5,261회</b></td><td>360판</td></tr><tr><th scope="row">이동 호위<small>판당 차이 0.004 · 근사 범위 -0.004 ~ 0.012</small></th><td>4회</td><td><b>5회</b></td><td>240판</td></tr><tr><th scope="row">방패·재진입<small>판당 차이 0 · 근사 범위 -0.035 ~ 0.035</small></th><td>607회</td><td><b>607회</b></td><td>400판</td></tr><tr><th scope="row">사람형 봇<small>판당 차이 0.031 · 근사 범위 -0.018 ~ 0.081</small></th><td>305회</td><td><b>314회</b></td><td>288판</td></tr></tbody></table></div>
+<p class="fine">동일한 시작 번호를 맞췄지만 몬스터 판단과 서버 틱 내 순서는 달라질 수 있습니다. 판당 차이가 양수면 새 버전에서 주인이 더 맞았습니다. 모든 전투에서 개선된 것은 아닙니다.</p></section>
+
+<section id="performance"><h2>서버 한 틱에 걸린 시간</h2>
+<p>20 TPS로 설정한 서버에서 8곳을 동시에 시험했습니다. 각 장소에 주인 한 명과 늑대 한 마리, 좀비전에는 늑대 세 마리가 있습니다. 앞의 행동 비교와 별도로 한 번에 한 서버만 실행했습니다.</p>
+<div class="wrap" tabindex="0" role="region" aria-label="시나리오별 서버 틱 시간 비교"><table><thead><tr><th>장면</th><th>AI 중앙값</th><th>AI 95백분위</th><th>서버 95백분위</th><th>서버 50ms 초과</th></tr></thead><tbody><tr><th scope="row">한 칸 턱<small>각 580틱</small></th><td>0.328 → <b>0.386</b></td><td>0.868 → <b>0.948</b></td><td>2.114 → <b>2.450</b></td><td>0 → <b>0</b></td></tr><tr><th scope="row">건너편이 높은 틈<small>각 580틱</small></th><td>0.455 → <b>0.335</b></td><td>3.466 → <b>1.067</b></td><td>4.714 → <b>2.242</b></td><td>0 → <b>0</b></td></tr><tr><th scope="row">옆에서 번지는 용암<small>각 492틱</small></th><td>0.407 → <b>0.395</b></td><td>1.377 → <b>1.003</b></td><td>2.669 → <b>2.400</b></td><td>0 → <b>0</b></td></tr><tr><th scope="row">활강 중 합류<small>각 436틱</small></th><td>0.325 → <b>0.375</b></td><td>2.393 → <b>4.615</b></td><td>3.931 → <b>6.380</b></td><td>0 → <b>0</b></td></tr><tr><th scope="row">안전한 착지점 없음<small>각 436틱</small></th><td>0.392 → <b>0.411</b></td><td>4.140 → <b>5.654</b></td><td>5.685 → <b>6.857</b></td><td>0 → <b>0</b></td></tr><tr><th scope="row">스켈레톤<small>각 696틱</small></th><td>0.547 → <b>0.645</b></td><td>1.280 → <b>1.325</b></td><td>2.930 → <b>2.973</b></td><td>0 → <b>0</b></td></tr><tr><th scope="row">좀비 넷과 늑대 셋<small>각 716틱</small></th><td>1.380 → <b>1.522</b></td><td>2.674 → <b>2.649</b></td><td>4.617 → <b>4.766</b></td><td>0 → <b>0</b></td></tr><tr><th scope="row">전체<small>각 3,936틱</small></th><td>0.504 → <b>0.501</b></td><td>2.846 → <b>3.184</b></td><td>4.280 → <b>4.608</b></td><td>0 → <b>0</b></td></tr></tbody></table></div>
+<p class="fine">시간 단위는 밀리초(ms)이며 마지막 열은 50ms를 넘긴 틱 수입니다. 95백분위는 약 95%의 틱이 이 시간 안에 끝났다는 뜻입니다. AI 시간은 TrailFang이 직접 측정한 부분입니다. 서버 시간은 게임 자체의 연산과 시험용 봇까지 포함합니다. 다른 서버의 성능은 달라질 수 있습니다.</p></section>
+<footer>TrailFang 3.79.0 · 격리 Paper 실험 기록 13,398건과 별도 대련. 표본과 조건은 측정 자료의 METHODS.md에 있습니다. 그래프는 인터넷 연결 없이 동작합니다.</footer>
+</main>
+<script>
+const data=[{"group":"Live","labelKey":"ARCHER","label":"스켈레톤","n":90,"struck":[31,21],"shots":[116,120],"ownerHits":[7,13],"bites":[140,153],"wolfHits":[31,21],"arrivals":[6,8]},{"group":"Live","labelKey":"RAIDER","label":"약탈자","n":90,"struck":[113,55],"shots":[175,177],"ownerHits":[1,0],"bites":[425,448],"wolfHits":[113,55],"arrivals":[9,20]},{"group":"Live","labelKey":"FIRESTORM","label":"블레이즈","n":90,"struck":[43,3],"shots":[270,270],"ownerHits":[104,73],"bites":[228,230],"wolfHits":[138,17],"arrivals":[12,12]},{"group":"Live","labelKey":"HOMING","label":"셜커","n":90,"struck":[102,49],"shots":[248,251],"ownerHits":[5,1],"bites":[258,469],"wolfHits":[102,49],"arrivals":[5,16]},{"group":"Live","labelKey":"CROSSFIRE","label":"스켈레톤 둘","n":90,"struck":[59,18],"shots":[373,338],"ownerHits":[40,25],"bites":[140,150],"wolfHits":[59,18],"arrivals":[0,0]},{"group":"Followup","labelKey":"RAIDER","label":"약탈자","n":300,"struck":[373,195],"shots":[586,590],"ownerHits":[4,0],"bites":[1458,1493],"wolfHits":[373,195],"arrivals":[73,79]},{"group":"Followup","labelKey":"CROSSFIRE","label":"스켈레톤 둘","n":300,"struck":[105,72],"shots":[1159,1118],"ownerHits":[144,80],"bites":[467,385],"wolfHits":[105,72],"arrivals":[0,0]}];
+const metric=document.getElementById("metric"),group=document.getElementById("group");
+function draw(){
+ const rows=data.filter(row=>row.group===group.value),key=metric.value;
+ const relative=key==="rate";
+ const values=r=>relative ? r.struck.map((v,i)=>r.shots[i]?100*v/r.shots[i]:0) : r[key];
+ const top=relative?100:Math.max(1,...rows.flatMap(values));
+ const bars=document.getElementById("bars");bars.replaceChildren();
+ const sum=[0,0];
+ for(const r of rows){
+   const line=document.createElement("div");line.className="line";
+   const name=document.createElement("strong");name.textContent=r.label;line.append(name);
+   values(r).forEach((v,i)=>{
+     sum[i]+=v;
+     const bar=document.createElement("i");bar.className=i?"new":"old";bar.style.width=(v/top*100)+"%";
+     const n=document.createElement("span");n.textContent=relative?v.toFixed(1)+"%":v.toLocaleString("ko-KR");
+     n.setAttribute("aria-label",(i?"3.79.0 ":"3.78.0 ")+n.textContent);
+     line.append(bar,n);
+   });
+   bars.append(line);
+ }
+ if(relative){
+   const total=[0,1].map(i=>{
+     const shots=rows.reduce((s,r)=>s+r.shots[i],0),hits=rows.reduce((s,r)=>s+r.struck[i],0);
+     return shots?(100*hits/shots).toFixed(1)+"%":"–";
+   });
+   document.getElementById("result").textContent="전체 발사 수 대비 늑대 직격률   "+total.join(" → ");
+   return;
+ }
+ const u=key==="arrivals"?"판":"회";
+ document.getElementById("result").textContent=rows.reduce((n,r)=>n+r.n,0)+"판의 "+metric.selectedOptions[0].text+" 합계   "+sum.map(x=>x.toLocaleString("ko-KR")+u).join(" → ");
+}
+group.addEventListener("change",draw);metric.addEventListener("change",draw);draw();
+const tests=[{"scene":"TBARE","title":"주인 맨몸","hp":[10,14,40],"gear":["맨몸","맨몸","맨몸"],"focus":[0,1],"counts":[[16,16],[0,0],[0,0],[0,0]]},{"scene":"TPLATE","title":"주인 갑옷 착용","hp":[10,14,40],"gear":["다이아몬드 갑옷","맨몸","맨몸"],"focus":[0,1],"counts":[[16,0],[0,16],[0,0],[0,0]]},{"scene":"TCOAT","title":"동료도 갑옷 착용","hp":[10,14,40],"gear":["다이아몬드 갑옷","온전한 갑옷","맨몸"],"focus":[0,1],"counts":[[16,16],[0,0],[0,0],[0,0]]},{"scene":"TFRAY","title":"동료 갑옷 내구도 1","hp":[10,14,40],"gear":["다이아몬드 갑옷","내구도 1","맨몸"],"focus":[0,1],"counts":[[16,0],[0,16],[0,0],[0,0]]},{"scene":"TABSORB","title":"동료 흡수 체력","hp":[10,14,40],"gear":["다이아몬드 갑옷","흡수 체력 +14","맨몸"],"focus":[0,1],"counts":[[16,16],[0,0],[0,0],[0,0]]},{"scene":"TDANGER","title":"주인 위급","hp":[5,10,40],"gear":["맨몸","맨몸","맨몸"],"focus":[0,1],"counts":[[16,16],[0,0],[0,0],[0,0]]},{"scene":"TALONE","title":"동료만 피격","hp":[20,10,40],"gear":["맨몸","맨몸","맨몸"],"focus":[1],"counts":[[0,0],[16,16],[0,0],[0,0]]},{"scene":"TSELF","title":"지원 늑대도 피격","hp":[20,10,18],"gear":["맨몸","맨몸","맨몸"],"focus":[1,2],"counts":[[0,0],[8,0],[8,16],[0,0]]},{"scene":"TARMED","title":"지원 늑대 갑옷 착용","hp":[20,10,18],"gear":["맨몸","맨몸","온전한 갑옷"],"focus":[1,2],"counts":[[0,0],[8,16],[8,0],[0,0]]},{"scene":"TLOW","title":"지원 늑대 위급","hp":[20,10,8],"gear":["맨몸","맨몸","맨몸"],"focus":[1,2],"counts":[[0,0],[0,0],[0,0],[16,16]]}],pick=document.getElementById("case");
+for(const t of tests){
+ const option=document.createElement("option");option.value=t.scene;option.textContent=t.title;pick.append(option);
+}
+function updateChoice(){
+ const test=tests[pick.selectedIndex], labels=["주인","동료","지원 늑대"];
+ const animals=document.getElementById("subjects");animals.replaceChildren();
+ labels.forEach((name,i)=>{
+   const card=document.createElement("div");card.className=test.focus.includes(i)?"actor hit":"actor";
+   const subject=document.createElement("b");subject.textContent=name;
+   const situation=document.createElement("small");situation.textContent=test.focus.includes(i)?"공격받는 중":"공격받지 않음";
+   const health=document.createElement("strong");const max=i?40:20;
+   health.textContent=test.hp[i]+" / "+max;
+   const track=document.createElement("i"),fill=document.createElement("i");
+   fill.style.width=(100*test.hp[i]/max)+"%";track.append(fill);
+   const armor=document.createElement("span");armor.textContent=test.gear[i];
+   card.append(subject,situation,health,track,armor);animals.append(card);
+ });
+ const panel=document.getElementById("decisions");panel.replaceChildren();
+ ["주인 보호","동료 지원","자기 방어","표적 없음·기타"].forEach((name,i)=>{
+   const line=document.createElement("div");line.className="line";
+   const title=document.createElement("strong");title.textContent=name;line.append(title);
+   test.counts[i].forEach((n,j)=>{
+     const b=document.createElement("i");b.className=j?"new":"old";b.style.width=(100*n/16)+"%";
+     const val=document.createElement("span");val.textContent=n+"판";
+     val.setAttribute("aria-label",(j?"3.79.0 ":"3.78.0 ")+n+"판");line.append(b,val);
+   });
+   panel.append(line);
+ });
+ const descriptions=["주인을 공격한 적","동료를 공격한 적","자신을 공격한 적","세 공격자 외의 표적 또는 표적 없음"];
+ const selected=test.counts.findIndex(x=>x[1]===16);
+ const label=selected<0 ? "표에 각 선택을 한 판수를 표시했습니다." :
+   selected===3 ? "3.79.0은 16판 모두 세 공격자를 표적으로 삼지 않았어요." :
+   "3.79.0은 16판 모두 "+descriptions[selected]+"을 먼저 골랐어요.";
+ document.getElementById("observation").textContent=label;
+}
+pick.value="TPLATE";pick.addEventListener("change",updateChoice);updateChoice();
+</script>
+</html>

@@ -271,7 +271,7 @@ final class FineRoute {
                 c.wolf.isSitting() || c.wolf.isLeashed() || c.wolf.isInsideVehicle())return false;
         Location at=c.wolf.getLocation();
         var state=Pack.data.get(c);
-        if(state!=null && state.footstep.requested(c,at,turn))return false;
+        if(Takeoff.requested(c,at,turn) || state!=null && state.footstep.requested(c,at,turn))return false;
         if(guided && (chasing==null || c.wolf.getTarget()!=null &&
                 chasing.equals(c.wolf.getTarget().getUniqueId())) && LowStep.pointRise(c,at,turn,target))return false;
         return turn.getWorld()==at.getWorld() && !c.wolf.getPathfinder().hasPath() &&

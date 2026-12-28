@@ -2,6 +2,16 @@
 
 실제 Paper에서 배포 JAR의 행동을 처음부터 끝까지 따라가며 확인합니다. 한 번 구동한 Paper 폴더가 필요합니다. 임시 폴더에 평지 월드를 만들고, `127.0.0.1`과 화이트리스트로 실행한 뒤 스스로 종료합니다. 각각 1분 안에 끝납니다.
 
+3.83.0 통합본의 팀 명령, 착석, 밀침, 낭떠러지 검사는 아래 한 줄로 실행합니다. 로그와 `watch.csv`, JAR의 SHA-256을 새 폴더에 남깁니다.
+
+```text
+python -B tests/paper/watch/checks.py PAPER_DIR releases/TrailFang-3.83.0.jar watch-383
+```
+
+기본 37건에 경비 알림·재접속, 야성·청크, 탈것, 협동 경비, 갑옷, 성격 세 가지를 추가하려면 `--extended`를 붙입니다. 임시 월드 12개를 순서대로 띄워 총 94건을 확인하므로 몇 분 걸립니다. 각 검사의 완료 표시와 정확한 건수를 확인하고, 실패 또는 오류 로그가 있으면 중단합니다.
+
+한 장면씩 실행하려면 다음 예시에서 검사 이름과 버전을 고르세요.
+
 ```text
 bash tests/paper/watch/run.sh PAPER_DIR releases/TrailFang-3.57.0.jar watch.log
 bash tests/paper/watch/run.sh PAPER_DIR releases/TrailFang-3.57.0.jar edge.log EdgeProbe

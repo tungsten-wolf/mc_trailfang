@@ -179,6 +179,9 @@ final class Combat {
                     e.getLocation().distanceSquared(anchor) <= max * max && c.wolf.getLocation().distanceSquared(anchor) <= max * max, c, p, e
                 );
             } else if (p != null && c.ownedBy(p) && e.getWorld() == p.getWorld() && e != p && !e.isAlliedTo(p)) {
+                // A hit far along the flight path is not a ground pursuit order.
+                if (WingLanding.waiting(p, this.app.time) && e.getLocation().distanceSquared(c.wolf.getLocation()) > WingLanding.LOCAL_THREAT_SQ)
+                    return false;
                 if (e instanceof Player targetx) {
                     if (!c.grudge.foes.contains(targetx.getUniqueId())
                         || !targetx.isOnline()
@@ -301,16 +304,28 @@ final class Combat {
             if (Tactics.touches(c.wolf, hunter) && c.wolf.hasLineOfSight(hunter)) {
                 if (!CombatRules.waitHit(c, hunter)) {
                     c.riposte = hunter;
-                    c.nextAttack = this.app.time + this.app.cfg.attackTicks;
-
                     try {
-                        this.strike(c, hunter);
+                        this.bite(c, hunter);
                     } finally {
                         c.riposte = null;
                     }
                 }
             }
         }
+    }
+
+    // Attack now, with the best ready wolf. A transfer never reserves a future
+    // turn, extends the bite, or consumes the original wolf's cooldown.
+    void bite(Companion c, LivingEntity target) {
+        Companion attacker = BiteTurn.ready(c, target);
+        if (attacker != c) {
+            attacker.wolf.lookAt(target, 65F, 40F);
+            c.observation.bite(CombatObservation.Bite.PASS, target, this.app.time);
+        }
+        if (target instanceof Mob) attacker.observation.bite(attacker == c
+            ? CombatObservation.Bite.ATTEMPT : CombatObservation.Bite.TAKE, target, this.app.time);
+        attacker.nextAttack = this.app.time + this.app.cfg.attackTicks;
+        this.strike(attacker, target);
     }
 
     void strike(Companion c, LivingEntity victim) {

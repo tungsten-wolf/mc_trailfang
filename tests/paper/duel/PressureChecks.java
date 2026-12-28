@@ -94,6 +94,12 @@ public final class PressureChecks extends DuelChecks {
 
     @Override void prepare() {
         resetScene();
+        if (bucket()) {
+            world.setStorm(false);
+            world.setThundering(false);
+            if (!world.setGameRule(GameRules.ADVANCE_WEATHER, false))
+                throw new IllegalStateException("Cannot fix the weather for contact measurements");
+        }
         // Stagger ignition across approach, bite and recovery. Independent
         // counters keep each scene reproducible when run on its own.
         beforeFuse=0;
@@ -218,12 +224,12 @@ public final class PressureChecks extends DuelChecks {
             pack.add(world.spawn(new Location(world,x,f,z),Wolf.class,w -> {
                 w.setAdult();
                 w.setTamed(true);
-                w.setOwner(Bukkit.getOfflinePlayer(guardOwner));
-                w.setSitting(true);
+                w.setOwner(guarding() ? Bukkit.getOfflinePlayer(guardOwner) : owner.bukkit);
+                w.setSitting(guarding());
                 w.getAttribute(Attribute.MAX_HEALTH).setBaseValue(400);
                 w.setHealth(400);
             }));
-            if (!rose() && !returning())
+            if (guarding() && !rose() && !returning())
                 Bukkit.getMobGoals().removeGoal(pack.getLast(),com.destroystokyo.paper.entity.ai.VanillaGoal.SIT_WHEN_ORDERED_TO);
         }
     }
@@ -421,7 +427,8 @@ public final class PressureChecks extends DuelChecks {
         var foe=enemy.bukkit;
         if (!foe.isValid() || foe.isDead() || !enemy.nms.isAlive()) throw new AssertionError("Inactive opponent " + scene + " " + t);
         if (explosives()) foe.setHealth(400);
-        owner.place(-12.5,FLOOR,-6.5,true);
+        if (guarding()) owner.place(-12.5,FLOOR,-6.5,true);
+        else owner.place(.5,FLOOR,-4.25,true);
         boolean open=t>=OPEN;
         boolean shooter=scene.equals("shooter");
         boolean chase=scene.equals("rim") || scene.equals("flat") || scene.equals("trail");

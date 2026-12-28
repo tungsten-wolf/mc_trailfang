@@ -4,6 +4,102 @@ TrailFang의 [기본 대련](duel/README.md), [폭발물·붕괴·연속 피격�
 
 TrailFang 자체의 빌드와 오프라인 검사는 저장소 루트에서 `python scripts/test.py`로 실행합니다. 처음에는 [빌드 안내](../../README.md#빌드)를 따라 의존성을 준비하세요. 이 폴더는 실제 Paper의 충돌과 경로, 피해 이벤트를 보는 별도 실험입니다.
 
+## 3.83.0 통합 검사
+
+[통합 검사 기록과 재현 방법](../results/3.83.0/README.md)에서 목걸이 팀, 경비 복귀, 갑옷, 이동과 교전을 함께 확인합니다. `field/compare_orders.py`는 현재 빌드한 JAR과 테스트 클래스로 두 기준 기록을 대조합니다.
+
+## 3.82.0 근접 교전과 관측
+
+아래의 비교용 변형 JAR은 소스에서 다시 빌드합니다. 원래 3.82.0 실험을 그대로 재현하려면 [당시 소스](https://github.com/tungsten-wolf/mc_trailfang/tree/d5a3418a990744d7c9e0f1546df769cae8a07dde)를 별도 작업 폴더에 받아 실행하세요. 저장된 결과 자체는 현재 저장소에서도 확인할 수 있습니다.
+
+이전에 구동한 격리 Paper 26.4 환경을 `PAPER`, 새 결과 폴더를 `RUNS`로 지정합니다. 서버와 배치마다 별도 폴더를 사용합니다. 아래는 실행 예시입니다.
+
+```sh
+python -B tests/paper/field/entry.py PAPER RUNS --list
+python -B tests/paper/field/entry.py PAPER RUNS paired81 paired82
+python -B tests/results/3.82.0/measure.py --check
+python -B tests/results/3.82.0/viewer.py --check
+python -B tests/results/3.82.0/demo.py --check
+python -B tests/results/3.82.0/overlap.py
+python -B tests/results/3.82.0/motion.py
+python -B tests/results/3.82.0/verify.py --history tests/results/3.81.0/trials.csv.gz
+python -B tests/results/3.82.0/observe.py
+# scripts/test.py로 빌드한 뒤 실행
+python -B tests/paper/field/compare_orders.py
+```
+
+세 번째 명령부터는 저장소의 검증 자료와 대조합니다. 전체 실험을 다시 실행하려면 [방법과 배치 설명](../results/3.82.0/METHODS.md)을 따르세요. `paired`는 생성 난수를 제한해 좌표와 넉백 저항까지 대조하며, `open`은 일반 생성 뒤 닭에서 내리게 합니다. 생명체가 실제로 피해를 입은 서버 틱과 필드 표본의 틱을 구분합니다. `early`, `space`, `native`, `skip`, `queue`, `prepack`은 동작 일부를 끈 분석 전용 조건입니다. `prepack`은 협동전의 교차 추격 조정을 넣기 전과 비교합니다. `repeatAI`는 같은 전투 코드를 사용한 별도 반복입니다. 시험용 빌드는 임시 폴더에서 만들며 기존 배포 JAR은 그대로 둡니다.
+
+`tests/paper/raid/probe/EntryProbe.java`는 전용 연습 서버에서 주인, 늑대 두 마리와 허스크 두 마리로 관측을 확인합니다. [실행 예시](raid/README.md)와 [GuardLab 설명](../../tools/duel/README.md)을 참고하세요.
+
+## 3.81.0 길찾기
+
+초기화한 Paper 26.4 서버의 복사본을 사용합니다. `PAPER`에는 서버 경로, `RUNS`에는 결과를 저장할 새 디렉터리를 지정하세요. 실행마다 별도의 서버가 만들어집니다.
+
+```sh
+python -B tests/paper/field/navigation.py PAPER RUNS --list
+python -B tests/paper/field/navigation.py PAPER RUNS --only movie80 movie81
+python -B tests/results/3.81.0/measure.py --verify
+```
+
+`r80`, `r81`, `roff`는 같은 52개 이동 장면의 두 버전과 새 탐색을 끈 조건입니다. `l80`, `l81`, `loff`는 길을 새로 내는 장면을 포함한 7개 추가 코스입니다. `q81`은 틱당 경로와 주변 검사를 각각 한 번으로 제한합니다. `perf80`과 `perf81`은 다른 서버가 돌지 않을 때 한 번에 하나씩 실행합니다. 전체 재현 방법과 원본 표 해석은 [측정 방법](../results/3.81.0/METHODS.md)에 있습니다.
+
+## 3.80.0 동행과 몬스터 대응
+
+Java 25로 초기화하고 EULA에 동의한 별도 Paper 26.4 폴더를 `PAPER`로 지정합니다. 먼저 `python scripts/test.py`로 새 JAR을 검증하세요. `RUNS`와 `CSV`는 기존 자료가 없는 경로에 둡니다.
+
+```console
+python -B tests/paper/field/companions.py PAPER RUNS --dry-run
+python -B tests/paper/field/companions.py PAPER RUNS
+python -B tests/paper/field/collect_380.py RUNS CSV
+python -B tests/results/3.80.0/measure.py CSV
+python -B tests/results/3.80.0/dashboard.py CSV
+```
+
+`--only direction,normalWay`는 주인의 시선과 실제 걸음을 독립적으로 바꾸고 첫 표적 거리와 첫 물기 시각을 확인합니다. `python -B tests/paper/field/formations.py PAPER FORMS --target CSV`는 세 가지 좀비 배치를 낮과 밤으로 고정해 같은 두 버전을 비교합니다. 엔드 도착 시점과 이후 피해는 `python -B tests/paper/field/arrival_audit.py PAPER AUDIT --target CSV`를 씁니다. 진행 방향을 일반 속도로 추가 반복할 때는 `python -B tests/paper/field/direction_check.py PAPER TRAVEL --target CSV`를 실행합니다. `--scan-check`를 붙이면 격리 서버에서 3.80.0의 지형 검사 한도만 32로 바꾼 비교를 추가합니다. 새 결과 폴더 `FORMS`, `AUDIT`, `TRAVEL`을 쓰고, 먼저 수집한 표의 폴더 `CSV`에 합친 뒤 `measure.py`와 `dashboard.py`를 실행합니다.
+
+`--only journey,rescue,chunks`로 활공과 착지, 실제 청크 언로드, 수레 승차만 볼 수 있습니다. `--only open,bend,gate,pvpdoor`는 평소 통과와 PvP 돌파를 분리합니다. `--only nudge,unblock,mining`은 위험한 밀침과 막다른 길, 실제 채굴을 묶습니다. `--only dimensions,roster,import`는 다른 차원과 서버 재시작, 최초 설치를 확인합니다. `normalNudge,normal,normalWay,normalFight,normalFuse`는 서버를 하나씩 실행해 20 TPS에서 측정합니다. [세부 조건](../results/3.80.0/METHODS.md)과 [요약](../results/3.80.0/README.md)을 참고하세요.
+
+## 3.79.0 이동, 투사체와 구조
+
+`python -B tests/paper/field/compare.py PAPER OUT --only Heat,Park,Change,Broken`으로 이전 배포본과 새 JAR을 같은 조건에서 비교합니다. `PAPER`는 Java 25로 초기화한 Paper 26.4 폴더이고 `OUT`에는 새 하위 폴더가 생깁니다. 서버 프로그램과 라이브러리, EULA 확인 파일만 읽습니다. 운영 중인 서버에는 시험 도구를 설치하지 마세요.
+
+- `Surge,Sudden`은 용암의 실제 전파와 달리는 도중 불·용암을 놓는 시점을 나눠 봅니다. `bucket,bucket-follow`는 경비와 주인 추종 상태에서 상대가 직접 붓는 용암을 검사합니다. `duel/run.py`로 추종 상태를 따로 재현할 때는 `--pressure --bucket-follow --scenes pour,splash,bluff --repeat 24`를 붙입니다.
+- `Wings,Glide,More`는 겉날개와 실제 청크 언로드, 경로가 끊겼을 때의 구조와 대조 조건입니다. `Pack,Sound`는 장비별 지원 대상과 주인에게 실제로 도착한 소리 패킷을 기록합니다.
+- `Aim`은 시작 위치와 속도를 지정한 투사체입니다. `Live0,Live1,Live2`는 몬스터가 직접 조준하고 쏩니다. `Followup`은 약탈자와 교차 사격을 각각 300판 더 관찰합니다. `Normal`은 20 TPS 반복, `Skirmish`는 20 TPS에서 일반 체력과 실제 피해로 6개 상황을 각각 96번 관찰합니다. `Holdout`은 새 시작 배치와 체력에 갑옷 세 종류를 적용합니다. `Relief`는 다친 동료만 노리는 좀비 두 마리를 고정 배치와 회전 배치에서 다시 시험합니다. `Off`는 기존 설정 세 가지를 끈 추가 대조군입니다. `again-`으로 시작하는 대련은 첫 실험 뒤에 반복한 별도 표본입니다.
+- 행동 검사와 별도로 `python -B tests/results/3.79.0/cost.py --run PAPER COST`를 실행하면 두 버전의 기존 틱 진단값을 같은 조건에서 차례로 읽습니다. `COST`에는 새 디렉터리를 지정합니다.
+- `python -B tests/paper/field/compare.py PAPER OUT --dry-run`으로 묶음 이름을 모두 볼 수 있습니다. [실험 결과](../results/3.79.0/README.md) · [실행 방법과 열 설명](../results/3.79.0/METHODS.md)
+
+## 3.78.0 방패 해제와 재진입
+
+[판별 기록 및 비교표](../results/3.78.0/README.md)와 [시작 조건 및 검산 방법](../results/3.78.0/METHODS.md)을 참고하세요. `duel/compare_turns.py`가 3.75.0, 3.77.0, 3.78.0을 격리 실행합니다. `--escort --windows`는 고정 시간 검사의 방패 상태, 상대 행동, 주인·늑대 피격과 물기를 틱별로 기록합니다. `--pack-exposure`로 물기 거리와 밀치는 방향도 기록할 수 있습니다.
+
+- `--fresh-pack --server-sword --pack-sizes 3 --scenes shield3,release3,feint3`로 원을 돌며 방패 내리기, 첫 접촉부터 방패로 막기, 두 번 빠졌다 돌아오기를 봅니다.
+- `bait3`는 방패를 실제로 놓은 뒤 공격하는 조건입니다. `--swap-resistance`는 지정 경로에서 상대의 밀림 저항을 0%와 40% 사이에서 바꿉니다. 같은 번호를 두 번 실행해 비교합니다.
+- `--human --opponent dart`는 TrailSpar의 치고 빠지기만 선택합니다. `--human --pack-sizes 3 --scenes block3`는 주인이 방패를 쓰는 대련입니다. `--opponent`를 생략하면 세 성향이 모두 나올 수 있습니다.
+- `compare_turns.py --only split`은 세 마리의 전환 전후를 나눕니다. 이 중 `--until-turn`은 같은 3.78.0 JAR에서 방패를 놓거나 첫 후퇴가 시작될 때 두 반응을 함께 끕니다. `shield3`, `release3`, `bait3`와 `feint3`의 격리 대련용입니다.
+- `--no-release`와 `--no-ward-rush`는 각각 방패와 돌진 반응을 끕니다. 둘을 함께 주면 3.77.0의 판단을 비교할 수 있습니다. `--no-pack-ward`는 두 기능과 3.77.0의 협동 호위도 끕니다.
+
+## 3.77.0 협동 호위와 피격 원인
+
+[측정 결과와 재현 순서](../results/3.77.0/README.md)에서 같은 경로와 시작 번호를 맞춘 쌍을 비교합니다. `duel/run.py --pack-check`는 동료의 시야, 실제 물기 거리, 대기 시간, 앉기와 복귀 등을 검사합니다. `--escort --pack-sizes 3 --pack-motion --fresh-pack`은 세 마리만 두고 전투 사이에 이전 무리 기록이 만료될 때까지 기다립니다. `--pack-sizes 1234`로 마릿수를 바꾸거나 `--no-pack-ward`로 3.76.0 호위를 비교할 수 있습니다.
+
+`--escort --server-sword`는 상대의 주인 쪽 공격에 철검을 사용합니다. 서버의 피격 무적 시간을 유지하고 사거리와 방패 판정, 휩쓸기를 별도로 기록합니다. `compare_pack.py`에서 `--only sword`로 이 실험을 재현할 수 있습니다.
+
+`--escort --human`에서는 별도 TrailSpar 빌드가 필요합니다. `--course gate`는 한 칸 통로, `--course grove`는 나무 사이 경로입니다. `--course ridge`, `embers`, `silk`는 길 양옆에 도랑, 마그마 블록, 거미줄을 둡니다. 관련 옵션 `--recorded`와 `--track-profile push-quick`을 함께 쓰면 한 이동 기록에서 상대의 행동 성향과 반응 그룹을 지정할 수 있습니다. `--pack-motion`은 `--pack-audit`을 포함하며 피격, 접근, 물기 대기와 실제 걸음·겹침을 함께 기록합니다. `--bout`은 체력 보충을 중지하고 치명타 직전에 끝내므로 고정 길이 관측과 분리합니다. `--pack-events`는 원인 분석을 위해 만든 일회용 `observe.jar`에만 쓰세요.
+
+추가로 `--pack-exposure`는 상대의 눈에서 늑대 몸까지의 거리, 물기 가능 시점과 다시 붙은 뒤 18틱 안에 물었는지를 기록합니다. 상대가 실제로 휘두른 횟수는 별도입니다. `--course ridge`, `--course embers`, `--course silk`는 폭 3칸 길 양쪽에 구덩이, 마그마 블록, 거미줄을 차례로 둔 별도의 코스입니다. `--ward --scenes step3 --repeat 100`은 같은 시작 조건에서 느린 뒷걸음만 반복합니다.
+
+## 3.76.0 곡선 호위와 주인 의도
+
+[결과와 재현 명령](../results/3.76.0/README.md) · `duel/forecast.py`로 대련 기록의 위치를 재생합니다. `duel/run.py --escort --curves`는 여섯 가지 추가 경로를 측정합니다. `--trajectory current`는 다른 조건을 유지한 채 주인의 현재 위치만 사용합니다. `--legacy-intent`로 의도 변화를 분리하고 `--intent`로 열 가지 행동을 점검합니다. [TrailSpar 빌드](../../tools/sparring/README.md) 후 `--spar-check`로 명령과 피해 제한을, `--escort --human`으로 반응형 봇 대련을 검사할 수 있습니다. `--human`은 자동 실험입니다. 여기에 `--recorded 이동파일.csv`를 붙여 공개 대련의 경로를 재생하거나 `--bout`으로 체력을 강제로 복구하지 않고 쓰러지기 직전까지 실험할 수 있습니다. 기록 재생에 `--motion`을 추가하면 원본 플레이어와 봇의 이동량 및 시선 변화 집계를 함께 남깁니다.
+
+## 3.75.0 이동하는 주인 호위
+
+이 절과 3.76.0~3.78.0 비교의 3.75.0은 [호위 실험판](../../releases/escort/TrailFang-3.75.0.jar)입니다. 최상위 `releases/`의 동명 JAR은 목걸이 팀을 추가한 메인 배포본입니다.
+
+[측정값과 실행 명령](../results/3.75.0/README.md) · `duel/run.py --escort`로 일곱 경로에서 한 마리와 세 마리를 비교합니다. `--offset 100 --repeat 30`은 101~130번을 씁니다. `--no-prediction`은 같은 JAR에서 호위를 유지한 채 이동 예측을 끕니다. `duel/escort.py 이전.csv 이후.csv`는 경로, 마릿수와 시작 번호가 같은 판끼리 비교합니다. `--ward`, `--defense`, `--body`로 기존 호위와 경비 복귀, 물기 거리도 함께 확인합니다.
+
 ## 3.72.0 되살아나는 상대, 함정, 문
 
 [측정값과 실행 명령](../results/3.72.0/README.md) · `duel/concert.py`에 장면 `rebirth`(12칸 떨어진 침대에서 계속 돌아옴), `snare`(혼자 있을 때마다 거미줄을 놓거나 두 칸 깊이로 팜), `door`(문이 하나 열린 방)를 더했습니다. `-Dlength=3200`을 `JAVA_TOOL_OPTIONS`에 넣으면 판이 160초까지 길어집니다. `DUELCHECK door` 줄은 장면, 늑대 수, 번호, 첫 늑대가 들어간 틱, 절반과 전부가 들어가는 데 더 걸린 틱, 앞뒤 15틱 안에 다른 늑대 없이 들어간 횟수, 들어간 횟수, 한 마리만 안에 있을 때 맞은 횟수입니다.

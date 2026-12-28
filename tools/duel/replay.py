@@ -32,6 +32,10 @@ def number(row, k):
     return round(float(row[k]),2) if row.get(k) else None
 
 
+def precise(row, key):
+    return round(float(row[key]), 3) if row.get(key) else None
+
+
 def coords(s):
     if not s:
         return None
@@ -60,6 +64,8 @@ class Round:
         self.header = None
         self.tracks = {}
         self.events, self.hazards, self.blocks, self.actions = [], [], [], []
+        self.mob_bites = []
+        self.impacts = []
         self.primed = []
         self.outs = {}
         self.raiders, self.raids, self.gems = {}, [], set()
@@ -83,6 +89,14 @@ class Round:
                 seen.pop()
             self.raiders.setdefault(row["actor"],[]).append(seen)
             return
+        if row["event"] in ("damage", "mobBite") and row.get("targetGap") and float(row["damage"]) > 0:
+            source = row["actor"] if row["event"] == "mobBite" else row["cause"].rsplit("-", 1)[-1]
+            if source in NAMES[1:]:
+                self.impacts.append([int(row["tick"]), NAMES.index(source), row.get("quarry") or None,
+                                     precise(row,"targetGap"), precise(row,"biteReach"),
+                                     {"true":True,"false":False}.get(row.get("targetSight")),
+                                     number(row,"damage"), vector(row,("x","z","y")) if row.get("x") else None,
+                                     coords(row.get("quarryPos"))])
         if row["event"] == "damage":
             # Blows from or on an attacker of the owner stay apart from the duel score.
             cause, attacker = row["cause"].rsplit("-",1)
@@ -94,6 +108,10 @@ class Round:
                                        None if side[0] is not None else REASONS.get(cause,cause)])
                 return
         t, actor = int(row["tick"]), NAMES.index(row["actor"])
+        if row["event"] == "mobBite":
+            if actor and float(row["damage"]) > 0:
+                self.mob_bites.append([t, actor, row["cause"], number(row,"damage")])
+            return
         if row["event"] == "ringout":
             if actor and row.get("cause")=="BELOW_ARENA":
                 self.outs[actor]=t
@@ -107,6 +125,8 @@ class Round:
                 self.events.append([t,NAMES.index(attacker),actor,cause=="ENTITY_SWEEP_ATTACK",round(val,2)])
             else:
                 label=REASONS.get(cause,cause)
+                if cause == "ENTITY_ATTACK" and attacker != "other" and attacker not in NAMES:
+                    label = attacker
                 if attacker=="SULFUR_CUBE":
                     label="유황 큐브 "+label
                 self.hazards.append([t,actor,label,round(val,2)])
@@ -117,7 +137,7 @@ class Round:
             self.mode = row["mode"]
         if not actor and row.get("trialStart") in ("RESET","WATCH"):
             self.trial_start=row["trialStart"]
-        if not actor and row.get("instrument") in ("1.9.3","1.9.4","1.9.5","1.9.6","1.9.7","1.9.8","1.9.9","1.10.0","1.11.0","1.12.0","1.13.0","1.14.0"):
+        if not actor and row.get("instrument") in ("1.9.3","1.9.4","1.9.5","1.9.6","1.9.7","1.9.8","1.9.9","1.10.0","1.11.0","1.12.0","1.13.0","1.14.0","1.15.0"):
             self.lab = "GuardLab "+row["instrument"]
         if actor and (row.get("loadout") or "").startswith("rush_"):
             self.footwork = "learn" if row["loadout"].startswith("rush_learn_") else "rush"
@@ -147,7 +167,13 @@ class Round:
                    coords(row.get("postAt")),number(row,"alertLeft"),
                    {"true":True,"false":False}.get(row.get("foe")),row.get("otherTarget") or None,
                    row.get("rule") or None,number(row,"ruleTicks"),row.get("pause") or None,number(row,"maxHp"),
-                   row.get("quarry") or None,number(row,"biteReach"),number(row,"charge")]
+                   row.get("quarry") or None,number(row,"biteReach"),number(row,"charge"),
+                   row.get("combatState") or None,row.get("routeState") or None,
+                   row.get("entryMove") or None,number(row,"entryAge"),
+                   row.get("biteAction") or None,number(row,"biteAge"),precise(row,"targetGap"),
+                   {"true":True,"false":False}.get(row.get("targetSight")),number(row,"targetHp"),
+                   number(row,"targetImmune"),row.get("targetAim") or None,precise(row,"closingSpeed"),
+                   number(row,"ownerGap"),coords(row.get("quarryPos"))]
         while details and details[-1] is None:
             details.pop()
         track.append(vector(row,("x","z","y","hp")) + [flags] + details)
@@ -239,7 +265,7 @@ class Round:
             return [v for v in items if v[0]>=start] if start else items
         raid=dict(X={k:tail(v) for k,v in self.raiders.items()},Y=tail(self.raids)) if self.mode=="RAID" else {}
         return dict(raid,T={k:v[start:] for k,v in tracks.items()},E=tail(self.events),C=clips,
-                    H=tail(self.hazards),A=highlights,outs=dict(self.outs),R=self.result,version=self.version,
+                    H=tail(self.hazards),M=tail(self.mob_bites),J=tail(self.impacts),A=highlights,outs=dict(self.outs),R=self.result,version=self.version,
                     B=tail(self.blocks),U=tail(self.actions),Q=tail(self.primed),S=tail(self.cubes),stamp=self.stamp,time=self.time,
                     lab=self.lab,mode=self.mode,site=self.site,footwork=self.footwork,trialStart=getattr(self,"trial_start",None),start=start,ground="ground" in self.header)
 

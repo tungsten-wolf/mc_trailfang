@@ -17,7 +17,6 @@ import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.Creeper;
-import org.bukkit.entity.Boat;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.LivingEntity;
@@ -47,6 +46,7 @@ final class Companion {
     long pushedAt = -1L;
     final Diving diving = new Diving();
     final Shoved shoved = new Shoved();
+    StepAside aside;
     final Pantry bag;
     final Rules.Grudge grudge = new Rules.Grudge();
     ItemStack legacySword;
@@ -79,15 +79,19 @@ final class Companion {
     long nextGrowl;
     long nextWhine;
     long nextLowHpWhine;
+    private long nextDistantWhine;
     UUID assisting;
     Creeper intercept;
     long runUntil;
     boolean urgent;
     long protectUntil;
     final Rejoin rejoin = new Rejoin();
+    final Distress distress = new Distress();
     final Pressure pressure = new Pressure();
     final Odds odds = new Odds();
     final Reflex reflex = new Reflex();
+    final Sidestep sidestep = new Sidestep();
+    final CombatObservation observation = new CombatObservation();
     final Resolve resolve = new Resolve();
     final Pressure.Ride ride = new Pressure.Ride();
     /** A sitting guard notices a known enemy this close even behind a wall. */
@@ -211,14 +215,24 @@ final class Companion {
     }
 
     void cueWhine(long now) {
+        this.cueWhine(now, this.wolf.getHealth() / this.maxHP());
+    }
+
+    // Damage events run before the reported health has fallen.
+    void cueWhine(long now, double remaining) {
         if (now >= this.nextWhine && !this.wolf.isSilent() && this.wolf.isValid() && !this.wolf.isDead() && !this.ownerSneaking()) {
             this.nextWhine = now + 100L;
-            this.wolf.getWorld().playSound(this.wolf.getLocation(), Voices.whine(this.wolf), SoundCategory.NEUTRAL, 0.7F, this.wolf.getSoundPitch());
+            if (remaining <= this.app.cfg.lowHealthWhineRatio) {
+                OwnerCall.local(this, this.wolf.getLocation(), Voices.whine(this.wolf), .7F, this.wolf.getSoundPitch());
+            } else {
+                this.wolf.getWorld().playSound(this.wolf.getLocation(), Voices.whine(this.wolf), SoundCategory.NEUTRAL, 0.7F, this.wolf.getSoundPitch());
+            }
         }
     }
 
     void clearTactics() {
         this.rest.reset();
+        this.aside = null;
         this.diving.reset();
         this.memory.clear();
         this.kite = null;
@@ -682,7 +696,10 @@ final class Companion {
     }
 
     void tick() {
+        Station.checkStroll(this);
         this.motion.water();
+        // Treatment can begin between two target scans. End an existing chase on the next tick.
+        if (CombatRules.curing(this.wolf.getTarget())) this.disengage();
         this.motion.stride();
         this.resolve.tick(this, this.app.time);
         Pack.tick(this);
@@ -696,7 +713,7 @@ final class Companion {
 
             if (this.sitHome == null && now >= this.dimensionCheck && this.free()) {
                 Player online = Bukkit.getPlayer(this.ownerId);
-                if (online != null && online.getWorld() != this.wolf.getWorld()) {
+                if (online != null && online.getWorld() != this.wolf.getWorld() && !WingLanding.waiting(online, now)) {
                     this.dimensionCheck = now + 5L;
                     if (this.recall(online)) {
                         return;
@@ -710,10 +727,15 @@ final class Companion {
                     || p == null
                     || !this.free()
                     || this.motion.fall.active()
+                    || WingLanding.waiting(p, now)
                     || this.rest.deepOwner
                     || p.isUnderWater() && !Diving.unlimited(this.wolf) && Diving.deep(p.getEyeLocation())
                     || this.wolf.getLocation().distanceSquared(p.getLocation()) < 25.0) {
                     this.clock.clear();
+                } else if (this.distress.blocked(this, p, now)) {
+                    if (this.recall(p, false, false, true)) this.app.combat.request(this.ownerId);
+                } else if (this.app.cfg.adaptive && WingLanding.worn(p)) {
+                    if (this.clock.due(now, RecallClock.Cause.WINGS, 0L)) this.rejoin(p);
                 } else if (this.clock.due(now, RecallClock.Cause.FOLLOW, 0L)) {
                     this.recall(p);
                 }
@@ -732,7 +754,7 @@ final class Companion {
                 }
 
                 // Told to get up, or hurt: a standing wolf does not stay aboard.
-                if (this.wolf.getVehicle() instanceof Boat && !PlatformBridge.orderedToSit(this.wolf) && this.wolf.leaveVehicle()) {
+                if (CombatRules.carrier(this.wolf.getVehicle()) && !PlatformBridge.orderedToSit(this.wolf) && this.wolf.leaveVehicle()) {
                     this.wolf.setSitting(false);
                     this.app.roster.note(this.wolf);
                 }
@@ -807,13 +829,17 @@ final class Companion {
 
                 if (p != null
                     && this.seekingOwnerForCare(p)
-                    && now >= this.nextLowHpWhine
-                    && this.wolf.getLocation().distanceSquared(p.getLocation()) <= 30.25) {
-                    if (!this.wolf.isInWater()) {
-                        this.wolf.lookAt(p.getEyeLocation(), 40.0F, 30.0F);
+                    && now >= this.nextLowHpWhine) {
+                    boolean near = this.wolf.getLocation().distanceSquared(p.getLocation()) <= 30.25;
+                    if (near) {
+                        if (!this.wolf.isInWater()) this.wolf.lookAt(p.getEyeLocation(), 40.0F, 30.0F);
+                        this.cueWhine(now);
+                        this.nextLowHpWhine = now + this.app.cfg.lowHealthWhineIntervalTicks + Math.floorMod(this.wolf.getEntityId(), 25);
+                    } else if (now >= this.nextDistantWhine) {
+                        this.nextDistantWhine = OwnerCall.plea(this, p, now)
+                            ? now + this.app.cfg.lowHealthWhineIntervalTicks + Math.floorMod(this.wolf.getEntityId(), 25)
+                            : Math.max(now + 10, this.nextWhine);
                     }
-                    this.cueWhine(now);
-                    this.nextLowHpWhine = now + this.app.cfg.lowHealthWhineIntervalTicks + Math.floorMod(this.wolf.getEntityId(), 25);
                 }
 
                 if ((now + this.wolf.getEntityId()) % 20L == 0L && (!this.grudge.foes.isEmpty() || !this.grudge.wary.isEmpty())) {
@@ -891,6 +917,7 @@ final class Companion {
 
                 if (roaming) {
                     this.motion.dangers();
+                    this.sidestep.tick(this, now);
                     if ((this.escape != null || this.retreating) && (this.wolf.getTarget() != null || this.focus != null)) {
                         this.disengage();
                     }
@@ -904,6 +931,7 @@ final class Companion {
 
                 this.motion.urgency(roaming);
                 this.motion.safety(roaming);
+                if (roaming && this.goal.route.active()) this.goal.route.maintain(this,now);
                 if (roaming && p != null && this.sitHome == null) {
                     boolean busy = this.motion.fall.active();
                     if (!busy
@@ -917,19 +945,23 @@ final class Companion {
                     }
 
                     RecallClock.Cause cause = this.reason(p, busy);
-                    if (cause != RecallClock.Cause.FOLLOW) {
+                    if (cause != RecallClock.Cause.FOLLOW && cause != RecallClock.Cause.WINGS) {
                         this.rejoin.reset();
                     }
 
-                    if (this.clock.due(now, cause, 0L)) {
-                        if (cause == RecallClock.Cause.FOLLOW) {
+                    if (this.clock.due(now, cause, 0L)
+                            && !(cause == RecallClock.Cause.FOLLOW && Passage.walkingThrough(this, p))) {
+                        if (cause == RecallClock.Cause.FOLLOW || cause == RecallClock.Cause.WINGS) {
                             this.rejoin(p);
+                        } else if (cause == RecallClock.Cause.HELP) {
+                            if (this.recall(p, false, false, true)) this.app.combat.request(this.ownerId);
                         } else {
                             this.recall(p);
                         }
                     }
                 } else {
                     this.rejoin.reset();
+                    this.distress.reset();
                     this.clock.clear();
                 }
             }
@@ -965,6 +997,17 @@ final class Companion {
                     return RecallClock.Cause.EVADING;
                 }
 
+                // Escape from immediate harm still has priority. Do not follow a flyover,
+                // even via a blocked route, a short wing fold or an old recall timer.
+                if (WingLanding.waiting(p, this.app.time)) {
+                    this.distress.reset();
+                    return RecallClock.Cause.NONE;
+                }
+
+                if (!busy && this.escape == null && this.distress.blocked(this, p, this.app.time)) {
+                    return RecallClock.Cause.HELP;
+                }
+
                 if (this.app.columns.waiting(this, p) != null) {
                     return RecallClock.Cause.NONE;
                 }
@@ -972,12 +1015,13 @@ final class Companion {
                 double d2 = this.wolf.getLocation().distanceSquared(p.getLocation());
                 if (!busy && !this.rest.deepOwner && this.escape == null && this.needsFollow(p, d2)) {
                     Location at = this.wolf.getLocation();
-                    if (this.rejoin
+                    boolean wings = this.app.cfg.adaptive && d2 >= 81 && WingLanding.worn(p);
+                    if ((!wings || d2 < 256) && this.rejoin
                         .progress(Math.sqrt(d2), at.getX(), at.getY(), at.getZ(), this.goal.followingOwner() && this.travelling())) {
                         this.clock.clear();
                     }
 
-                    return RecallClock.Cause.FOLLOW;
+                    return wings ? RecallClock.Cause.WINGS : RecallClock.Cause.FOLLOW;
                 }
 
                 return RecallClock.Cause.NONE;
@@ -1070,6 +1114,8 @@ final class Companion {
     /** Whether the wolf fights without a path. All of these end by themselves when nothing comes of it. */
     private boolean steered() {
         return this.reflex.leads(this.app.time)
+            || this.goal.steering(this.app.time)
+            || this.goal.route.steering(this.app.time)
             || Pack.state(this).precision.mesh.steering(this.app.time)
             || Pack.state(this).vault.steering(this.app.time)
             || Pack.state(this).swimmer.swimming(this.app.time)
@@ -1157,9 +1203,13 @@ final class Companion {
     }
 
     private boolean recall(Player p, boolean emergency, boolean choosy) {
+        return this.recall(p, emergency, choosy, false);
+    }
+
+    private boolean recall(Player p, boolean emergency, boolean choosy, boolean help) {
         if (Step.guard(this)) {
             return false;
-        } else if (this.sitHome != null && !emergency) {
+        } else if (!emergency && this.sitHome != null) {
             return false;
         } else if (!p.isOnline() || p.isDead() || !this.ownedBy(p) || !emergency && !this.free() || p.getGameMode() == GameMode.SPECTATOR) {
             return false;
@@ -1168,8 +1218,11 @@ final class Companion {
         }
 
         boolean different = this.wolf.getWorld() != p.getWorld();
-        Location spot = different ? Landing.across(this, p, this.app.hazards) : Landing.near(this, p, this.app.hazards, emergency, choosy);
-        boolean defending = this.app.time < this.protectUntil && this.app.time >= this.runUntil && !different;
+        Location spot = WingLanding.worn(p) ? WingLanding.find(this, p, this.app.hazards, emergency || help || !choosy)
+            : different ? Landing.across(this, p, this.app.hazards)
+            : help ? Landing.help(this, p, this.app.hazards)
+            : Landing.near(this, p, this.app.hazards, emergency, choosy);
+        boolean defending = help || this.app.time < this.protectUntil && this.app.time >= this.runUntil && !different;
         this.transferring = true;
 
         try {
@@ -1207,6 +1260,7 @@ final class Companion {
         this.goal.reset();
         this.escape = null;
         this.clock.landed(this.app.time);
+        this.distress.landed(this.app.time);
         Companion rebound = this.app.pets.get(this.wolf.getUniqueId());
         if (rebound != null && rebound != this) {
             rebound.clock.landed(this.app.time);

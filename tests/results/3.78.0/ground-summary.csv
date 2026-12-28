@@ -1,0 +1,15 @@
+kind,arm,n,hits,sweeps,bites,burns,falls
+dash,new,6,116,49,193,0,0
+dash,old,6,130,54,192,0,0
+fort,new,6,95,28,86,0,0
+fort,old,6,119,39,112,0,0
+gap,new,6,89,32,182,0,1
+gap,old,6,83,38,191,0,1
+human,new,6,100,55,200,0,0
+human,old,6,94,36,188,0,0
+magma,new,6,123,59,208,51,0
+magma,old,6,114,44,178,56,0
+rescue,new,6,104,9,108,0,0
+rescue,old,6,82,5,130,0,0
+rim,new,6,43,5,16,0,0
+rim,old,6,43,1,10,0,2

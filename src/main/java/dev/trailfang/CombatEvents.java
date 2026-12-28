@@ -10,7 +10,6 @@ import org.bukkit.Location;
 import org.bukkit.Sound;
 import org.bukkit.SoundCategory;
 import org.bukkit.enchantments.Enchantment;
-import org.bukkit.entity.Boat;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Fireball;
 import org.bukkit.entity.LivingEntity;
@@ -56,6 +55,7 @@ final class CombatEvents implements Listener {
     @EventHandler
     public void quit(PlayerQuitEvent e) {
         this.combat.forget(e.getPlayer().getUniqueId());
+        WingLanding.forget(e.getPlayer());
     }
 
     @EventHandler
@@ -140,9 +140,16 @@ final class CombatEvents implements Listener {
             e.setCancelled(true);
             if (e.getDamager() == p && e.getCause() == DamageCause.ENTITY_ATTACK) {
                 Vector direction = CombatRules.away(p, w);
-                w.knockback(CombatRules.ownerPush(w), -direction.getX(), -direction.getZ());
+                Vector before = w.getVelocity();
                 Companion c = this.app.pet(w);
-                if (c != null) Pack.state(c).seat.pushed(c, this.app.time);
+                Vector expected = before.clone().multiply(.5).add(direction.clone().multiply(CombatRules.OWNER_PUSH));
+                if (StepAside.instead(c, p, expected)) return;
+                w.knockback(CombatRules.ownerPush(w), -direction.getX(), -direction.getZ());
+                if (c != null) {
+                    Pack.state(c).seat.pushed(c, this.app.time);
+                    // A plugin-induced knockback has no damager in its Paper event.
+                    StepAside.pushed(c, p, w.getVelocity().subtract(before));
+                }
             }
         } else if (e.getDamager() instanceof Wolf w) {
             if (w.isTamed() && e.getEntity() instanceof LivingEntity target && PackRelations.protectedPet(CombatRules.protectedMob(target), target, w)) {
@@ -229,6 +236,10 @@ final class CombatEvents implements Listener {
                     }
 
                     boolean pvpHit = CombatRules.directPlayerAttack(e.getCause(), attacker instanceof Player, CombatRules.pvpAllowed(p.getWorld()));
+                    if (finalDamage > 0 && (pvpHit || attacker instanceof Mob m && CombatRules.validMob(m))) {
+                        state.attacker = attacker.getUniqueId();
+                        state.hurtAt = this.app.time;
+                    }
                     if (pvpHit) {
                         PvpIntent.receive(this.combat, p.getUniqueId(), p.getWorld(), p.getLocation(), (Player)attacker, finalDamage, e, this.app);
                     } else {
@@ -364,8 +375,8 @@ final class CombatEvents implements Listener {
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void mount(EntityMountEvent e) {
         if (e.getEntity() instanceof Wolf w && w.isTamed()) {
-            // An empty boat picks up any animal it touches. Pack.mount decides about the seated ones.
-            if (e.getMount() instanceof Boat && !w.isSitting()) {
+            // Keep idle followers out as well. Pack.mount checks the owner of a seated passenger.
+            if (CombatRules.carrier(e.getMount()) && !w.isSitting()) {
                 e.setCancelled(true);
                 return;
             }
@@ -450,7 +461,7 @@ final class CombatEvents implements Listener {
                             Location here = w.getLocation();
                             boolean known = foe instanceof LivingEntity && foe != w && foe.getWorld() == w.getWorld();
                             c.pressure.force(known ? foe.getUniqueId() : null, this.app.time, here.toVector(), known ? here.distance(foe.getLocation()) : 0.0);
-                            c.cueWhine(this.app.time);
+                            if (hpAfter > 0) c.cueWhine(this.app.time, hpAfter);
                             c.intercept = null;
                             Vitals.burstWithdrawal(c, this.app.time + 60L);
                             this.combat.request(c.ownerId);
@@ -491,6 +502,11 @@ final class CombatEvents implements Listener {
                     && event instanceof EntityPushedByEntityAttackEvent pushed
                     && CombatRules.source(pushed.getPushedBy()) instanceof Player foe) {
                     Companion c = this.app.pet(w);
+                    // Genuine owner hits (including sneaking) retain the original damage.
+                    if (StepAside.instead(c, foe, event.getKnockback())) {
+                        event.setCancelled(true);
+                        return;
+                    }
                     if (c != null && !w.isSitting() && c.grudge.foes.contains(foe.getUniqueId()) && event.getKnockback().lengthSquared() > 0.04) {
                         c.onPvpKnockback(this.app.time);
                         PvpManeuvers.knocked(c, this.app.time);
@@ -521,8 +537,10 @@ final class CombatEvents implements Listener {
             if (c == null) return;
             if (this.app.cfg.edgeKnockback) c.shoved.push(event.getKnockback(), this.app.time);
             if (event instanceof EntityPushedByEntityAttackEvent by && CombatRules.source(by.getPushedBy()) instanceof Player p) {
-                if (c.ownedBy(p)) Pack.state(c).seat.pushed(c, this.app.time);
-                else Pack.state(c).seat.blame(p, this.app.time);
+                if (c.ownedBy(p)) {
+                    Pack.state(c).seat.pushed(c, this.app.time);
+                    StepAside.pushed(c, p, event.getKnockback());
+                } else Pack.state(c).seat.blame(p, this.app.time);
             }
         }
     }

@@ -1,0 +1,183 @@
+version,batch,scene,metric,mean
+3.79.0,adventure0,BUMPS,blocks/s,5.39
+3.79.0,adventure0,BUMPS,stalled %,0.00
+3.79.0,adventure0,BUMPS,gap at 8 s,17.62
+3.79.0,adventure0,BUMPS,wolves lost,0.00
+3.79.0,adventure0,HILL,blocks/s,5.26
+3.79.0,adventure0,HILL,stalled %,0.61
+3.79.0,adventure0,HILL,gap at 8 s,20.80
+3.79.0,adventure0,HILL,wolves lost,0.00
+3.79.0,adventure0,HILL,teleports,0.20
+3.79.0,adventure0,ROUGH,blocks/s,5.11
+3.79.0,adventure0,ROUGH,stalled %,4.10
+3.79.0,adventure0,ROUGH,gap at 8 s,21.59
+3.79.0,adventure0,ROUGH,teleports,0.33
+3.79.0,adventure0,ROUGH,wolves lost,0.00
+3.79.0,adventure1,CLIFF,gap,6.53
+3.79.0,adventure1,CLIFF,wolves lost,0.00
+3.79.0,adventure1,BRIDGE,gap,6.69
+3.79.0,adventure1,BRIDGE,wolves lost,0.00
+3.79.0,adventure2,PILLAR,wandering blocks/s,0.00
+3.79.0,adventure2,PILLAR,height from start,0.00
+3.79.0,adventure2,PILLAR,sideways,2.65
+3.79.0,adventure2,PILLAR,wolves lost,0.00
+3.79.0,adventure2,SHAFT,wandering blocks/s,0.00
+3.79.0,adventure2,SHAFT,height from start,0.00
+3.79.0,adventure2,SHAFT,sideways,3.44
+3.79.0,adventure2,SHAFT,wolves lost,0.00
+3.79.0,adventure2,NARROW,beside owner while narrow,0.00
+3.79.0,adventure2,NARROW,teleports,1.00
+3.79.0,adventure2,NARROW,beside owner when wide,0.75
+3.79.0,adventure2,NARROW,wolves lost,0.00
+3.79.0,adventure2,CRAGS,beside owner while narrow,0.00
+3.79.0,adventure2,CRAGS,teleports,1.00
+3.79.0,adventure2,CRAGS,beside owner when wide,1.00
+3.79.0,adventure2,CRAGS,wolves lost,0.00
+3.79.0,adventure3,SKELETON,wolves on it,0.89
+3.79.0,adventure3,SKELETON,most at once,1.00
+3.79.0,adventure3,SKELETON,owner hits,0.50
+3.79.0,adventure3,SKELETON,owner damage,1.88
+3.79.0,adventure3,SKELETON,bites,3.75
+3.79.0,adventure3,SKELETON,gap to owner at first bite,11.89
+3.79.0,adventure3,SKELETON,wolf damage,1.50
+3.79.0,adventure3,SKELETON,wolves lost,0.00
+3.79.0,adventure3,ZOMBIES,bites,23.63
+3.79.0,adventure3,ZOMBIES,gap to owner at first bite,7.29
+3.79.0,adventure3,ZOMBIES,owner hits,0.69
+3.79.0,adventure3,ZOMBIES,owner damage,2.06
+3.79.0,adventure3,ZOMBIES,wolves lost,0.00
+3.79.0,adventure3,ZOMBIES,mobs left,0.13
+3.79.0,adventure3,ZOMBIES,wolf damage,12.56
+3.79.0,adventure4,FLAT,blocks/s,6.37
+3.79.0,adventure4,FLAT,stalled %,0.00
+3.79.0,adventure4,FLAT,gap at 8 s,9.37
+3.79.0,adventure4,FLAT,wolves lost,0.00
+3.79.0,adventure4,FLATJUMP,blocks/s,7.21
+3.79.0,adventure4,FLATJUMP,stalled %,0.00
+3.79.0,adventure4,FLATJUMP,gap at 8 s,17.09
+3.79.0,adventure4,FLATJUMP,wolves lost,0.00
+3.79.0,adventure4,RIDGE,above owner %,3.14
+3.79.0,adventure4,RIDGE,gap,6.82
+3.79.0,adventure4,RIDGE,wolves lost,0.00
+3.79.0,adventure5,CREEPER,closest to owner,8.18
+3.79.0,adventure5,CREEPER,top blocks/s,7.16
+3.79.0,adventure5,CREEPER,bites,4.50
+3.79.0,adventure5,CREEPER,gap to owner at first bite,9.61
+3.79.0,adventure5,CREEPER,wolves lost,0.00
+3.79.0,adventure5,CREEPER,mobs left,0.00
+3.79.0,adventure5,CREEPERS,closest to owner,5.98
+3.79.0,adventure5,CREEPERS,top blocks/s,7.17
+3.79.0,adventure5,CREEPERS,bites,10.00
+3.79.0,adventure5,CREEPERS,gap to owner at first bite,8.51
+3.79.0,adventure5,CREEPERS,wolves lost,0.00
+3.79.0,adventure5,CREEPERS,mobs left,0.00
+3.79.0,adventure5,FUSE,top blocks/s,7.01
+3.79.0,adventure5,FUSE,explosions,1.00
+3.79.0,adventure5,FUSE,blast within 5 of owner,0.00
+3.79.0,adventure5,FUSE,wolves lost,0.00
+3.79.0,adventure6,LEDGE,bites,27.00
+3.79.0,adventure6,LEDGE,gap to owner at first bite,7.75
+3.79.0,adventure6,LEDGE,wolf damage,16.50
+3.79.0,adventure6,LEDGE,wolves lost,0.00
+3.79.0,adventure6,LEDGE,fell,0.08
+3.79.0,adventure6,LEDGE,owner hits,0.17
+3.79.0,adventure6,LEDGE,owner damage,0.50
+3.79.0,adventure6,LEDGE,teleports,0.08
+3.79.0,adventure7,IDLE,above owner %,8.11
+3.79.0,adventure7,IDLE,wolves lost,0.00
+3.79.0,adventure7,IDLE,teleports,0.17
+3.79.0,adventure7,MINE,wolf in view %,0.00
+3.79.0,adventure7,MINE,gap,2.61
+3.79.0,adventure7,MINE,wolves lost,0.00
+3.79.0,adventure7,QUARRY,wolf in view %,0.15
+3.79.0,adventure7,QUARRY,gap,3.34
+3.79.0,adventure7,QUARRY,wolves lost,0.00
+3.80.0,adventure0,BUMPS,blocks/s,5.35
+3.80.0,adventure0,BUMPS,stalled %,0.00
+3.80.0,adventure0,BUMPS,gap at 8 s,17.63
+3.80.0,adventure0,BUMPS,wolves lost,0.00
+3.80.0,adventure0,HILL,blocks/s,5.31
+3.80.0,adventure0,HILL,stalled %,0.45
+3.80.0,adventure0,HILL,gap at 8 s,18.53
+3.80.0,adventure0,HILL,wolves lost,0.00
+3.80.0,adventure0,ROUGH,blocks/s,4.92
+3.80.0,adventure0,ROUGH,stalled %,5.65
+3.80.0,adventure0,ROUGH,teleports,0.33
+3.80.0,adventure0,ROUGH,gap at 8 s,19.21
+3.80.0,adventure0,ROUGH,wolves lost,0.00
+3.80.0,adventure1,CLIFF,gap,6.73
+3.80.0,adventure1,CLIFF,wolves lost,0.00
+3.80.0,adventure1,BRIDGE,gap,6.56
+3.80.0,adventure1,BRIDGE,wolves lost,0.00
+3.80.0,adventure2,PILLAR,wandering blocks/s,0.00
+3.80.0,adventure2,PILLAR,height from start,0.00
+3.80.0,adventure2,PILLAR,sideways,3.44
+3.80.0,adventure2,PILLAR,wolves lost,0.00
+3.80.0,adventure2,SHAFT,wandering blocks/s,0.00
+3.80.0,adventure2,SHAFT,height from start,-2.33
+3.80.0,adventure2,SHAFT,sideways,2.34
+3.80.0,adventure2,SHAFT,wolves lost,0.00
+3.80.0,adventure2,NARROW,beside owner while narrow,0.00
+3.80.0,adventure2,NARROW,teleports,1.00
+3.80.0,adventure2,NARROW,beside owner when wide,0.50
+3.80.0,adventure2,NARROW,wolves lost,0.00
+3.80.0,adventure2,CRAGS,teleports,1.25
+3.80.0,adventure2,CRAGS,beside owner while narrow,0.25
+3.80.0,adventure2,CRAGS,beside owner when wide,0.75
+3.80.0,adventure2,CRAGS,wolves lost,0.00
+3.80.0,adventure3,SKELETON,wolves on it,0.92
+3.80.0,adventure3,SKELETON,most at once,1.00
+3.80.0,adventure3,SKELETON,bites,1.00
+3.80.0,adventure3,SKELETON,gap to owner at first bite,19.79
+3.80.0,adventure3,SKELETON,wolf damage,1.50
+3.80.0,adventure3,SKELETON,wolves lost,0.00
+3.80.0,adventure3,SKELETON,owner hits,0.50
+3.80.0,adventure3,SKELETON,owner damage,2.13
+3.80.0,adventure3,ZOMBIES,bites,23.31
+3.80.0,adventure3,ZOMBIES,gap to owner at first bite,7.82
+3.80.0,adventure3,ZOMBIES,wolf damage,16.50
+3.80.0,adventure3,ZOMBIES,wolves lost,0.00
+3.80.0,adventure3,ZOMBIES,mobs left,0.31
+3.80.0,adventure3,ZOMBIES,teleports,0.06
+3.80.0,adventure4,FLAT,blocks/s,6.24
+3.80.0,adventure4,FLAT,stalled %,0.00
+3.80.0,adventure4,FLAT,gap at 8 s,8.54
+3.80.0,adventure4,FLAT,wolves lost,0.00
+3.80.0,adventure4,FLATJUMP,blocks/s,7.21
+3.80.0,adventure4,FLATJUMP,stalled %,0.00
+3.80.0,adventure4,FLATJUMP,gap at 8 s,17.57
+3.80.0,adventure4,FLATJUMP,wolves lost,0.00
+3.80.0,adventure4,RIDGE,above owner %,0.00
+3.80.0,adventure4,RIDGE,gap,7.29
+3.80.0,adventure4,RIDGE,wolves lost,0.00
+3.80.0,adventure5,CREEPER,closest to owner,7.42
+3.80.0,adventure5,CREEPER,top blocks/s,7.23
+3.80.0,adventure5,CREEPER,bites,5.00
+3.80.0,adventure5,CREEPER,gap to owner at first bite,9.91
+3.80.0,adventure5,CREEPER,wolves lost,0.00
+3.80.0,adventure5,CREEPER,mobs left,0.00
+3.80.0,adventure5,CREEPERS,closest to owner,5.73
+3.80.0,adventure5,CREEPERS,top blocks/s,7.27
+3.80.0,adventure5,CREEPERS,bites,10.00
+3.80.0,adventure5,CREEPERS,gap to owner at first bite,8.74
+3.80.0,adventure5,CREEPERS,wolves lost,0.00
+3.80.0,adventure5,CREEPERS,mobs left,0.00
+3.80.0,adventure5,FUSE,top blocks/s,7.01
+3.80.0,adventure5,FUSE,explosions,1.00
+3.80.0,adventure5,FUSE,blast within 5 of owner,0.00
+3.80.0,adventure5,FUSE,wolves lost,0.00
+3.80.0,adventure6,LEDGE,bites,28.83
+3.80.0,adventure6,LEDGE,gap to owner at first bite,7.59
+3.80.0,adventure6,LEDGE,wolf damage,18.75
+3.80.0,adventure6,LEDGE,wolves lost,0.00
+3.80.0,adventure6,LEDGE,fell,0.08
+3.80.0,adventure6,LEDGE,fall damage,0.67
+3.80.0,adventure7,IDLE,above owner %,0.58
+3.80.0,adventure7,IDLE,wolves lost,0.00
+3.80.0,adventure7,IDLE,teleports,0.17
+3.80.0,adventure7,MINE,wolf in view %,0.00
+3.80.0,adventure7,MINE,gap,2.61
+3.80.0,adventure7,MINE,wolves lost,0.00
+3.80.0,adventure7,QUARRY,wolf in view %,0.26
+3.80.0,adventure7,QUARRY,gap,2.84
+3.80.0,adventure7,QUARRY,wolves lost,0.00

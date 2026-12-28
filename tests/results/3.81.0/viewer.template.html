@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>늑대가 고른 길 · TrailFang 3.81.0</title>
+<style>
+:root{--paper:#f4f5f1;--panel:#fff;--ink:#152e32;--soft:#52696c;--line:#d9e2de;--forest:#006958;--mint:#6bf5cf;--sun:#ffb565;--rust:#a5530c;--navy:#102930;--mono:ui-monospace,"Cascadia Code",Consolas,monospace}
+*{box-sizing:border-box}html{font-size:16px}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.6 "Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;letter-spacing:-.018em;word-break:keep-all}button,select,input{font:inherit;letter-spacing:inherit;color:inherit;cursor:pointer}button,select{border:1px solid var(--line);border-radius:9px;background:white;min-height:38px;padding:6px 13px;font-weight:700}button:hover,select:hover{border-color:#79a799;background:#f0f9f6}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #f29b46;outline-offset:3px}button:disabled{opacity:.35;cursor:default}button svg{vertical-align:middle}button{transition:background .15s ease}a{color:var(--forest)}[hidden]{display:none!important}h1,h2,h3,p{margin:0}small{font-size:13px;line-height:1.5;color:var(--soft)}.wrap{width:min(1220px,94%);margin:auto}.row{display:flex;align-items:center;gap:12px}.spread{justify-content:space-between}.grow{flex:1;min-width:0}.num{font-family:var(--mono);font-variant-numeric:tabular-nums;letter-spacing:-.04em}.top{background:#fff;border-bottom:1px solid var(--line)}.top .wrap{height:65px}.brand{display:flex;align-items:center;gap:11px;font-size:20px;line-height:1;font-weight:850;letter-spacing:-.6px}.brand small{border-left:1px solid var(--line);padding-left:12px;font-weight:600;letter-spacing:.01em}nav{display:flex;gap:4px}nav button{border:0;background:none;font-size:14px;color:var(--soft);padding:7px 16px}nav button[aria-pressed=true]{background:#e1f3ec;color:var(--forest)}.intro{display:flex;align-items:center;justify-content:space-between;gap:24px;margin:26px 0 24px}.eyebrow{font:700 12px/1.6 var(--mono);color:var(--forest);letter-spacing:.055em}.intro h1{font-size:clamp(25px,2.3vw,35px);letter-spacing:-.055em;line-height:1.32;margin:4px 0}.intro p{font-size:14px;color:var(--soft)}.metrics{display:flex;gap:0}.metric{padding:2px 23px;border-left:1px solid #ccd7d1}.metric:last-child{padding-right:0}.metric small{display:block;font-weight:600;white-space:nowrap}.result{font-size:21px;font-weight:800;display:flex;align-items:baseline;gap:7px;white-space:nowrap}.result b{color:var(--forest);font-size:24px}.result i{font:500 17px var(--mono);color:#839894}.result span{font-size:14px;color:var(--soft);font-weight:500;margin-left:-4px}.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;box-shadow:0 2px 4px #132f3610;overflow:hidden}.stage{display:grid;grid-template-columns:minmax(0,1fr) 319px;min-height:474px}.plot{display:flex;flex-direction:column;background:var(--navy);color:#f4f6f4;min-width:0}.plotTop{padding:17px 23px 4px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.tags{display:flex;flex-wrap:wrap;gap:8px}.track{--track:var(--sun);display:flex;align-items:center;gap:8px;background:#1a3740;color:#fff;border:1px solid #38535c;border-radius:7px;padding:5px 9px;min-height:32px;font:600 13px var(--mono)}.track.new{--track:var(--mint)}.track:hover{background:#23434b;border-color:var(--track)}.track[aria-pressed=false]{opacity:.52;text-decoration:line-through}.key{position:relative;width:20px;height:3px;background:var(--track);display:inline-block;border-radius:9px}.key:before{position:absolute;background:var(--track);content:"";left:6px;top:-3px;width:9px;height:9px;border-radius:6px}.new .key:before{border-radius:1px}.plot .stamp{font:600 14px var(--mono);color:#e7f4f5}.stamp span{color:#9eb8b9;font-size:12px}.canvasFrame{margin:auto 10px;position:relative}.plot canvas{display:block;width:100%;height:auto;aspect-ratio:32/15.5}.legend{display:flex;gap:9px 16px;flex-wrap:wrap;align-items:center;padding:8px 22px 15px;color:#d0e2e1;font-size:12px}.legend span{display:inline-flex;align-items:center;gap:6px}.legend i{display:inline-block;height:11px;width:11px;border-radius:2px;background:#536e72}.legend .sky{background:#142c32;border:1px dashed #72929a}.legend .high{background:#91a9a4}.legend .roof{background:repeating-linear-gradient(135deg,#8b9f99,#8b9f99 2px,#304c54 2px,#304c54 4px)}.legend .hot{background:#ff633d}.legend .launch{border-radius:50%;background:var(--navy);border:1.5px solid var(--mint)}.legend .warp{border-radius:50%;border:1.6px dashed #ffbf85;background:transparent}.legend .scale{margin-left:auto;color:#a8c1c3}.aside{padding:22px 21px 16px;display:flex;flex-direction:column;gap:14px}.asideTop{font-size:13px;font-weight:700;color:var(--soft)}.arrows{gap:5px}.arrows button{padding:0;width:32px;min-height:31px;line-height:1}.picker{width:100%;font-size:17px;height:46px;letter-spacing:-.03em;padding-left:10px;background:#f6f8f5}.description{font-size:14px;line-height:1.75;color:#415960;min-height:73px}.snapshot{position:relative;background:#faf6ee;border-radius:10px;padding:11px 13px}.snapshot.new{background:#e9f7f1}.snapshot h3{color:var(--rust);font:700 14px var(--mono)}.snapshot.new h3{color:var(--forest)}.snapshot strong{font-size:14px}.snapshot .now{margin-top:4px;font-size:13px;color:var(--soft)}.snapshot .total{padding-top:6px;margin-top:6px;border-top:1px solid #17374012;font-size:12px;color:#415960}.snapshot .now b{font-weight:700;color:var(--ink)}.snapshot .now span:last-child{white-space:nowrap}.aside .tip{margin-top:auto;font-size:12.5px;line-height:1.65}.controls{display:grid;grid-template-columns:auto auto minmax(90px,1fr) auto;align-items:center;gap:12px;padding:15px 22px 11px}.primary{background:var(--forest);border-color:var(--forest);color:white;min-width:105px}.primary:hover{background:#00564b}.tiny{min-width:36px;padding:5px 9px}.controls input{margin:0;width:100%;accent-color:var(--forest)}.controls select{font:600 14px var(--mono);width:78px;padding-left:8px}.controls button svg{margin-right:6px}.elevation{display:grid;grid-template-columns:152px 1fr 78px;column-gap:12px;align-items:center;margin:0 22px 15px}.elevation .unit{font-size:12px;color:var(--soft);text-align:right}.elevation canvas{height:46px;width:100%;display:block}.elevation small{font-size:12px}.elevation b{font-size:13px;display:block}.notice{color:var(--soft);padding:13px 2px 8px;font-size:13px}.bodyCard{padding:24px 27px}.bodyCard h2{font-size:23px;letter-spacing:-.043em}.bodyCard p{margin:5px 0 17px;color:var(--soft)}.tableBox{overflow-x:auto;overscroll-behavior-x:contain}table{border-collapse:collapse;width:100%;text-align:right;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}td,th{padding:9px 13px;border-bottom:1px solid #e2eae5}td:first-child,th:first-child{text-align:left}th{font-size:13px;background:#f0f4f1;color:#385755}td.good{color:var(--forest);font-weight:750;background:#eff9f5}td.before{color:var(--rust)}.filters{display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap}.filters input{min-height:39px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);cursor:text;width:235px;max-width:100%}.jumpTo{background:none;color:var(--forest);border:0;min-height:30px;padding:0 4px;font-size:14px}.code{color:#61797d;font:11.5px var(--mono);display:block}.bodyCard h3{font-size:17px;margin:22px 0 9px}.bodyCard .small{font-size:13px}.pair{display:grid;gap:20px;grid-template-columns:1fr 1fr}.pair p{font-size:14px}.foot{padding:19px 0 32px;color:var(--soft);font-size:12px}.tip .num{color:var(--ink)}
+@media(max-width:1070px){.intro{align-items:flex-start}.intro p{font-size:13px}.metric{padding:0 14px}.result,.result b{font-size:19px}.stage{grid-template-columns:minmax(0,1fr) 285px;min-height:420px}.aside{padding:17px;gap:11px}.legend .scale{display:none}.description{font-size:13.5px}}
+@media(max-width:880px){.intro{display:block;margin:18px 0}.metrics{margin-top:14px}.metric{flex:auto}.metric:first-child{padding-left:1px;border:none}.stage{display:flex;flex-direction:column}.aside{order:-1;display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px 17px}.asideTop{grid-column:1}.picker{grid-column:2;font-size:15px;height:37px}.description,.tip{grid-column:1/-1}.description{min-height:0}.aside .tip{display:none}.snapshot{padding:9px}.plotTop{padding:12px 16px 2px}.legend{padding:5px 14px 12px}.bodyCard{padding:18px}.pair{display:block}.brand small{display:none}.canvasFrame{margin:0 4px}.elevation{grid-template-columns:75px 1fr 42px;margin:0 13px 12px;column-gap:6px}.elevation small{display:none}.elevation .unit{font-size:11px}.controls{padding:12px;gap:7px}.controls select{width:66px}.primary{min-width:auto}.brand{font-size:18px}nav button{padding:6px 11px}.top .wrap{height:58px}}
+@media(max-width:580px){.wrap{width:95%}.brand svg{width:24px}.brand{gap:5px;font-size:16px}nav{gap:0}nav button{font-size:12.5px;padding:6px 8px;min-height:36px}.intro h1{font-size:26px}.eyebrow{font-size:11px}.metric{padding:0 8px}.metric small{font-size:11px}.result,.result b{font-size:16px;gap:3px}.result span{font-size:11px;margin:0}.result i{font-size:13px}.aside{padding:12px;gap:8px}.asideTop{grid-column:1/-1}.picker{grid-column:1/-1}.snapshot .now{display:block}.snapshot .now span{display:block}.snapshot .row:first-child{display:block}.snapshot strong{font-size:13px}.snapshot h3{font-size:13px}.snapshot .total{display:none}.snapshot .now{font-size:12px}.description{line-height:1.55}.stage{min-height:0}.track{padding:4px 7px;font-size:12px}.key{width:16px}.key:before{left:4px}.legend{font-size:11px;gap:6px 10px}.canvasFrame{margin:1px}.plot .stamp{font-size:12px}.stamp span{display:none}.plotTop{padding:9px 9px 0}.controls{grid-template-columns:auto auto 1fr auto}.controls input{grid-column:1/-1;grid-row:1;min-height:27px}.controls select{grid-column:4}.controls .primary{grid-row:2;min-width:97px}.primary,.tiny{font-size:13px}.notice{font-size:12px}.bodyCard{padding:14px}.bodyCard h2{font-size:20px}.bodyCard p{font-size:13px}td,th{padding:8px 9px}.foot{display:block}.foot span{display:block}.filters input{width:100%}.intro p{font-size:12.5px}}
+</style>
+</head>
+<body>
+<header class="top"><div class="row spread wrap">
+<div class="brand"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#006958"/><path d="M6 23h7V13h6V8h6" fill="none" stroke="#8ff5c9" stroke-width="2.5" stroke-linejoin="round"/><circle cx="6" cy="23" r="2.5" fill="#fff"/><circle cx="25" cy="8" r="2.5" fill="#fff"/></svg>TrailFang <small>길찾기 실험</small></div>
+<nav aria-label="보고서 보기"><button data-tab="player" aria-pressed="true">경로 재생</button><button data-tab="records" aria-pressed="false">코스별 결과</button><button data-tab="methods" aria-pressed="false">검증 방법</button></nav>
+</div></header>
+<main class="wrap"><div class="intro"><div><div class="eyebrow">PAPER 26.4 &nbsp; / &nbsp; JAVA 25</div><h1>늑대가 고른 길</h1><p>같은 출발점에서 3.80.0과 3.81.0의 실제 이동을 비교합니다.</p></div>
+<div class="metrics" id="metrics"></div></div>
+<section id="player">
+<div class="card"><div class="stage">
+<div class="plot"><div class="plotTop">
+<div class="tags"><button id="line80" class="track" aria-pressed="true"><i class="key"></i>3.80.0</button><button id="line81" class="track new" aria-pressed="true"><i class="key"></i>3.81.0</button></div>
+<div class="stamp" id="stamp"></div></div>
+<div class="canvasFrame"><canvas id="map" role="img" aria-label="같은 무대에서 두 버전의 늑대가 걸어간 경로를 위에서 본 지도"></canvas></div>
+<div class="legend"><span><i></i>바닥</span><span><i class="sky"></i>빈 공간</span><span><i class="high"></i>높은 발판</span><span><i class="roof"></i>지붕·상층</span><span><i class="hot"></i>불·용암</span><span><i class="launch"></i>점프 시작</span><span><i class="warp"></i>순간이동</span><span class="scale">한 칸 = 1블록</span></div>
+</div>
+<aside class="aside"><div class="row spread asideTop"><span id="sceneNo"></span><div class="row arrows"><button id="prevBtn" aria-label="이전 코스">←</button><button id="nextBtn" aria-label="다음 코스">→</button></div></div>
+<select id="scene" class="picker" aria-label="재생할 코스"></select>
+<p class="description" id="description"></p>
+<div class="snapshot" id="old"></div><div class="snapshot new" id="new"></div>
+<small class="tip" id="tip"></small>
+</aside></div>
+<div class="controls"><button id="play" class="primary">재생</button><button class="tiny" id="reset" aria-label="처음으로">↺</button>
+<input id="seek" aria-label="재생 시점" type="range" min="1" max="170" step="1" value="170">
+<select id="speed" aria-label="재생 속도"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></div>
+<div class="elevation"><div><b>발 높이</b><small>출발 지면 기준</small></div><canvas id="height" role="img" aria-label="두 늑대의 시간대별 발 높이"></canvas><span class="unit">170틱</span></div>
+</div>
+<p class="notice">각 장면은 20 TPS로 설정한 별도 서버의 한 사례입니다. 버전 버튼을 눌러 선을 숨길 수 있습니다. 지도는 위에서 본 모습이며, 순간이동 지점은 선으로 잇지 않았습니다.</p>
+</section>
+<section id="records" class="card bodyCard" hidden><h2>코스별 24회 비교</h2>
+<p>각 버전에서 53개 통과 코스와 6개 진입 보류 코스를 검사했습니다. 새 탐색을 끈 열은 같은 3.81.0에서 <span class="num">movement.route-search</span>만 끈 결과입니다.</p>
+<div class="filters"><select id="filter" aria-label="코스 분류"></select><input type="search" id="query" placeholder="코스명 또는 영문 코드" aria-label="코스 검색"><small id="count"></small></div>
+<div class="tableBox"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>
+<p class="notice">통과 코스의 시간은 각 버전에서 안전하게 도착한 시도의 중앙값입니다. 진입 보류 코스에서는 점프한 시도 수를 표시합니다. 순간이동·화염 노출·추락은 해당 일이 있었던 시도 수입니다. 화염에는 용암이 포함됩니다.</p></section>
+<section id="methods" class="card bodyCard" hidden><h2>어디까지 검증했나</h2>
+<p>Paper 26.4 빌드 64와 Java 25가 설치된 격리 서버에서 실제 늑대의 좌표와 이벤트를 기록했습니다. 주인은 정해진 대로 움직이는 플레이어 봇입니다. 늑대는 플러그인이 제어했습니다. 코스 시험은 80 TPS, 화면 재생과 시간 측정은 20 TPS로 설정했습니다. 아래 일부 행은 전체 결과의 세부 항목입니다.</p>
+<div class="tableBox"><table><thead><tr><th>조건</th><th>3.80.0</th><th>3.81.0</th><th>낙하한 시도<br>기존 / 새 버전</th><th>화염에 노출된 시도<br>기존 / 새 버전</th></tr></thead><tbody id="audit"></tbody></table></div>
+<div class="pair"><div><h3>안전하게 직접 도착한 경우</h3><p>기본 코스는 건너편 기준선에 발을 디디면 도착입니다. 주인이 돌아오면 늑대도 출발점 뒤로 돌아와야 합니다. 세 마리 무리는 모두 같은 틱에 건너편 땅에 서 있어야 합니다. 관찰 중 한 번이라도 순간이동하거나 불·용암에 닿거나 떨어진 시도는 제외했습니다.</p></div>
+<div><h3>자연 지형과 인공 골짜기</h3><p>저장된 야생 지형 일부를 잘라 방향과 출발점을 바꿨습니다. 골짜기 시험에서는 같은 방식으로 뽑은 지형에 틈을 냈습니다. 주인 4.5블록 안에 착지하면 도착입니다. 반복할 때 같은 구역이 다시 뽑힐 수 있습니다.</p></div></div>
+<div class="pair"><div><h3>두 버전이 모두 도착했다면</h3><p id="paired"></p></div><div><h3>허스크를 쫓은 결과</h3><p id="hunt"></p></div></div>
+<p class="notice" id="gully"></p>
+<h3>서버 시간</h3><p>늑대 여덟 마리로 여덟 코스를 각각 세 번 실행했습니다. 첫 순회와 장면 정리 틱을 뺀 기록입니다. 20 TPS를 유지하려면 한 틱이 50ms 안에 끝나야 합니다.</p>
+<div class="tableBox"><table><thead><tr><th>버전</th><th>플러그인 평균</th><th>플러그인 p95</th><th>서버 p95</th><th>서버 최대</th><th>50ms 초과</th></tr></thead><tbody id="timing"></tbody></table></div>
+<p class="notice">p95는 틱의 95%가 해당 시간 안에 끝났다는 뜻입니다. 플러그인 시간은 TrailFang이 계측한 AI 구간입니다. 서버 시간에는 Paper의 자체 길찾기와 시험 도구도 포함됩니다. 다른 서버나 여러 플러그인이 섞인 환경에서는 결과가 달라질 수 있습니다.</p>
+<h3>설정과 한계</h3><p>기본 설정으로 주인을 따라가거나 몬스터를 쫓을 때 작동합니다. 새 탐색은 이미 로드된 마른 지형에서 24블록 이내의 목표를 다룹니다. 비행, 수중 이동과 PvP는 기존 제어를 사용합니다. 통로가 없거나 안전하지 않으면 기존 귀환이 작동할 수 있습니다.</p>
+</section>
+<footer class="foot row spread"><span>TrailFang 3.81.0 &nbsp;·&nbsp; 길찾기 비교</span><span>한 틱 간격의 서버 기록으로 만든 오프라인 보고서</span></footer>
+</main>
+<script id="dataset" type="application/json">@@PAYLOAD@@</script>
+<script>
+"use strict";
+const D=JSON.parse(document.getElementById('dataset').textContent);
+const $=s=>document.getElementById(s), tabButtons=[...document.querySelectorAll('[data-tab]')];
+const keys=Object.keys(D.movies), fmt=n=>Number(n).toLocaleString('ko-KR'), versions=['80','81'];
+const pal={'80':'#ffb565','81':'#6bf5cf'}, show={'80':true,'81':true};
+let id=keys[0],frame=170,run=false,ref=0,from=1,animation=0;
+const stat=(name,v)=>D.summary[name+'-'+v];
+function metric(label,group) {
+  let a=stat(group,'80'),b=stat(group,'81');
+  return '<div class="metric"><small>'+label+'</small><div class="result num">'+fmt(a.safeDirect)+'<i>→</i><b>'+fmt(b.safeDirect)+'</b><span>/'+fmt(b.n)+'</span></div></div>';
+}
+$('metrics').innerHTML=metric('53개 코스 통과','passable')+metric('골짜기 통과','combined/GULLY')+metric('세 마리 동시 도착','crowd/pack');
+function tab(name) {
+  stop();
+  for (const b of tabButtons) {
+    const yes=b.dataset.tab===name;
+    b.setAttribute('aria-pressed',yes); $(b.dataset.tab).hidden=!yes;
+  }
+  if(name==='player')draw();
+  window.scrollTo(0,0);
+}
+for(const b of tabButtons)b.onclick=()=>tab(b.dataset.tab);
+function fit(canvas){
+  const box=canvas.getBoundingClientRect(), ratio=Math.min(3,window.devicePixelRatio||1);
+  const w=Math.round(box.width*ratio), h=Math.round(box.height*ratio);
+  if(canvas.width!==w || canvas.height!==h){canvas.width=w;canvas.height=h}
+  const ctx=canvas.getContext('2d');ctx.setTransform(ratio,0,0,ratio,0,0);
+  ctx.clearRect(0,0,box.width,box.height);
+  return [ctx,box.width,box.height];
+}
+const atTime=list=>{let value=list[0];for(const item of list)if(item[0]<=frame)value=item;return value};
+function split(a,b){return Math.hypot(a[0]-b[0],a[2]-b[2])>1.45}
+function line(c,x1,y1,x2,y2,color,width,dash=[]){
+ c.beginPath();c.setLineDash(dash);c.moveTo(x1,y1);c.lineTo(x2,y2);c.lineWidth=width;c.strokeStyle=color;c.stroke();c.setLineDash([]);
+}
+function circle(c,x,y,r,fill,edge,width=1.5){
+ c.beginPath();c.arc(x,y,r,0,Math.PI*2);
+ if(fill){c.fillStyle=fill;c.fill()}if(edge){c.lineWidth=width;c.strokeStyle=edge;c.stroke()}
+}
+function caption(c,x,y,label,fg,sz,anchor='center'){
+ c.save();c.font='bold '+sz+'px "Malgun Gothic",system-ui,sans-serif';c.fillStyle=fg;c.textAlign=anchor;c.textBaseline='middle';
+ c.strokeStyle='#102930';c.lineWidth=3;c.lineJoin='round';c.strokeText(label,x,y);c.fillText(label,x,y);c.restore();
+}
+function terrain(c,scene,S,X,Z){
+ const layout=atTime(scene.map)[1],cells=new Map();
+ for(const [x0,x1,y,z,m] of layout)for(let x=x0;x<=x1;x++){
+   const key=x+','+z;
+   if(!cells.has(key))cells.set(key,[]);
+   cells.get(key).push({y,m});
+ }
+ const tiny=S<16,pad=tiny?.35:.52;
+ c.fillStyle='#0b2128';c.fillRect(X(-7),Z(-6.5),S*30,S*13);
+ for(let x=-7;x<=23;x++)line(c,X(x),Z(-6.5),X(x),Z(6.5),'#1f3940',.65);
+ for(let z=-6.5;z<=6.5;z++)line(c,X(-7),Z(z),X(23),Z(z),'#1f3940',.65);
+ for(let x=-7;x<=22;x++)for(let z=-6;z<=6;z++){
+   let col=cells.get(x+','+z);
+   if(!col)continue;
+   const top=col.at(-1),heat=top.m==='LAVA'||top.m==='FIRE',isRoof=!heat&&top.y>0&&(!col.at(-2)||top.y-col.at(-2).y>1);
+   const floor=isRoof?col.at(-2):top;
+   const height=floor?(floor.y+(floor.m==='STONE_SLAB'?.5:1)):-9;
+   const px=X(x)+pad,pz=Z(z-.5)+pad,w=S-pad*2;
+   c.fillStyle=heat?(top.m==='FIRE'?'#ae492d':'#ed603c'):height<-4?'#1a3139':height<0?'#394f5a':height===0?'#435e65':height<1?'#557171':height===1?'#678581':height===2?'#849d94':'#9eb1a4';
+   c.fillRect(px,pz,w,w);
+   if(height>0&&!heat){
+     c.fillStyle='#ccdfd744';c.fillRect(px,pz,w,Math.max(1,S*.1));
+     c.fillStyle='#152f3844';c.fillRect(px,pz+w*.83,w,w*.17);
+   }
+   if(isRoof){
+     c.save();c.beginPath();c.rect(px,pz,w,w);c.clip();
+     for(let k=-1;k<2;k+=.37)line(c,px+k*w,pz+w,px+(k+1)*w,pz,'#bad4c466',tiny?1:1.8);
+     c.restore();
+   }
+   if(heat){
+     c.lineWidth=Math.max(.8,S*.064);c.strokeStyle=top.m==='LAVA'?'#ffc176':'#ffa567';
+     c.beginPath();c.moveTo(px+w*.16,pz+w*.60);c.lineTo(px+w*.38,pz+w*.38);
+     c.lineTo(px+w*.62,pz+w*.61);c.lineTo(px+w*.83,pz+w*.40);c.stroke();
+   }
+ }
+ const finish=id==='FORKRETURN'?-.45:12;
+ line(c,X(finish),Z(-6.5),X(finish),Z(6.5),'#c7dcde9c',1.4,[4,4]);
+ caption(c,X(finish),Z(-7.02),id==='FORKRETURN'?'복귀선':'도착선','#cee3df',tiny?9:11);
+ const start=scene['80'].pos[0],sx=X(start[0]),sz=Z(start[2]);
+ circle(c,sx,sz,Math.max(3,.28*S),'#1a323b','#f2f7f5',1.5);
+ caption(c,sx,sz-.80*S,'출발','#e1ecec',tiny?9:11);
+ const [t,ox,oy,oz]=atTime(scene.owner),cx=X(ox),cy=Z(oz),r=Math.max(S*.32,4);
+ c.save();c.translate(cx,cy);c.rotate(Math.PI/4);c.fillStyle='#f6f9f7';c.strokeStyle='#19343a';c.lineWidth=1.7;
+ c.fillRect(-r,-r,2*r,2*r);c.strokeRect(-r,-r,2*r,2*r);c.restore();
+ caption(c,cx,cy-Math.max(14,S*.88),'주인','#f4faf9',tiny?9:12);
+ if(scene.map.length>1) {
+   const changed=scene.map[1][0],label=frame<changed?changed+'틱에 지형 변화':'지형 변경 · '+changed+'틱';
+   caption(c,X(-6.95),Z(-7.05),label,'#dfeae9',tiny?9:12,'left');
+ }
+}
+function track(c,scene,v,S,X,Z) {
+ const pos=scene[v].pos,co=pal[v],isNew=v==='81',tiny=S<16;
+ const r=Math.max(3.7,S*.24),width=Math.max(tiny?1.8:2.5,S*.14),end=frame-1;
+ c.save();c.lineJoin='round';c.lineCap='round';
+ c.beginPath();c.moveTo(X(pos[0][0]),Z(pos[0][2]));
+ let gaps=[];
+ for(let i=1;i<=end;i++){
+   const a=pos[i-1],b=pos[i];
+   if(split(a,b)){gaps.push([a,b]);c.moveTo(X(b[0]),Z(b[2]))}
+   else c.lineTo(X(b[0]),Z(b[2]));
+ }
+ c.strokeStyle='#0b232abf';c.lineWidth=width+2;c.stroke();
+ c.strokeStyle=co;c.lineWidth=width;c.stroke();
+ for(let i=1;i<=end;i++){
+   const a=pos[i-1],b=pos[i];
+   if(a[3]&&!b[3]&&b[1]>a[1]+.14)circle(c,X(a[0]),Z(a[2]),r*.72,'#112c34',co,1.6);
+ }
+ for(const pair of gaps){
+   for(const a of pair){c.setLineDash([3,3]);circle(c,X(a[0]),Z(a[2]),r*2,null,co,1.8);c.setLineDash([])}
+ }
+ const b=pos[end],x=X(b[0]),y=Z(b[2]);
+ c.shadowBlur=tiny?5:10;c.shadowColor=co;
+ if(isNew){
+   const s=r*.88;c.fillStyle=co;c.strokeStyle='#052f2b';c.lineWidth=1.7;
+   c.fillRect(x-s,y-s,s*2,s*2);c.strokeRect(x-s,y-s,s*2,s*2);
+ }else circle(c,x,y,r,co,'#4b2d14',1.6);
+ c.restore();
+}
+function heights(scene){
+ let [c,w,h]=fit($('height'));const x=t=>1+(t-1)/169*(w-2);
+ const all=versions.flatMap(v=>scene[v].pos.map(p=>p[1])),bottom=Math.min(0,...all),top=Math.max(1.5,...all);
+ const y=v=>h-6-(v-bottom)*(h-11)/(top-bottom);
+ for (let level=Math.ceil(bottom);level<=top;level++)line(c,0,y(level),w,y(level),'#dce6e1',1,[2,3]);
+ for (const v of versions) {
+   if(!show[v])continue;
+   const a=scene[v].pos,color=v==='80'?'#c26512':'#008a70';
+   c.save();c.globalAlpha=.25;
+   for(let t=2;t<=170;t++){
+     const p=a[t-2],q=a[t-1];
+     if(split(p,q))continue;
+     c.globalAlpha=t>frame?.23:1;
+     line(c,x(t-1),y(p[1]),x(t),y(q[1]),color,1.8);
+   }
+   c.restore();
+   circle(c,x(frame),y(a[frame-1][1]),2.8,color);
+ }
+ line(c,x(frame),0,x(frame),h,'#163b43',1.3);
+}
+function snapshot(scene,v) {
+ const r=scene[v],p=r.pos[frame-1],warp=r.firstPort>=0&&frame>r.firstPort,arr=r.arrived>0&&frame>=r.arrived;
+ const mode=r.mode[frame-1];
+ const label=warp?'순간이동 '+r.firstPort+'틱':arr?'도착 '+r.arrived+'틱':!p[3]?'공중':mode==='search'?'경로 탐색':mode==='quota'?'탐색 대기':mode==='escape'?'위험 회피':mode==='route'?'발판 따라가기':frame===170?'미도착':'지상';
+ const n=a=>Math.abs(a)<.005?'0.00':a.toFixed(2);
+ return '<div class="row spread"><h3>3.'+v+'.0</h3><strong>'+label+'</strong></div><div class="row spread now"><span class="num">X '+n(p[0])+' · Z '+n(p[2])+'</span><span>높이 <b class="num">'+n(p[1])+'</b></span></div><div class="total">장면 전체 · 점프 '+r.jumps+'회 · 화염 '+r.burnTicks+'틱</div>';
+}
+function draw(){
+ if($('player').hidden)return;
+ const scene=D.movies[id];
+ const [c,w,h]=fit($('map')), S=Math.min(w/32,h/15.5);
+ if(S<=0)return;
+ const X=x=>w/2+(x-8)*S,Z=z=>h/2+(z+.14)*S;
+ terrain(c,scene,S,X,Z);
+ for(const v of versions)if(show[v])track(c,scene,v,S,X,Z);
+ $('stamp').innerHTML=frame+'틱 <span>/ 170</span> · '+(frame/20).toFixed(2)+'초';
+ $('seek').value=frame;
+ $('old').innerHTML=snapshot(scene,'80');$('new').innerHTML=snapshot(scene,'81');
+ heights(scene);
+}
+function stop(){
+ run=false;cancelAnimationFrame(animation);
+ $('play').innerHTML='<svg width="13" height="14" viewBox="0 0 13 14"><path d="M1 1l11 6-11 6Z" fill="currentColor"/></svg>'+(frame>=170?'다시 재생':'재생');
+}
+function choose(code) {
+ id=code;frame=170;stop();$('scene').value=id;
+ $('sceneNo').textContent='장면 '+String(keys.indexOf(id)+1).padStart(2,'0')+' / '+keys.length;
+ $('description').textContent=D.text[id];
+ const row=D.table.find(r=>r.id===id), refusal=row.group==='진입 보류';
+ const stat=refusal?'화염 노출 횟수':'안전하게 직접 도착한 횟수';
+ const x=v=>refusal?row[v].heat:row[v].ok;
+ $('tip').innerHTML='같은 코스 24회에서 '+stat+'는 기존 <b>'+x('80')+'회</b>, 새 버전 <b>'+x('81')+'회</b>입니다.';
+ draw();
+}
+function advance(t){
+ if(!run)return;
+ if(!ref)ref=t;
+ const value=Math.min(170,from+Math.floor((t-ref)*Number($('speed').value)/50));
+ if(value!==frame){frame=value;draw()}
+ if(frame>=170){stop();return}
+ animation=requestAnimationFrame(advance);
+}
+function play(){
+ if(run){stop();return}
+ if(frame>=170)frame=1;
+ run=true;ref=0;from=frame;draw();
+ $('play').innerHTML='<svg width="13" height="14" viewBox="0 0 13 14"><path d="M2 1h3v12H2z M8 1h3v12H8z" fill="currentColor"/></svg>일시 정지';
+ animation=requestAnimationFrame(advance);
+}
+$('play').onclick=play;$('seek').oninput=()=>{frame=Number($('seek').value);stop();draw()};
+$('reset').onclick=()=>{frame=1;stop();draw()};
+$('speed').onchange=()=>{from=frame;ref=0};
+for(const id of keys)$('scene').add(new Option(D.labels[id],id));
+$('scene').onchange=e=>choose(e.target.value);
+$('prevBtn').onclick=()=>choose(keys[(keys.indexOf(id)+keys.length-1)%keys.length]);
+$('nextBtn').onclick=()=>choose(keys[(keys.indexOf(id)+1)%keys.length]);
+for(const v of versions)$('line'+v).onclick=()=>{
+ show[v]=!show[v];if(!show['81']&&!show['80'])show[v==='80'?'81':'80']=true;
+ for(const k of versions)$('line'+k).setAttribute('aria-pressed',show[k]);draw();
+};
+document.addEventListener('keydown',e=>{
+ if(e.code==='Space'&&!$('player').hidden&&e.target===document.body){e.preventDefault();play()}
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
+window.addEventListener('resize',draw);
+function table(){
+ const filter=$('filter').value,q=$('query').value.trim().toLowerCase();
+ const list=D.table.filter(r=>(!filter||filter===r.group)&&(r.name+' '+r.id).toLowerCase().includes(q));
+ $('count').textContent=list.length+' / '+D.table.length+'개 코스';
+ $('thead').innerHTML='<tr><th>코스</th><th>분류</th><th>3.80.0</th><th>새 탐색 끔</th><th>3.81.0</th><th>도착 틱<br>기존 / 새 버전</th><th>순간이동<br>기존 / 새 버전</th><th>화염에 노출된 시도<br>기존 / 새 버전</th><th>추락<br>기존 / 새 버전</th></tr>';
+ $('tbody').innerHTML=list.map(r=>{
+   const skip=r.group==='진입 보류', label=keys.includes(r.id)?'<button data-go="'+r.id+'" class="jumpTo">'+r.name+' ▷</button>':r.name;
+   const pair=k=>[r['80'][k],r['81'][k]].map(x=>x===''?'—':x).join(' / ');
+   const cell=v=>skip?'점프 '+r[v].jumps+' / 24':r[v].ok+' / 24';
+   return '<tr><td>'+label+'<span class="code">'+r.id+'</span></td><td>'+r.group+'</td><td class="before">'+cell('80')+'</td><td>'+cell('off')+'</td><td class="good">'+cell('81')+'</td><td>'+pair('tick')+'</td><td>'+pair('ports')+'</td><td>'+pair('heat')+'</td><td>'+pair('fall')+'</td></tr>';
+ }).join('') || '<tr><td colspan="9">일치하는 코스가 없습니다.</td></tr>';
+ for(const b of $('tbody').querySelectorAll('button'))b.onclick=()=>{choose(b.dataset.go);tab('player')};
+}
+$('filter').add(new Option('전체 분류',''));
+for(const g of new Set(D.table.map(r=>r.group)))$('filter').add(new Option(g,g));
+$('filter').onchange=table;$('query').oninput=table;
+const batches=[['passable','통과 코스 53개'],['fixed','고정 장애물'],['terrain-change','도중에 바뀌는 길'],['pack','세 마리 무리'],['pursuit','몬스터 추격 중 건너기'],
+ ['nature/GROVE','야생 지형 1차'],['reserve/GROVE','야생 지형 2차'],['nature/GULLY','골짜기 1차'],['reserve/GULLY','골짜기 2차'],['gorges/GULLY','골짜기 3차'],['extra/GULLY','추가 골짜기'],['banks/passable','착지 직후 오르막'],
+ ['terrain/passable','기존 턱과 도랑'],['terrain/disrupted','공중에서 바뀐 착지점'],['roof/passable','지붕을 피할 수 있는 길'],['crowd/pack','40개 무리 동시 출발'],['restricted/passable','틱당 탐색 한 번']];
+$('audit').innerHTML=batches.map(([id,name])=>{
+ const a=stat(id,'80'),b=stat(id,'81');
+ const txt=r=>fmt(r.safeDirect)+' / '+fmt(r.n);
+ return '<tr><td>'+name+'</td><td class="before">'+txt(a)+'</td><td class="good">'+txt(b)+'</td><td>'+a.falls+' / '+b.falls+'</td><td>'+a.heat+' / '+b.heat+'</td></tr>';
+}).join('');
+const pair=D.pairs.passable, g=D.pairs.GULLY, before=stat('pursuit','80'), after=stat('pursuit','81');
+$('paired').textContent='53개 코스 중 두 버전이 모두 직접 도착한 '+fmt(pair.both)+'쌍을 비교했습니다. 평균은 '+Number(pair.meanOld).toFixed(2)+'틱에서 '+Number(pair.meanNew).toFixed(2)+'틱으로 바뀌었습니다. 새 버전이 더 빠른 시도가 '+pair.faster+'회, 같은 시도가 '+pair.equal+'회, 더 느린 시도가 '+pair.slower+'회였습니다. 개별 시간 차이의 중앙값을 보면 '+(Number(pair.medianDelta)===0?'두 버전이 같습니다.':'새 버전이 '+Math.abs(pair.medianDelta)+'틱 '+(pair.medianDelta<0?'빠릅니다.':'느립니다.'));
+$('hunt').textContent='허스크 추격 '+after.n+'회 중 물기에 성공한 시도에서 첫 물기까지의 중앙값은 '+before.medianBite+'틱에서 '+after.medianBite+'틱으로 줄었습니다. 각 시도를 170틱씩 관찰한 결과, 늑대 피격은 '+before.wolfHits+'회에서 '+after.wolfHits+'회로 늘었습니다. 주인이 맞은 횟수는 각각 '+before.ownerHits+'회와 '+after.ownerHits+'회였습니다.';
+$('gully').textContent='골짜기 '+fmt(g.n)+'쌍 중 '+g.gained+'쌍은 새 버전만, '+g.regressed+'쌍은 기존 버전만 직접 도착했습니다. 두 버전 모두 성공한 '+g.both+'쌍의 시간 차이는 중앙값 기준 '+Math.abs(g.medianDelta)+'틱입니다.'+(g.medianDelta>0?' 이 경우에는 새 버전이 더 늦었습니다.':g.medianDelta<0?' 이 경우에는 새 버전이 더 빨랐습니다.':'');
+$('timing').innerHTML=D.perf.map(r=>'<tr><td>3.'+r.group.slice(4,6)+'.0</td>'+['aiMean','aiP95','serverP95','serverPeak'].map(k=>'<td>'+Number(r[k]).toFixed(2)+' ms</td>').join('')+'<td>'+fmt(r.serverOver50)+' / '+fmt(r.ticks)+'</td></tr>').join('');
+table();choose(id);
+</script>
+</body>
+</html>

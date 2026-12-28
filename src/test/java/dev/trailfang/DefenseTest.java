@@ -64,7 +64,38 @@ public final class DefenseTest {
         check(CombatRules.lean(still, new Vector(1, 0, 0)).equals(still), "nothing to turn");
     }
 
+    private static void meleeEntry() {
+        double reach = Tactics.meleeReach(.6, .6);
+        var coast = MeleeEntry.Step.COAST;
+        var walk = MeleeEntry.Step.WALK;
+        var normal = MeleeEntry.Step.NORMAL;
+        check(MeleeEntry.decide(3, reach, 0, -.3, 13, true, false) == coast,
+            "a target knocked into the air will not keep flying away for the full cooldown");
+        check(MeleeEntry.decide(3, reach, 0, .04, 29, true, false) == coast,
+            "configured longer cooldown also leaves a gap against a pursuer");
+        check(MeleeEntry.decide(3, reach, 0, .04, 13, false, true) == walk,
+            "close the distance when the owner is in danger");
+        check(MeleeEntry.decide(2.15, reach, .16, 0, 0, true, false) == coast,
+            "allow the last step of a full run to bring the wolf to the target");
+        check(MeleeEntry.decide(2.15, reach, 0, 0, 0, true, false) == walk,
+            "resume on measured distance if friction stopped us short");
+        check(MeleeEntry.decide(2.35, reach, .15, .06, 0, false, true) == walk,
+            "do not brake early while someone is about to be hit");
+        check(MeleeEntry.decide(3.95, reach, .14, 0, 0, false, false) == normal,
+            "a distant stationary target still permits the usual leap roll");
+        check(MeleeEntry.decide(3.95, reach, .14, .08, 0, false, false) == walk,
+            "do not overshoot a closing enemy");
+        check(MeleeEntry.decide(3.2, reach, .12, -.10, 1, true, false) == normal,
+            "a retreating target leaves landing room");
+        for (int i=1; i<=210; i++) {
+            double gap = reach + i*.01;
+            check(MeleeEntry.decide(gap, reach, 0, 0, 0, true, false) != coast,
+                "a stationary pair cannot hold indefinitely once a bite is ready");
+        }
+    }
+
     public static void main(String[] args) {
+        meleeEntry();
         firstBlow();
         chase();
         corner();

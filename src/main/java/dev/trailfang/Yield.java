@@ -211,7 +211,7 @@ final class Yield implements Listener {
 
     boolean enemy(Player owner, LivingEntity e) {
         UUID ownerId = owner.getUniqueId();
-        if (e.isDead() || !owner.canSee(e)) return false;
+        if (e.isDead() || CombatRules.curing(e) || !owner.canSee(e)) return false;
         if (e instanceof Player other && (!CombatRules.pvpAllowed(e.getWorld()) || TrustList.trusted(this.app, ownerId, other.getUniqueId()))) return false;
         if (e instanceof Tameable pet && ownerId.equals(pet.getOwnerUniqueId())) return false;
         for (Companion c : this.app.pets.values()) {
