@@ -921,6 +921,7 @@ public final class CombatScenarioTest {
 
     private String play(List<String> options) throws Exception {
         FileConfiguration config = emptyConfig();
+        if (options.contains("--old-entry") || options.contains("--legacy-ward")) config.set("combat.melee-entry", false);
         if (options.contains("--legacy-ward") || options.contains("--linear")) config.set("combat.ward-trajectory", "linear");
         if (options.contains("--legacy-ward") || options.contains("--legacy-intent")) config.set("combat.ward-intent", false);
         if (options.contains("--legacy-ward") || options.contains("--no-pack-ward")) config.set("combat.ward-cooperation", false);
@@ -1088,7 +1089,7 @@ public final class CombatScenarioTest {
         boolean oldWard = options.contains("--legacy-ward");
         if (dump == null && (options.contains("--linear") || options.contains("--legacy-intent")))
             throw new IllegalArgumentException("Partial ablations require --dump DIR");
-        if ((oldWard || options.contains("--no-pack-ward") || options.contains("--no-ward-turns"))
+        if ((oldWard || options.contains("--old-entry") || options.contains("--no-pack-ward") || options.contains("--no-ward-turns"))
                 && options.contains("--update")) throw new IllegalArgumentException("The earlier references are frozen");
         Field seed = Thread.class.getDeclaredField("threadLocalRandomSeed");
         seed.setAccessible(true);
@@ -1116,9 +1117,10 @@ public final class CombatScenarioTest {
             System.out.println("Updated " + GOLDEN);
             return;
         }
-        // --legacy-ward rolls back escort decisions only. The 3.80.0 rescue, escape and intercept rules
-        // still apply. Keep the historical combat-golden-3.75.0.txt unchanged.
-        List<String> expected = Files.readAllLines(oldWard ? GOLDEN.resolveSibling("combat-golden-3.80.0-legacy-ward.txt") : GOLDEN);
+        // Earlier baselines predate the ground melee approach.
+        Path reference = oldWard ? GOLDEN.resolveSibling("combat-golden-3.80.0-legacy-ward.txt")
+            : options.contains("--old-entry") ? GOLDEN.resolveSibling("combat-golden-3.81.0.txt") : GOLDEN;
+        List<String> expected = Files.readAllLines(reference);
         List<String> changed = new ArrayList<>();
         for (int i = 0; i < digests.size(); i++) {
             if (i >= expected.size() || !digests.get(i).equals(expected.get(i))) changed.add(digests.get(i).split(" ")[0]);

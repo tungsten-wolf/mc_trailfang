@@ -318,7 +318,12 @@ final class Combat {
     // turn, extends the bite, or consumes the original wolf's cooldown.
     void bite(Companion c, LivingEntity target) {
         Companion attacker = BiteTurn.ready(c, target);
-        if (attacker != c) attacker.wolf.lookAt(target, 65F, 40F);
+        if (attacker != c) {
+            attacker.wolf.lookAt(target, 65F, 40F);
+            c.observation.bite(CombatObservation.Bite.PASS, target, this.app.time);
+        }
+        if (target instanceof Mob) attacker.observation.bite(attacker == c
+            ? CombatObservation.Bite.ATTEMPT : CombatObservation.Bite.TAKE, target, this.app.time);
         attacker.nextAttack = this.app.time + this.app.cfg.attackTicks;
         this.strike(attacker, target);
     }

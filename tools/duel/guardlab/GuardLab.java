@@ -44,9 +44,14 @@ public final class GuardLab extends JavaPlugin implements Listener {
     private Method track, home, hostile;
     private Field retreat, post, returning, alertUntil, grudge, foes;
     private Field time, nextAttack, restUntil, goal, motion, evading, escape;
+    private static final String[] DECISIONS = "combatState,routeState,entryMove,entryAge,biteAction,biteAge,targetGap,targetSight,targetHp,targetImmune,targetAim,closingSpeed,ownerGap".split(",");
+    private static final String TAIL = ","+String.join(",", DECISIONS)+",quarryPos";
+    private static final String PADDING = ",".repeat(DECISIONS.length+1);
     private static final String EXTRA="yaw,pitch,hand,intent,fireTicks,armor,escapePos,navPos,immune,offhand,oxygen,feet,draw,hook,speed,hooked,lava,sprint,sneak,blast,blastEnemy,blastSelf,blastAt,bodyWidth,bodyHeight,observed,observedAt,bankExit,fluid,mode,seatOrder,reputation,response,postAt,alertLeft,foe,otherTarget,trialStart,instrument,loadout,diveActive,coatWet,shaking,rule,ruleTicks,pause,maxHp,quarry,biteReach,charge";
     private static final int LOADOUT=List.of(EXTRA.split(",")).indexOf("loadout");
-    private static final String EMPTY=",".repeat(EXTRA.split(",").length);
+    private static final String EMPTY=",".repeat(EXTRA.split(",").length)+PADDING;
+    private static final String HEADER = "tick,event,actor,x,y,z,hp,target,los,water,sitting,retreat,returning,post,path,damage,cause,active,blocking,ground,submerged,fire,biteWait,rest,goalX,goalY,goalZ,evading,escape,support,crystals,version,"+EXTRA+TAIL;
+    private static final List<String> FIELDS = List.of(HEADER.split(","));
     private GuardLabTerrain terrain;
     private Field stride,strideGoal,strideKind;
     private Field footstep,jumped,landing;
@@ -99,6 +104,29 @@ public final class GuardLab extends JavaPlugin implements Listener {
     // Since TrailFang 3.64.0. Which rule moves a wolf, and why it does not bite yet.
     private Field motive,why,whyAt,whySince,pause,pausedAt;
     private Method reach;
+    // Extra columns are optional. A missing observation must not end a recording.
+    private static final String UNAVAILABLE = ",".repeat(DECISIONS.length);
+    private Field combatView;
+    private Method sampleCombat;
+
+    private String decisions(LivingEntity actor) {
+        Object companion = actor instanceof Wolf w ? pack.get(w) : null;
+        if (companion == null || sampleCombat == null) return UNAVAILABLE;
+        try {
+            Map<?,?> snapshot = (Map<?,?>)sampleCombat.invoke(combatView.get(companion), companion);
+            StringBuilder csv = new StringBuilder();
+            for (String key : DECISIONS) {
+                Object value = snapshot.get(key);
+                csv.append(',');
+                if (value != null) csv.append(value);
+            }
+            return csv.toString();
+        } catch (ReflectiveOperationException | RuntimeException failure) {
+            sampleCombat = null;
+            getLogger().warning("Combat observation unavailable. Continuing with the base columns.");
+            return UNAVAILABLE;
+        }
+    }
     private static Method method(Class<?> c,String name,Class<?> arg) throws Exception {
         Method m=c.getDeclaredMethod(name,arg);
         m.setAccessible(true);
@@ -125,6 +153,12 @@ public final class GuardLab extends JavaPlugin implements Listener {
             returning=field(c,"returningHome");
             time=field(fang.getClass(),"time");
             nextAttack=field(c,"nextAttack");
+            try {
+                combatView = field(c, "observation");
+                sampleCombat = method(combatView.getType(), "sample", c);
+            } catch (ReflectiveOperationException legacy) {
+                sampleCombat = null;
+            }
             escape=field(c,"escape");
             motion=field(c,"motion");
             diving=field(c,"diving");
@@ -418,7 +452,7 @@ public final class GuardLab extends JavaPlugin implements Listener {
         player=p;mode=kind;ticks=bites=hits=outs=0;
         String name="round-"+System.currentTimeMillis();
         log=new PrintWriter(new File(getDataFolder(),name+".csv"),"UTF-8");
-        log.println("tick,event,actor,x,y,z,hp,target,los,water,sitting,retreat,returning,post,path,damage,cause,active,blocking,ground,submerged,fire,biteWait,rest,goalX,goalY,goalZ,evading,escape,support,crystals,version,"+EXTRA);
+        log.println(HEADER);
         terrain.start(player,new File(getDataFolder(),name+".terrain"),active,nature);
     }
     private String standing(LivingEntity e) throws ReflectiveOperationException {
@@ -640,16 +674,62 @@ public final class GuardLab extends JavaPlugin implements Listener {
         return amount>0 && (cause==EntityDamageEvent.DamageCause.ENTITY_ATTACK ||
                 byPlayer && cause==EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK);
     }
+    // Sample the actual impact before knockback. The end-of-tick distance can already be larger.
+    // Preserve the event actor (damaged player/raider or outgoing wolf for mobBite).
+    private void impact(String event, String actor, String cause, Wolf wolf, LivingEntity target, double amount) {
+        var a = wolf.getLocation();
+        var b = target.getLocation();
+        String[] row = new String[FIELDS.size()];
+        Arrays.fill(row, "");
+        row[0] = String.valueOf(ticks);
+        row[1] = event;
+        row[2] = actor;
+        row[FIELDS.indexOf("damage")] = String.valueOf(amount);
+        row[FIELDS.indexOf("cause")] = cause;
+        row[FIELDS.indexOf("version")] = version;
+        String victim = id(target);
+        row[FIELDS.indexOf("quarry")] = "other".equals(victim) ? target.getType().name() : victim;
+        if (a.getWorld() == b.getWorld()) {
+            row[FIELDS.indexOf("x")] = String.valueOf(a.getX());
+            row[FIELDS.indexOf("y")] = String.valueOf(a.getY());
+            row[FIELDS.indexOf("z")] = String.valueOf(a.getZ());
+            row[FIELDS.indexOf("quarryPos")] = point(b);
+            row[FIELDS.indexOf("targetGap")] = String.valueOf(a.distance(b));
+            row[FIELDS.indexOf("targetSight")] = String.valueOf(wolf.hasLineOfSight(target));
+            if (reach != null) {
+                try {
+                    row[FIELDS.indexOf("biteReach")] = String.valueOf(reach.invoke(null, wolf, target));
+                } catch (ReflectiveOperationException unavailable) {
+                    getLogger().warning("Bite range unavailable. Recording the observed distance only.");
+                    reach = null;
+                }
+            }
+        }
+        log.println(String.join(",", row));
+    }
+
     @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
     public void damage(EntityDamageEvent e){
-        if(player==null || (e.getEntity()!=player && !pack.containsKey(e.getEntity()) &&
-                (raid==null || raid.of(e.getEntity())==null)))return;
+        if(player==null)return;
         Entity source=e instanceof EntityDamageByEntityEvent a?a.getDamager():null;
+        boolean bite = source instanceof Wolf && pack.containsKey(source) && melee(e.getCause(),e.getFinalDamage(),false);
+        if (bite && e.getEntity() instanceof Mob target && !pack.containsKey(target)) {
+            // The victim isn't a recorded participant. Keep this out of the duel and raid scores.
+            impact("mobBite",id(source),target.getType().name(),(Wolf)source,target,e.getFinalDamage());
+            return;
+        }
+        if(e.getEntity()!=player && !pack.containsKey(e.getEntity()) &&
+                (raid==null || raid.of(e.getEntity())==null))return;
         if(source==null && e.getDamageSource().getDirectEntity() instanceof SulfurCube cube)source=cube;
         if(e.getEntity()==player && pack.containsKey(source) && melee(e.getCause(),e.getFinalDamage(),false))bites++;
         if(source==player && pack.containsKey(e.getEntity()) && melee(e.getCause(),e.getFinalDamage(),true))hits++;
         if(raid!=null)raid.damage(e,source,pack.keySet());
-        log.println(ticks+",damage,"+id(e.getEntity())+",,,,,,,,,,,,,"+e.getFinalDamage()+","+e.getCause()+"-"+id(source)+",,,,,,,,,,,,,,,"+EMPTY);
+        if (bite && e.getEntity() instanceof LivingEntity target) {
+            impact("damage",id(target),e.getCause()+"-"+id(source),(Wolf)source,target,e.getFinalDamage());
+            return;
+        }
+        String attacker = source instanceof Mob mob && !pack.containsKey(mob) ? mob.getType().name() : id(source);
+        log.println(ticks+",damage,"+id(e.getEntity())+",,,,,,,,,,,,,"+e.getFinalDamage()+","+e.getCause()+"-"+attacker+",,,,,,,,,,,,,,,"+EMPTY);
     }
     // Observations only. No item or health changes, including when a wolf
     // receives food from its opponent. An interaction alone proves no heal.
@@ -808,7 +888,8 @@ public final class GuardLab extends JavaPlugin implements Listener {
                 String.valueOf(e instanceof Player p && p.isSneaking()),risk,other,self,center)+","+observation(e,state,remembered)+","+fluid(e)+","+
                 (e==player?mode:"")+","+seatOrder(e)+standing(e)+","+(e==player?getPluginMeta().getVersion():"")+","+
                 kits.getOrDefault(e,"")+","+(e instanceof Wolf w && pack.get(w)!=null?
-                        String.valueOf(diveActive.getBoolean(diving.get(pack.get(w)))):"")+coat(e)+motive(e,state);
+                        String.valueOf(diveActive.getBoolean(diving.get(pack.get(w)))):"")+coat(e)+motive(e,state)+decisions(e)+","
+                +(e instanceof Wolf w && w.getTarget()!=null ? point(w.getTarget().getLocation()) : "");
     }
     private int outs;
     private void ringOut(Wolf w){
@@ -908,7 +989,7 @@ public final class GuardLab extends JavaPlugin implements Listener {
         var at=p.getLocation();
         return ticks+",raider,"+id(p)+","+at.getX()+","+at.getY()+","+at.getZ()+","+p.getHealth()+",,,"+p.isInWater()+",".repeat(7)+
                 r.style+"-"+r.state()+",,,"+p.isOnGround()+",".repeat(12)+version+","+at.getYaw()+","+at.getPitch()+","+
-                p.getInventory().getItemInMainHand().getType()+",".repeat(LOADOUT-2)+(r.gems?"diamond":"iron")+",".repeat(EXTRA.split(",").length-1-LOADOUT)+p.getAttackCooldown();
+                p.getInventory().getItemInMainHand().getType()+",".repeat(LOADOUT-2)+(r.gems?"diamond":"iron")+",".repeat(EXTRA.split(",").length-1-LOADOUT)+p.getAttackCooldown()+PADDING;
     }
     @EventHandler public void death(PlayerDeathEvent e){
         if(raid!=null && raid.of(e.getEntity())!=null){

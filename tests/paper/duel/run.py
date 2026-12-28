@@ -93,6 +93,10 @@ def run(args):
         kit = getattr(args, "kit", None)
         if kit:
             shutil.copyfile(kit, plugins / "GuardLab.jar")
+            # KitChecks places the dummy at Y=80 and tests ring-outs at Y=72 on the original flat arena.
+            (plugins / "GuardLab").mkdir()
+            (plugins / "GuardLab/arena.flat").touch()
+            (plugins / "GuardLab/arena.new").touch()
         properties = PROPERTIES if kit else PROPERTIES.replace("max-players=1", "max-players=4")
         (bench / "server.properties").write_text(properties + "online-mode=false\nenforce-secure-profile=false\n", encoding="utf8")
         # The check for a newer Paper logs errors without a network, which would count as a failed run.
@@ -385,8 +389,13 @@ def run(args):
             modes, shaking, wet = set(), 0, 0
             for f in logs:
                 with f.open(encoding="utf8", newline="") as handle:
-                    samples = [r for r in csv.DictReader(handle)
-                               if r["event"] == "sample" and r["actor"] != "P"]
+                    rows_in_log = list(csv.DictReader(handle))
+                    if any(None in r or None in r.values() for r in rows_in_log):
+                        raise RuntimeError("Mismatched GuardLab column count in " + f.name)
+                    samples = [r for r in rows_in_log if r["event"] == "sample" and r["actor"] != "P"]
+                    if samples and "combatState" in samples[0] and samples[0]["version"] == "3.82.0":
+                        if not any(r["combatState"] and r["routeState"] for r in samples):
+                            raise RuntimeError("No wolf state or route in " + f.name)
                 for r in samples:
                     modes.add(r["loadout"])
                     shaking += int(r["shaking"] == "true")

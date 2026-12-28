@@ -26,7 +26,7 @@ import org.bukkit.util.Vector;
 /** Chooses which enemy each wolf of one owner fights, guards against or avoids this tick. */
 final class TargetAssignment {
     /** Blocks from the owner at which wolves meet a mob that comes to hit them. */
-    private static final double MEET = 12.0;
+    static final double MEET = 12.0;
     private final TrailFang app;
     private final Combat combat;
 
@@ -144,6 +144,9 @@ final class TargetAssignment {
             this.offerBites();
             this.sendOrders();
             this.answerHunters();
+            if (app.cfg.meleeEntry) {
+                for (Companion pet : available) pet.goal.checkContact(owner, now);
+            }
         }
 
         private boolean ownerRetreating() {
@@ -388,7 +391,7 @@ final class TargetAssignment {
                 boolean inside = d2 <= guardRadius * guardRadius && (!idle || shift >= 0 || d2 <= radius * radius);
                 boolean check = aims == owner || idle && (early || inside && CombatRules.hostile(mob));
                 ThreatCheck.Reach weapon = check ? ThreatCheck.weapon(mob) : null;
-                boolean capable = !check || ctx.routes.canThreaten(mob, owner, ranged, now, weapon);
+                boolean capable = !check || ctx.routes.canThreaten(app, mob, owner, ranged, now, weapon);
                 // Seeing a mob on the route authorizes an earlier assignment.
                 // Keep the normal closing path unless the fight itself is urgent.
                 if (capable && aims == owner && (watch && early
@@ -972,7 +975,8 @@ final class TargetAssignment {
                 if (relief != null && relief.helper() == pet && relief.enemy() == t.entity) {
                     tier = 5;
                 } else if (self && !commanded && !critical && !alert && t.entity instanceof Mob hunter
-                        && Triage.protectSelf(pet, hunter, now)) {
+                        && (Triage.protectSelf(pet, hunter, now) || !flight && !nearbyBomb && ownerHunters == 0
+                        && relief == null && hunts.size() > 1 && MeleeEntry.counter(pet, hunts.get(pet), hunter, distance, now))) {
                     tier = 5;
                 }
                 pick.offer(i, tier, score, current, t.blind, distance, t.entity.getEntityId());
@@ -997,6 +1001,7 @@ final class TargetAssignment {
         c.focusUntil = this.app.time + 12L;
         if (c.wolf.getTarget() != t.entity) {
             c.wolf.setTarget(t.entity);
+            if (app.cfg.meleeEntry && t.entity instanceof Mob && c.wolf.getTarget() == t.entity) c.goal.newOrder(app.time);
         }
 
         if (c.wolf.getTarget() == t.entity) {

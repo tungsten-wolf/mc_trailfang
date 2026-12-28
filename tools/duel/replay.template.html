@@ -40,6 +40,23 @@ main:has(#layout.pov){max-width:1500px;padding-top:12px}
 #rules p{margin:3px 0}
 @media(max-width:1000px){#firstPerson:not([hidden]){grid-template-columns:1fr}#pack{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}}
 #aimState{color:var(--mint)}#viewMode{font-size:13px}
+#intel{margin-top:14px;padding:12px 14px;background:#101920;border:1px solid #334855;border-radius:9px;font-size:13px;line-height:1.5}
+#intel .line2{margin:0;gap:6px 12px;flex-wrap:wrap}
+#intel .line{flex-wrap:wrap;gap:6px}
+#intel select,#intel button{font-size:12px;padding:4px 8px}
+#intel button:disabled{opacity:.46;cursor:default}
+#intelHead{font-size:15px;font-weight:750}
+#intelState{color:#bbd1df}
+#intelMain{margin:10px 0 8px;display:grid;gap:5px;grid-template-columns:repeat(4,minmax(0,1fr))}
+#intelMain div{min-width:0;border-radius:5px;padding:6px 9px;background:#1a2731;overflow-wrap:anywhere}
+#intelMain small{color:#a7bdc9;font-size:11px;display:block}
+#intelMain strong{font-size:14px;font-variant-numeric:tabular-nums}
+#intelText{color:#e3e9e6;overflow-wrap:anywhere}
+#intelChart{width:100%;height:64px;display:block;border-radius:5px;cursor:crosshair;background:#0c141b;margin-top:9px;touch-action:pan-y}
+#intelNote{display:flex;gap:4px 14px;color:#a8bcca;flex-wrap:wrap;margin-top:5px;font-size:12px}
+#intelHover{margin-left:auto;font-variant-numeric:tabular-nums}
+#intel .sky{color:#8fd4ff}#intel .mint{color:var(--mint)}#intel .peach{color:var(--orange)}
+@media(max-width:730px){#intel{padding:9px}#intelMain{grid-template-columns:repeat(2,minmax(0,1fr))}#intelHover{margin:0}#intel .line{gap:4px}}
 </style></head>
 <body><main>
 <header><span class="brand">TRAILFANG</span><h1>대련 관측실</h1><span id="status" class="badge">연결 중</span>
@@ -48,7 +65,7 @@ main:has(#layout.pov){max-width:1500px;padding-top:12px}
 <div class="layout" hidden id="layout">
 <div class="col">
 <section class="panel">
-<div class="stats"><button type="button" id="viewMode" aria-pressed="false" title="지도와 1인칭 시점 전환">1인칭</button><b id="clock"></b><span id="tick"></span><span class="push">타격 <b id="hits"></b></span><span>물림 <b id="bites"></b></span><span id="result"></span></div>
+<div class="stats"><button type="button" id="viewMode" aria-pressed="false" title="지도와 1인칭 시점 전환">1인칭</button><b id="clock"></b><span id="tick"></span><span class="push"><span id="pHitLabel">타격</span> <b id="hits"></b></span><span><span id="wHitLabel">물림</span> <b id="bites"></b></span><span id="result"></span></div>
 <div id="firstPerson" hidden><div><canvas id="eye" width="1280" height="720" aria-label="내 조준선과 늑대의 충돌 상자, 주변 지형"></canvas>
 <div class="line2 dim" id="povInfo"><strong id="aimState"></strong><span>서버 시선 재구성 · 시야각 110° · 조준선 겹침과 실제 피해는 다를 수 있어요</span><span id="cams"><button type="button" id="camBack" aria-pressed="false" title="단축키 V">뒤에서 보기</button><button type="button" id="camInfo" aria-pressed="true" title="이름표와 작은 지도 켜고 끄기">화면 표시</button></span></div></div><div id="pack"></div></div>
 <div id="plan"><div class="line2"><div class="line" id="zooms"><button data-zoom="0" class="on">전체</button><button data-zoom="2">2배</button><button data-zoom="4">4배</button><button data-zoom="8">8배</button></div>
@@ -66,6 +83,15 @@ main:has(#layout.pov){max-width:1500px;padding-top:12px}
 <div id="flowBox" hidden><div class="line2" style="margin:0"><div id="flowKey"></div><span id="flowInfo" class="dim">최근 10초의 판단</span></div><canvas id="flow" width="1160" height="110" aria-label="늑대마다 최근 10초 동안 한 판단"></canvas></div>
 <nav><button id="play">재생</button><button data-step="-20">−1초</button><button data-step="-1">−1틱</button><button data-step="1">+1틱</button><button data-step="20">+1초</button>
 <select id="speed" aria-label="재생 속도"><option value=".1">0.1배</option><option value=".25">0.25배</option><option value=".5">0.5배</option><option selected value="1">1배</option><option value="2">2배</option><option value="4">4배</option></select><button id="prev" class="push">이전 피해</button><button id="next">다음 피해</button></nav>
+<div id="intel" hidden>
+<div class="line2"><div class="line"><strong id="intelHead"></strong><span id="intelState"></span></div><div class="line">
+<select id="intelKind" aria-label="찾을 전투 장면"><option value="move">판단 전환</option><option value="range">사거리 진입</option><option value="bite">물기 시도</option><option value="pass">공격권 교대</option><option value="land">물기 적중</option><option value="hurt">늑대 피격</option><option value="safety">회피·후퇴</option></select>
+<button type="button" id="intelPrev" aria-label="이전 전투 장면">← 이전</button><button type="button" id="intelNext" aria-label="다음 전투 장면">다음 →</button></div></div>
+<div id="intelMain"></div><p id="intelText"></p>
+<div id="impact" class="mint" hidden><button id="impactLink">적중으로</button> <span id="impactDetail"></span></div>
+<canvas id="intelChart" width="1160" height="108" aria-label="선택 시점 전후 최대 100틱의 실제 표적과의 거리, 물기 사거리, 물기 대기와 시도. 누르면 해당 틱으로 이동합니다."></canvas>
+<div id="intelNote"><span class="sky">━ 표적 거리</span><span class="mint">┄ 사거리</span><span class="peach">▰ 물기 대기</span><span>◆ 시도</span><span class="mint">● 적중</span><span style="color:#ff9e97">▴ 피격</span><span id="intelHover">흰 선은 현재 틱</span></div>
+</div>
 </section>
 </div>
 <div class="col right">
@@ -83,6 +109,8 @@ main:has(#layout.pov){max-width:1500px;padding-top:12px}
 <section class="panel"><div class="line2"><h2>주요 장면</h2><span class="dim">누르면 해당 장면으로 이동</span></div><div id="clips"></div></section>
 </div></div>
 <footer><details id="rules"><summary>늑대의 판단 이름 풀이</summary></details><details><summary>기록 읽는 법과 단축키</summary>
+<p>현재 거리는 틱이 끝날 때 늑대와 실제 표적의 발 위치를 기준으로 잽니다. 적중 순간은 피해 이벤트에서 따로 잽니다. 밀려난 뒤에는 같은 틱에도 거리가 달라질 수 있습니다. 수평 상대 속도는 두 속도의 차이를 표적 방향으로 잰 값입니다. 피격 타이머는 서버가 기록한 남은 틱입니다. 더 강한 피해를 받을 수도 있습니다. 물기 시도와 공격권 교대는 AI 결정이며 명중과 피해는 피해 기록에서 따로 확인하세요. 물기 대기는 해당 늑대의 공격 간격만 표시합니다. 피해 건수는 몹과 환경을 포함한 양수 피해 기록 수입니다. 판 요약의 판단 비율은 판단이 기록된 표본을 기준으로 합니다.</p>
+<p>지도에서 이동 목표를 켜면 표적을 민트색 원으로 표시합니다. 시야가 막히면 주황색입니다. 판단 전환·사거리 진입·물기 시도·공격권 교대·회피 장면은 최초로 관측된 틱으로 이동합니다. 기록이 없는 구간이나 옛날 기록은 항목이 비어 있을 수 있습니다.</p>
 <p>스페이스로 재생·정지, ← →로 1틱, Shift와 함께 1초씩 이동합니다. 숫자 1~4는 빨강·파랑·노랑·초록을 선택합니다. 1인칭에서 V를 누르면 뒤에서 보는 시점으로 바뀝니다. 지도에서 휠로 확대할 수 있습니다. 실시간을 멈추고 이전 장면을 보다가 ‘실시간으로’를 누르면 최신 경기로 돌아갑니다.</p>
 <p>주인 관찰에서는 처음 목줄 색으로 두 마리를 구분합니다. 앉기 지시는 늑대에게 남아 있는 지시이고, 자세는 몸을 실제로 낮춘 상태입니다. 가두기를 피하는 동안에도 지시가 바뀔 수 있습니다. 우클릭 시각은 별도로 기록합니다.</p>
 <p>교전 높이에서는 나와 선택한 늑대 중 높은 쪽의 발 위치보다 한 칸 위까지 표시합니다. 아래쪽을 보고 싶으면 ‘늑대 발까지’ 또는 ‘내 발까지’를 선택하세요. 지도 숫자는 블록 윗면의 높이입니다. 마우스를 올리면 블록 자체의 Y 좌표와 주변 층이 보입니다. 장면 링크는 현재 경기와 시점을 이 PC에서만 엽니다.</p>
@@ -129,9 +157,152 @@ const rules={
 };
 const pauses={FRONT:['정면이라 참는 중','물 수 있지만 상대가 정면에서 기다리고 있어 잠깐 참습니다.'],GRACE:['다시 물 때 기다리는 중','상대가 방금 맞아서 지금 물어도 피해가 없습니다.'],ANGLE:['각도 맞추는 중','주인 쪽으로 밀지 않을 각도를 기다립니다.']};
 const styles={PUSH:'주인만 노림',CLEAR:'늑대부터 떼어 냄',DART:'치고 빠짐'},states={REST:'숨 고르기',RUN:'달아나는 중',BACK:'물러나는 중',WOLF:'늑대 공격 중',OWNER:'주인 공격 중'};
+// 1.15 appends optional fields. The older player-relative sight and range stay separate.
+const moods={PAUSED:'일시 정지',TRANSFER:'이동 처리 중',SITTING:'앉음',HELD:'이동 제한',ESCAPE:'위험 회피',
+ RETREAT:'후퇴',INTERCEPT:'크리퍼 저지',DODGE:'투사체 회피',REFLEX:'회피 기동',DIVE:'잠수',RETURN:'복귀',
+ KITE:'거리 벌리기',ASSIST:'동료 지원',RESTRICTED:'교전 제한',POST:'자리 지킴',COUNTER:'반격',
+ URGENT:'긴급 호위',ENGAGE:'교전',GUARD:'호위 대기',FOLLOW:'따라가기',IDLE:'대기'};
+const pathways={AIR:'공중 이동',SEARCH:'경로 탐색',SHARED:'공유 경로',ROUTE:'우회 경로',PATH:'일반 경로',NONE:'경로 없음'};
+const entryMoves={
+ PENDING:['p','경로 대기 중 접근','경로 요청 순서를 기다리며 주인을 노리는 적 쪽으로 안전한 한 걸음을 내디딥니다.'],
+ START:['p','첫걸음','새로 배정된 적 쪽으로 발판을 확인하고 한 걸음 내디딥니다.'],
+ WALK:['a','걸어서 접근','도약하지 않고 물기 거리까지 걸어갑니다.'],
+ BRAKE:['p','보폭 줄이기','앞으로 남은 움직임을 고려해 추격 경로를 잠깐 멈춥니다.'],
+ SPACE:['p','간격 유지','다음 물기까지 시간이 남아 추격을 늦춥니다.'],
+ ANGLE:['p','옆으로 접근','정면 충돌을 줄이려고 한쪽으로 발을 옮깁니다.'],
+ EVADE:['s','비켜서기','빠른 적이 따라붙어 옆으로 물러납니다.'],
+ LEAP:['a','도약','기존 도약 동작으로 거리를 좁힙니다.'],
+ CONTACT:['a','접촉','물기 거리 안에서 시야가 트인 것을 확인했습니다.']};
+const attempts={ATTEMPT:'물기 시도',PASS:'동료에게 양보',TAKE:'공격권 인수',WAIT:'물기 대기',IMMUNE:'피격 보호 대기'};
+const aims={SELF:'이 늑대',OWNER:'주인',PACK:'동료 늑대',OTHER:'다른 대상',NONE:'없음'};
+const quarryLabel=w=>w[48]==='P'?'나':/^R[1-3]$/.test(w[48])?'습격자 '+w[48][1]:ko(w[48]);
+// A decision may first appear one tick after the movement goal ran. Do not count it twice.
+const newBite=(a,b)=>a&&a[55]&&!(b&&a[55]===b[55]&&a[48]===b[48]&&a[56]===b[56]+1);
+const shot=(a,b)=>a&&(newBite(a,b)&&['ATTEMPT','TAKE'].includes(a[55])||a[44]==='BITE'&&b?.[44]!=='BITE');
+const actionAge=x=>x>0?' ('+x+'틱 전)':'';
+const inReach=a=>a?.[57]!=null&&a[49]!=null&&a[57]<=a[49];
+const safety=a=>['DODGE','REFLEX','RETREAT','ESCAPE','RETURN','KITE'].includes(a?.[51]);
+const changeLog=new WeakMap();
+let biteTicks={},hurtTicks={},impacts={};
+function indexDamage(){
+ biteTicks={};hurtTicks={};impacts={};
+ for(const item of rec.J||[])(impacts[item[1]]??=[]).push(item);
+ const add=(table,id,n)=>{if(typeof id==='number'&&id>0)(table[id]??=[]).push(n)};
+ for(const [u,s,d,,,why] of [...E,...(rec.Y||[])]){
+  if(!why)add(biteTicks,s,u);
+  add(hurtTicks,d,u);
+ }
+ for(const [u,d] of H)add(hurtTicks,d,u);
+ for(const [u,s] of rec.M||[])add(biteTicks,s,u);
+ for(let list of [...Object.values(biteTicks),...Object.values(hurtTicks)])list.sort((a,b)=>a-b);
+}
+function decisions(track){
+ let memo=changeLog.get(track);
+ if(!memo){memo={size:0,move:[],range:[],bite:[],pass:[],safety:[]};changeLog.set(track,memo)}
+ for(let i=memo.size;i<track.length;i++){
+  const a=track[i],b=track[i-1];if(!a)continue;
+  if(!b||[44,46,48,51,52,53].some(k=>a[k]!==b[k]))memo.move.push(i);
+  if(inReach(a)&&(!inReach(b)||a[48]!==b?.[48]))memo.range.push(i);
+  if(shot(a,b))memo.bite.push(i);
+  if(newBite(a,b)&&['PASS','TAKE'].includes(a[55]))memo.pass.push(i);
+  if(safety(a)&&b?.[51]!==a[51])memo.safety.push(i);
+ }
+ memo.size=track.length;
+ return memo;
+}
+function intelJump(track,u){
+ const kind=$('#intelKind').value;
+ const times=kind==='land'?biteTicks[focus]||[]:kind==='hurt'?hurtTicks[focus]||[]:decisions(track)[kind];
+ let l=0,h=times.length;
+ while(l<h){const m=(l+h)>>1;if(times[m]<u)l=m+1;else h=m}
+ const go=(id,j)=>{const el=$(id);el.disabled=j==null;el.title=j==null?'더 기록된 장면이 없습니다':fmt(j)+' · '+j+'틱';el.onclick=j==null?null:()=>jump(j)};
+ go('#intelPrev',times[l-1]);go('#intelNext',times[times[l]===u?l+1:l]);
+}
+function intelChart(track,u){
+ const cv=$('#intelChart'),g=cv.getContext('2d'),wid=cv.width,n=Math.min(100,last+1);
+ const start=clamp(u-49,0,last+1-n),end=start+n-1,x=i=>(i-start+.5)*wid/n;
+ const caption=start+'–'+end+'틱 · 흰 선 '+u+'틱';
+ let peak=3;
+ for(let i=start;i<=end;i++)peak=Math.max(peak,track[i]?.[57]||0);
+ const y=d=>77-65*d/peak;
+ g.clearRect(0,0,wid,cv.height);
+ for(let i=start;i<=end;i++){
+  if(i%20===0)line(g,[x(i),6],[x(i),100],'#34434d',1);
+  const a=track[i],b=track[i-1];if(!a)continue;
+  if(a[5]>0)g.fillStyle='#ffbf73',g.fillRect(x(i)-wid/n/2,89,wid/n+.2,10);
+  if(a[57]!=null){
+   if(a[49]!=null&&i%2)line(g,[x(i)-wid/n/2,y(a[49])],[x(i)+wid/n/2,y(a[49])],'#82dcbe',2);
+   if(i>start&&b?.[57]!=null&&a[48]===b[48])line(g,[x(i-1),y(b[57])],[x(i),y(a[57])],'#8fd4ff',3);
+   else{g.fillStyle='#8fd4ff';g.fillRect(x(i)-2,y(a[57])-2,4,4)}
+  }
+  if(shot(a,b)){g.save();g.translate(x(i),79);g.rotate(Math.PI/4);g.fillStyle='#fff8e4';g.fillRect(-5,-5,10,10);g.restore()}
+ }
+ for(const i of biteTicks[focus]||[])if(i>=start&&i<=end){
+  g.fillStyle='#82dcbe';g.beginPath();g.arc(x(i),11,6,0,2*Math.PI);g.fill()
+ }
+ for(const i of hurtTicks[focus]||[])if(i>=start&&i<=end){
+  g.fillStyle='#ff9e97';g.beginPath();g.moveTo(x(i),19);g.lineTo(x(i)-7,31);g.lineTo(x(i)+7,31);g.fill()
+ }
+ line(g,[x(u),4],[x(u),104],'rgba(255,255,255,.82)',2);
+ if(!cv.matches(':hover'))text('#intelHover',caption);
+ const choose=e=>clamp(Math.floor((e.clientX-cv.getBoundingClientRect().left)/cv.getBoundingClientRect().width*n)+start,start,end);
+ cv.onclick=e=>jump(choose(e));
+ cv.onpointermove=e=>{
+  const i=choose(e),a=track[i];
+  text('#intelHover',i+'틱 · '+(a?.[57]!=null?number(a[57],2)+'칸 · '+(a[5]??'—')+'틱 대기':a?'표적 거리 없음':'표본 없음'));
+ };
+ cv.onpointerleave=()=>text('#intelHover',caption);
+}
+function intel(u,w){
+ const root=$('#intel');
+ root.hidden=!w||(!w[51]&&!w[64]&&!impacts[focus]);
+ if(root.hidden)return;
+ const track=T[focus],heading=$('#intelHead');
+ heading.textContent=names[focus]+'의 전투';heading.style.color=colors[focus];
+ const direct=w[52]==='NONE'&&!safety(w)&&w[54]<=1;
+ const route=direct&&w[53]==='CONTACT'?'접촉 확인':direct&&['PENDING','START','ANGLE','EVADE','BRAKE','SPACE'].includes(w[53])?'직접 조절':pathways[w[52]];
+ text('#intelState',[moods[w[51]],route].filter(Boolean).join(' · '));
+ const gap=w[57],v=w[62],sight=w[58],reach=w[49],margin=gap!=null&&reach!=null?gap-reach:null;
+ const grid=$('#intelMain');grid.replaceChildren();
+ const metric=(label,value,tone)=>{
+  const d=make('div');d.append(make('small',label),make('strong',value,tone||''));grid.append(d);
+ };
+ metric('실제 표적',w[48]?quarryLabel(w):'없음');
+ metric('현재 거리 / 물기 사거리',gap==null?'—':number(gap,2)+' / '+number(reach,2),margin!=null&&margin<=0?'mint':'');
+ metric('표적 시야',sight==null?'—':sight?'확보':'막힘',sight==null?'':sight?'mint':'peach');
+ metric('물기 대기',w[5]==null?'—':w[5]+'틱',w[5]>0?'peach':'');
+ metric('상대의 공격 대상',aims[w[61]]??'—');
+ metric('표적 HP / 피격 타이머',w[59]==null?'—':number(w[59],1)+' / '+(w[60]??'—')+'틱');
+ metric('수평 상대 속도',v==null?'—':Math.abs(v)<.005?'거의 정지':(v>0?'접근 ':'이탈 ')+number(Math.abs(v),2)+'칸/틱','sky');
+ metric('주인과의 거리',w[63]==null?'—':number(w[63],2)+'칸');
+ const info=[];
+ if(w[44])info.push(why(w).label+(w[45]?' '+w[45]+'틱째':''));
+ if(entryMoves[w[53]])info.push(entryMoves[w[53]][1]+actionAge(w[54]));
+ if(attempts[w[55]])info.push(attempts[w[55]]+actionAge(w[56]));
+ if(w[46]&&pauses[w[46]])info.push(pauses[w[46]][0]);
+ if(margin!=null)info.push(margin>0?'사거리까지 '+number(margin,2)+'칸':'사거리 안쪽 '+number(-margin,2)+'칸');
+ const count=list=>list?.filter(n=>n<=u).length||0;
+ info.push('누적 적중 '+count(biteTicks[focus])+'회 · 피격 '+count(hurtTicks[focus])+'회');
+ text('#intelText',info.join(' · '));
+ const shotAt=impacts[focus]?.findLast(e=>e[0]<=t);
+ hide('#impact',!shotAt);
+ if(shotAt){
+  const [at,,target,d,r,los,damage]=shotAt;
+  text('#impactLink',at+'틱 적중 ↗');
+  $('#impactLink').onclick=()=>jump(at);
+  text('#impactDetail',[target?quarryLabel({48:target}):'','적중 순간 '+number(d,3)+' / '+number(r,2)+'칸',
+   los==null?'':los?'시야 확보':'시야 막힘','피해 '+number(damage,2)].filter(Boolean).join(' · '));
+ }
+ intelJump(track,u);intelChart(track,u);
+}
+$('#intelKind').onchange=()=>{if(T?.[focus])intelJump(T[focus],t)};
 // Older recordings have no rule. Their flags still say roughly what a wolf is up to.
 function why(a){
  const f=a[4],known=rules[a[44]];
+ if(!known&&safety(a))return {group:'s',label:moods[a[51]],about:'현재 안전 행동이 우선입니다. 이전 틱의 판단에는 경과 시간이 표시됩니다.',ticks:0};
+ if(!known&&entryMoves[a[53]]){
+  const [group,label,about]=entryMoves[a[53]];return {group,label,about,ticks:0}
+ }
  if(known)return {group:known[0],label:known[1],about:known[2],ticks:a[45]??0};
  if(a[44])return {group:'n',label:a[44],about:'',ticks:a[45]??0};
  return {group:'n',ticks:null,about:'',label:f&8?'앉아 있음':f&256?'위험 피하기':f&16?'후퇴':f&32?'제자리로 복귀':f&2?'표적 추격':'대기'};
@@ -139,9 +310,10 @@ function why(a){
 // Before 1.14 the health limit was not recorded.
 const full=(a,k)=>a?.[47]??(k?40:20);
 Object.assign(mat,{DIAMOND_SWORD:'다이아 검',DIAMOND_AXE:'다이아 도끼',NETHERITE_SWORD:'네더라이트 검',NETHERITE_AXE:'네더라이트 도끼',STONE_SWORD:'돌 검',WOODEN_SWORD:'나무 검',GOLDEN_SWORD:'금 검',BOW:'활',CROSSBOW:'쇠뇌',TRIDENT:'삼지창'});
+Object.assign(mat,{HUSK:'허스크',ZOMBIE:'좀비',VINDICATOR:'변명자',CREEPER:'크리퍼',DROWNED:'익사자',SPIDER:'거미',SKELETON:'스켈레톤'});
 const ko=k=>mat[k]||k||'—';
 const held=item=>item==='AIR'?'빈손':ko(item);
-let rec,T,E,H,B,U,last=0,t=0,focus=Number(qs.get('wolf'))||1,zoom=0,at=0,running=false,follow=!initial,stamp,raf,logs=[],drawn=[],mapData,round=qs.get('round')||'live',size='',available=false,hasFrame=false;
+let rec,T,E,H,B,U,last=0,t=0,focus=Number(qs.get('wolf')??initial?.trial?.wolf)||1,zoom=0,at=0,running=false,follow=!initial,stamp,raf,logs=[],drawn=[],mapData,round=qs.get('round')||'live',size='',available=false,hasFrame=false;
 const chosen=Number(qs.get('tick')??(location.hash.slice(1)||initial?.trial?.tick||NaN));
 function status(label,live=false){$('#status').textContent=label;$('#status').classList.toggle('live',live)}
 function button(parent,copy,click){let b=document.createElement('button');b.textContent=copy;b.onclick=click;parent.append(b);return b}
@@ -221,7 +393,7 @@ function initGrid(){
   let stack=new Map();
   for(let y=76;y<=83;y++){
    let k=y===76&&rec.ground?'BEDROCK':edge===22?'GLASS':
-    ['GuardLab 1.9.6','GuardLab 1.9.7','GuardLab 1.9.8','GuardLab 1.9.9','GuardLab 1.10.0','GuardLab 1.11.0','GuardLab 1.12.0','GuardLab 1.13.0','GuardLab 1.14.0'].includes(rec.lab)&&!depth&&y===79+h?'GRASS_BLOCK':
+    ['GuardLab 1.9.6','GuardLab 1.9.7','GuardLab 1.9.8','GuardLab 1.9.9','GuardLab 1.10.0','GuardLab 1.11.0','GuardLab 1.12.0','GuardLab 1.13.0','GuardLab 1.14.0','GuardLab 1.15.0'].includes(rec.lab)&&!depth&&y===79+h?'GRASS_BLOCK':
     y<80-depth+h?(z>=6?'GRAVEL':'STONE'):y<80?'WATER':null;
    if(k)stack.set(y,k)
   }
@@ -467,6 +639,13 @@ function mapDraw(u,p,w){
    for(let sign of [-1,1])line(g,a,[a[0]-x*10+z*sign*7,a[1]-z*10-x*sign*7],'#9ce2f7',4);
   }
  }
+ if(w?.[64]&&$('#goal').checked){
+  const [x,z]=xy(w[64]),tone=w[58]===false?'#ffbb80':'#87e2bf';
+  g.save();line(g,xy(w),[x,z],tone,2,[5,5]);g.setLineDash([]);g.strokeStyle=tone;g.lineWidth=3;
+  g.beginPath();g.arc(x,z,clamp(scale*.45,17,34),0,Math.PI*2);g.stroke();
+  if(w[48]!=='P'&&!/^R[1-3]$/.test(w[48]))caption(g,quarryLabel(w),x,z-24,tone,'center',15);
+  g.restore();
+ }
  const labels=[];
  for(let k of [1,2,3,4,0].filter(k=>k!==focus).concat(focus)){
   let a=T[k]?.[u];if(!a)continue;
@@ -514,7 +693,7 @@ function mapDraw(u,p,w){
    let lx=clamp(x+((k%2===0)?1:-1)*(r+30),51,wid-51),ly=clamp(z-r-8,52,h-22);
    for(let n=0;n<6&&labels.some(b=>Math.abs(lx-b[0])<80&&Math.abs(ly-b[1])<(zoom>=4?46:28));n++)ly=ly>h-90?ly-(zoom>=4?110:80):ly+(zoom>=4?47:30);
    labels.push([lx,ly]);line(g,[x,z],[lx,ly-7],c+'85',1.5);caption(g,names[k],lx,ly,c,'center',22);
-   if(k&&a[44]&&(zoom>=4||k===focus))caption(g,why(a).label,lx,ly+20,tones[why(a).group],'center',17);
+   if(k&&(a[44]||a[53])&&(zoom>=4||k===focus))caption(g,why(a).label,lx,ly+20,tones[why(a).group],'center',17);
   }
  }
  for(let [k,a] of raiders(u)){
@@ -678,13 +857,14 @@ function actors(u,p,w){
   b.classList.toggle('on',k===focus);b.classList.toggle('lifeoff',!a);
   c[1].textContent=a?number(a[3]):'—';
   c[2].textContent=a?k?number(dist(a,p))+'m':'Y '+number(p[2],0):'—';
-  c[3].textContent=a?k&&a[44]?ruleLine(a,u,p):tags(a,k):rec.mode==='WILD'?'관측 없음':'기록 종료';c[4].style.width=(a?clamp(a[3]/full(a,k)*95,0,95):0)+'%';
+  c[3].textContent=a?k&&(a[44]||a[53])?ruleLine(a,u,p):tags(a,k):rec.mode==='WILD'?'관측 없음':'기록 종료';c[4].style.width=(a?clamp(a[3]/full(a,k)*95,0,95):0)+'%';
  }
  raiderRows(u,p);
  let title=$('#selected');title.textContent=names[focus]+' 관찰';title.style.color=colors[focus];
  let f=w?.[4],gap=w?dist(p,w):null,dy=w?p[2]-w[2]:null;
- text('#vision',!w?'표본 없음':f&4?'시야 확보':'시야 단절');
- $('#vision').classList.toggle('live',!!(f&4));
+ const actualSight=w?.[58];
+ text('#vision',!w?'표본 없음':actualSight!=null?(actualSight?'표적 보임':'표적 시야 막힘'):f&4?'나를 볼 수 있음':'나와 시야 단절');
+ $('#vision').classList.toggle('live',actualSight??!!(f&4));
  blastPanel();
  let msg=[];
  if(rec.mode==='WILD'&&p[38]!=null)msg.push('평판 '+p[38]+'점 · '+standingName(p[38])+'　'+houseText(p[39]));
@@ -715,8 +895,8 @@ function actors(u,p,w){
   if(w[33]==='SHELF')msg.push('얕은 물살 속에서 바닥과 높이가 같은 마른 자리로 향합니다.');
   if(w[33]==='BANK')msg.push(f&1?'물에서 나올 발판을 향해 헤엄칩니다.':'수면을 벗어나 발판 위로 이동 중입니다.');
   if(w[33]==='BEND')msg.push('수면에서 옆으로 돌아 마른 발판으로 향합니다. 민트색 점선은 우회 지점과 복귀 발판을 잇습니다.');
-  if(!mine()&&!(f&2)&&!(f&8))msg.push('현재 플레이어를 공격 표적으로 두지 않습니다.');
-  if(f&2&&!mine()){
+  if(!mine()&&!(f&2)&&!(f&8)&&!w[48])msg.push('현재 플레이어를 공격 표적으로 두지 않습니다.');
+  if(f&2&&!mine()&&(!w[48]||w[48]==='P')){
    const far=biteReach(w);
    if(gap>far)msg.push(flat(p,w)<=far?'수평으로는 가깝지만 높이 차를 더하면 물기 거리 밖입니다.':'물기 기준 거리보다 '+number(gap-far,2)+'블록 멉니다.');
    else if(!(f&4))msg.push('거리 안이지만 시야가 막혔습니다.');
@@ -725,7 +905,7 @@ function actors(u,p,w){
    else msg.push('거리와 시야 조건을 충족합니다. 실제 공격은 피해 기록에서 확인하세요.');
   }
  }
- if(w?.[44]){
+ if(w?.[44]||w?.[53]){
   const now=why(w);
   msg.unshift(now.label+(now.ticks?', '+now.ticks+'틱째':'')+'. '+now.about);
   if(w[46])msg.push(pauses[w[46]]?.[1]||'');
@@ -736,7 +916,7 @@ function actors(u,p,w){
   [['집주인 평판',p[38]??'—'],['관계',standingName(p[38])],['실제 거리',number(gap,2)],['상태',f&2?'교전':f&8?'앉음':'일어섬']]:
   mine()&&w?
   [['나와의 거리',number(gap,2)],['이동 거리',number(flat(T[focus][0],w),2)],['앉기 지시',orderName(w)],['실제 자세',f&8?'앉음':'일어섬']]:
-  [['실제 거리',number(gap,2)],['나의 높이 차',(dy>0?'+':'')+number(dy,2)],['물기 대기',w?.[5]!=null?w[5]+'틱':'—'],['밀림 회복',w?.[6]!=null?w[6]+'틱':'—']];
+  [['나와의 거리',number(gap,2)],['나의 높이 차',(dy>0?'+':'')+number(dy,2)],['물기 대기',w?.[5]!=null?w[5]+'틱':'—'],['밀림 회복',w?.[6]!=null?w[6]+'틱':'—']];
  for(let [label,value] of metrics){
   let b=document.createElement('div'),l=document.createElement('small'),v=document.createElement('strong');l.textContent=label;v.textContent=value;b.append(l,v);facts.append(b)
  }
@@ -788,13 +968,16 @@ function make(tag,copy,cls){let e=document.createElement(tag);if(copy!=null)e.te
 function ruleTag(a){const now=why(a),e=make('span',now.label,'rule');e.style.setProperty('--tone',tones[now.group]);return e}
 // The one this wolf is after: me, a raider, or something else without a recorded place.
 function quarry(w,u,p){
+ if(w[64])return w[64];
  const id=w[48];
  if(id==='P'||id==null&&w[4]&2&&!mine())return p;
  return raiders(u).find(([k])=>k===id)?.[1].slice(1)||null;
 }
 function biteState(w,u,p){
- if(!(w[4]&2))return '';
- const it=quarry(w,u,p),gap=it&&dist(it,w)-biteReach(w);
+ if(!(w[4]&2)&&!w[48])return '';
+ const it=quarry(w,u,p),gap=w[57]!=null?w[57]-biteReach(w):it&&dist(it,w)-biteReach(w);
+ if(w[58]===false)return '표적 시야 막힘';
+ if(w[55]==='PASS'||w[55]==='TAKE')return attempts[w[55]]+actionAge(w[56]);
  if(w[46]&&pauses[w[46]])return pauses[w[46]][0];
  if(w[5]>0)return '다음 물기까지 '+number(w[5]/20,1)+'초';
  if(gap==null)return '';
@@ -844,13 +1027,14 @@ function packCards(u,p){
    const now=why(a),bite=biteState(a,u,p);
    note.append(ruleTag(a),' '+[now.ticks>=10?number(now.ticks/20,1)+'초째':'',bite].filter(Boolean).join(' · '));
    if(now.about){note.append(make('br'),now.about)}
+   if(a[51])note.append(make('br'),[moods[a[51]],a[48]?'표적 '+quarryLabel(a):'',a[57]!=null?number(a[57],2)+'칸':''].filter(Boolean).join(' · '));
   }
  });
 }
 // Every wolf on its own row, coloured by the kind of rule that moved it.
 const SPAN=200;
 function flow(){
- const packs=[1,2,3,4].filter(k=>T[k]?.some(a=>a?.[44])),box=$('#flowBox');
+ const packs=[1,2,3,4].filter(k=>T[k]?.some(a=>a?.[44]||a?.[53])),box=$('#flowBox');
  box.hidden=!packs.length;
  if(box.hidden)return;
  const cv=$('#flow'),row=26,H=packs.length*row+4;
@@ -873,7 +1057,7 @@ function flow(){
   }
  });
  for(const e of logs){
-  if(e.u<from||e.u>t||!['hit','bite','raid'].includes(e.kind))continue;
+  if(e.u<from||e.u>t||!['hit','bite','raid','hazard'].includes(e.kind))continue;
   for(const [k,c] of [[e.s,'#ffffff'],[e.d,'#ff4d4d']]){
    const i=packs.indexOf(k);if(i<0)continue;
    g.fillStyle='#0b131b';g.fillRect(left+(e.u-from)*wide-1,i*row+2,6,row-2);g.fillStyle=c;g.fillRect(left+(e.u-from)*wide,i*row+2,4,row-2);
@@ -894,18 +1078,18 @@ for(const k of 'apsg'){
 }
 function summary(){
  const table=$('#summary'),packs=[1,2,3,4].filter(k=>T[k]);
- hide('#summaryBox',!packs.length||rec.mode==='OWNER'||rec.mode==='NEUTRAL');
+ hide('#summaryBox',!packs.length||(!rec.M?.length&&(rec.mode==='OWNER'||rec.mode==='NEUTRAL')));
  if($('#summaryBox').hidden)return;
- const head=make('tr');for(const h of ['','물기','준 피해','맞음','받은 피해','주로 한 판단'])head.append(make('th',h));
+ const head=make('tr');for(const h of ['','물기','준 피해','피해 건수','받은 피해','주로 한 판단'])head.append(make('th',h));
  table.replaceChildren(head);
- const blows=[...E,...(rec.Y||[]).filter(e=>!e[5])];
+ const blows=[...E,...(rec.Y||[]).filter(e=>!e[5]),...(rec.M||[]).map(([u,s,m,v])=>[u,s,m,false,v])];
  for(const k of packs){
-  const gave=blows.filter(e=>e[1]===k),took=blows.filter(e=>e[2]===k),other=H.filter(e=>e[1]===k),sum=(v,i)=>number(v.reduce((n,e)=>n+(e[i]||0),0));
+  const gave=blows.filter(e=>e[1]===k),took=blows.filter(e=>e[2]===k),other=H.filter(e=>e[1]===k),sum=(v,i)=>v.reduce((n,e)=>n+(e[i]||0),0);
   const time={};let all=0;
-  for(const a of T[k])if(a?.[44]){const label=why(a).label;time[label]=(time[label]||0)+1;all++}
+  for(const a of T[k])if(a?.[44]||a?.[53]){const label=why(a).label;time[label]=(time[label]||0)+1;all++}
   const top=Object.entries(time).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([label,n])=>label+' '+Math.round(n/all*100)+'%').join(', ');
   const row=make('tr'),name=make('td');name.append(mark(colors[k],names[k]));
-  row.append(name,make('td',gave.length),make('td',sum(gave,4)),make('td',took.length),make('td',number(+sum(took,4)+ +sum(other,3))),make('td',top||'기록 없음'));
+  row.append(name,make('td',gave.length),make('td',number(sum(gave,4))),make('td',took.length+other.length),make('td',number(sum(took,4)+sum(other,3))),make('td',top||'기록 없음'));
   table.append(row);
  }
 }
@@ -1177,9 +1361,16 @@ setView();
 function draw(n){
  if(!T)return;
  t=clamp(Math.round(n),0,last);let u=Math.min(t,T[0].length-1),p=T[0][u],w=T[focus]?.[u];
+ intel(u,w);
  $('#seek').value=t;text('#clock',fmt(t));text('#tick',t+' / '+last+'틱'+(t>u?' · 직전 위치':''));
  let bites=0,hits=0;for(let e of E)if(e[0]<=t){if(!e[1])hits++;if(!e[2])bites++}
  for(let [u,s,,,,why] of rec.Y||[])if(u<=t&&!why&&typeof s==='number'){if(s)bites++;else hits++}
+ if(rec.M?.length){
+  // Player damage and wolf bites have different denominators in an owner practice round.
+  hits=E.filter(e=>e[0]<=t&&e[2]===0).length+H.filter(e=>e[0]<=t&&e[1]===0).length
+      +(rec.Y||[]).filter(e=>e[0]<=t&&e[2]===0).length;
+  bites=Object.values(biteTicks).reduce((n,v)=>n+v.filter(u=>u<=t).length,0);
+ }
  text('#hits',hits);text('#bites',bites);text('#result',rec.R?'결과 '+rec.R:'');
  let link=new URL(location.href);
  link.hash='';link.search=new URLSearchParams({tick:t,wolf:focus,zoom,layer:$('#layer').value,center:$('#center').value});
@@ -1208,6 +1399,7 @@ function show(view,isNew){
    if(view.T[k].length)while(before.length<start)before.push(null);
    view.T[k]=before.concat(view.T[k])
   }
+  for(const k of ['M','J'])view[k]=(old[k]||[]).filter(e=>e[0]<start).concat(view[k]||[]);
   for(let k of ['H','E','B','U','Q','S'])view[k]=old[k].filter(e=>e[0]<start).concat(view[k])
   if(view.X){
    for(let k of Object.keys(view.X))view.X[k]=(old.X?.[k]||[]).filter(e=>e[0]<start).concat(view.X[k]);
@@ -1218,7 +1410,10 @@ function show(view,isNew){
  for(let body of view.S){let frame=cubes.get(body[0]);if(frame)frame.push(body);else cubes.set(body[0],[body])}
  fuses.clear();
  for(let shot of view.Q){let frame=fuses.get(shot[0]);if(frame)frame.push(shot);else fuses.set(shot[0],[shot])}
- rec=view;({T,E,H,B,U}=rec);last=Math.max(T[0].length-1,E.at(-1)?.[0]??0,H.at(-1)?.[0]??0);$('#seek').max=last;
+ rec=view;({T,E,H,B,U}=rec);last=Math.max(T[0].length-1,E.at(-1)?.[0]??0,H.at(-1)?.[0]??0,rec.M?.at(-1)?.[0]??0,rec.Y?.at(-1)?.[0]??0);$('#seek').max=last;
+ indexDamage();
+ text('#pHitLabel',rec.M?.length?'내 피해 건수':'타격');
+ text('#wHitLabel',rec.M?.length?'늑대 적중':'물림');
  summary();
  if(isNew){
   const seated=rec.mode==='OWNER';
@@ -1235,6 +1430,7 @@ function show(view,isNew){
  text('#version',[rec.trial?.name,modeLabel[rec.mode],rec.footwork==='learn'?'학습 돌진':rec.footwork==='rush'?'돌진':'',rec.trialStart==='RESET'?'집·경비·평판 복원':rec.trialStart==='WATCH'?'이어 보기':'',rec.version?'v'+rec.version:'',rec.lab,rec.time].filter(Boolean).join('　·　'));
  const list=$('#clips');list.replaceChildren();
  logs=E.map(([u,s,d,sweep,val])=>({u,s,d,val,copy:names[s]+' → '+names[d]+(sweep?' · 휩쓸기':''),color:colors[d||s],kind:s?'bite':'hit'}));
+ for(let [u,s,m,val] of rec.M||[])logs.push({u,s,val,copy:names[s]+' → '+ko(m),color:colors[s],kind:'bite'});
  for(let [u,d,r,val] of H)logs.push({u,d,val,copy:ko(r)+' → '+names[d],color:'#ffc57f',kind:'hazard'});
  for(let [u,s,d,sweep,val,why] of rec.Y||[])logs.push({u,s:typeof s==='number'?s:0,d:typeof d==='number'?d:0,raid:d,val,
   copy:(why?ko(why):names[side(s)])+' → '+names[side(d)]+(sweep?' · 휩쓸기':''),color:why?'#ffc57f':colors[side(s)],kind:why?'hazard':typeof s==='string'?'raid':s?'bite':'hit'});
@@ -1252,6 +1448,11 @@ function show(view,isNew){
  }
  for(let [u,x,z,y,m] of U)logs.push({u,copy:actName(m)+' ('+[x,y,z].join(', ')+')',color:m.startsWith('회복 ')?'#91e7ae':'#b6cace',kind:'action'});
  let cues=[...rec.C.map(([a,b,k,wet,h,n])=>[a,b,names[k]+(wet?' 입수':' 교전')+' · 피격 '+h+' / 물기 '+n,k]),...rec.A.map(([a,b,label])=>[a,b,label,names.findIndex(n=>label.startsWith(n+' '))>0?names.indexOf(label.split(' ')[0]):0])];
+ const firstMonster=new Set();
+ for(const [u,k,m,val] of rec.M||[]){
+  if(!firstMonster.has(k))cues.push([Math.max(0,u-15),u+15,names[k]+' 첫 몹 적중 · '+u+'틱 · '+ko(m)+' '+number(val,2),k]);
+  firstMonster.add(k);
+ }
  for(let [u,x,z,y,m] of U)if(m.startsWith('낚시 CAUGHT_ENTITY')||m.startsWith('폭발'))cues.push([Math.max(0,u-30),u+15,m.split(' ').map(ko).join(' ')]);
  if(rec.mode==='WILD')for(let i=1;i<T[0].length;i++){
   let a=T[0][i],b=T[0][i-1];

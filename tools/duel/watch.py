@@ -23,6 +23,40 @@ def fluid(row):
     return f"{label} 레벨 {level} · 표면 Y {surface:.2f} · 흐름 XYZ " + "/".join(f"{n:+.2f}" for n in flow)
 
 
+def decision(w):
+    """Report the wolf's actual target separately from distance to the recorder."""
+    if not w.get("combatState"):
+        return ""
+    phases = {"PAUSED":"일시 정지","TRANSFER":"이동 중","SITTING":"앉음","HELD":"이동 제한",
+              "ESCAPE":"위험 회피","RETREAT":"후퇴","INTERCEPT":"크리퍼 저지","DODGE":"투사체 회피",
+              "REFLEX":"회피 기동","DIVE":"잠수","RETURN":"복귀","KITE":"거리 벌리기","ASSIST":"동료 지원",
+              "RESTRICTED":"교전 제한","POST":"자리 지킴","COUNTER":"반격","URGENT":"긴급 호위",
+              "ENGAGE":"교전","GUARD":"호위 대기","FOLLOW":"따라가기","IDLE":"대기"}
+    routes = {"AIR":"공중 이동","SEARCH":"탐색 중","SHARED":"공유 경로","ROUTE":"우회 경로","PATH":"일반 경로"}
+    moves = {"START":"첫걸음","PENDING":"경로 대기 중 접근","WALK":"걸어서 접근","BRAKE":"보폭 줄이기","SPACE":"간격 유지",
+             "ANGLE":"옆으로 접근","EVADE":"비켜서기","LEAP":"도약","CONTACT":"접촉"}
+    bites = {"ATTEMPT":"물기 시도","PASS":"공격권 양보","TAKE":"공격권 인수","WAIT":"물기 대기","IMMUNE":"피격 보호 대기"}
+    notes = [phases.get(w["combatState"], w["combatState"]), routes.get(w.get("routeState"))]
+    for field, age, table in (("entryMove","entryAge",moves),("biteAction","biteAge",bites)):
+        if w.get(field) in table:
+            before = w.get(age)
+            notes.append(table[w[field]] + (f"({before}틱 전)" if before and before != "0" else ""))
+    if w.get("rule"):
+        notes.append(w["rule"])
+    if w.get("quarry"):
+        notes.append("표적 " + w["quarry"])
+    if w.get("targetGap"):
+        notes.append(f'거리 {float(w["targetGap"]):.2f} / {float(w["biteReach"]):.2f}칸'
+                     if w.get("biteReach") else "거리 " + w["targetGap"])
+    if w.get("targetSight") in ("false", "true"):
+        notes.append("표적 보임" if w["targetSight"] == "true" else "표적 시야 막힘")
+    if w.get("closingSpeed"):
+        notes.append(f'접근 속도 {float(w["closingSpeed"]):+.2f}칸/틱')
+    if w.get("targetHp"):
+        notes.append(f'표적 HP {float(w["targetHp"]):.1f}')
+    return " · ".join(filter(None, notes))
+
+
 def report(rows):
     samples = [r for r in rows if r["event"] == "sample"]
     if not samples:
@@ -62,7 +96,7 @@ def report(rows):
         if w.get("seatOrder") in ("true","false"):
             flags.append("앉기 지시 켜짐" if w["seatOrder"]=="true" else "앉기 지시 꺼짐")
             if w["sitting"]!="true":flags.append("일어선 자세")
-        if w["target"]=="false":
+        if w["target"]=="false" and not w.get("quarry"):
             flags.append("표적 해제")
         if w.get("ground")=="false" and w["water"]!="true":
             flags.append("미접지")
@@ -72,7 +106,7 @@ def report(rows):
             if int(w.get(k) or 0)>0:
                 flags.append(f"{label} {w[k]}틱")
         if w["los"]=="false":
-            flags.append("시야 단절")
+            flags.append("나와 시야 단절" if w.get("combatState") else "시야 단절")
         if w["post"]=="false":
             flags.append("경비 위치 없음")
         observed={"SPACE":"가두기 회피","AIR":"숨 쉴 곳으로 이동","BANK":"물에서 발판으로 이동","BEND":"수면 우회",
@@ -98,6 +132,21 @@ def report(rows):
             flags.append("경로 없음")
         height=float(p["y"])-float(w["y"])
         lines.append(f'{name:7}  {distance:5.1f}m   ΔY {height:+4.1f}   HP {float(w["hp"]):4.1f}   {" · ".join(flags)}')
+        note = decision(w)
+        if note:
+            lines.append("         " + note)
+    attacks = [r for r in rows if r["event"] == "mobBite" and float(r["damage"]) > 0]
+    if attacks:
+        last = attacks[-1]
+        lines.append(f'몹 물기 {len(attacks)}회 · 최근 {last["tick"]}틱 {last["actor"]} → {last["cause"]} · 피해 {float(last["damage"]):.2f}')
+    impacts = [r for r in rows if r["event"] in ("mobBite", "damage") and r.get("targetGap")]
+    if impacts:
+        impact = impacts[-1]
+        name = impact["actor"] if impact["event"] == "mobBite" else impact["cause"].rsplit("-",1)[-1]
+        distance = f'{float(impact["targetGap"]):.3f}'
+        if impact.get("biteReach"):
+            distance += f' / {float(impact["biteReach"]):.2f}'
+        lines.append(f'최근 적중 순간 {impact["tick"]}틱 · {name} → {impact["quarry"]} · 거리 {distance}칸')
     if damage:
         lines.append("최근 피해   "+" / ".join(f'{r["tick"]} {r["actor"]} {r["cause"]} {float(r["damage"]):.2f}' for r in damage[-3:]))
     if rows[-1]["event"]=="end":

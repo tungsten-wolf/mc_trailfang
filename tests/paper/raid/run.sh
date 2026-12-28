@@ -1,5 +1,5 @@
 #!/bin/bash
-# run.sh PAPER_DIR TRAILFANG_JAR GUARDLAB_JAR LOG_FILE [PROBE]    PAPER_DIR is a local Paper folder that has already run once. PROBE is RaidProbe or StandProbe. JAVA_OPTS can hold -Drounds=1:3:fight -Dtimes=5 -Drate=200 -Dtrace=true.
+# run.sh PAPER_DIR TRAILFANG_JAR GUARDLAB_JAR LOG_FILE [PROBE]    PAPER_DIR is a local Paper folder that has already run once. PROBE can select RaidProbe, StandProbe, EntryProbe or HouseProbe. JAVA_OPTS can hold -Drounds=1:3:fight -Dtimes=5 -Drate=200 -Dtrace=true.
 set -e
 paper=$(realpath "$1"); jar=$(realpath "$2"); lab=$(realpath "$3"); log=$(realpath "$4"); probe=${5:-RaidProbe}
 here=$(cd "$(dirname "$0")" && pwd)
@@ -15,7 +15,7 @@ touch "$work/server/plugins/GuardLab/arena.new"
 [ "$probe" != HouseProbe ] || touch "$work/server/plugins/GuardLab/wild.enabled"
 for d in libraries versions cache; do ln -s "$paper/$d" "$work/server/$d"; done
 # The same guards as the duel server: this computer only, one player, its own flat world.
-printf 'server-ip=127.0.0.1\nserver-port=%s\nonline-mode=false\nmax-players=1\nlevel-name=practice\nlevel-type=minecraft:flat\ngenerate-structures=false\nspawn-protection=0\nview-distance=5\n' $((25700 + RANDOM % 200)) > "$work/server/server.properties"
+printf 'server-ip=127.0.0.1\nserver-port=%s\nonline-mode=false\nmax-players=1\nlevel-name=practice\nlevel-type=minecraft:flat\ngenerator-settings={"biome":"minecraft:plains","layers":[{"block":"minecraft:bedrock","height":1},{"block":"minecraft:dirt","height":2},{"block":"minecraft:grass_block","height":1}]}\ngenerate-structures=false\nspawn-protection=0\nview-distance=5\n' $((25700 + RANDOM % 200)) > "$work/server/server.properties"
 [ -z "$OVERLAY" ] || cp -r "$OVERLAY/." "$work/server/"
 (cd "$work/server" && java -Xmx2G -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 $JAVA_OPTS -jar paper.jar --nogui < /dev/null > "$log" 2>&1) || true
 [ -z "$KEEP" ] || cp -r "$work/server/plugins/GuardLab" "$KEEP"

@@ -4,6 +4,28 @@ TrailFang의 [기본 대련](duel/README.md), [폭발물·붕괴·연속 피격�
 
 TrailFang 자체의 빌드와 오프라인 검사는 저장소 루트에서 `python scripts/test.py`로 실행합니다. 처음에는 [빌드 안내](../../README.md#빌드)를 따라 의존성을 준비하세요. 이 폴더는 실제 Paper의 충돌과 경로, 피해 이벤트를 보는 별도 실험입니다.
 
+## 3.82.0 근접 교전과 관측
+
+이전에 구동한 격리 Paper 26.4 환경을 `PAPER`, 새 결과 폴더를 `RUNS`로 지정합니다. 서버와 배치마다 별도 폴더를 사용합니다. 아래는 실행 예시입니다.
+
+```sh
+python -B tests/paper/field/entry.py PAPER RUNS --list
+python -B tests/paper/field/entry.py PAPER RUNS paired81 paired82
+python -B tests/results/3.82.0/measure.py --check
+python -B tests/results/3.82.0/viewer.py --check
+python -B tests/results/3.82.0/demo.py --check
+python -B tests/results/3.82.0/overlap.py
+python -B tests/results/3.82.0/motion.py
+python -B tests/results/3.82.0/verify.py --history tests/results/3.81.0/trials.csv.gz
+python -B tests/results/3.82.0/observe.py
+# scripts/test.py로 빌드한 뒤 실행
+python -B tests/paper/field/compare_orders.py
+```
+
+세 번째 명령부터는 저장소의 검증 자료와 대조합니다. 전체 실험을 다시 실행하려면 [방법과 배치 설명](../results/3.82.0/METHODS.md)을 따르세요. `paired`는 생성 난수를 제한해 좌표와 넉백 저항까지 대조하며, `open`은 일반 생성 뒤 닭에서 내리게 합니다. 생명체가 실제로 피해를 입은 서버 틱과 필드 표본의 틱을 구분합니다. `early`, `space`, `native`, `skip`, `queue`, `prepack`은 동작 일부를 끈 분석 전용 조건입니다. `prepack`은 협동전의 교차 추격 조정을 넣기 전과 비교합니다. `repeatAI`는 같은 전투 코드를 사용한 별도 반복입니다. 시험용 빌드는 임시 폴더에서 만들며 기존 배포 JAR은 그대로 둡니다.
+
+`tests/paper/raid/probe/EntryProbe.java`는 전용 연습 서버에서 주인, 늑대 두 마리와 허스크 두 마리로 관측을 확인합니다. [실행 예시](raid/README.md)와 [GuardLab 설명](../../tools/duel/README.md)을 참고하세요.
+
 ## 3.81.0 길찾기
 
 초기화한 Paper 26.4 서버의 복사본을 사용합니다. `PAPER`에는 서버 경로, `RUNS`에는 결과를 저장할 새 디렉터리를 지정하세요. 실행마다 별도의 서버가 만들어집니다.

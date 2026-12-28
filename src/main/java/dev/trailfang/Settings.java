@@ -97,6 +97,7 @@ final class Settings {
     final int chaseLimit;
     final int playerChase;
     final int attackTicks;
+    final boolean meleeEntry;
     final double retreat;
     final boolean ownerProtection;
     final double engageDistance;
@@ -236,6 +237,7 @@ final class Settings {
         this.guardAdjustment = read(c, "combat.guard-health-adjustment", 1.5, 0.0, 4.0);
         this.assistRatio = read(c, "combat.assist-health-ratio", 0.65, 0.1, 1.0);
         this.assistRadius = read(c, "combat.assist-radius", 10.0, 0.0, this.chaseLimit);
+        this.meleeEntry = flag(c, "combat.melee-entry", true);
         this.attackTicks = (int) migrate(c, before48, "combat.attack-interval-ticks", 20.0, 18.0, 10.0, 60.0);
         this.retreat = read(c, "combat.retreat-ratio", 0.3, 0.05, 0.75);
         this.ownerProtection = flag(c, "combat.protect-from-owner", true);

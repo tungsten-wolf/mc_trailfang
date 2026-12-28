@@ -309,13 +309,14 @@ final class RouteLane extends FieldProbe.Lane {
     }
 
     private void hunt() {
-        enemy = world.spawn(at(18.5,0,0), Husk.class, h -> {
+        enemy = EntryTrace.spawn(world,at(18.5,0,0), Husk.class, run, 0, h -> {
             h.getAttribute(Attribute.MOVEMENT_SPEED).setBaseValue(0);
             h.getAttribute(Attribute.FOLLOW_RANGE).setBaseValue(40);
             h.setAdult();
             h.getEquipment().clear();
             h.setPersistent(true);
         });
+        EntryTrace.mount(enemy);
         actors.add(enemy);
         enemy.setTarget(owner.bukkit);
     }

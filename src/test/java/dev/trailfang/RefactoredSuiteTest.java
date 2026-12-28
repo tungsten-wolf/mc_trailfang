@@ -220,6 +220,11 @@ public final class RefactoredSuiteTest {
         check(split.hitboxMeshFollow && !split.hitboxMeshCombat, "follow only without legacy key");
 
         check(yaml.getInt("settings-version") == 53, "settings-version is 53");
+        check(s.meleeEntry && new Settings(loadYaml("settings-version: 53\n")).meleeEntry,
+                "ground melee timing defaults on for both bundled and existing configurations");
+        Settings oldEntry = new Settings(loadYaml("combat:\n  melee-entry: false\n  attack-interval-ticks: 23\n"));
+        check(!oldEntry.meleeEntry && oldEntry.attackTicks == 23 && oldEntry.routeSearch && oldEntry.ward,
+                "melee timing switches independently of attack interval, navigation and PvP");
         check(s.wardPrediction && new Settings(loadYaml("settings-version: 49\n")).wardPrediction,
                 "moving owner protection for new and existing configurations");
         Settings fixed = new Settings(loadYaml("combat:\n  ward-prediction: false\n"));

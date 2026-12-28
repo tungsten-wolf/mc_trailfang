@@ -124,7 +124,7 @@ final class DummyCommand implements BasicCommand {
 
         String root = args[0].toLowerCase(Locale.ROOT);
         switch (root) {
-            case "wolves", "list", "locate" -> executeWolves(sender);
+            case "wolves", "list", "locate" -> executeWolves(sender, args.length > 1 && "detail".equalsIgnoreCase(args[1]));
             case "trust" -> executeTrust(sender, args);
             case "untrust" -> {
                 if (args.length < 2) {
@@ -195,7 +195,7 @@ final class DummyCommand implements BasicCommand {
         return LocaleText.msg("추종", "Following");
     }
 
-    private void executeWolves(CommandSender sender) {
+    private void executeWolves(CommandSender sender, boolean detail) {
         if (!(sender instanceof Player player)) {
             sender.sendMessage(Component.text(LocaleText.msg("플레이어만 사용할 수 있는 명령어입니다.", "This command can only be run by a player."), NamedTextColor.RED));
             return;
@@ -215,6 +215,19 @@ final class DummyCommand implements BasicCommand {
             .thenComparingDouble(c -> c.wolf.getWorld() == player.getWorld()
                 ? c.wolf.getLocation().distanceSquared(ploc)
                 : Double.MAX_VALUE));
+
+        if (detail) {
+            player.sendMessage(Component.text(LocaleText.msg(
+                "내 늑대의 판단 · 로드된 " + loaded.size() + "마리",
+                "My wolves · " + loaded.size() + " loaded"), NamedTextColor.GOLD));
+            int index = 1;
+            for (Companion c : loaded) {
+                String name = wolfDisplayName(c.wolf, index++);
+                player.sendMessage(Component.text(name + " · HP " + (int)Math.ceil(c.wolf.getHealth()) + "/"
+                    + Math.round(c.maxHP()) + " · " + c.observation.detail(c), NamedTextColor.AQUA));
+            }
+            return;
+        }
 
         Map<UUID, Roster.Entry> rosterAll = this.app.roster != null ? this.app.roster.ownedEntries(ownerId) : Map.of();
         List<Map.Entry<UUID, Roster.Entry>> unloaded = new ArrayList<>();
@@ -947,6 +960,9 @@ final class DummyCommand implements BasicCommand {
             return prefix(admin ? ADMIN_SUBS : PLAYER_SUBS, args.length == 0 ? "" : args[0]);
         }
         String root = args[0].toLowerCase(Locale.ROOT);
+        if (args.length == 2 && ("wolves".equals(root) || "list".equals(root) || "locate".equals(root))) {
+            return prefix(List.of("detail"), args[1]);
+        }
         if ("trust".equals(root)) {
             if (args.length == 2) {
                 return prefix(TRUST_SUBS, args[1]);

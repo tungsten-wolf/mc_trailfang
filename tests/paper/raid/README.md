@@ -4,7 +4,7 @@
 
 ```text
 python tools/duel/compile_lab.py
-bash tests/paper/raid/run.sh PAPER_DIR releases/TrailFang-3.68.0.jar build/GuardLab-1.14.0.jar raid.log
+bash tests/paper/raid/run.sh PAPER_DIR releases/TrailFang-3.82.0.jar build/GuardLab-1.15.0.jar raid.log
 JAVA_OPTS="-Drate=400 -Dtimes=10 -Drounds=1:3:stand" KEEP=기록폴더 bash tests/paper/raid/run.sh …
 ```
 
@@ -19,7 +19,7 @@ JAVA_OPTS="-Drate=400 -Dtimes=10 -Drounds=1:3:stand" KEEP=기록폴더 bash test
 ## 마주 서 있기 확인 (`StandProbe`)
 
 ```text
-JAVA_OPTS="-Dtimes=4" bash tests/paper/raid/run.sh PAPER_DIR releases/TrailFang-3.68.0.jar build/GuardLab-1.14.0.jar stand.log StandProbe
+JAVA_OPTS="-Dtimes=4" bash tests/paper/raid/run.sh PAPER_DIR releases/TrailFang-3.82.0.jar build/GuardLab-1.15.0.jar stand.log StandProbe
 ```
 
 실제 플레이어가 이긴 판에서 늑대가 가만히 서 있거나 맞기만 하던 자리를 야생 대련장에 다시 만듭니다. 상대는 그 자리에 서서 가장 가까운 늑대를 쿨타임마다 칩니다.
@@ -31,7 +31,7 @@ JAVA_OPTS="-Dtimes=4" bash tests/paper/raid/run.sh PAPER_DIR releases/TrailFang-
 ## 야생집에서 당하기 (`HouseProbe`)
 
 ```text
-JAVA_OPTS="-Drate=400 -Dtimes=4" bash tests/paper/raid/run.sh PAPER_DIR releases/TrailFang-3.68.0.jar build/GuardLab-1.14.0.jar house.log HouseProbe
+JAVA_OPTS="-Drate=400 -Dtimes=4" bash tests/paper/raid/run.sh PAPER_DIR releases/TrailFang-3.82.0.jar build/GuardLab-1.15.0.jar house.log HouseProbe
 ```
 
 실제 판에서 플레이어가 야생집의 경비 네 마리에게 한 일을 되풀이합니다. `-Dscenes`로 고릅니다.
@@ -40,3 +40,12 @@ JAVA_OPTS="-Drate=400 -Dtimes=4" bash tests/paper/raid/run.sh PAPER_DIR releases
 - `lava`, `gravel`: 때리지 않고 경비를 벽으로 가둔 뒤 용암이나 자갈을 붓습니다. `dead`는 죽은 늑대, `walled`는 한꺼번에 갇힌 늑대의 최대 수입니다.
 - `guest`: 방 안을 걷고 벽을 쌓기만 합니다. `bites`가 0이어야 합니다. 앞 장면의 평판이 남으므로 이 장면만 따로 돌리세요.
 - `-Dtrace=true`는 1초마다 늑대의 자리와 체력을 적습니다.
+
+## 허스크 관측
+
+```sh
+python -B tools/duel/compile_lab.py
+bash tests/paper/raid/run.sh PAPER_DIR releases/TrailFang-3.82.0.jar build/GuardLab-1.15.0.jar entry.log EntryProbe
+```
+
+가상 주인이 평지에서 `/guard owner`를 시작합니다. 늑대 두 마리를 일으키고, 간격을 두어 허스크 두 마리를 등장시킵니다. 명령 수신, 이동 판단과 물기 시도, 양수 피해, 적중 순간의 시야와 사거리, 모든 행의 열 수를 검사합니다. 다시 보려면 `KEEP`에 비어 있는 새 관측 기록 폴더를 지정하세요. `/tf wolves detail`도 호출하며 화면 문구까지 자동 판정하지는 않습니다.

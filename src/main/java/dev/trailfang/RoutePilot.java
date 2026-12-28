@@ -20,6 +20,7 @@ final class RoutePilot {
     private boolean copied, joining;
 
     boolean active() { return destination != null; }
+    String status() { return route == null ? "SEARCH" : copied ? "SHARED" : "ROUTE"; }
     // During a survey the ordinary ledge helper must not jump blindly towards the owner.
     Location stepAim(long now) { return now-issued<=1 ? stride : null; }
     boolean steering(long now) { return active() && now-issued <= 2; }
@@ -337,12 +338,16 @@ final class RoutePilot {
         if (decision+1 != now || route != null && (stride == null || issued+1 != now)
                 || !c.wolf.isOnGround() || c.wolf.getPathfinder().hasPath()
                 || !eligible(c,fighting) || c.motion.airborne() || c.motion.fall.active() || c.sidestep.leads(now)
+                || fighting && c.app.cfg.meleeEntry && c.reflex.leads(now)
                 || c.rest.spot != null || c.ownerSneaking()) return;
         var to = fighting ? c.wolf.getTarget() : c.owner();
         if (to == null || !to.isValid() || to.getWorld() != destination.getWorld()
                 || c.wolf.getWorld() != destination.getWorld() || !fighting && (c.wolf.getTarget() != null
                 || to instanceof Player p && WingLanding.waiting(p,now))
                 || destination.distanceSquared(to.getLocation()) > (fighting ? 4 : 12.25)) return;
+        // A goal can skip this tick. Do not send one more stride past a target already in reach.
+        if (fighting && c.app.cfg.meleeEntry && to instanceof org.bukkit.entity.Mob mob
+                && MeleeEntry.melee(mob) && Tactics.touches(c.wolf,mob) && c.wolf.hasLineOfSight(mob)) return;
         Location from = c.wolf.getLocation();
         if (route == null) {
             prepare(c,from,now);

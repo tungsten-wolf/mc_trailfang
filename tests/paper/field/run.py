@@ -39,6 +39,10 @@ def run(args):
             overrides.append(("paths-per-tick: 14", f"paths-per-tick: {args.path_limit}"))
         if getattr(args, "old_routes", False):
             overrides.append(("route-search: true", "route-search: false"))
+        if getattr(args, "attack_ticks", None) is not None:
+            overrides.append(("attack-interval-ticks: 18", f"attack-interval-ticks: {args.attack_ticks}"))
+        if getattr(args, "old_entry", False):
+            overrides.append(("melee-entry: true", "melee-entry: false"))
         if args.disabled:
             overrides.extend([("adaptive-teleport: true", "adaptive-teleport: false"),
                               ("arrow-dodge-mode: aware", "arrow-dodge-mode: 'off'"),
@@ -82,6 +86,14 @@ def run(args):
             options.append(f"-Dfixed.crop={args.offset}")
         if args.timing:
             options.append("-Dtrailfang.measure=true")
+        if getattr(args, "entry", False):
+            options += ["-Dentry=true", f"-Dmount={args.mount}"]
+            if args.frames:
+                options.append("-Dentry.frames=true")
+            if args.decisions:
+                options.append("-Dentry.decisions=true")
+        if getattr(args, "observe", None):
+            options.append(f"-Dobserve={args.observe}")
         if args.extended_door:
             options.append("-Dextended.door=true")
         if args.trace:
@@ -107,6 +119,14 @@ def run(args):
             elif args.trace:
                 shutil.copyfile(root / "plugins/TrailFang/wolves.txt", out / "synthetic-roster.txt")
         launch(log)
+        if getattr(args, "entry", False):
+            files = ["hits.csv.gz", "starts.csv.gz"]
+            if args.frames:
+                files.append("frames.csv.gz")
+            if args.decisions:
+                files.append("decisions.csv.gz")
+            for name in files:
+                shutil.copyfile(root / name, out / name)
         if args.timing:
             shutil.copyfile(root / "timing.csv", out / "timing.csv")
     lines = log.read_text(encoding="utf8", errors="replace").splitlines()
@@ -139,11 +159,19 @@ if __name__ == "__main__":
     p.add_argument("--cycles", type=int, default=1, help="Repeat the whole field list with new actors and run numbers")
     p.add_argument("--rate", type=int, default=80)
     p.add_argument("--trace", action="store_true")
+    p.add_argument("--entry", action="store_true", help="Record damage events with positions in field combat")
+    p.add_argument("--mount", choices=["original", "foot", "jockey", "paired"], default="original",
+                   help="Keep original spawn, dismount, supply a chicken, or pair positions and knockback resistance")
+    p.add_argument("--frames", action="store_true", help="Also save pre-entity-tick positions, targets and clocks")
+    p.add_argument("--decisions", action="store_true", help="Add optional GuardLab combat readings to --frames")
+    p.add_argument("--observe", type=int, help="Close the field lane at this tick instead of the usual endpoint")
     p.add_argument("--extended-door", action="store_true", help="Observe BENDPASS for 220 ticks")
     p.add_argument("--local-scans", type=int, help="Override only the local scan limit in the disposable server")
     p.add_argument("--fixed-crop", action="store_true", help="Reuse the crop at --offset across all lanes and cycles")
     p.add_argument("--ground-only", action="store_true", help="Disable only gap jumps")
     p.add_argument("--path-limit", type=int, help="Override the path budget in the disposable server")
+    p.add_argument("--attack-ticks", type=int, help="Set the configured bite interval in the disposable server")
+    p.add_argument("--old-entry", action="store_true", help="Disable only combat.melee-entry")
     p.add_argument("--old-routes", action="store_true", help="Disable only the new ground and jump search")
     p.add_argument("--disabled", action="store_true",
                    help="Use existing options to disable fast recall, projectile dodging and gap jumps")
@@ -157,6 +185,14 @@ if __name__ == "__main__":
         p.error("--disabled already disables gap jumps")
     if opts.local_scans is not None and not 0 <= opts.local_scans <= 512:
         p.error("local-scans 0..512")
+    if opts.attack_ticks is not None and not 10 <= opts.attack_ticks <= 60:
+        p.error("--attack-ticks 10..60")
+    if opts.decisions:
+        opts.frames = True
+    if opts.frames or opts.mount != "original":
+        opts.entry = True
+    if (opts.entry and opts.adventure) or (opts.observe is not None and (not opts.entry or not 2 <= opts.observe <= 600)):
+        p.error("--observe 2..600 and --frames are for field --entry only")
     if opts.timing and opts.adventure:
         p.error("--timing is only available for field lanes")
     if not 20 <= opts.rate <= 120 or not 1 <= opts.repeat <= 40 or opts.offset < 0:

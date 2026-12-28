@@ -451,7 +451,7 @@ def details(folder):
     assert later["start"]==5 and later["X"]=={"R1":[[5,4,1,80,15,90]]} and not later["Y"]
     assert later["site"]==[320,0,31] and any(h[2]=="습격자 1 등장 · 다이아" for h in later["A"]) and any(h[2]=="습격자 1 마지막 모습" for h in later["A"])
     page=Path(__file__).with_name("replay.template.html").read_text(encoding="utf8")
-    assert "'GuardLab 1.14.0'].includes(rec.lab)" in page and "rec.mode==='WILD'||rec.site)return;" in page and "rec.footwork==='learn'" in page
+    assert "'GuardLab 1.15.0'].includes(rec.lab)" in page and "rec.mode==='WILD'||rec.site)return;" in page and "rec.footwork==='learn'" in page
 
     # Every rule that TrailFang can name needs a Korean name and a reason in the page.
     source=Path(__file__).resolve().parents[2]/"src/main/java/dev/trailfang/Motive.java"
@@ -474,6 +474,37 @@ def details(folder):
     assert view["lab"]=="GuardLab 1.14.0" and len(view["T"][0][0])==51 and view["T"][0][0][50]==.5
     assert view["T"][1][0][44:]==["WARD",7,"ANGLE",40,"R1",1.9]
     assert view["X"]["R1"]==[[0,0,0,80,20,0,"IRON_AXE","PUSH-OWNER",.25]]
+
+    # Optional tail columns must not change offsets in existing recordings.
+    expanded=folder/"round-1700000009000.csv"
+    fields += "combatState,routeState,entryMove,entryAge,biteAction,biteAge,targetGap,targetSight,targetHp,targetImmune,targetAim,closingSpeed,ownerGap,quarryPos".split(",")
+    with expanded.open("w",encoding="utf8",newline="") as f:
+        writer=csv.DictWriter(f,fields)
+        writer.writeheader()
+        common=dict(tick=0,x=0,y=80,z=0,hp=20,version="3.82.0",event="sample")
+        writer.writerow(dict(common,actor="P",mode="OWNER",instrument="1.15.0",maxHp=20,charge=.75))
+        sight=dict(common,actor="RED",maxHp=40,quarry="HUSK",biteReach=1.9,combatState="URGENT",
+                   routeState="PATH",entryMove="CONTACT",entryAge=1,biteAction="PASS",biteAge=0,targetGap=1.701,
+                   targetSight="false",targetHp=12,targetImmune=0,targetAim="OWNER",closingSpeed=-.183,ownerGap=4,
+                   quarryPos="1.7|80|-0.04")
+        writer.writerow(sight)
+        writer.writerow(dict(common, actor="RED", event="mobBite", damage=3.936, cause="HUSK", quarry="HUSK",
+                             targetGap=1.8598, biteReach=1.9, targetSight="true", quarryPos="1.8598|80|0"))
+    snapshot=lib.load("live",0,"")["view"]
+    assert snapshot["M"] == [[0, 1, "HUSK", 3.94]]
+    assert snapshot["J"] == [[0, 1, "HUSK", 1.86, 1.9, True, 3.94, [0,0,80], [1.86,0,80]]]
+    assert snapshot["lab"]=="GuardLab 1.15.0" and snapshot["T"][0][0][50:]==[.75]
+    assert snapshot["T"][1][0][51:]==["URGENT","PATH","CONTACT",1,"PASS",0,1.701,False,12,0,"OWNER",-.183,4,[1.7,-.04,80]]
+    note=watch.decision(sight)
+    assert "표적 시야 막힘" in note and "공격권 양보" in note and "거리 1.70 / 1.90칸" in note
+    assert not watch.decision(common)
+    assert 'id="intelKind"' in page and 'id="intelChart"' in page
+    if source.exists():
+        observation=source.with_name("CombatObservation.java").read_text(encoding="utf8")
+        for enum in ("Move", "Bite"):
+            body=observation.split("enum "+enum+" {",1)[1].split(";",1)[0]
+            for key in re.findall(r'\b([A-Z_]+)\("',body):
+                assert key+":" in page, key
 
 
 if __name__=="__main__":

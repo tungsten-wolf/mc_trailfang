@@ -32,6 +32,7 @@ record BiteTurn(LivingEntity target, Player owner, Location contact, Vector away
         Wolf w = m.wolf;
         if (m.paused || m.sitHome != null || !m.ownedBy(owner) || !w.isTicking() || !m.canFight()
                 || m.restricted || m.kite != null || m.diving.active || m.motion.airborne()
+                || m.app.cfg.meleeEntry && MeleeEntry.dodging(m, now)
                 || m.transferring || m.returningToOwner || now < m.nextAttack || now < m.runUntil
                 || !Tactics.touches(w, target) || CombatRules.waitHit(m, target)) return -1;
         double dot = direction(w.getLocation(), contact, away);

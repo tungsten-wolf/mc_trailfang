@@ -11,6 +11,7 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Wolf;
 import org.bukkit.util.Vector;
@@ -34,6 +35,10 @@ final class TrackGoal extends WolfGoal {
     private boolean running;
     private final Leap leap = new Leap();
     final RoutePilot route = new RoutePilot();
+    private long closingAt = -100;
+    private long orderAt = -100;
+    private long directedAt = -100;
+    private int directedTo;
     private static final double STOP = 2.8;
     private static final int[][] SIDES = new int[][]{{1, 0}, {0, 1}, {-1, 0}, {0, -1}, {1, 1}, {-1, 1}, {-1, -1}, {1, -1}};
 
@@ -173,6 +178,7 @@ final class TrackGoal extends WolfGoal {
 
     void reset() {
         this.route.reset();
+        this.closingAt = this.orderAt = this.directedAt = -100;
         this.destination = null;
         this.detourAttempt = 0;
         this.previous = this.anchor = null;
@@ -220,9 +226,63 @@ final class TrackGoal extends WolfGoal {
             : this.followSpeed();
     }
 
+    void steeredAt(LivingEntity target, long now) {
+        this.directedAt = now;
+        this.directedTo = target.getEntityId();
+    }
+
+    /** A deliberate brake or short step is not a failed follow. Never carry it over to another target. */
+    boolean steering(long now) {
+        return now >= this.directedAt && now - this.directedAt <= 2 && this.app.cfg.meleeEntry
+            && this.w.getTarget() instanceof Mob mob && mob.getEntityId() == this.directedTo;
+    }
+
+    void newOrder(long now) {
+        this.orderAt = now;
+    }
+
+    /** Some movement goals run every other tick. Make the first step of an urgent order,
+     * or recheck a close approach chosen on the last tick, after pack orders are final. */
+    void checkContact(Player owner, long now) {
+        boolean fresh = this.orderAt == now;
+        if ((!fresh && this.closingAt != now - 1) || now < this.pet.nextAttack || this.pet.returningToOwner
+                || this.pet.motion.airborne() || this.pet.diving.active
+                || this.pet.transferring || this.pet.paused || !this.pet.canFight()) return;
+        LivingEntity target = this.w.getTarget();
+        if (!(target instanceof Mob mob) || mob.getWorld() != this.w.getWorld()
+                || !mob.getUniqueId().equals(this.pet.focus) || owner.getWorld() != mob.getWorld()) return;
+        if (fresh) {
+            if (!MeleeEntry.pressing(mob, owner)) return;
+        } else if (!mob.getUniqueId().equals(this.destination)) return;
+        if (!MeleeEntry.ground(this.pet, mob) || !this.app.combat.eligible(this.pet, owner, target)) return;
+        if (!this.contact(target, now, this.w.getPathfinder()) && fresh)
+            MeleeEntry.firstStep(this.pet, mob, owner, CombatObservation.Move.START);
+    }
+
+    private boolean contact(LivingEntity target, long now, Pathfinder nav) {
+        if (!Tactics.touches(this.w, target) || !this.w.hasLineOfSight(target)) return false;
+        this.pet.pursuit.reset();
+        if (nav.hasPath()) nav.stopPathfinding();
+        this.movedAt = now;
+        if (target instanceof Mob mob) {
+            this.pet.observation.move(CombatObservation.Move.CONTACT, mob, now);
+            if (this.route.active() && this.w.isOnGround() && this.app.cfg.meleeEntry && MeleeEntry.melee(mob))
+                this.route.reset();
+        }
+        if (now < this.pet.nextAttack) {
+            if (target instanceof Mob) this.pet.observation.bite(CombatObservation.Bite.WAIT, target, now);
+        } else if (CombatRules.waitHit(this.pet, target)) {
+            if (target instanceof Mob) this.pet.observation.bite(CombatObservation.Bite.IMMUNE, target, now);
+        } else {
+            this.app.combat.bite(this.pet, target);
+        }
+        return true;
+    }
+
     @Override
     void run() {
-        if (this.pet.sidestep.leads(this.app.time)) return;
+        if (this.pet.sidestep.leads(this.app.time) || this.app.cfg.meleeEntry && this.pet.reflex.leads(this.app.time)
+                && this.w.getTarget() instanceof Mob) return;
         if (!this.pet.motion.airborne() && !this.pet.diving.active) {
             Entity to = this.destination();
             PvpManeuvers.respond(this.pet, to);
@@ -389,21 +449,22 @@ final class TrackGoal extends WolfGoal {
                         if ((!resting || !(from.distanceSquared(end) <= 0.27040000000000003)) && (!rushing || !(from.distanceSquared(end) <= 2.25))) {
                             if (fighting) {
                                 LivingEntity target = (LivingEntity)to;
-                                if (Tactics.touches(this.w, target) && this.w.hasLineOfSight(target)) {
-                                    this.pet.pursuit.reset();
-                                    if (nav.hasPath()) {
-                                        nav.stopPathfinding();
-                                    }
+                                if (this.contact(target, now, nav)) return;
 
+                                MeleeEntry.Step step = MeleeEntry.approach(this.pet, target, from, end, now);
+                                if (step != MeleeEntry.Step.NORMAL) this.closingAt = now;
+                                if (step == MeleeEntry.Step.COAST || step == MeleeEntry.Step.SHIFT) {
+                                    this.steeredAt(target, now);
+                                    if (nav.hasPath()) nav.stopPathfinding();
+                                    this.previous = null;
+                                    this.nextPath = now;
                                     this.movedAt = now;
-                                    if (now >= this.pet.nextAttack && !CombatRules.waitHit(this.pet, target)) {
-                                        this.app.combat.bite(this.pet, target);
-                                    }
-
                                     return;
                                 }
 
-                                if (this.leap.flying(this.w, now) || this.leap.start(this.pet, target, now)) {
+                                if (this.leap.flying(this.w, now)
+                                        || step == MeleeEntry.Step.NORMAL && this.leap.start(this.pet, target, now)) {
+                                    this.pet.observation.move(CombatObservation.Move.LEAP, target, now);
                                     this.movedAt = now;
                                     this.previous = null;
                                     return;
@@ -455,6 +516,8 @@ final class TrackGoal extends WolfGoal {
                                     this.nextPath = now + 1L;
                                 } else if (!rushing && (!escaping || homing) && !this.app.reservePath()) {
                                     if (routing && !fighting) this.route.waitForSlot(now);
+                                    if (fighting && !blocked && !nav.hasPath() && to instanceof Mob mob)
+                                        MeleeEntry.pending(this.pet, mob);
                                     this.nextPath = now + 1L;
                                 } else {
                                     Location aim = end;

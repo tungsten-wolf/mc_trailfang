@@ -91,6 +91,7 @@ final class Companion {
     final Odds odds = new Odds();
     final Reflex reflex = new Reflex();
     final Sidestep sidestep = new Sidestep();
+    final CombatObservation observation = new CombatObservation();
     final Resolve resolve = new Resolve();
     final Pressure.Ride ride = new Pressure.Ride();
     /** A sitting guard notices a known enemy this close even behind a wall. */
@@ -1111,6 +1112,7 @@ final class Companion {
     /** Whether the wolf fights without a path. All of these end by themselves when nothing comes of it. */
     private boolean steered() {
         return this.reflex.leads(this.app.time)
+            || this.goal.steering(this.app.time)
             || this.goal.route.steering(this.app.time)
             || Pack.state(this).precision.mesh.steering(this.app.time)
             || Pack.state(this).vault.steering(this.app.time)

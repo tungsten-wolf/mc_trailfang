@@ -3,6 +3,7 @@ runtime/
 .duel-*/
 plugins/*
 !plugins/GuardLab-1.9.9.jar
+!plugins/GuardLab-1.15.0.jar
 *.csv
 *.terrain
 *.html

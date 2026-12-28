@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>TrailFang 3.82.0 · 허스크전 분석과 관측실</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#122e32;--quiet:#456568;--sea:#006757;--old:#486d9c;--rule:#cfdfd8;--paper:#fff;--top:64px;font-family:"Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;color:var(--ink);font-variant-numeric:tabular-nums;word-break:keep-all;overflow-wrap:anywhere}
+body{margin:0;background:#f6f8f4}
+a{color:var(--sea);text-underline-offset:4px;text-decoration-color:#a6c6ba}a:hover{color:#112d43;text-decoration-thickness:2px}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid #cc7b33;outline-offset:3px}
+nav{position:sticky;top:0;z-index:8;height:var(--top);border-bottom:1px solid var(--rule);background:white}
+nav>div{max-width:1320px;margin:auto;display:flex;align-items:center;height:100%;padding:0 4%;gap:14px}
+.logo{font:800 18px/1.1 'Segoe UI',sans-serif;letter-spacing:-.02em;display:flex;align-items:center;gap:10px;color:var(--ink)}
+.logo svg{width:35px;height:35px}
+.logo span{font:600 13px/1.2 Consolas,monospace;color:var(--sea)}
+nav section{display:flex;gap:22px;margin-left:auto;height:100%;align-items:stretch}
+nav a{display:flex;align-items:center;color:var(--quiet);text-decoration:none;font-size:15px;font-weight:600;border-bottom:3px solid transparent;padding:3px 4px 0}
+nav a[aria-current]{border-color:var(--sea);color:var(--sea);font-weight:800}
+.sheet{scroll-margin-top:var(--top);max-width:1220px;padding:36px 36px 95px;margin:auto}
+.header{background:#103c3b;color:#f7fcf7;border-radius:20px;font-size:16px;display:grid;grid-template-columns:minmax(0,1.9fr) minmax(290px,1.05fr);gap:35px;align-items:center;padding:36px 42px}
+.header h1{font-size:clamp(25px,2.7vw,37px);line-height:1.42;letter-spacing:-.055em;margin:12px 0 14px}
+.kicker{font:650 13px/1.45 'Segoe UI',sans-serif;color:#9ae2c4;letter-spacing:.1em}
+.header p{font-size:16px;line-height:1.75;color:#e5f0ee;margin:0}
+.cta{display:inline-flex;background:#d8efab;color:#113f39;text-decoration:none;font-weight:700;font-size:15px;gap:20px;align-items:center;border-radius:7px;padding:11px 18px;margin-top:22px}
+.cta:hover{background:#e7fbbe}
+.split{display:grid;grid-template-columns:auto auto;gap:14px 20px;border-left:1px solid #4d716c;padding-left:34px;margin:0}
+.split div{display:flex;flex-direction:column;gap:5px;padding:7px 0}
+.split dt{color:#d3e5df;font-size:14px}.split dd{margin:0;font:bold clamp(20px,2vw,30px)/1.3 'Segoe UI',sans-serif;color:#deefad;white-space:nowrap;letter-spacing:-.03em}
+.split em{font:500 12px/1.5 "Malgun Gothic",sans-serif;color:#cee2dd}
+.figure{padding:26px 30px 20px;background:var(--paper);border:1px solid var(--rule);margin:20px 0 36px;border-radius:16px}
+.figTop,.sides,.legend{display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:space-between}
+.figTop h2{font-size:21px;margin:0;letter-spacing:-.035em}
+#metrics{display:flex;gap:4px;flex-wrap:wrap;border-radius:9px;background:#eff4f1;padding:4px}
+button{border:1px solid transparent;cursor:pointer;line-height:1.4;font:600 14px/1.4 "Malgun Gothic",sans-serif;color:#415b60;background:transparent;border-radius:6px;padding:6px 12px}
+button[aria-pressed=true]{border-color:#004d42;color:white;background:var(--sea)}
+.sides{font-size:13px;color:var(--quiet);margin:12px 0 15px}
+.legend{justify-content:flex-start}
+.legend i{display:inline-block;width:12px;height:8px;border-radius:2px;margin-right:6px}
+.i0,.r0{background:var(--old)}.i1,.r1{background:var(--sea)}
+#bars{display:grid;grid-template-columns:1fr 1fr;grid-auto-flow:column;grid-template-rows:repeat(5,1fr);gap:0 42px}
+.bargroup{display:grid;grid-template-columns:126px minmax(0,1fr) 102px;gap:9px;align-items:center;padding:11px 0;border-top:1px solid #e6eee9;font-size:14px;line-height:1.4}
+.barbox{display:grid;gap:3px}.barbox>div{height:6px;background:#edf2f0;border-radius:2px}.barbox i{display:block;height:100%;border-radius:2px;min-width:0}
+.bargroup b{text-align:right;font-size:14px;font-family:'Segoe UI',sans-serif}.bargroup b span:first-child{color:var(--old)}.bargroup b span:last-child{color:var(--sea)}
+#finding{background:#ebf4e9;padding:10px 14px;color:#184e46;font-size:14px;line-height:1.6;border-radius:7px;margin:0}
+.read{display:grid;grid-template-columns:minmax(169px,222px) minmax(0,1fr);gap:clamp(20px,4vw,66px);align-items:start}
+aside{position:sticky;top:calc(var(--top) + 15px);display:flex;flex-direction:column;font-size:14px;line-height:1.55;padding:6px 0 18px;max-height:calc(100vh - 100px);overflow:auto}
+aside strong{margin-bottom:9px}aside a{padding:10px 0;color:var(--quiet);text-decoration:none;display:flex;gap:9px;border-bottom:1px solid var(--rule)}
+aside a:hover{color:var(--sea);text-decoration:underline}aside span{font:600 14px/1.6 'Segoe UI',sans-serif;color:var(--sea)}
+article{min-width:0;line-height:1.87;font-size:16px;color:#17373b}article>p:first-child{margin-top:0}
+article h2{font-size:24px;line-height:1.38;letter-spacing:-.04em;display:flex;gap:13px;align-items:baseline;scroll-margin-top:calc(var(--top) + 8px);margin:43px 0 17px;padding-top:23px;border-top:1px solid #acc9bd}
+article h2 span{font:600 16px/1.3 Consolas,monospace;color:var(--sea)}
+article h3{font-size:18px;margin:26px 0 10px}article strong{font-weight:800;color:#0c5449}
+article li{padding-left:3px;margin-bottom:13px}article li::marker{color:var(--sea);font-weight:bold}article ul,article ol{padding-left:1.3em}article p{margin:15px 0}
+code{font:500 .92em/1.7 'Consolas','Malgun Gothic',monospace;background:#e7eee7;border-radius:3px;padding:.08em .2em}
+pre{border-radius:9px;padding:15px 18px;overflow:auto;background:#153e41;color:#e2f5e9}
+pre code{background:transparent;white-space:pre-wrap;overflow-wrap:anywhere}
+.wide{overflow-x:auto;border-radius:10px;border:1px solid var(--rule);margin:15px 0 22px;background:white}
+table{border-collapse:collapse;width:100%;text-align:right;font-size:14px;line-height:1.58}thead{background:#e1eee8;color:#1c4a43}td,th{padding:10px 13px;vertical-align:top;border-bottom:1px solid #e5ece6}th:first-child{text-align:left}tbody th{font-weight:500}tbody tr:last-child>*{border-bottom:0}tbody tr:hover{background:#eff7f0}td{white-space:nowrap}
+#methods tr td,#analysis table tr td:nth-child(2):last-child{white-space:normal;text-align:left}#methods tbody th{min-width:115px}
+.csv{font-size:14px;text-decoration:none;font-weight:600;display:inline-block;border-bottom:1px solid #9bccbb}
+.head2{padding:8px 0 12px}.head2 .kicker{color:var(--sea)}.head2 h1{letter-spacing:-.035em;font-size:30px}
+.foot{font-size:13px;margin:45px 0 0;border-top:1px solid var(--rule);padding:20px 0;display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap;color:var(--quiet)}
+iframe{width:100%;height:calc(100vh - var(--top));height:calc(100dvh - var(--top));display:block;border:0;background:#fff}
+#problem{width:min(90%,750px);margin:30px auto;font-size:16px}
+@media(max-width:1020px){.header{gap:23px;padding:29px 27px}.split{padding-left:20px;gap:12px}.sheet{padding:24px 25px 65px}.bargroup{grid-template-columns:109px minmax(0,1fr) 89px;font-size:13px}#bars{gap:0 20px}.bargroup b{font-size:13px}nav section{gap:12px}.read{grid-template-columns:1fr}.read aside{position:static;display:flex;flex-direction:row;gap:4px 14px;flex-wrap:wrap;max-height:none;border-bottom:1px solid var(--rule)}aside strong{display:none}aside a{padding:5px 0;border:none}.figure{padding:19px 21px}}
+@media(max-width:800px){.header{grid-template-columns:1fr}.split{border-top:1px solid #527872;padding:12px 0 0;border-left:none;grid-template-columns:repeat(4,1fr)}#bars{grid-template-columns:1fr;grid-auto-flow:row;grid-template-rows:auto}.logo span{display:none}nav section{gap:8px}.sides{gap:6px}}
+@media(max-width:655px){:root{--top:51px}nav section{width:100%;justify-content:space-between;gap:0}nav>div{gap:10px;padding:0 12px}nav a{font-size:13px;white-space:nowrap;padding:3px 2px 0}.logo{font-size:0;gap:0}.logo svg{width:28px;height:28px}.split{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 20px}.split dt{font-size:13px}.split dd{font-size:24px}.split em{font-size:12px}.header{padding:22px 19px;gap:16px;border-radius:13px}.kicker{font-size:11px}.header p{font-size:14px}.header h1{letter-spacing:-.06em;line-height:1.46}.sheet{padding:13px 12px 42px}.figure{margin:12px 0 24px;padding:16px 12px}article{font-size:15px}article h2{font-size:21px;gap:9px}.bargroup{grid-template-columns:99px minmax(0,1fr) 83px;gap:5px;font-size:12px}.bargroup b{font-size:12px}.sides{font-size:12px}#finding{font-size:13px}.figTop h2{font-size:18px}#metrics{width:100%;justify-content:space-between;gap:0;padding:3px}button{padding:7px 5px;font-size:13px}th,td{font-size:13px;padding:9px 8px}th:first-child{min-width:109px}aside{font-size:13px}.read{gap:14px}#methods tr td{min-width:120px}}
+@media(max-width:370px){.logo{display:none}button{font-size:12px;padding:6px 3px}.bargroup{grid-template-columns:92px minmax(0,1fr) 75px}.sheet{padding-inline:9px}.split dd{font-size:22px}.header h1{font-size:23px}.figure{padding-inline:10px}}
+@media print{nav,aside,.cta,#metrics,iframe{display:none!important}.sheet{padding:0}body{background:white}.read{display:block}.header{background:white;color:#173e35;border:1px solid #90aba1}.header *{color:#173e35!important}.wide{overflow:visible}table{font-size:11px}td,th{padding:5px 6px}td{white-space:normal}tr,.figure,.header{break-inside:avoid}h2,h3{break-after:avoid}article{font-size:12px}pre{color:#122e32;background:#ebf4f0}}
+</style>
+</head>
+<body>
+<nav><div>
+<div class="logo"><svg width="35" height="35" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="13" fill="#006757"/><path d="M8 11 L18 15 L24 14 L30 15 L40 11 L36 27 L24 38 L12 27Z" fill="#c2dfb4"/><path d="M8 11 19 22 24 37 12 26Z M40 11 29 22 24 37 36 26Z" fill="#74b09c"/><path d="M14 21 21 24 19 26Z M34 21 27 24 29 26Z M20 30 28 30 24 34Z" fill="#073a35"/></svg>TrailFang <span>3.82.0</span></div>
+<section aria-label="보기">
+<a href="#analysis" data-page="analysis" aria-current="page">전투 분석</a>
+<a href="#replay" data-page="replay">비교 재생</a>
+<a href="#lab" data-page="lab">GuardLab</a>
+<a href="#methods" data-page="methods">실험 방법</a>
+</section></div></nav>
+<main>
+<div class="sheet" id="analysis">
+<div class="header">
+<div><div class="kicker">TRAILFANG　/　3.81.0 → 3.82.0</div>
+<h1>늑대가 허스크에게 다가갈 때<br>마지막 네 칸이 만든 차이</h1>
+<p>주인을 노리는 적에게 일찍 출발하고, 한 번 문 뒤에는 다음 공격에 맞춰 거리를 둡니다. 허스크 한 마리와 늑대 한 마리로 1,296개 배치를 두 버전에서 한 번씩 시험했습니다.</p>
+<a class="cta" href="#replay">두 버전 나란히 보기 <span>→</span></a></div>
+<dl class="split">
+<div><dt>첫 물기 중앙값</dt><dd>5틱 단축</dd><em>21 → 16틱</em></div>
+<div><dt>늑대 피격</dt><dd>−88.7%</dd><em>5,662 → 638회</em></div>
+<div><dt>주인 피격</dt><dd>−26.6%</dd><em>109 → 80회</em></div>
+<div><dt>제압 성공</dt><dd>+100판</dd><em>1,187 → 1,287판</em></div>
+</dl>
+</div>
+<div class="figure">
+<div class="figTop"><h2>허스크전 9개 상황</h2><div id="metrics" role="group" aria-label="비교할 지표"><button>첫 물기</button><button>늑대 피격</button><button>주인 피격</button><button>제압 성공</button></div></div>
+<div class="sides"><div class="legend"><span><i class="i0"></i>3.81.0</span><span><i class="i1"></i>3.82.0</span></div><span id="units"></span></div>
+<div id="bars"></div>
+<p id="finding" aria-live="polite"></p>
+</div>
+<div class="read">@@REPORT@@</div>
+<div class="foot"><span>TrailFang 3.82.0　·　Paper 26.4 #64　·　실험 108회, 45,728판</span><a href="#analysis">처음으로 ↑</a></div></div>
+<div class="sheet" hidden id="methods">
+<div class="head2"><div class="kicker">PAPER 26.4　/　3.82.0</div><h1>실험 재현과 지표 정의</h1><p>분석 탭의 ↓ 링크에서 CSV 파일을 개별로 저장할 수 있습니다. 코드를 실행하려면 소스 ZIP 또는 측정 자료 ZIP을 풀어 사용하세요.</p></div>
+<div class="read">@@METHODS@@</div>
+<div class="foot"><span>별도의 격리 환경을 사용했습니다. 배포용 서버에는 실험 도구가 필요 없습니다.</span><a href="#methods">처음으로 ↑</a></div></div>
+<p id="problem" hidden role="status"></p>
+<iframe id="inside" hidden title="전투 기록 재생" allow="fullscreen"></iframe>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const labels=@@LABELS@@,numbers=@@VALUES@@;
+const metrics=['첫 물기 중앙값, 틱','늑대 피격 합계, 회','주인 피격 합계, 회','201틱 안에 제압한 판 수'];
+const findings=[
+ '첫 물기는 아홉 상황 모두 빨라졌습니다. 주인이 달려갈 때는 19틱에서 18틱으로 차이가 작았습니다.',
+ '늑대가 맞은 횟수는 아홉 상황 모두 줄었습니다. 개선판에서 가장 많이 맞은 때는 적의 뒤에서 접근했을 때입니다.',
+ '적이 코앞에 있을 때 주인은 두 버전에서 28회씩 맞았습니다. 모두 첫 틱에 발생했습니다. 개선판에서 주인이 맞은 80회 중 44회는 주인이 적에게 달려갈 때였습니다.',
+ '제압에 성공한 판은 모든 상황에서 늘었습니다. 개선판은 1,296판 중 9판에서 시간 안에 허스크를 쓰러뜨리지 못했습니다.'
+];
+const opts=document.querySelectorAll('#metrics button');
+function choose(j){
+ opts.forEach((b,i)=>b.setAttribute('aria-pressed',String(j===i)));
+ $('finding').textContent=findings[j];$('units').textContent='상황별 144쌍　·　'+metrics[j];
+ const max=j===3?144:Math.max(...numbers.flatMap(both=>both.map(r=>r[j])));
+ $('bars').replaceChildren();
+ numbers.forEach((both,k)=>{
+  const el=document.createElement('div');el.className='bargroup';
+  const pair=both.map(s=>s[j]);
+  el.innerHTML='<span>'+labels[k]+'</span><div class="barbox" aria-hidden="true">'+pair.map((v,i)=>'<div><i class="r'+i+'" style="width:'+(100*v/max)+'%"></i></div>').join('')+'</div><b><span>'+pair[0]+'</span> → <span>'+pair[1]+'</span></b>';
+  $('bars').append(el);
+ });
+}
+opts.forEach((b,i)=>b.onclick=()=>choose(i));choose(2);
+const cached={},data={replay:'@@REPLAY@@',lab:'@@LAB@@'};
+const pane=$('inside'),msg=$('problem');
+let page='',serial=0;
+async function url(tab) {
+ if(!cached[tab]) {
+  const raw=Uint8Array.from(atob(data[tab]),ch=>ch.charCodeAt(0));
+  const stream=new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'));
+  const doc=await new Response(stream).text();
+  const back='<script>window.addEventListener("hashchange",()=>parent.postMessage({mark:location.hash},"*"))<\/script>';
+  cached[tab]=URL.createObjectURL(new Blob([tab==='replay'?doc.replace('</html>',back+'</html>'):doc],{type:'text/html;charset=utf-8'}));
+ }
+ return cached[tab];
+}
+function validPin(txt){return typeof txt==='string'&&/^#[a-z]+-[A-Z0-9]+\/\d{1,8}\/\d{1,5}\/W\d*$/.test(txt)}
+window.addEventListener('message',ev=>{
+ if(ev.source!==pane.contentWindow||page!=='replay'||!validPin(ev.data?.mark))return;
+ // Keep the bookmark on the outer file, so reopening it restores the exact pair.
+ let anchor='#replay/'+ev.data.mark.substring(1);
+ if(location.hash!==anchor)history.replaceState(null,'',anchor);
+});
+async function route(){
+ const item=location.hash.slice(1),m=/^(analysis|methods|replay|lab)(?:$|[-/])/.exec(item);
+ const next=m?m[1]:'analysis',step=++serial;
+ const inner=next==='replay'||next==='lab',wasInner=page==='replay'||page==='lab';
+ $('analysis').hidden=next!=='analysis';$('methods').hidden=next!=='methods';msg.hidden=true;
+ document.querySelectorAll('a[data-page]').forEach(a=>{if(a.dataset.page===next)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+ if(wasInner&&(!inner||next!==page)){pane.hidden=true;pane.removeAttribute('src');}
+ page=next;
+ if(!inner){
+  pane.hidden=true;
+  if(/^(analysis|methods)-\d+$/.test(item)&&$(item))$(item).scrollIntoView({block:'start'});else window.scrollTo(0,0);
+  return;
+ }
+ const mark='#'+item.substring(7);
+ msg.hidden=false;msg.textContent='기록을 여는 중입니다.';
+ try{
+  const link=await url(next);if(step!==serial)return;
+  pane.title=next==='replay'?'3.81.0과 3.82.0 동시 재생':'GuardLab 관측실 예시';
+  const dest=link+(next==='replay'&&validPin(mark)?mark:'');
+  msg.hidden=true;pane.hidden=false;
+  if(pane.getAttribute('src')!==dest){pane.src=dest}
+  window.scrollTo(0,0);
+ }catch(e){msg.hidden=false;msg.textContent='압축한 재생 자료를 열지 못했습니다. 최신 Chrome 또는 Edge에서 이 파일을 여세요.'}
+}
+window.addEventListener('hashchange',route);route();
+</script>
+</body>
+</html>

@@ -244,6 +244,9 @@ public final class AdventureTest {
         inside.nextAttack = now + 1;
         check(turn.angle(inside, now)<0 && turn.angle(inside, now+1)>.95, "no borrowed cooldown");
         inside.nextAttack = now;
+        EntryPriorityTest.dodge(inside, now);
+        check(turn.angle(inside, now)<0 && turn.angle(inside, now+1)>.95, "never transfer a bite to the dodging wolf");
+        EntryPriorityTest.dodge(inside, -1L);
         inside.restricted = true;
         check(turn.angle(inside, now)<0, "respect a companion's survival order");
         inside.restricted = false;
@@ -322,6 +325,7 @@ public final class AdventureTest {
         creepers();
         travelling();
         companions();
+        EntryPriorityTest.run();
         sharing();
         System.out.println("AdventureTest passed, " + checks + " checks");
     }

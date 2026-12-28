@@ -36,6 +36,8 @@ public final class FieldProbe extends JavaPlugin implements Listener {
     World world;
     private int phase, time = -WARM - 1;
     private TickCost timing;
+    private EntryTrace entry;
+    private final int observe = Integer.getInteger("observe",0);
     private String schema;
 
     @Override public void onEnable() {
@@ -56,6 +58,7 @@ public final class FieldProbe extends JavaPlugin implements Listener {
         if (kind.startsWith("PLEA") || kind.startsWith("COAT") || kind.equals("SHEARS") || kind.equals("CRACK"))
             return new SoundLane(this, kind, number);
         if (kind.equals("GROVE") || kind.equals("GULLY")) return new GroveLane(this,kind,number);
+        if (EntryLane.SCENES.contains(kind)) return new EntryLane(this,kind,number);
         if (RouteLane.SCENES.contains(kind)) return new RouteLane(this, kind, number);
         if (DimensionLane.SCENES.contains(kind)) return new DimensionLane(this, kind, number);
         if (FuseLane.SCENES.contains(kind)) return new FuseLane(this, kind, number);
@@ -82,6 +85,8 @@ public final class FieldProbe extends JavaPlugin implements Listener {
         try {
             if (time == -WARM - 1 && phase == 0 && Boolean.getBoolean("trailfang.measure"))
                 timing = new TickCost();
+            if (time == -WARM - 1 && phase == 0 && Boolean.getBoolean("entry"))
+                entry = new EntryTrace();
             if (timing != null && time > 0) timing.read(phase / kinds.size(), lanes.getFirst().kind, time);
             time++;
             if (time == -WARM) {
@@ -109,9 +114,10 @@ public final class FieldProbe extends JavaPlugin implements Listener {
                 if (time > 0) {
                     l.play(time);
                     l.sample(time);
+                    if (entry != null) entry.sample(l,time);
                 }
             }
-            if (time >= lanes.getFirst().length()) {
+            if (time >= (observe > 0 ? observe : lanes.getFirst().length())) {
                 for (Lane l : lanes) {
                     l.close();
                     getLogger().info("PROBE " + l.row());
@@ -120,6 +126,7 @@ public final class FieldProbe extends JavaPlugin implements Listener {
                 time = -WARM - 1;
                 if (++phase == kinds.size()*cycles) {
                     if (timing != null) timing.save();
+                    if (entry != null) entry.close();
                     getLogger().info("PROBE done");
                     Bukkit.getScheduler().cancelTasks(this);
                     Bukkit.shutdown();
@@ -347,6 +354,9 @@ public final class FieldProbe extends JavaPlugin implements Listener {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void hurt(EntityDamageEvent e) {
         Lane l = lane(e.getEntity());
-        if (l != null) l.hurt(e, time);
+        if (l != null) {
+            if (entry != null) entry.hit(l,time,e);
+            l.hurt(e,time);
+        }
     }
 }

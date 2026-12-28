@@ -1,8 +1,8 @@
-# TrailFang 3.81.0
+# TrailFang 3.82.0
 
 Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와 평판을 다루는 플러그인입니다. 일반 길은 Paper가 찾습니다. 도보 경로가 끊기면 늑대가 발판과 점프를 연결해 건널 길을 살핍니다.
 
-[설치용 JAR](releases/TrailFang-3.81.0.jar) · [SHA-256](releases/TrailFang-3.81.0.jar.sha256) · [3.50.0 대련 서버와 분석 도구](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-duel.zip) · [3.50.0 전체 ZIP](https://github.com/tungsten-wolf/mc_trailfang/releases/download/v3.50.0/TrailFang-3.50.0-full.zip) · [변경 내역과 확인 결과](docs/RELEASE-3.81.0.md) · [검사 방법](tests/paper/README.md)
+[설치용 JAR](releases/TrailFang-3.82.0.jar) · [SHA-256](releases/TrailFang-3.82.0.jar.sha256) · [대련과 관측 도구](tools/duel/README.md) · [변경 내역](docs/RELEASE-3.82.0.md) · [재생과 검증](tests/results/3.82.0/README.md) · [검사 방법](tests/paper/README.md)
 
 [대련 기록 1~488회와 재생 방법](data/duels/README.md) · [회차별 색인](data/duels/index.csv) · [대련 데이터 ZIP](https://raw.githubusercontent.com/tungsten-wolf/mc_trailfang/main/data/duels/TrailFang-duels-0001-0488.zip)
 
@@ -20,10 +20,19 @@ Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와
 ## 설치
 
 1. 서버를 저장하고 종료합니다. 월드와 `plugins/TrailFang/`을 백업합니다.
-2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.81.0.jar` 한 개를 넣습니다.
-3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.81.0`가 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
+2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.82.0.jar` 한 개를 넣습니다.
+3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.82.0`가 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
 
 3.43.0 이하에서 올릴 때는 아래의 광물 갑옷 전환 안내를 먼저 읽어 주세요. 예전 버전으로 되돌릴 때는 월드와 플러그인 데이터도 함께 복원해야 합니다. `/guard`는 대련 도구 GuardLab의 명령입니다. TrailFang 자체를 설치할 때 GuardLab은 필요하지 않습니다.
+
+## 3.82.0 전투에 들어가는 순간
+
+- **다가오는 적을 향해 뛰어넘지 않도록 보폭을 줄입니다.** 걸어서 물 수 있으면 그대로 접근합니다. 한 번 문 뒤엔 상대가 밀린 거리와 다시 다가오는 속도를 봅니다. 도약할 공간이 있으면 기존 도약 판단을 그대로 씁니다.
+- **주인을 노리는 근접 몬스터에게 제때 반응합니다.** 새로 내린 명령과 직전 접근을 재확인합니다. 경로를 다시 계산할 차례가 오지 않았을 때에도 시야와 발판이 안전하면 한 걸음 내디딥니다. 피해량, 속도, 물기 사거리와 공격 간격은 그대로입니다.
+- **판단을 확인할 수 있습니다.** `/tf wolves detail`로 자신이 소유한 늑대 중 로드된 개체의 상태를 봅니다. 대련용 GuardLab 1.15.0에는 실제 표적의 거리와 시야, 교전 판단, 피격과 적중 순간을 찾는 기능을 넣었습니다.
+- 기본값은 `combat.melee-entry: true`입니다. 기존 설정 파일에 키가 없어도 켜집니다. 이전 접근 방식을 쓰려면 `combat` 항목 아래에 `melee-entry: false`를 넣고 `/tf reload`를 실행하세요. 3.81.0에서 추가한 길찾기는 따로 설정합니다.
+
+[동작과 주의점](docs/RELEASE-3.82.0.md) · [허스크 피격 원인과 비교](tests/results/3.82.0/README.md) · [두 버전 동시 재생](tests/results/3.82.0/index.html) · [관측실 예시](tests/results/3.82.0/guardlab.html) · [재현 방법](tests/results/3.82.0/METHODS.md)
 
 ## 3.81.0 길찾기
 
@@ -678,6 +687,7 @@ compatibility:
 | `솔 + 웅크리기 + 우클릭` | 내 늑대의 털을 다음 종류로 바꿈 (솔은 닳지 않음) |
 | `소리 블록 + 웅크리기 + 우클릭` | 내 늑대의 울음소리를 다음 종류로 바꾸고 새 소리로 한 번 짖음 (소리 블록은 줄지 않음) |
 | `/tf wolves` | 내 늑대 목록(로드·언로드 좌표, 체력, 갑옷 내구도, 먹이 잔량, 상태) 조회 + 반경 96블록 내 **5초 발광 핑**. 자리를 비운 사이 왔던 손님과 시각도 표시 |
+| `/tf wolves detail` | 내 늑대 중 로드된 개체의 체력, 행동, 이동 경로, 남은 물기 대기 시간과 몹까지의 거리 표시. 발광과 소리 없음 |
 | `/tf trust <add\|remove\|list> [플레이어]` | 친구를 영구 신뢰 목록(`trust.txt`)에 등록·해제 (집 경비·PvP 적대 면제 및 기존 적대 즉시 해제) |
 | `/tf transfer <플레이어>` | 8블록 내 바라보는 내 늑대의 소유권을 온라인 플레이어에게 안전 이전 (15초 2단계 확인, 갑옷·먹이 가방 유지) |
 | **저체력 낑낑거림** (`behavior.low-health-*`) | 체력이 낮은 늑대(먹이 가방이 비었거나 후퇴 중)가 주인 곁으로 다가와 바라보며 주기적으로 낑낑거림 |
