@@ -203,6 +203,10 @@ def run(args):
             extra.append(f"-Dmob.time={args.mob_time}")
         if getattr(args, "mob_formation", None):
             extra.append(f"-Dmob.formation={args.mob_formation}")
+        if getattr(args, "mob_seed", None) is not None:
+            extra.append(f"-Dmob.seed={args.mob_seed}")
+        if getattr(args, "mob_moves", False):
+            extra.append("-Dmob.moves=true")
         if getattr(args, "escort", False):
             extra += ["-Descort=true", "-Doffset=" + str(args.offset)]
             if getattr(args, "server_sword", False):
@@ -393,7 +397,9 @@ def run(args):
                     if any(None in r or None in r.values() for r in rows_in_log):
                         raise RuntimeError("Mismatched GuardLab column count in " + f.name)
                     samples = [r for r in rows_in_log if r["event"] == "sample" and r["actor"] != "P"]
-                    if samples and "combatState" in samples[0] and samples[0]["version"] in {"3.82.0", "3.83.0", "3.83.1"}:
+                    if samples and "combatState" in samples[0] and samples[0]["version"] in {
+                        "3.82.0", "3.83.0", "3.84.0", "3.84.3"
+                    }:
                         if not any(r["combatState"] and r["routeState"] for r in samples):
                             raise RuntimeError("No wolf state or route in " + f.name)
                 for r in samples:
@@ -593,6 +599,8 @@ if __name__ == "__main__":
     extra.add_argument("--piles", action="store_true")
     parser.add_argument("--trace", action="store_true")
     parser.add_argument("--mob-time", type=int, choices=(6000, 18000), help="Hold daytime or night fixed during --mobs")
+    parser.add_argument("--mob-seed", type=int, help="Align actor IDs and random streams for an isolated --mobs run")
+    parser.add_argument("--mob-moves", action="store_true", help="Log the first melee defense decision in each --mobs arena")
     parser.add_argument("--mob-formation", choices=("group", "ring", "stagger"),
                         help="Four clustered, encircling or unevenly spaced zombies in --mobs")
     parser.add_argument("--guard", action="store_true")
@@ -601,8 +609,8 @@ if __name__ == "__main__":
     parser.add_argument("--plan", choices=["strict", "visibility", "switch"])
     parser.add_argument("--realtime", action="store_true")
     options = parser.parse_args()
-    if (options.mob_time is not None or options.mob_formation) and not options.mobs:
-        parser.error("--mob-time and --mob-formation need --mobs")
+    if (options.mob_time is not None or options.mob_formation or options.mob_seed is not None or options.mob_moves) and not options.mobs:
+        parser.error("--mob-time, --mob-formation, --mob-seed and --mob-moves need --mobs")
     maximum = 400 if options.windows else 100 if options.escort or options.ward else 30
     if options.repeat < 1 or (not options.recorded and options.repeat > maximum):
         parser.error(f"--repeat must be 1 to {maximum} for generated scenes or positive for recorded tracks")

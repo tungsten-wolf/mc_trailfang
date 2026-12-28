@@ -1,5 +1,6 @@
 package dev.trailfang;
 
+import io.papermc.paper.event.entity.EntityEquipmentChangedEvent;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -22,6 +23,7 @@ import org.bukkit.entity.AreaEffectCloud;
 import org.bukkit.entity.ComplexEntityPart;
 import org.bukkit.entity.Creeper;
 import org.bukkit.entity.DragonFireball;
+import org.bukkit.entity.Enemy;
 import org.bukkit.entity.EnderCrystal;
 import org.bukkit.entity.EnderDragon;
 import org.bukkit.entity.EnderDragonPart;
@@ -30,6 +32,7 @@ import org.bukkit.entity.EvokerFangs;
 import org.bukkit.entity.Explosive;
 import org.bukkit.entity.Fireball;
 import org.bukkit.entity.LargeFireball;
+import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TNTPrimed;
 import org.bukkit.entity.ThrownPotion;
@@ -45,6 +48,7 @@ import org.bukkit.event.block.BlockFromToEvent;
 import org.bukkit.event.block.BlockIgniteEvent;
 import org.bukkit.event.block.BlockSpreadEvent;
 import org.bukkit.event.player.PlayerBucketEmptyEvent;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.potion.PotionType;
@@ -55,6 +59,7 @@ final class Hazards implements Listener {
     private final TrailFang app;
     private final Map<Hazards.Cell, List<Hazards.Zone>> cache = new HashMap<>();
     private final Map<Hazards.Cell, List<Creeper>> bombs = new HashMap<>();
+    private final Map<Hazards.Cell, List<Mob>> spears = new HashMap<>();
     private final Map<Hazards.Cell, List<AbstractArrow>> burningArrows = new HashMap<>();
     final CartWatch carts = new CartWatch();
     final Missiles missiles = new Missiles();
@@ -85,6 +90,21 @@ final class Hazards implements Listener {
         return this.bombs.getOrDefault(cell(pos), List.of());
     }
 
+    List<Mob> spears(Location pos) {
+        return this.spears.getOrDefault(cell(pos), List.of());
+    }
+
+    // A mob can pick up or switch to a spear after spawning. Keep only actual
+    // carriers in the shared index, not every enemy in a loaded dimension.
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void equipment(EntityEquipmentChangedEvent event) {
+        if (!(event.getEntity() instanceof Mob m) || !(m instanceof Enemy) || intrinsic(m)) return;
+        var changes = event.getEquipmentChanges();
+        if (!changes.containsKey(EquipmentSlot.HAND) && !changes.containsKey(EquipmentSlot.OFF_HAND)) return;
+        if (SpearSpace.armed(m)) this.add(m);
+        else this.remove(m);
+    }
+
     void add(Entity e) {
         if (e instanceof org.bukkit.entity.Projectile shot) this.missiles.add(shot);
         if (e instanceof Creeper) {
@@ -96,7 +116,7 @@ final class Hazards implements Listener {
 
     void remove(Entity e) {
         this.missiles.remove(e);
-        if (relevant(e)) {
+        if (e instanceof Enemy || intrinsic(e)) {
             UUID world = e.getWorld().getUID();
             if (e instanceof Creeper) {
                 Set<UUID> group = this.creepers.get(world);
@@ -135,6 +155,7 @@ final class Hazards implements Listener {
 
                         this.cache.remove(key);
                         this.bombs.remove(key);
+                        this.spears.remove(key);
                     }
                 }
             }
@@ -280,6 +301,7 @@ final class Hazards implements Listener {
 
         this.cache.clear();
         this.bombs.clear();
+        this.spears.clear();
         this.burningArrows.clear();
         this.carts.reset();
         this.missiles.tick();
@@ -300,10 +322,7 @@ final class Hazards implements Listener {
                     if (entity.isValid() && !entity.isDead() && entity.getWorld() == world) {
                         Location loc = entity.getLocation();
                         if (indexedRange(loc.getX() - origin.getX(), loc.getY() - origin.getY(), loc.getZ() - origin.getZ())) {
-                            Hazards.Zone zone = this.project(entity);
-                            if (zone != null) {
-                                list.add(zone);
-                            }
+                            this.observe(k, entity, list);
                         }
                     }
                 }
@@ -313,17 +332,16 @@ final class Hazards implements Listener {
                 for (Entity found : world.getNearbyEntities(origin, 36.0, 32.0, 36.0, e -> !(e instanceof Creeper) && relevant(e))) {
                     Entity entityx = (Entity)(found instanceof EnderDragonPart part ? part.getParent() : found);
                     if (entityx.isValid() && !entityx.isDead() && seen.add(entityx.getUniqueId())) {
-                        Hazards.Zone zone = this.project(entityx);
-                        if (zone != null) {
-                            list.add(zone);
-                        }
+                        this.observe(k, entityx, list);
                     }
                 }
             }
 
             if (this.creepers.containsKey(k.world)) {
                 for (Creeper c : world.getNearbyEntitiesByType(Creeper.class, origin, 19.0, 19.0)) {
-                    if (c.isValid() && !c.isDead() && (c.getFuseTicks() > 0 || c.isIgnited())) {
+                    if (!c.isValid() || c.isDead()) continue;
+                    this.observeSpear(k, c);
+                    if (c.getFuseTicks() > 0 || c.isIgnited()) {
                         Hazards.Zone zone = this.project(c);
                         if (zone != null) {
                             this.bombs.computeIfAbsent(k, id -> new ArrayList<>()).add(c);
@@ -351,7 +369,26 @@ final class Hazards implements Listener {
         });
     }
 
+    // Both a plunge and a horizontal charge can catch a bystander.
+    private void observeSpear(Cell cell, Mob m) {
+        if (this.app.cfg.meleeEntry && SpearSpace.armed(m))
+            this.spears.computeIfAbsent(cell, key -> new ArrayList<>()).add(m);
+    }
+
+    private void observe(Cell cell, Entity e, List<Zone> zones) {
+        if (e instanceof Mob m && m instanceof Enemy) {
+            this.observeSpear(cell, m);
+            if (!intrinsic(m)) return;
+        }
+        Zone zone = this.project(e);
+        if (zone != null) zones.add(zone);
+    }
+
     private static boolean relevant(Entity e) {
+        return intrinsic(e) || e instanceof Mob m && m instanceof Enemy && SpearSpace.armed(m);
+    }
+
+    private static boolean intrinsic(Entity e) {
         return e instanceof LargeFireball
             || e instanceof DragonFireball
             || e instanceof WitherSkull

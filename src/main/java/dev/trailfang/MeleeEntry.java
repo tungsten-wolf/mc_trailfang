@@ -31,12 +31,18 @@ final class MeleeEntry {
     }
 
     static boolean ground(Companion c, Mob mob) {
+        return ground(c, mob, false);
+    }
+
+    static boolean ground(Companion c, Mob mob, boolean rider) {
         Wolf w = c.wolf;
         return c.app.cfg.meleeEntry && !c.app.cfg.hitboxMeshCombat
             && !c.paused && !c.transferring && !c.diving.active && !c.motion.airborne() && c.canFight()
             && w.isOnGround() && !w.isInWater() && !w.isInLava() && w.getFireTicks() <= 0
-            && !mob.isInWater() && !mob.isInLava() && !mob.isInsideVehicle() && c.sitHome == null
-            && c.kite == null && !c.restricted && !c.goal.route.active() && !c.shoved.on(w, c.app.time)
+            && !mob.isInWater() && !mob.isInLava() && (!mob.isInsideVehicle()
+                || rider && SpearSpace.mounted(mob)) && c.sitHome == null
+            && c.kite == null && !c.restricted && !c.goal.route.active() && (!c.shoved.on(w, c.app.time)
+                || PiglinGuard.applies(c, mob) && PiglinGuard.landed(c, mob))
             && c.app.time >= c.runUntil && !dodging(c, c.app.time) && !c.returningToOwner
             && c.app.dummies.ownerIdOf(mob) == null && !c.app.dummies.isDummy(c.ownerId)
             && !c.hasNearbyHostilePlayer(24) && melee(mob);
@@ -75,20 +81,53 @@ final class MeleeEntry {
 
     /** One step when the ordinary movement goal or a new path isn't available yet. */
     static void firstStep(Companion c, Mob mob, Player owner, Move reason) {
+        if (PiglinGuard.applies(c, mob)) {
+            if (c.piglin.approach(c, mob, c.wolf.getLocation(), c.app.time, false) == Step.SHIFT) {
+                c.goal.steeredAt(mob, c.app.time);
+                if (c.wolf.getPathfinder().hasPath()) c.wolf.getPathfinder().stopPathfinding();
+            }
+            return;
+        }
         if (c.wolf.getPathfinder().hasPath() || owner.isSneaking() || !mob.isOnGround()) return;
         Location from = c.wolf.getLocation(), end = mob.getLocation();
         double gapSq = from.distanceSquared(end);
-        if (gapSq < 4 || gapSq > 100 || Math.abs(from.getY() - end.getY()) > .1
+        double rise = end.getY() - from.getY();
+        // A mob on a low step can reach a stationary owner before another route slot opens.
+        // Only walk across level, visible ground. Leave the climb to normal navigation.
+        boolean ledge = reason == Move.PENDING && rise > .1 && rise <= 1.01 && gapSq <= 49;
+        if (gapSq < 4 || gapSq > 100 || !ledge && Math.abs(rise) > .1
                 || !c.wolf.hasLineOfSight(mob) || !mob.hasLineOfSight(owner)) return;
-        double d = Math.sqrt(gapSq);
-        if (step(c, owner, from, (end.getX() - from.getX()) / d, (end.getZ() - from.getZ()) / d, Pace.WALK)) {
+        double d = Math.sqrt(gapSq - (ledge ? rise * rise : 0));
+        double x = (end.getX() - from.getX()) / d, z = (end.getZ() - from.getZ()) / d;
+        boolean moved = step(c, owner, from, x, z, Pace.WALK);
+        if (!moved && ledge && from.clone().add(x, 0, z).distanceSquared(owner.getLocation()) < 1) {
+            double turn = x * (owner.getZ() - from.getZ()) < z * (owner.getX() - from.getX()) ? 1 : -1;
+            moved = step(c, owner, from, .8 * x - turn * .6 * z, .8 * z + turn * .6 * x, Pace.WALK);
+        }
+        if (moved) {
             c.goal.steeredAt(mob, c.app.time);
             c.observation.move(reason, mob, c.app.time);
         }
     }
 
     static Step approach(Companion c, LivingEntity target, Location from, Location end, long now) {
-        if (!(target instanceof Mob mob) || from.distanceSquared(end) > NEAR_SQ || !ground(c, mob)) return Step.NORMAL;
+        if (!(target instanceof Mob mob)) return Step.NORMAL;
+        if (c.spearPause.approach(c,mob,from,now)) return Step.SHIFT;
+        if (PiglinGuard.applies(c, mob)) return c.piglin.approach(c, mob, from, now, false);
+        boolean spear = c.app.cfg.meleeEntry && SpearSpace.active(mob);
+        if (spear) {
+            Step evade = SpearSpace.adjust(c, mob, from, now, false);
+            if (evade != Step.NORMAL) return evade;
+            // A lone defender can meet a mounted charge under the shaft. Leaping up
+            // at the rider puts the wolf on the same ray as the approaching owner.
+            if (c.solo && mob.isInsideVehicle() && mob.getTarget() instanceof Player p
+                    && c.ownerId.equals(p.getUniqueId()) && from.distanceSquared(end) < 25
+                    && ground(c, mob, true) && c.wolf.hasLineOfSight(mob)) {
+                c.observation.move(Move.WALK, mob, now);
+                return Step.WALK;
+            }
+        }
+        if (from.distanceSquared(end) > NEAR_SQ || !ground(c, mob)) return Step.NORMAL;
 
         // The victim can be almost one block above the floor in the middle of a normal knockback arc.
         boolean lifted = !mob.isOnGround() && mob.getNoDamageTicks() > 6;
@@ -107,6 +146,10 @@ final class MeleeEntry {
             && p.getLocation().distanceSquared(end) < 12.25;
         long left = c.nextAttack - now;
         Step plan = decide(gap, reach, forward, closing, left, hunter || mob.getNoDamageTicks() > 10, pressing);
+        if (!spear && hunter && c.solo && !c.app.combat.urgency.tracked(c.ownerId)) {
+            Step guarded = c.melee.brace(c, mob, from, dx, dz, gap, reach, forward, closing, left, plan);
+            if (guarded != Step.NORMAL) return guarded;
+        }
         if (plan == Step.NORMAL) return plan;
         // Avoid approaching along the long diagonal of a melee attack box. Turn only while
         // there is time for a short step and the owner is out of immediate danger.
@@ -158,8 +201,10 @@ final class MeleeEntry {
         if (gap < 3.46 && forward < .06 && gap < reach + .23 * Math.min(7, left) + .09
                 && ThreatCheck.attr(mob, Attribute.MOVEMENT_SPEED) >= .30) {
             double turn = (dx * dz > 0) == wideX ? 1 : -1;
-            if (step(c, owner, from, (-.82 * dx - turn * .57 * dz) / gap,
-                    (-.82 * dz + turn * .57 * dx) / gap, Pace.WALK)) {
+            double x = (-.82 * dx - turn * .57 * dz) / gap;
+            double z = (-.82 * dz + turn * .57 * dx) / gap;
+            if (step(c, owner, from, x, z, Pace.WALK)
+                    || MeleeSafety.blocked(c, owner, mob, from, dx, dz, gap, turn, left, x, z)) {
                 c.observation.move(Move.EVADE, mob, c.app.time);
                 return true;
             }
@@ -176,10 +221,24 @@ final class MeleeEntry {
     }
 
     /** One normal MoveControl input. Recheck the whole step on every decision, including the room to stop. */
-    private static boolean step(Companion c, Player owner, Location from, double dx, double dz, double pace) {
+    static boolean step(Companion c, Player owner, Location from, double dx, double dz, double pace) {
         Location wish = from.clone().add(dx, 0, dz);
-        if (!Traversal.loaded(wish) || wish.distanceSquared(owner.getLocation()) < 1
-                || !c.motion.safeCombatPath(from, wish) || c.hazardAt(wish)) return false;
+        return wish.distanceSquared(owner.getLocation()) >= 1 && walk(c, from, wish, pace);
+    }
+
+    // Keep the ordinary flat-ground route unchanged. Only a spear maneuver
+    // may also follow a half step after checking the whole body and floor.
+    static boolean spearStep(Companion c, Player owner, Location from, double dx, double dz, double pace) {
+        Location wish = from.clone().add(dx, 0, dz);
+        if (wish.distanceSquared(owner.getLocation()) < 1 || !Traversal.loaded(wish)) return false;
+        Location to = Traversal.walk(c, from, wish, true);
+        if (to == null || Math.abs(to.getY()-from.getY()) > .501 || to.distanceSquared(owner.getLocation()) < 1
+                || !c.motion.safeCombatPath(from,to) || c.hazardAt(to)) return false;
+        return Precision.steer(c.wolf, to, pace);
+    }
+
+    static boolean walk(Companion c, Location from, Location wish, double pace) {
+        if (!Traversal.loaded(wish) || !c.motion.safeCombatPath(from, wish) || c.hazardAt(wish)) return false;
         Location to = Traversal.walk(c, from, wish, true);
         return to != null && Math.abs(to.getY() - from.getY()) < .02 && Precision.steer(c.wolf, to, pace);
     }

@@ -37,6 +37,7 @@ final class Leap {
     private long rolled = -ROLL_TICKS;
 
     static boolean allowed(Companion c, LivingEntity target) {
+        if (PiglinGuard.applies(c, target)) return false;
         return target instanceof Mob
             && !(target instanceof Tameable tame && tame.isTamed())
             && c.app.dummies.ownerIdOf(target) == null

@@ -43,6 +43,8 @@ def run(args):
             overrides.append(("attack-interval-ticks: 18", f"attack-interval-ticks: {args.attack_ticks}"))
         if getattr(args, "old_entry", False):
             overrides.append(("melee-entry: true", "melee-entry: false"))
+        if getattr(args, "no_rescue", False):
+            overrides.append(("emergency-rescue: true", "emergency-rescue: false"))
         if args.disabled:
             overrides.extend([("adaptive-teleport: true", "adaptive-teleport: false"),
                               ("arrow-dodge-mode: aware", "arrow-dodge-mode: 'off'"),
@@ -94,6 +96,27 @@ def run(args):
                 options.append("-Dentry.decisions=true")
         if getattr(args, "observe", None):
             options.append(f"-Dobserve={args.observe}")
+        for key in ("actor_seed", "wave_ids", "layout", "opening", "split_tick", "lead", "ambient_time",
+                    "sensor_seed", "release_gap", "run_ticks", "run_speed", "owner_dodge"):
+            value = getattr(args, key, None)
+            if value is not None:
+                options.append(f"-Dtrial.{key}={value}")
+        if getattr(args, "start_wounded", False):
+            options.append("-Dtrial.start_wounded=true")
+        if getattr(args, "owner_motion", False):
+            options.append("-Dtrial.owner_motion=true")
+        if getattr(args, "posture", False):
+            options.append("-Dentry.posture=true")
+        if getattr(args, "spear_armor", False):
+            options.append("-Dtrial.spear_armor=true")
+        if getattr(args, "spear_wide", False):
+            options.append("-Dtrial.spear_wide=true")
+        if getattr(args, "spear_slope", None):
+            options.append("-Dtrial.spear_slope=" + ("1" if args.spear_slope == "up" else "-1"))
+        if getattr(args, "plain_axe", False):
+            options.append("-Dtrial.plain_axe=true")
+        if getattr(args, "nether", False):
+            options.append("-Dtrial.nether=true")
         if args.extended_door:
             options.append("-Dextended.door=true")
         if args.trace:
@@ -102,7 +125,7 @@ def run(args):
             with path.open("wb") as stream:
                 subprocess.run(["java", "-Xms384m", "-Xmx2600m", "-XX:ActiveProcessorCount=3",
                                 *options, *flags, "-jar", "server.jar", "--nogui"], cwd=root, stdout=stream,
-                               stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, timeout=600, check=True)
+                               stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, timeout=1200, check=True)
 
         if restart:
             seed = out / "seed.log"
@@ -120,7 +143,15 @@ def run(args):
                 shutil.copyfile(root / "plugins/TrailFang/wolves.txt", out / "synthetic-roster.txt")
         launch(log)
         if getattr(args, "entry", False):
-            files = ["hits.csv.gz", "starts.csv.gz"]
+            files = ["hits.csv.gz", "starts.csv.gz", "ports.csv.gz"]
+            if (root / "weapons.csv.gz").exists():
+                files.extend(["weapons.csv.gz", "strikes.csv.gz", "contacts.csv.gz"])
+            if (root / "aspects.csv.gz").exists():
+                files.append("aspects.csv.gz")
+            if getattr(args, "owner_dodge", None):
+                files.append("footwork.csv.gz")
+            if getattr(args, "actor_seed", None) is not None:
+                files.append("actors.csv.gz")
             if args.frames:
                 files.append("frames.csv.gz")
             if args.decisions:
@@ -164,6 +195,28 @@ if __name__ == "__main__":
                    help="Keep original spawn, dismount, supply a chicken, or pair positions and knockback resistance")
     p.add_argument("--frames", action="store_true", help="Also save pre-entity-tick positions, targets and clocks")
     p.add_argument("--decisions", action="store_true", help="Add optional GuardLab combat readings to --frames")
+    p.add_argument("--actor-seed", type=int, help="Isolate the disposable actors' random streams in paired entry tests")
+    p.add_argument("--ambient-time", type=int, help="Set the initial ambient sound age at release in a seeded trial")
+    p.add_argument("--sensor-seed", type=int, help="Match only the initial phases of Piglin sensors")
+    p.add_argument("--release-gap", type=int, help="Reserve IDs between first player and first Nether piglin")
+    p.add_argument("--plain-axe", action="store_true", help="Use the original zero knockback resistance in an AXECHASE layout")
+    p.add_argument("--owner-motion", action="store_true", help="Sample mock player movement every tick in weapon tests")
+    p.add_argument("--posture", action="store_true", help="Add body, head, movement and armor to --frames")
+    p.add_argument("--spear-armor", action="store_true", help="Gold armor on piglins, iron armor on zombies")
+    p.add_argument("--spear-wide", action="store_true", help="77 by 77 platform for prolonged spear pursuit")
+    p.add_argument("--spear-slope", choices=("up", "down"), help="Half a block every four cells towards the mob")
+    p.add_argument("--owner-dodge", choices=("hold", "normal", "late", "walk"),
+                   help="Delayed sidestep, a walking start, or matched control against a visible charge")
+    p.add_argument("--run-ticks", type=int, help="Stop scripted owner input at this tick or the first hit")
+    p.add_argument("--run-speed", type=float, help="Blocks per tick towards the mob, negative to run away")
+    p.add_argument("--start-wounded", action="store_true", help="Start HUSKLOW at 15 HP before observation instead of reducing 40 to 15 at release")
+    p.add_argument("--nether", action="store_true", help="Run piglin entry trials on a flat platform in the Nether")
+    p.add_argument("--wave-ids", help="Comma-separated first owner numbers, one per wave, for --actor-seed")
+    p.add_argument("--lead", type=int, help="Let the test world run empty before a paired trial, in ticks")
+    p.add_argument("--no-rescue", action="store_true", help="Set movement.emergency-rescue to false")
+    p.add_argument("--layout", type=int, help="Reuse one AXECHASE, PIGHUNT or PIGRUN start, retaining distinct trial numbers")
+    p.add_argument("--opening", type=int, help="Initial stream number shared by fixed-layout AXECHASE starts")
+    p.add_argument("--split-tick", type=int, help="Resume separate Vindicator random streams at this tick")
     p.add_argument("--observe", type=int, help="Close the field lane at this tick instead of the usual endpoint")
     p.add_argument("--extended-door", action="store_true", help="Observe BENDPASS for 220 ticks")
     p.add_argument("--local-scans", type=int, help="Override only the local scan limit in the disposable server")
@@ -187,10 +240,61 @@ if __name__ == "__main__":
         p.error("local-scans 0..512")
     if opts.attack_ticks is not None and not 10 <= opts.attack_ticks <= 60:
         p.error("--attack-ticks 10..60")
-    if opts.decisions:
+    if opts.decisions or opts.posture:
         opts.frames = True
     if opts.frames or opts.mount != "original":
         opts.entry = True
+    if opts.actor_seed is not None or opts.wave_ids is not None:
+        ids = (opts.wave_ids or "").split(",")
+        if opts.actor_seed is None or opts.mount != "paired" or not opts.frames or opts.adventure:
+            p.error("--actor-seed and --wave-ids require --mount paired --frames")
+        if (len(ids) != opts.cycles * len(opts.scenes.split(",")) or
+                not all(s.isascii() and s.isdigit() and 0 < int(s) < 2**31 for s in ids) or
+                not all(int(a) < int(b) <= int(a) + 4096 for a,b in zip(ids,ids[1:])) or int(ids[0]) > 4096):
+            p.error("Use an increasing list of first actor IDs, one per wave (maximum step 4096)")
+    if opts.lead is not None and (opts.actor_seed is None or not 0 <= opts.lead <= 15000):
+        p.error("--lead requires --actor-seed and 0..15000 ticks")
+    if opts.ambient_time is not None and (opts.actor_seed is None or not -100 <= opts.ambient_time <= 56):
+        p.error("--ambient-time requires --actor-seed and -100..56 ticks")
+    if opts.sensor_seed is not None and (opts.actor_seed is None or not 0 <= opts.sensor_seed < 2**31
+                                         or not any(s.startswith("PIG") for s in opts.scenes.split(","))):
+        p.error("--sensor-seed requires --actor-seed, 0..2147483647 and a piglin scene")
+    if opts.start_wounded and ("HUSKLOW" not in opts.scenes.split(",") or not opts.entry):
+        p.error("--start-wounded requires the HUSKLOW entry scene")
+    if opts.plain_axe and (opts.scenes != "AXECHASE" or opts.layout is None):
+        p.error("--plain-axe requires --layout and AXECHASE")
+    if opts.owner_motion and (not opts.entry or not all(s.startswith(("RIDER", "PIG", "FOOT"))
+                                                       for s in opts.scenes.split(","))):
+        p.error("--owner-motion requires weapon entry tests")
+    if opts.spear_armor or opts.spear_slope or opts.spear_wide:
+        if not opts.entry or not all(s.startswith(("PIG","RIDER","FOOTSPEAR")) for s in opts.scenes.split(",")):
+            p.error("Spear terrain and armor require spear encounters with --entry")
+    if opts.owner_dodge:
+        supported = {start + end for start in ("PIG", "RIDER")
+                     for end in ("SPEAR", "RUN", "PACK", "SCREEN", "MATE", "BUSY", "HUNT")}
+        if (not opts.owner_motion or not set(opts.scenes.split(",")) <= supported
+                or opts.run_ticks is not None or opts.run_speed is not None):
+            p.error("--owner-dodge needs --owner-motion, standard piglin or rider encounters and no scripted run")
+    if opts.run_ticks is not None or opts.run_speed is not None:
+        if (not opts.owner_motion or not any(s.endswith("RUN") for s in opts.scenes.split(","))
+                or not 1 <= (opts.run_ticks or 0) <= 40
+                or opts.run_speed is None or not -.28 <= opts.run_speed <= .28):
+            p.error("Supply --owner-motion, --run-ticks 1..40 and --run-speed -0.28..0.28 in a RUN scene")
+    if opts.release_gap is not None and (not opts.nether or opts.actor_seed is None
+            or not 1 <= opts.release_gap <= 4095
+            or any(int(b)-int(a) <= opts.release_gap + opts.repeat for a, b in zip(ids, ids[1:]))):
+        p.error("--release-gap needs a seeded Nether trial and spare IDs between waves")
+    if opts.nether and (not opts.entry or not set(opts.scenes.split(",")) <= {
+            "PIGSPEAR", "PIGPACK", "PIGHUNT", "PIGRUN", "PIGBLADE", "PIGLINE", "PIGTIP"}):
+        p.error("--nether requires piglin entry trials")
+    if any(x is not None for x in (opts.layout, opts.opening, opts.split_tick)):
+        if opts.scenes not in ("AXECHASE", "PIGHUNT", "PIGRUN") or opts.layout is None or opts.layout < 0 or opts.actor_seed is None:
+            p.error("Fixed layouts require AXECHASE, PIGHUNT or PIGRUN, --layout and --actor-seed")
+        if opts.scenes != "AXECHASE" and (opts.opening is not None or opts.split_tick is not None):
+            p.error("Changing the random stream during the trial is restricted to AXECHASE")
+        if (opts.opening is None) != (opts.split_tick is None) or (opts.split_tick is not None
+                and not 2 <= opts.split_tick < (opts.observe or 201)):
+            p.error("--opening and --split-tick go together, within the observed interval")
     if (opts.entry and opts.adventure) or (opts.observe is not None and (not opts.entry or not 2 <= opts.observe <= 600)):
         p.error("--observe 2..600 and --frames are for field --entry only")
     if opts.timing and opts.adventure:

@@ -1,0 +1,29 @@
+#timing{margin:18px 0 14px;padding-top:13px;border-block-start:1px solid var(--line)}
+.timingHead,.timingRow{display:flex;align-items:center;gap:8px 15px;flex-wrap:wrap}
+.timingHead{justify-content:space-between}
+.timingHead span,.timingText{font-size:13px;color:var(--dim)}
+.timingHead .timingSame{color:var(--leaf);font-weight:700}
+.timingRow{display:grid;margin:13px 0;grid-template-columns:84px minmax(0,1fr) minmax(220px,33%);font-size:13px}
+.timingLine{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:3px}
+.timingLine:not(:has(button)){display:block;grid-column:2/-1;color:var(--dim)}
+.timingLine .moment{position:relative;min-height:34px;min-width:0;line-height:1.2;padding:4px 0;border:1px solid transparent;border-radius:5px;background:#dcefe5;color:#215246;font-size:12px;letter-spacing:-.025em}
+.timingLine .moment.raised{background:#f4e6c6;color:#63491c}
+.timingLine .moment.absent{background:#f1f1eb;color:#839088}
+.timingLine .moment.entered{color:#005645;border-color:#168568;font-weight:700}
+.timingLine .moment.bitten{color:white;background:#006650;font-weight:700}
+.timingLine .moment.struck{color:white;background:#a33f24}
+.timingLine .moment.current,.timingLine .moment:hover:not(:disabled),.timingLine .moment:focus-visible{outline:2px solid var(--dark);outline-offset:0}
+#timing .footnote{margin-top:10px}
+.counterStrip{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin-top:10px;font-size:13px}
+.counterStrip button{white-space:normal;text-align:left;line-height:1.55;height:auto;font-size:13px;color:#85391f;border:1px solid #debfa8;background:#fff2e7}
+.counterStrip button.current,.counterStrip button:hover,.counterStrip button:focus-visible{background:#85391f;color:white}
+@media(max-width:960px){
+  .timingRow{grid-template-columns:80px minmax(0,1fr);gap:5px 7px}
+  .timingText{grid-column:2}
+}
+@media(max-width:640px){
+  .timingRow{grid-template-columns:minmax(0,1fr)}
+  .timingLine,.timingText,.timingLine:not(:has(button)){grid-column:1}
+  .timingLine{gap:2px}
+  .timingLine .moment{font-size:11px;letter-spacing:-.06em;border-radius:3px}
+}

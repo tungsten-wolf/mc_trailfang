@@ -896,6 +896,42 @@ final class TargetAssignment {
                     || !hunted && !defendingPack && Defense.help(pet, owner, t.ally, (Mob)t.entity, combat.fired(t.ally, (Mob)t.entity));
             }
 
+            // One of two threats may be about to pass the wolf. The owner’s
+            // orders and protecting an injured wolf still take precedence.
+            private boolean crossingFirst(Threat t, double ownerSq, double distance) {
+                if (targets.size() < 2 || !pet.solo || !app.cfg.meleeEntry || app.cfg.hitboxMeshCombat
+                        || commanded || flight || pet.restricted || nearbyBomb || volley || hp <= .5
+                        || distance > 16 || ownerSq > 42.25 || !charging(t) || !(t.entity instanceof Mob close)) return false;
+                if (SpearSpace.mounted(close) && SpearSpace.active(close)) {
+                    var v = close.getVehicle().getVelocity();
+                    double x = owner.getX()-close.getX(), z = owner.getZ()-close.getZ();
+                    if (v.getX()*x + v.getZ()*z < .055*Math.hypot(x,z) || pet.nextAttack > now+4
+                            || !pet.wolf.hasLineOfSight(close) || !close.hasLineOfSight(owner)) return false;
+                    if (hunted) {
+                        Mob hunter = hunts.get(pet).closest();
+                        return distance <= 3.25*3.25 && hunts.get(pet).count() == 1
+                            && !SpearSpace.armed(hunter) && !CombatRules.ranged(hunter)
+                            && (pet.wolf.getTarget() == close || Tactics.touches(pet.wolf, close)
+                                || pet.wolf.isOnGround() && !pet.shoved.on(pet.wolf, now)
+                                    && !Tactics.touches(pet.wolf, hunter));
+                    }
+                    for (Threat other : targets)
+                        if (other != t && charging(other) && other.loc.distanceSquared(center) > 2.75*2.75
+                                && other.entity instanceof Mob slower && !SpearSpace.armed(slower)) return true;
+                    return false;
+                }
+                if (hunted || ownerSq > 25 || SpearSpace.armed(close)) return false;
+                for (Threat other : targets) {
+                    if (other == t || !(other.entity instanceof Mob carrier) || !charging(other)
+                            || carrier.hasActiveItem() || carrier.isInsideVehicle()
+                            || other.loc.distanceSquared(center) < 8*8 || here.distanceSquared(other.loc) < 6*6
+                            || !SpearSpace.armed(carrier)) continue;
+                    if (pet.wolf.hasLineOfSight(carrier) && pet.wolf.hasLineOfSight(close)
+                            && close.hasLineOfSight(owner)) return true;
+                }
+                return false;
+            }
+
             private void score(
                 int i, Threat t, UUID id, double ownerSq,
                 boolean current, boolean self, boolean priority, boolean rapid, boolean repeat, boolean defend
@@ -913,6 +949,10 @@ final class TargetAssignment {
                     + Tactics.continuity(current, hunted, critical, t.urgent)
                     - (self ? 0 : coverage.penalty(sides[i]));
                 int tier = Tactics.tier(t.tier, avoidSelf, load[i]);
+                if (!self && crossingFirst(t,ownerSq,distance)) {
+                    tier = Math.max(tier,4);
+                    score += 55;
+                }
                 if (!self && defend) {
                     tier = Math.max(3, tier);
                     score += ownerSq <= 16.0 ? 140 : 60;

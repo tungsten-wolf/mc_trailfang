@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TrailFang 3.84.3 · 주인 회피 비교</title>
+<style>
+*{box-sizing:border-box}html{background:#f1f3ee;color:#1d352f;font:16px/1.56 system-ui,"Malgun Gothic",sans-serif;font-variant-numeric:tabular-nums;word-break:keep-all}
+body{margin:0}main{width:min(1120px,94%);margin:auto;padding:28px 0 64px}
+header{display:flex;justify-content:space-between;align-items:center;gap:1em;border-bottom:1px solid #c4cfc7;padding-bottom:10px}
+a{color:#046153;text-underline-offset:3px}header a{margin-left:14px;white-space:nowrap}nav{display:flex;flex-wrap:wrap;font-size:.9rem}
+small,.muted{color:#50675f;font-size:.88rem}h1{margin:24px 0 6px;font-size:clamp(1.75rem,5vw,2.6rem);letter-spacing:-.05em;line-height:1.26}h2{font-size:1.15rem;margin:0 0 .5em}p{margin:.4em 0 1em}
+section{margin:16px 0;background:#fff;padding:18px 20px;border-radius:14px;border:1px solid #d8e2da}
+label{display:flex;flex-direction:column;gap:5px;font-size:.86em;font-weight:650}select,input,button{background:#fff;border:1px solid #a9bcb1;color:inherit;font:inherit;padding:8px 10px;min-width:0;min-height:42px;border-radius:8px}
+button{cursor:pointer}button:disabled{opacity:.4;cursor:default}button:hover:not(:disabled){background:#e6ede7}
+.controls{display:grid;grid-template-columns:1.35fr 1fr 1.1fr 1.2fr;gap:10px}
+#summary{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0}
+.metric{border-left:3px solid #b7d2c5;padding-left:10px}.metric b{display:block;font-size:clamp(1.12em,3vw,1.68em);letter-spacing:-.035em}
+.good{color:#00634e}.bad{color:#a13422}.meter{height:11px;width:100%;display:flex;border-radius:8px;overflow:hidden;background:#e8ebe7;margin:9px 0}.meter i{background:#208367}.meter i:last-child{background:#bd543c}
+details{margin-top:12px}summary{cursor:pointer;color:#126553;font-weight:600}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between}
+.row input{width:9em;font-size:.92em}.row select{font-size:.92em;max-width:100%}
+.grid{overflow:auto;margin:12px -6px;max-height:530px}
+table{font-size:.9em;border-collapse:collapse;width:100%;white-space:nowrap;text-align:right}th,td{padding:9px;border-bottom:1px solid #e0e7e1}th{background:#eaf0eb;position:sticky;top:0;text-align:right}td:first-child,th:first-child{text-align:left}tr:hover{background:#f2f7f3}#pages{display:flex;align-items:center;gap:12px}
+@media(max-width:790px){.controls,#summary{grid-template-columns:repeat(2,minmax(0,1fr))}header{align-items:start;flex-direction:column;gap:4px}header a{margin:0 14px 0 0}section{padding:14px 12px}main{padding:14px 0}.row{align-items:start}}
+@media(max-width:410px){.controls{grid-template-columns:1fr}.metric b{font-size:1.1rem}}
+</style></head>
+<body><main>
+<header><b>TrailFang　/　3.84.3</b><nav id="links"></nav></header>
+<h1>주인이 피할 때 늑대는 얼마나 도왔을까?</h1>
+<p class="muted">같은 배치의 두 전투를 왼쪽과 오른쪽으로 짝지었습니다. 주인 역할은 보이는 창에 반응해 옆으로 피하는 모의 플레이어가 맡았습니다. 실제 사람의 플레이 기록과 구분해 보세요.</p>
+<section>
+<div class="controls">
+<label>주인 행동과 시험 묶음<select id="profile"></select></label>
+<label>왼쪽<select id="left"></select></label><label>오른쪽<select id="right"></select></label>
+<label>상대와 배치<select id="scene"></select></label></div>
+<p class="muted" id="method"></p>
+<div id="summary" aria-live="polite"></div>
+<div class="row"><b id="match"></b><span id="paired"></span></div>
+<div class="meter" aria-hidden="true" id="bar"></div>
+<div class="muted" id="risks"></div>
+<details><summary>피해량과 회피 타이밍 보기</summary>
+<div class="grid"><table><thead><tr><th>항목</th><th>왼쪽</th><th>오른쪽</th></tr></thead><tbody id="extra"></tbody></table></div>
+<p class="muted">창 피해는 실제 피해 이벤트 기준입니다. 다른 적에게 맞은 횟수도 전체 피격에 들어갑니다. 입력과 실제 이동은 다릅니다. 적의 표적이 바뀌거나 주인이 밀리면 같은 지연 조건에서도 위치와 회피 시점이 달라질 수 있습니다.</p></details>
+</section>
+<section>
+<h2>달라진 판 확인하기</h2>
+<div class="row">
+<select id="which" aria-label="결과 선별"><option value="all">전체 · 새 사망 우선</option><option value="more">주인이 더 맞음</option><option value="less">주인이 덜 맞음</option><option value="deaths">새 늑대 사망</option><option value="pd">새 주인 사망</option><option value="harmed">늑대가 더 맞음</option><option value="safe">둘 다 무피격으로 바뀜</option><option value="lost">전에는 처치한 적이 생존</option></select>
+<input id="run" type="search" inputmode="numeric" placeholder="배치 번호" aria-label="배치 번호">
+<div id="pages"><button id="prev">이전</button><span id="page"></span><button id="next">다음</button></div></div>
+<div class="grid"><table>
+<thead><tr><th>배치 · 번호</th><th>주인 피격</th><th>늑대 피격</th><th>주인 사망</th><th>늑대 사망</th><th>주인 피해</th><th>처치 완료</th><th>궤적</th></tr></thead>
+<tbody id="cases"></tbody></table></div>
+<p class="muted">위 표의 정렬과 선별은 전체 요약을 바꾸지 않습니다. 새 사망은 오른쪽에서 사망 수가 늘어난 판으로 셌습니다. 좌표 기록이 있는 조건만 연결됩니다. 궤적은 저장된 서버 표본으로 만들었습니다. 각 파일을 같은 폴더에 두세요.</p>
+</section>
+<p class="muted">기본 비교는 지연된 회피 조건의 첫 실행입니다. 재시험에서는 왼쪽과 오른쪽을 함께 재시험으로 바꿔 보세요. 난수를 통제한 뒤에도 전투마다 차이가 남아 있어 한 판의 차이만으로 원인을 확정할 수 없습니다. 같은 배치의 재시험을 독립된 전투로 합산하지 않았습니다.</p>
+</main>
+<script>
+"use strict";
+const data=__RESULTS__;
+const $=id=>document.getElementById(id),n=x=>Number(x.toFixed(2)).toLocaleString("ko-KR"),cnt=(a,k)=>a.filter(k).length;
+const labels={normal:"보통 회피",walk:"걷다가 회피",late:"늦게 회피",hold:"제자리 유지",realtime:"별도 정속",validation:"추가 배치 · 가속",validationWalk:"추가 배치 · 걷기 가속",live:"추가 배치 · 정속",liveWalk:"추가 배치 · 걷기 정속",reserve:"최종 배치 · 정속",reserveWalk:"최종 배치 · 걷기 정속"};
+const modes={prior:"3.83.0",full:"3.84.3",again:"3.83.0 재시험",repeat:"3.84.3 재시험",draft:"3.84.2",previous:"3.84.1",selfonly:"나만 노릴 때 회피",norun:"나란히 달리기 끔",noarc:"귀환 경로 재검사 끔",immediate:"창 준비부터 회피"};
+const kind=s=>({SPEAR:"일대일",RUN:"정면 이동",PACK:"세 마리",SCREEN:"주인 앞",MATE:"동료 표적",BUSY:"허스크 혼합"})[s.replace(/^(PIG|RIDER)/,"")];
+const title=s=>(s.startsWith("PIG")?"피글린":"기마병")+" · "+kind(s);
+const links={owners:"기본 576판",live:"정속과 가속",replay:"전술과 세부 기록"};
+$("links").innerHTML=Object.entries(links).map(([k,v])=>'<a href="'+data.prefix+k+'.html">'+v+'</a>').join("");
+const options=(id,pairs,value)=>{const s=$(id);s.replaceChildren(...pairs.map(([k,v])=>new Option(v,k)));s.value=value};
+options("profile",Object.entries(labels),"normal");
+const names=Object.keys(data.series["normal-full"]);
+options("scene",[["","전체 배치"],["PIG","피글린 전체"],["RIDER","기마병 전체"],...[...new Set(names.map(x=>x.split("-")[0]))].map(s=>[s,title(s)])],"");
+const id=k=>data.fields.indexOf(k),sum=(rows,index,k)=>rows.reduce((v,r)=>v+(r[index][id(k)]||0),0);
+let rows=[],page=0;
+function profile(){
+ const key=$("profile").value, choices=Object.keys(data.series).filter(x=>x.startsWith(key+"-")).map(x=>[x,modes[x.split("-")[1]]]);
+ options("left",choices,key+"-prior");options("right",choices,key+"-full");refresh()
+}
+function refresh(){
+ const left=$("left").value,right=$("right").value,filter=$("scene").value;
+ rows=Object.keys(data.series[left]).filter(k=>k.startsWith(filter)).map(k=>[k,data.series[left][k],data.series[right][k]]);
+ let totals=k=>[sum(rows,1,k),sum(rows,2,k)],value=k=>totals(k).map(n).join(" → ");
+ let speed=side=>{let [target,tps]=data.timing[side];return target+" TPS 요청"+(tps?" · 실측 약 "+n(tps)+" TPS":"")};
+ $("method").textContent="왼쪽 "+speed(left)+"　/　오른쪽 "+speed(right);
+ $("summary").innerHTML=[["ownerHits","주인 피격 · 회"],["wolfHits","늑대 피격 · 회"],["ownerDeaths","주인 사망 · 판"],["wolfDeaths","늑대 사망 · 마리"]].map(([k,l])=>{let [a,b]=totals(k);return '<div class="metric"><small>'+l+'</small><b class="'+(a>b?'good':a<b?'bad':'')+'">'+value(k)+'</b></div>'}).join("");
+ const less=cnt(rows,checks.less),more=cnt(rows,checks.more),eq=rows.length-less-more;
+ $("match").textContent=n(rows.length)+"판의 주인 피격";
+ $("paired").innerHTML='<span class="good">'+less+'판 감소</span>　'+eq+'판 동일　<span class="bad">'+more+'판 증가</span>';
+ $("bar").innerHTML='<i style="width:'+less/rows.length*100+'%"></i><span style="flex:1"></span><i style="width:'+more/rows.length*100+'%"></i>';
+ $("risks").textContent="새 주인 사망 "+cnt(rows,checks.pd)+"판　·　새 늑대 사망 "+cnt(rows,checks.deaths)+"판　·　전원 처치 "+value("cleared")+"판";
+ $("extra").innerHTML=[["ownerDamage","주인 피해량"],["wolfDamage","늑대 전체 피해량"],["ownerSpear","주인이 창에 맞은 횟수"],["ownerWhileWolfTarget","늑대를 노린 창에 주인이 맞음"],["warned","회피 신호를 포착한 판"],["stepped","회피 입력이 있었던 판"],["trialsNonTarget","다른 표적을 노린 돌진에 반응한 판"],["unseen","신호 포착 전 창 피격"],["waiting","반응 지연 중 창 피격"],["blocked","회피를 시작하지 못한 창 피격"],["early","회피 시작 직후 창 피격"],["later","이후 창 피격"]].map(([k,l])=>'<tr><td>'+l+'</td>'+totals(k).map(v=>'<td>'+n(v)+'</td>').join("")+'</tr>').join("");
+ page=0;cases()
+}
+const d=(r,i)=>r[2][i]-r[1][i],checks={all:()=>true,more:r=>d(r,0)>0,less:r=>d(r,0)<0,deaths:r=>d(r,3)>0,pd:r=>d(r,2)>0,harmed:r=>d(r,1)>0,safe:r=>r[1][0]+r[1][1]>0&&r[2][0]+r[2][1]===0,lost:r=>d(r,id("cleared"))<0};
+const score=r=>d(r,3)*1000000+d(r,2)*10000+d(r,0)*100+d(r,1);
+function link(r){
+ const profile=$("profile").value,a=$("left").value,b=$("right").value;
+ const basic=profile==="normal"&&[a,b].every(k=>/-(full|prior)$/.test(k));
+ const live=!["normal","hold","late","walk"].includes(profile)&&![a,b].some(k=>k.endsWith("-previous"));
+ const file=basic?"owners":live?"live":data.samples.includes(r[0])?"replay":"";
+ if(!file)return '<span class="muted">집계만</span>';
+ const t=Math.max(1,(r[2][id("firstOwnerHit")]||r[1][id("firstOwnerHit")]||r[2][id("firstRunWith")]||12)-10);
+ return '<a href="'+data.prefix+file+'.html#evasion-'+r[0]+'~'+a+'~'+t+'~'+b+'" target="_blank" rel="noopener">장면 보기</a>'
+}
+function cases(){
+ const query=$("run").value.trim(),sel=checks[$("which").value],a=rows.filter(r=>r[0].includes(query)&&sel(r)).sort((x,y)=>score(y)-score(x));
+ const last=Math.max(0,Math.ceil(a.length/32)-1);page=Math.min(page,last);
+ $("prev").disabled=!page;$("next").disabled=page===last;$("page").textContent=a.length+"판 · "+(page+1)+"/"+(last+1);
+ $("cases").innerHTML=a.slice(page*32,page*32+32).map(r=>{
+ let [s,run]=r[0].split("-"),td=[0,1,2,3,4,id("cleared")].map(i=>{let sign=d(r,i)*(i===id("cleared")?-1:1);return '<td class="'+(sign>0?'bad':sign<0?'good':'')+'">'+n(r[1][i])+' → '+n(r[2][i])+'</td>'}).join("");
+ return '<tr><td>'+title(s)+' <b>'+run+'</b></td>'+td+'<td>'+link(r)+'</td></tr>'
+ }).join("")||'<tr><td colspan="8">해당하는 판이 없습니다.</td></tr>'
+}
+$("profile").onchange=profile;
+for(const k of ["left","right","scene"])$(k).onchange=refresh;
+$("which").onchange=$("run").oninput=()=>{page=0;cases()};
+$("prev").onclick=()=>{page--;cases()};$("next").onclick=()=>{page++;cases()};
+profile();
+</script></body></html>

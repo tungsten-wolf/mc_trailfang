@@ -37,6 +37,10 @@ final class Companion {
     boolean paused;
     final UUID ownerId;
     final TrackGoal goal;
+    final PiglinGuard piglin;
+    final SpearRun spearRun = new SpearRun();
+    final SpearSpace.Shoulder shoulder = new SpearSpace.Shoulder();
+    final SpearPause spearPause = new SpearPause();
     final PvpTrackGoal pvpGoal;
     final Motion motion;
     final WolfCare care;
@@ -65,6 +69,7 @@ final class Companion {
     Location escape;
     Location kite;
     final Tactics.Memory memory = new Tactics.Memory();
+    final MeleeSafety melee = new MeleeSafety();
     boolean restricted;
     boolean counter;
     long escortUntil;
@@ -237,6 +242,7 @@ final class Companion {
         this.aside = null;
         this.diving.reset();
         this.memory.clear();
+        this.melee.clear();
         this.kite = null;
         this.guardDuty = false;
         this.escortUntil = this.calledUntil = 0L;
@@ -266,6 +272,7 @@ final class Companion {
         this.bag = new Pantry(this);
         this.motion = new Motion(this);
         this.goal = new TrackGoal(this);
+        this.piglin = new PiglinGuard(this);
         this.pvpGoal = new PvpTrackGoal(this);
         this.rest.next = app.time + Math.floorMod(w.getEntityId(), 9);
         this.nextPickup = app.time + Math.floorMod(w.getEntityId(), 20);
@@ -960,6 +967,11 @@ final class Companion {
                         } else {
                             this.recall(p);
                         }
+                    } else if (cause == RecallClock.Cause.ESCAPE && !busy
+                            && this.clock.earlyEscape(now, this.pressure.elapsed(now))) {
+                        Mob hunter = this.melee.rescue(this, p);
+                        if (hunter != null && this.recall(p, false, true, false, hunter))
+                            this.observation.defense(CombatObservation.Defense.RESCUE, now);
                     }
                 } else {
                     this.rejoin.reset();
@@ -1232,6 +1244,10 @@ final class Companion {
     }
 
     private boolean recall(Player p, boolean emergency, boolean choosy, boolean help) {
+        return this.recall(p, emergency, choosy, help, null);
+    }
+
+    private boolean recall(Player p, boolean emergency, boolean choosy, boolean help, Mob hunter) {
         if (Step.guard(this)) {
             return false;
         } else if (!emergency && this.sitHome != null) {
@@ -1243,7 +1259,8 @@ final class Companion {
         }
 
         boolean different = this.wolf.getWorld() != p.getWorld();
-        Location spot = WingLanding.worn(p) ? this.wingSpot(p, emergency, choosy, help, different)
+        Location spot = hunter != null ? Landing.flank(this, p, this.app.hazards, hunter.getLocation())
+            : WingLanding.worn(p) ? this.wingSpot(p, emergency, choosy, help, different)
             : different ? Landing.across(this, p, this.app.hazards)
             : help ? Landing.help(this, p, this.app.hazards)
             : Landing.near(this, p, this.app.hazards, emergency, choosy);

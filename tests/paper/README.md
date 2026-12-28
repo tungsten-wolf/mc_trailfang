@@ -4,6 +4,85 @@ TrailFang의 [기본 대련](duel/README.md), [폭발물·붕괴·연속 피격�
 
 TrailFang 자체의 빌드와 오프라인 검사는 저장소 루트에서 `python scripts/test.py`로 실행합니다. 처음에는 [빌드 안내](../../README.md#빌드)를 따라 의존성을 준비하세요. 이 폴더는 실제 Paper의 충돌과 경로, 피해 이벤트를 보는 별도 실험입니다.
 
+## 3.84.5 기마병과 첫 12틱
+
+[재현 절차](../results/3.84.5/README.md)는 3.84.4와 비교할 때 같은 지형·장비·주인 입력을 사용합니다. 창을 내린 직후의 진입만 끈 조건은 별도 JAR로 생성합니다. 새 검증 배치는 `flat-fresh`, `up-fresh`, `down-fresh`입니다.
+
+```powershell
+python -B tests/results/3.84.5/study.py verify
+python -B tests/results/3.84.5/study.py report --output openings-3.84.5.html
+python -B tests/results/3.84.5/study.py run --paper PAPER --scratch OUT --only up-fresh-base up-fresh-off up-fresh-full
+python -B tests/results/3.84.5/study.py collect --scratch OUT --only up-fresh-base up-fresh-off up-fresh-full
+```
+
+## 3.84.4 장시간 창 사용과 단차
+
+[실험 절차](../results/3.84.4/README.md)에서 창을 내린 시점과 실제 물기, 움직임의 반전을 비교할 수 있습니다. 관전과 직접 체험은 별도 [TrailShow 연습장](../../tools/spear-show/README.md)에서만 실행합니다.
+
+```sh
+python -B tests/results/3.84.4/verify.py
+python -B tests/results/3.84.4/report.py openings.html
+python -B tests/results/3.84.4/trials.py PAPER OUT --only up-live-base up-live-off up-live-full
+python -B tests/results/3.84.4/collect.py OUT --only up-live-base up-live-off up-live-full
+```
+
+필드 인수 `--spear-wide`는 77×77칸, `--spear-slope up`과 `down`은 주인이 적을 바라보는 쪽을 기준으로 4칸마다 반 블록의 높이 변화, `--spear-armor`는 피글린에게 금 갑옷, 기마병에게 철 갑옷을 적용합니다. `--posture`는 위치와 함께 몸·머리 회전, 이동 목표, 갑옷 수치, 창 사용 시간과 무기별 종료 기준을 남깁니다. `PIGRUN` 한 장면과 `--layout`을 사용하면 출발 배치만 고정하고 전투와 주인 반응의 난수는 배치 번호에 따라 바꿀 수 있습니다.
+
+## 3.84.3 퇴로와 창 돌진 대응
+
+**창 전투에서는 모의 주인이 직접 피하는 조건을 기본으로 봅니다.** 주인이 돌진을 알아챈 뒤 옆뒤로 걷는 동안 몸이 실제로 얼마나 움직였는지 봅니다. 주인은 공격하거나 막지 않습니다. 창을 든 피글린, 좀비 기마병과의 대치, 마주 달리기, 세 마리 호위, 주인·동료 쪽으로 향하는 돌진과 허스크가 섞인 전투를 함께 봅니다. 반응이 늦어 맞은 판, 늑대가 먼저 접근해 피할 필요가 없어진 판도 결과에 포함합니다.
+
+```sh
+python -B tests/results/3.84.3/suite.py --html replay.html --csv adverse.csv
+python -B tests/results/3.84.3/viewer.py owners.html --owners
+python -B tests/results/3.84.3/owner_trials.py PAPER OWNER_RUNS
+```
+
+첫 두 명령은 저장한 기록으로 결과와 리플레이를 만듭니다. 세 번째 명령은 별도의 Paper 서버들을 시작합니다. 한 배치만 빠르게 확인할 때는 아래처럼 실행합니다.
+
+```sh
+python -B tests/paper/field/run.py PAPER releases/TrailFang-3.84.3.jar SMALL PIGSPEAR,RIDERSPEAR --repeat 1 --cycles 1 --entry --decisions --observe 321 --owner-motion --owner-dodge normal
+```
+
+검사 전용 `--owner-dodge normal`은 첫걸음까지 보통 4~8틱을 기다립니다. `walk`는 처음부터 걷다 피하고 `late`는 4틱 더 늦게 피합니다. `hold`는 옆걸음을 넣지 않습니다. 어느 조건에서도 넉백, 접촉 피해, 충돌과 마찰은 서버가 계산합니다. 플레이어를 강제로 비키게 하는 서버 설정은 없습니다.
+
+기본 조건 두 버전만 다시 시험할 때는 새 경로를 지정하고 아래처럼 실행합니다. 저장한 기록을 덮어쓰지 않도록 `NEW_DATA`와 `OWNER_RUNS`는 별도 폴더로 정합니다.
+
+```sh
+python -B tests/results/3.84.3/owner_trials.py PAPER OWNER_RUNS --only normal-prior normal-full
+python -B tests/results/3.84.3/owner_results.py --pair --pack OWNER_RUNS --data NEW_DATA/evasion
+python -B tests/results/3.84.3/viewer.py new-owners.html --owners --data NEW_DATA
+```
+
+### 기존 비교와 조건별 실험
+
+[실험 구성과 결과](../results/3.84.3/README.md)에서 3.83.0과 3.84.3을 대조합니다. 준비된 Paper 26.4 시험 서버 경로와 빈 결과 폴더를 지정합니다. `aa`는 같은 3.83.0을 한 번 더 실행하는 대조군입니다.
+
+```sh
+python -B tests/paper/field/retreat.py PAPER RUNS --version all --list
+python -B tests/paper/field/retreat.py PAPER RUNS spears line tip charge closing away flanks drops plunge edge passing calibration pace gravity --version all
+python -B tests/results/3.84.3/verify.py
+python -B tests/results/3.84.3/stride.py
+python -B tests/results/3.84.3/stride.py --field
+python -B tests/results/3.84.3/stride.py --recharge
+python -B tests/results/3.84.3/stride.py --formation
+python -B tests/results/3.84.3/stride.py --descent
+python -B tests/results/3.84.3/stride.py --passing
+python -B tests/results/3.84.3/neutral.py
+```
+
+마지막 여덟 명령은 저장된 측정치를 검사합니다. 실제 전투에서는 좀비가 좀비 말에 탄 상태와 피글린의 변환 여부, 무기 사용, 피해 당시 표적을 확인합니다. `calibration`, `pace`, `gravity`는 거리와 속도를 지정한 별도의 창 판정 시험입니다. 검사에 쓰는 내부 서버 클래스는 배포 플러그인에 포함되지 않습니다.
+
+`flanks`에서는 피글린의 실제 표적 방향과 시선 방향을 각각 기록합니다. `drops`와 `plunge`에는 자연스럽게 떨어뜨린 경우와 처음 한 번 창 사용과 조준을 지정한 경우가 있습니다. `--formation`은 후방에서 측면으로 돌기와 주인 곁에서 유인을 따로 끄고, `--descent`는 낙하 회피와 바닐라 도약 억제를 따로 끕니다. `--recharge`는 반복해서 창에 맞던 같은 배치를 개체와 감지 시점만 바꿔 재검사합니다.
+
+`charge`, `closing`, `away`는 같은 출발 배치에서 주인이 14틱 접근하고 멈추거나, 36틱 마주 달리거나, 24틱 물러납니다. 피격 시 입력은 중단합니다. 클라이언트가 없는 모의 주인은 `--owner-motion`으로 매 틱 실제 위치 차이를 서버에 전달합니다. 명중 시 이 차이와 서버가 사용한 피해자의 속도가 일치하는지 검증합니다. `stride.py --field`는 피글린의 첫 감지 시점도 맞춘 뒤 두 버전을 각각 두 번 실행한 결과와 판단 요소를 하나씩 제외한 결과를 검증합니다.
+
+`edge`는 공중에서 수평으로 움직이면서 떨어지는 경우를 분리합니다. 최초 수평 속도를 초당 3.6~7.8블록으로 지정하고, 창을 겨눈 뒤의 시선과 낙하 속도, 공기 저항, 피해 계산은 게임에 맡깁니다. 늑대 시작 체력은 40 또는 20입니다.
+
+`passing`은 주인이나 다른 늑대를 향한 돌진선 위에 늑대를 놓거나, 허스크가 함께 접근하는 배치에서 시작합니다. `stride.py --passing`은 별도 배치에서 나란히 달리기를 늑대 자신이 표적일 때만 허용한 경우와 아예 끈 경우를 대조합니다. `--formation`은 동료가 평소처럼 접근하는 경우와 이동 입력을 0.78로 낮추거나 최대 5틱 기다리는 경우를 측면과 창 반대편에서 비교합니다. `formation/support.csv`에 첫 물기와 도움까지 걸린 시간 및 피격 대상이 있습니다.
+
+`travel_summary.csv`는 연속된 `RUN_WITH` 입력을 묶고 첫 입력 이후의 실제 늑대 좌표를 비교합니다. 어느 쪽으로 움직이려 했는지와 넉백·회전까지 포함해 실제로 움직인 방향을 분리합니다. `neutral.py`는 표적이 없는 좀비에게 생성 후 장비를 바꿔 주고 한 차례 움직입니다. 주손과 보조 손, 장비 해제, 검, 정지, 저속, 옆으로 통과, 멀어지는 경우를 확인합니다. 이 결과는 자연 전투 집계에 넣지 않습니다.
+
 ## 3.83.0 통합 검사
 
 [통합 검사 기록과 재현 방법](../results/3.83.0/README.md)에서 목걸이 팀, 경비 복귀, 갑옷, 이동과 교전을 함께 확인합니다. `field/compare_orders.py`는 현재 빌드한 JAR과 테스트 클래스로 두 기준 기록을 대조합니다.

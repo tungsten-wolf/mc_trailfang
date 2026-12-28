@@ -1,0 +1,4 @@
+command,layout,armor,ticks,ownerHits,wolfHits,bites,lowered,entered,rearmed,bite,before,hit,through
+/spear flat gap rider,128506,iron,432,0,0,13,263,-1,-1,266,true,-1,274
+/spear up gap rider,128513,iron,326,0,0,13,243,243,-1,251,true,-1,254
+/spear down gap pig,128520,gold,329,0,3,7,307,307,311,311,false,-1,318

@@ -477,7 +477,7 @@ def details(folder):
 
     # Optional tail columns must not change offsets in existing recordings.
     expanded=folder/"round-1700000009000.csv"
-    fields += "combatState,routeState,entryMove,entryAge,biteAction,biteAge,targetGap,targetSight,targetHp,targetImmune,targetAim,closingSpeed,ownerGap,quarryPos".split(",")
+    fields += "combatState,routeState,entryMove,entryAge,biteAction,biteAge,targetGap,targetSight,targetHp,targetImmune,targetAim,closingSpeed,ownerGap,quarryPos,defenseMove,defenseAge,spearSpeed,spearBonus,spearRoom,chargeAim,chargeFocus,chargeType,chargeAlignment".split(",")
     with expanded.open("w",encoding="utf8",newline="") as f:
         writer=csv.DictWriter(f,fields)
         writer.writeheader()
@@ -486,22 +486,36 @@ def details(folder):
         sight=dict(common,actor="RED",maxHp=40,quarry="HUSK",biteReach=1.9,combatState="URGENT",
                    routeState="PATH",entryMove="CONTACT",entryAge=1,biteAction="PASS",biteAge=0,targetGap=1.701,
                    targetSight="false",targetHp=12,targetImmune=0,targetAim="OWNER",closingSpeed=-.183,ownerGap=4,
-                   quarryPos="1.7|80|-0.04")
+                   quarryPos="1.7|80|-0.04",defenseMove="RETURNING",defenseAge=2)
         writer.writerow(sight)
+        spear=dict(sight,tick=1,quarry="PIGLIN",defenseMove="INSIDE",defenseAge=0,
+                   spearSpeed="7.52",spearBonus="5",spearRoom=".11")
+        writer.writerow(spear)
         writer.writerow(dict(common, actor="RED", event="mobBite", damage=3.936, cause="HUSK", quarry="HUSK",
                              targetGap=1.8598, biteReach=1.9, targetSight="true", quarryPos="1.8598|80|0"))
     snapshot=lib.load("live",0,"")["view"]
     assert snapshot["M"] == [[0, 1, "HUSK", 3.94]]
     assert snapshot["J"] == [[0, 1, "HUSK", 1.86, 1.9, True, 3.94, [0,0,80], [1.86,0,80]]]
     assert snapshot["lab"]=="GuardLab 1.15.0" and snapshot["T"][0][0][50:]==[.75]
-    assert snapshot["T"][1][0][51:]==["URGENT","PATH","CONTACT",1,"PASS",0,1.701,False,12,0,"OWNER",-.183,4,[1.7,-.04,80]]
+    assert snapshot["T"][1][0][51:]==["URGENT","PATH","CONTACT",1,"PASS",0,1.701,False,12,0,"OWNER",-.183,4,[1.7,-.04,80],"RETURNING",2]
     note=watch.decision(sight)
     assert "표적 시야 막힘" in note and "공격권 양보" in note and "거리 1.70 / 1.90칸" in note
+    assert "이전 상대 경계(2틱 전)" in note
+    assert snapshot["T"][1][1][65:]==["INSIDE",0,7.52,5,.11]
+    matching = watch.decision(dict(spear,defenseMove="RUN_WITH",chargeAim="PACK",chargeFocus="OTHER"))
+    assert "돌진 표적 동료" in matching and "다른 상대와 교전 중" in matching
+    note=watch.decision(spear)
+    for code,label in (("FLANK","창 옆으로 접근"),("PRESS","물러나는 피글린에 붙기"),
+                       ("RUN_WITH","창과 나란히 달리기"),("DROP","낙하하는 창 피하기"),
+                       ("OPENING","창을 내린 틈에 옆으로 붙기")):
+        assert label in watch.decision(dict(spear,defenseMove=code))
+        assert code in page and label in page
+    assert "창끝 안쪽 유지" in note and "7.5칸/초" in note and "예상 추가 피해 5" in note and "안쪽 약 0.11칸" in note
     assert not watch.decision(common)
     assert 'id="intelKind"' in page and 'id="intelChart"' in page
     if source.exists():
         observation=source.with_name("CombatObservation.java").read_text(encoding="utf8")
-        for enum in ("Move", "Bite"):
+        for enum in ("Move", "Bite", "Defense"):
             body=observation.split("enum "+enum+" {",1)[1].split(";",1)[0]
             for key in re.findall(r'\b([A-Z_]+)\("',body):
                 assert key+":" in page, key

@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>TrailFang 3.84.5 · 창을 내린 뒤의 12틱</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#153936;--leaf:#006953;--paper:#f7f6ef;--line:#d9dfd3;--muted:#4d655b}
+body{margin:0;font:16px/1.65 "Malgun Gothic",system-ui,sans-serif;background:var(--paper);color:var(--ink);word-break:keep-all}
+main,header>div,footer>div{max-width:1120px;padding:0 28px;margin:auto}
+header{background:#122e2c;color:#fffdf4;border-top:5px solid #e4b75e;padding:34px 0}
+header b,small,.meta{font:600 13px/1.5 Consolas,"Malgun Gothic",sans-serif;letter-spacing:.03em}
+header b{color:#ebc77b}
+h1,h2,h3,p{margin:0}
+h1{margin:12px 0 8px;font-size:clamp(30px,4vw,44px);letter-spacing:-.055em;line-height:1.22}
+h2{font-size:25px;letter-spacing:-.04em}
+h3{font-size:18px;letter-spacing:-.035em;line-height:1.45}
+header p{max-width:760px;color:#e1ede5}
+nav{display:flex;gap:10px 19px;flex-wrap:wrap;align-items:center;margin:18px 0 0}
+nav a{color:#fff;text-underline-offset:4px}
+nav a:first-child{background:#e5bd72;color:#122e2c;padding:8px 15px;border-radius:6px;font-weight:700;text-decoration:none}
+main>section{margin:32px 0 36px}
+p{color:var(--muted);font-size:15px}
+section>p{margin:7px 0 17px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:17px}
+article{min-width:0;position:relative;background:white;border:1px solid var(--line);border-radius:12px;padding:19px}
+article h3{margin:12px 0 17px}
+article h3 a{color:var(--ink);text-decoration:none}
+article h3 a span{color:var(--leaf)}
+article h3 a:after{position:absolute;inset:0;content:"";border-radius:12px}
+article:hover,article:focus-within{border-color:var(--leaf);box-shadow:0 3px 15px #24554813}
+article p{margin:15px 0 0;font-size:14px}
+.meta{display:flex;align-items:center;gap:9px;color:var(--muted)}
+.meta>b{color:var(--leaf);background:#e4f3eb;padding:3px 7px;border-radius:4px}
+small{margin-left:auto;color:#697b71;letter-spacing:0}
+.sequence{font:600 12px/1.5 Consolas,"Malgun Gothic",sans-serif;margin-top:5px;display:grid;grid-template-columns:54px 1fr;align-items:center}
+.sequence span{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:3px}
+i{font-style:normal;font-weight:600;line-height:32px;text-align:center;border-radius:4px;letter-spacing:-.06em}
+.green{background:#dfefe6}
+.amber{background:#f7eacc;color:#7e4d1d}
+.bite{background:#006953;color:white}
+.later,.lifted{background:#985623;color:#fff5e8}
+.lifted{background:#efd49b;color:#523814}
+.reach{background:white;padding:22px;border:1px solid var(--line);border-radius:12px}
+.reach a{font-weight:700;color:var(--leaf);text-underline-offset:4px}
+.reach h3{margin:14px 0 6px;font-size:15px}
+.reach p{max-width:840px}
+.measure{height:25px;border-radius:5px;background:#ebeee6;position:relative}
+.measure span{height:100%;position:absolute;border-radius:5px;background:#006953}
+.measure .threshold{left:50%;width:2px;background:#e39932;top:-5px;height:35px}
+.scale{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-top:5px}
+.scale b{color:#884010}
+.scale>*{width:33.333%}
+.scale>:last-child{text-align:right}
+.scale b{text-align:center}
+.options{display:flex;gap:6px;margin:18px 0}
+button{font:600 14px "Malgun Gothic",sans-serif;border-radius:8px;cursor:pointer;padding:10px 16px;background:white;color:var(--ink);border:1px solid var(--line)}
+button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:white}
+.results h3{margin:23px 0 11px}
+.roll{border-radius:10px;border:1px solid var(--line);overflow-x:auto;background:white}
+table{width:100%;border-collapse:collapse;white-space:nowrap;text-align:right;font-size:15px;font-variant-numeric:tabular-nums}
+th,td{padding:11px 18px;border-bottom:1px solid #e7ebe4}
+thead{background:#ebeee6;color:#395b50;font-size:14px}
+tr>*:first-child{text-align:left}
+tbody tr:last-child>*{border-bottom:0}
+footer{background:#e9ede5;padding:26px 0}
+footer p{font-size:14px}
+footer a{color:var(--leaf)}
+code{font:600 14px Consolas,monospace;background:#dfe6da;color:var(--ink);border-radius:4px;padding:2px 4px;white-space:nowrap}
+@media(max-width:920px){.grid{grid-template-columns:1fr}}
+@media(max-width:550px){
+ main,header>div,footer>div{padding:0 14px}
+ header{padding:24px 0}
+ article{padding:14px}
+ .grid{gap:12px}
+ i{font-size:11px;line-height:30px}
+ .sequence{grid-template-columns:1fr;gap:4px;margin-top:7px}
+ .sequence span{gap:2px}
+ th,td{font-size:13px;padding:10px}
+ .meta,small{font-size:12px}
+}
+@media print{.results[hidden]{display:block}button{display:none}article,.results{break-inside:avoid}}
+</style>
+</head>
+<body>
+<header><div>
+<b>TRAILFANG　/　3.84.5　 ·　 PAPER 26.4</b>
+<h1>창을 내린 뒤의 12틱</h1>
+<p>새 갑옷 전투에서 첫 빈틈 직전 상태가 같았던 955쌍 중, 적이 다시 겨누기 전에 늑대가 문 전투는 421판에서 450판으로 늘었습니다. 30틱 안에 늑대가 받은 반격도 14회에서 19회로 늘었습니다.</p>
+<nav><a href="__REPORT__">전체 리플레이 열기 ↗</a><a href="#repeat">두 번째 실험 보기 ↓</a><a href="#survival">피격과 사망 ↓</a></nav>
+</div></header>
+<main>
+<section>
+<h2>같은 순간, 다른 선택</h2>
+<p>장면을 누르면 창을 내리기 4틱 전부터 양쪽을 비교할 수 있습니다. 한 칸은 1틱입니다. 초록은 창을 내린 동안, 갈색은 다시 겨눈 뒤입니다. 위는 진입만 끈 조건, 아래는 배포본입니다.</p>
+<div class="grid">__EXAMPLES__</div>
+</section>
+<section class="reach" id="range">
+<h2>0.53칸까지 붙었는데 왜 맞았을까?</h2>
+<p>내리막의 금갑 피글린은 350틱에 창을 아래로 약 40° 기울였습니다. 늑대와 발 높이는 같았지만, 눈에서 창을 따라 거리를 재면 늑대의 몸이 타격 시작점과 겹칩니다. 두 조건 모두 이때 늑대가 6 피해를 받았습니다.</p>
+<h3>지면에서 두 개체 중심 사이의 수평 거리 · 0.53칸</h3>
+<div class="measure" aria-hidden="true"><span style="left:0;width:26.37%"></span></div>
+<div class="scale"><span>0</span><b>1칸</b><span>2칸</span></div>
+<h3>창 방향으로 투영한 늑대 몸의 범위 · 0.70~1.85칸</h3>
+<div class="measure" aria-hidden="true"><span style="left:35.2457%;width:57.1645%"></span><span class="threshold"></span></div>
+<div class="scale"><span>눈 위치</span><b>타격 시작 1칸</b><span>2칸</span></div>
+<p>아래 막대는 창 방향 한 축에 투영한 범위입니다. 실제 명중 여부는 3차원에서 판정됩니다. 이 판은 양쪽 모두 창을 내린 틈에 접근하지 않았습니다.</p>
+<a id="near" href="__REPORT__?group=down-fresh&amp;scene=PIGSCREEN-317506&amp;ref=off&amp;tick=346#movie">피격 4틱 전부터 보기 ↗</a>
+</section>
+<section id="repeat">
+<h2>같은 배치에서 다시 시험하면</h2>
+<p>진입 끔 → 켬 순서입니다. 물기는 한 번이라도 문 판 수, 피격은 해당 몬스터에게 맞은 횟수입니다. 두 회차 모두 창을 처음 내린 시각과 직전 관측값이 같을 때만 아래 표에서 비교합니다.</p>
+<div class="options" role="group" aria-label="상대 선택">
+<button type="button" data-pick="ALL" aria-pressed="true">전체</button>
+<button type="button" data-pick="PIG" aria-pressed="false">피글린</button>
+<button type="button" data-pick="RIDER" aria-pressed="false">기마병</button>
+</div>
+__TABLES__
+<p>새 배치와 기존 배치는 목표 20 TPS, 가속 배치는 목표 80 TPS입니다. 새 배치와 가속 배치만 새 월드에서 다시 실행했습니다. 같은 짝의 결과가 두 줄에 들어가므로 두 회차의 짝 수를 합산하지 마세요.</p>
+</section>
+<section id="survival">
+<h2>전투가 끝날 때까지 지켜본 결과</h2>
+<p>이 표는 3.84.4 → 3.84.5 순서입니다. 두 버전 모두 창을 내린 틈을 노립니다. 기마병 옆의 보폭, 시선과 혼합전 표적 선택이 바뀌었습니다. 본 실험의 6,192쌍을 집계했습니다.</p>
+<div class="roll"><table>
+<thead><tr><th>상대</th><th>주인 피격</th><th>늑대 피격</th><th>주인 사망</th><th>늑대 사망</th></tr></thead>
+<tbody>
+<tr><th>피글린</th><td>714 → 702</td><td>5,359 → 5,419</td><td>53 → 53</td><td>44 → 48</td></tr>
+<tr><th>기마병</th><td>751 → 735</td><td>3,295 → 3,100</td><td>31 → 30</td><td>6 → 5</td></tr>
+<tr><th>전체</th><td>1,465 → 1,437</td><td>8,654 → 8,519</td><td>84 → 83</td><td>50 → 53</td></tr>
+</tbody></table></div>
+<p>주인이 더 맞은 판은 57개, 덜 맞은 판은 69개입니다. 같은 늑대를 대조했을 때 18마리가 새로 죽고 15마리가 살아남았습니다. 새 사망은 모두 피글린전에서 발생했고 17마리는 죽기 전에 빈틈 진입을 하지 않았습니다.</p>
+</section>
+</main>
+<footer><div>
+<h3>연습장에서 직접 보기</h3>
+<p>철갑 기마병은 <code>/spear up gap rider</code>, 금갑 피글린은 <code>/spear down gap pig</code>로 관전합니다. 직접 피하려면 <code>/spear play up armor pig</code>를 쓰세요.</p>
+<p>저장된 장면을 보려면 이 안내와 <a href="__REPORT__">전체 리플레이</a>를 같은 폴더에 두세요. 재생 화면에서 방향키로 1틱씩 이동하고 스페이스바로 재생하거나 멈출 수 있습니다.</p>
+</div></footer>
+<script>
+const picks=document.querySelectorAll("[data-pick]");
+for(const button of picks)button.addEventListener("click",()=>{
+  for(const b of picks)b.setAttribute("aria-pressed",String(b===button));
+  for(const panel of document.querySelectorAll(".results"))panel.hidden=(button.dataset.pick!==panel.id);
+});
+</script>
+</body>
+</html>

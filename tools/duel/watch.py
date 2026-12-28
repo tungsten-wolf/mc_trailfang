@@ -36,8 +36,16 @@ def decision(w):
     moves = {"START":"첫걸음","PENDING":"경로 대기 중 접근","WALK":"걸어서 접근","BRAKE":"보폭 줄이기","SPACE":"간격 유지",
              "ANGLE":"옆으로 접근","EVADE":"비켜서기","LEAP":"도약","CONTACT":"접촉"}
     bites = {"ATTEMPT":"물기 시도","PASS":"공격권 양보","TAKE":"공격권 인수","WAIT":"물기 대기","IMMUNE":"피격 보호 대기"}
+    defense = {"SIDE":"옆으로 피하기","PASS_OWNER":"주인 곁으로 빠져나가기","AXIS":"공격 범위 벗어나기",
+               "RESTART":"재접근 경계","RETURNING":"이전 상대 경계","HOLD":"추격자 거리 유지",
+               "EXIT":"막다른 길에서 탈출","RESCUE":"추격 중 긴급 구조",
+               "SPEAR":"창날 옆으로 피하기","INSIDE":"창끝 안쪽 유지","PULL":"창 돌진 유도",
+               "FLANK":"창 옆으로 접근","PRESS":"물러나는 피글린에 붙기",
+               "RUN_WITH":"창과 나란히 달리기","DROP":"낙하하는 창 피하기",
+               "OPENING":"창을 내린 틈에 옆으로 붙기"}
     notes = [phases.get(w["combatState"], w["combatState"]), routes.get(w.get("routeState"))]
-    for field, age, table in (("entryMove","entryAge",moves),("biteAction","biteAge",bites)):
+    for field, age, table in (("entryMove","entryAge",moves),("biteAction","biteAge",bites),
+                              ("defenseMove","defenseAge",defense)):
         if w.get(field) in table:
             before = w.get(age)
             notes.append(table[w[field]] + (f"({before}틱 전)" if before and before != "0" else ""))
@@ -52,6 +60,15 @@ def decision(w):
         notes.append("표적 보임" if w["targetSight"] == "true" else "표적 시야 막힘")
     if w.get("closingSpeed"):
         notes.append(f'접근 속도 {float(w["closingSpeed"]):+.2f}칸/틱')
+    if w.get("chargeAim"):
+        aim = {"OWNER":"주인", "SELF":"자신", "PACK":"동료", "OTHER":"다른 개체", "NONE":"없음"}
+        notes.append("돌진 표적 " + aim.get(w["chargeAim"], "?"))
+        if w.get("chargeFocus") == "OTHER":
+            notes.append("다른 상대와 교전 중")
+    if w.get("spearSpeed") and w.get("spearBonus"):
+        notes.append(f'창 방향 상대속도 약 {float(w["spearSpeed"]):.1f}칸/초 · 명중 시 예상 추가 피해 {float(w["spearBonus"]):.0f}')
+        if w.get("defenseMove") == "INSIDE" and w.get("spearRoom") and float(w["spearRoom"]) > 0:
+            notes.append(f'창 최소 사거리 안쪽 약 {float(w["spearRoom"]):.2f}칸')
     if w.get("targetHp"):
         notes.append(f'표적 HP {float(w["targetHp"]):.1f}')
     return " · ".join(filter(None, notes))

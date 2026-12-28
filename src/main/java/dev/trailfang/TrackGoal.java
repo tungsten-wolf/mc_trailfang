@@ -37,6 +37,8 @@ final class TrackGoal extends WolfGoal {
     final RoutePilot route = new RoutePilot();
     private long closingAt = -100;
     private long orderAt = -100;
+    private long spearAt = -100;
+    private int spearTarget;
     private long directedAt = -100;
     private int directedTo;
     private static final double STOP = 2.8;
@@ -226,6 +228,27 @@ final class TrackGoal extends WolfGoal {
             : this.followSpeed();
     }
 
+    void spearStep(Mob mob, long now) {
+        this.spearAt = now;
+        this.spearTarget = mob.getEntityId();
+    }
+
+    /** MOVE sometimes runs every second tick. Recheck the one intervening step after
+     * pack orders. Never start a path, attack, or renew the step from this callback. */
+    void continueSpearStep(long now) {
+        this.pet.spearPause.observe(this.pet, now);
+        if (this.pet.spearPause.stride(this.pet, now)) return;
+        if (this.spearAt != now - 1 || !this.app.cfg.meleeEntry || this.pet.escape != null
+                || !(this.w.getTarget() instanceof Mob mob) || mob.getEntityId() != this.spearTarget
+                || mob.getWorld() != this.w.getWorld() || !mob.isValid() || mob.isDead()
+                || this.w.getPathfinder().hasPath() || mob.isInsideVehicle()
+                || !PiglinGuard.applies(this.pet, mob) && (!this.pet.solo || !SpearSpace.active(mob))) return;
+        boolean contact = Tactics.touches(this.w, mob);
+        if (!contact || now < this.pet.nextAttack)
+            SpearSpace.adjust(this.pet, mob, this.w.getLocation(), now, contact);
+        this.spearAt = -100;
+    }
+
     void steeredAt(LivingEntity target, long now) {
         this.directedAt = now;
         this.directedTo = target.getEntityId();
@@ -245,7 +268,8 @@ final class TrackGoal extends WolfGoal {
      * or recheck a close approach chosen on the last tick, after pack orders are final. */
     void checkContact(Player owner, long now) {
         boolean fresh = this.orderAt == now;
-        if ((!fresh && this.closingAt != now - 1) || now < this.pet.nextAttack || this.pet.returningToOwner
+        if ((!fresh && this.closingAt != now - 1) || this.pet.piglin.dodging(now)
+                || now < this.pet.nextAttack || this.pet.returningToOwner
                 || this.pet.motion.airborne() || this.pet.diving.active
                 || this.pet.transferring || this.pet.paused || !this.pet.canFight()) return;
         LivingEntity target = this.w.getTarget();
@@ -254,7 +278,8 @@ final class TrackGoal extends WolfGoal {
         if (fresh) {
             if (!MeleeEntry.pressing(mob, owner)) return;
         } else if (!mob.getUniqueId().equals(this.destination)) return;
-        if (!MeleeEntry.ground(this.pet, mob) || !this.app.combat.eligible(this.pet, owner, target)) return;
+        if (!MeleeEntry.ground(this.pet, mob, this.pet.solo && SpearSpace.active(mob))
+                || !this.app.combat.eligible(this.pet, owner, target)) return;
         if (!this.contact(target, now, this.w.getPathfinder()) && fresh)
             MeleeEntry.firstStep(this.pet, mob, owner, CombatObservation.Move.START);
     }
@@ -269,18 +294,34 @@ final class TrackGoal extends WolfGoal {
             if (this.route.active() && this.w.isOnGround() && this.app.cfg.meleeEntry && MeleeEntry.melee(mob))
                 this.route.reset();
         }
+        if (target instanceof Mob m && PiglinGuard.applies(this.pet, m)
+                && now >= this.pet.nextAttack && this.pet.piglin.turn(this.pet, m, now)) return true;
         if (now < this.pet.nextAttack) {
-            if (target instanceof Mob) this.pet.observation.bite(CombatObservation.Bite.WAIT, target, now);
+            if (target instanceof Mob m) {
+                this.pet.observation.bite(CombatObservation.Bite.WAIT, target, now);
+                if (SpearSpace.adjust(this.pet, m, this.w.getLocation(), now, true) == MeleeEntry.Step.SHIFT)
+                    this.steeredAt(m, now);
+            }
         } else if (CombatRules.waitHit(this.pet, target)) {
             if (target instanceof Mob) this.pet.observation.bite(CombatObservation.Bite.IMMUNE, target, now);
+            if (target instanceof Mob m && PiglinGuard.applies(this.pet, m)
+                    && SpearSpace.adjust(this.pet, m, this.w.getLocation(), now, true) == MeleeEntry.Step.SHIFT)
+                this.steeredAt(m, now);
         } else {
             this.app.combat.bite(this.pet, target);
+            if (target instanceof Mob m && m.isValid() && !m.isDead()
+                    && (SpearSpace.mounted(m) || PiglinGuard.applies(this.pet, m))
+                    && SpearSpace.adjust(this.pet, m, this.w.getLocation(), now, true) == MeleeEntry.Step.SHIFT)
+                this.steeredAt(m, now);
         }
         return true;
     }
 
     @Override
     void run() {
+        if (this.pet.kite != null || this.pet.piglin.running(this.app.time))
+            this.app.combat.coverBite(this.pet);
+        if (this.pet.piglin.dodging(this.app.time)) return;
         if (this.pet.sidestep.leads(this.app.time) || this.app.cfg.meleeEntry && this.pet.reflex.leads(this.app.time)
                 && this.w.getTarget() instanceof Mob) return;
         if (!this.pet.motion.airborne() && !this.pet.diving.active) {
@@ -449,9 +490,10 @@ final class TrackGoal extends WolfGoal {
                         if ((!resting || !(from.distanceSquared(end) <= 0.27040000000000003)) && (!rushing || !(from.distanceSquared(end) <= 2.25))) {
                             if (fighting) {
                                 LivingEntity target = (LivingEntity)to;
-                                if (this.contact(target, now, nav)) return;
-
-                                MeleeEntry.Step step = MeleeEntry.approach(this.pet, target, from, end, now);
+                                boolean evading = this.pet.melee.returning(this.pet, target, from, now);
+                                if (!evading && this.contact(target, now, nav)) return;
+                                MeleeEntry.Step step = evading ? MeleeEntry.Step.SHIFT
+                                    : MeleeEntry.approach(this.pet, target, from, end, now);
                                 if (step != MeleeEntry.Step.NORMAL) this.closingAt = now;
                                 if (step == MeleeEntry.Step.COAST || step == MeleeEntry.Step.SHIFT) {
                                     this.steeredAt(target, now);
@@ -516,7 +558,8 @@ final class TrackGoal extends WolfGoal {
                                     this.nextPath = now + 1L;
                                 } else if (!rushing && (!escaping || homing) && !this.app.reservePath()) {
                                     if (routing && !fighting) this.route.waitForSlot(now);
-                                    if (fighting && !blocked && !nav.hasPath() && to instanceof Mob mob)
+                                    if (fighting && !nav.hasPath() && to instanceof Mob mob
+                                            && (!blocked || mob.getY() > from.getY() + .1 && mob.getY() <= from.getY() + 1.01))
                                         MeleeEntry.pending(this.pet, mob);
                                     this.nextPath = now + 1L;
                                 } else {

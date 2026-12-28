@@ -4,9 +4,16 @@ package dev.trailfang;
 final class RecallClock {
     enum Cause { NONE, FOLLOW, WINGS, HELP, EVADING, ESCAPE, FREEZE, HAZARD, AIR, LAVA, BLAST, FALL, FIRE }
     private Cause pending=Cause.NONE;
-    private long since,last=-2,ready,retry,wingReady;
-    void clear(){ pending=Cause.NONE; retry=0; }
+    private long since,last=-2,ready,retry,wingReady,escapeRetry;
+    void clear(){ pending=Cause.NONE; retry=escapeRetry=0; }
     void landed(long now){ clear(); ready=now+100; wingReady=now+30; }
+    /** Called after due(). A failed early search must not delay the ordinary rescue. */
+    boolean earlyEscape(long now, long fleeing) {
+        if (pending != Cause.ESCAPE || last != now || now - since < 16 || now - since >= 60
+                || fleeing < 16 || now < ready || now < escapeRetry) return false;
+        escapeRetry = now + 5;
+        return true;
+    }
     boolean due(long now,Cause cause,long stall){
         if(cause==Cause.NONE){clear();return false;}
         if(cause==Cause.HELP){clear();return true;}
