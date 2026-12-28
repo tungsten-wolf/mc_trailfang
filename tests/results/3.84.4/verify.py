@@ -8,7 +8,7 @@ import io
 import json
 import re
 from collect import HERE, METRICS, capture, read, write
-from trials import VERSIONS, digest, jobs, release, suites
+from trials import OPENING_MODES, VERSIONS, digest, jobs, release, suites
 
 
 def groupby(rows, key):
@@ -200,7 +200,7 @@ def verify(folder,build=False):
             assert re.fullmatch(r"[0-9a-f]{64}",r["before"])
             stop=min(12,int(r["nextRaise"] or 12))
             if int(r["moves"]):
-                assert mode=="full" and 0<=int(r["firstStep"])<stop
+                assert mode in OPENING_MODES and 0<=int(r["firstStep"])<stop
             else:
                 assert not r["firstStep"]
             if r["firstBite"]:

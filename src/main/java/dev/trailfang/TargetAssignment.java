@@ -896,23 +896,31 @@ final class TargetAssignment {
                     || !hunted && !defendingPack && Defense.help(pet, owner, t.ally, (Mob)t.entity, combat.fired(t.ally, (Mob)t.entity));
             }
 
-            // When two opponents are after the owner, choose the one that is
-            // about to pass. Orders and protecting a wounded wolf stay first.
+            // One of two threats may be about to pass the wolf. The owner’s
+            // orders and protecting an injured wolf still take precedence.
             private boolean crossingFirst(Threat t, double ownerSq, double distance) {
                 if (targets.size() < 2 || !pet.solo || !app.cfg.meleeEntry || app.cfg.hitboxMeshCombat
-                        || commanded || flight || pet.restricted || nearbyBomb || volley || hunted || hp <= .5
+                        || commanded || flight || pet.restricted || nearbyBomb || volley || hp <= .5
                         || distance > 16 || ownerSq > 42.25 || !charging(t) || !(t.entity instanceof Mob close)) return false;
                 if (SpearSpace.mounted(close) && SpearSpace.active(close)) {
                     var v = close.getVehicle().getVelocity();
                     double x = owner.getX()-close.getX(), z = owner.getZ()-close.getZ();
                     if (v.getX()*x + v.getZ()*z < .055*Math.hypot(x,z) || pet.nextAttack > now+4
                             || !pet.wolf.hasLineOfSight(close) || !close.hasLineOfSight(owner)) return false;
+                    if (hunted) {
+                        Mob hunter = hunts.get(pet).closest();
+                        return distance <= 3.25*3.25 && hunts.get(pet).count() == 1
+                            && !SpearSpace.armed(hunter) && !CombatRules.ranged(hunter)
+                            && (pet.wolf.getTarget() == close || Tactics.touches(pet.wolf, close)
+                                || pet.wolf.isOnGround() && !pet.shoved.on(pet.wolf, now)
+                                    && !Tactics.touches(pet.wolf, hunter));
+                    }
                     for (Threat other : targets)
                         if (other != t && charging(other) && other.loc.distanceSquared(center) > 2.75*2.75
                                 && other.entity instanceof Mob slower && !SpearSpace.armed(slower)) return true;
                     return false;
                 }
-                if (ownerSq > 25 || SpearSpace.armed(close)) return false;
+                if (hunted || ownerSq > 25 || SpearSpace.armed(close)) return false;
                 for (Threat other : targets) {
                     if (other == t || !(other.entity instanceof Mob carrier) || !charging(other)
                             || carrier.hasActiveItem() || carrier.isInsideVehicle()

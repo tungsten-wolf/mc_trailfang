@@ -6,7 +6,7 @@ import math
 import re
 import subprocess
 import sys
-from trials import HERE, ROOT, FIELD, release, digest
+from trials import VERSIONS, ROOT, FIELD, release, digest
 from collect import read, write
 from motion import rows
 
@@ -29,7 +29,7 @@ def inspect(folder,name):
     duel=name in GUARD
     assert all(bad not in log for bad in ("ERROR]","PROBE FAIL","DUELCHECK FAIL"))
     assert ("DUELCHECK done" if duel else "PROBE done") in log
-    assert "Enabling TrailFang v3.84.4" in log and "Stopping server" in log
+    assert "Enabling TrailFang v"+VERSIONS["full"] in log and "Stopping server" in log
     paper=re.search(r"running Paper version (\S+)",log)[1]
     jar=digest(release("full"))
     assert (folder/"jar.sha256").read_text().strip()==jar

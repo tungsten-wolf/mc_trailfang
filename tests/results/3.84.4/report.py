@@ -33,11 +33,21 @@ def load(folder):
                 clocks={r["job"]:float(r["tps"]) for r in read(folder/"servers.csv")})
 
 
-def render(data,output):
+def render(data,output,versions=None,customize=None):
     value=json.dumps(data,ensure_ascii=False,separators=(",",":"),allow_nan=False).replace("<","\\u003c")
     html=(HERE/"report.template.html").read_text("utf8")
     assert html.count("__DATA__")==html.count("__LOGIC__")==1
     script="\n".join((HERE/file).read_text("utf8") for file in ("report.js","replay.js"))
+    if versions is not None:
+        # A later study can reuse this interface without changing the historical report.
+        def labels(s):
+            names = {"3.84.4":versions["full"], "3.84.3":versions["base"], "3.83.0":versions["old"]}
+            s = re.sub(r"3\.84\.[34]|3\.83\.0",lambda match:names[match[0]],s)
+            return s.replace("3.84.4과 비교", "3.84.4와 비교")
+        html=labels(html)
+        script=labels(script)
+    if customize:
+        html,script=customize(html,script)
     assert "</script" not in script.lower()
     output.write_text(html.replace("__LOGIC__",script).replace("__DATA__",value),encoding="utf8",newline="\n")
     print(len(data["clips"]),"illustrations,",sum(map(len,data["rows"].values())),"trials,",output.stat().st_size,"bytes")

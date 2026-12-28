@@ -441,7 +441,7 @@ final class PiglinGuard extends WolfGoal {
         long now = c.app.time;
         guard.lastStep = now;
         guard.circling = mob.getEntityId();
-        if ((action == Defense.PULL || action == Defense.FLANK || action == Defense.RUN_WITH)
+        if (!mob.isInsideVehicle() && (action == Defense.PULL || action == Defense.FLANK || action == Defense.RUN_WITH)
                 && x*(mob.getX()-at.getX())+z*(mob.getZ()-at.getZ()) < .35) {
             // Keep the nose on the outgoing path rather than whipping the
             // head between both shoulders to stare at a pursuer behind us.

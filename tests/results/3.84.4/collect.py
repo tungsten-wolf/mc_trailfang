@@ -8,7 +8,7 @@ import json
 import math
 import re
 import sys
-from trials import HERE, SCENES, VERSIONS, digest, jobs, release
+from trials import HERE, OPENING_MODES, SCENES, VERSIONS, digest, jobs, release
 import motion
 
 MOTION = "wolfTicks windows shake reverse body head turn".split()
@@ -78,7 +78,7 @@ def per_run(job, group, mode, folder, partial=False):
     starts=defaultdict(dict)
     openings,jitter=motion.windows(folder,starts=starts)
     assert set(starts)==set(jitter)==group.keys()
-    if mode!="full":
+    if mode not in OPENING_MODES:
         assert not any(r["moves"] for r in openings)
     for window in openings:
         window["job"]=job

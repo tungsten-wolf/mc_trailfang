@@ -4,6 +4,17 @@ TrailFang의 [기본 대련](duel/README.md), [폭발물·붕괴·연속 피격�
 
 TrailFang 자체의 빌드와 오프라인 검사는 저장소 루트에서 `python scripts/test.py`로 실행합니다. 처음에는 [빌드 안내](../../README.md#빌드)를 따라 의존성을 준비하세요. 이 폴더는 실제 Paper의 충돌과 경로, 피해 이벤트를 보는 별도 실험입니다.
 
+## 3.84.5 기마병과 첫 12틱
+
+[재현 절차](../results/3.84.5/README.md)는 3.84.4와 비교할 때 같은 지형·장비·주인 입력을 사용합니다. 창을 내린 직후의 진입만 끈 조건은 별도 JAR로 생성합니다. 새 검증 배치는 `flat-fresh`, `up-fresh`, `down-fresh`입니다.
+
+```powershell
+python -B tests/results/3.84.5/study.py verify
+python -B tests/results/3.84.5/study.py report --output openings-3.84.5.html
+python -B tests/results/3.84.5/study.py run --paper PAPER --scratch OUT --only up-fresh-base up-fresh-off up-fresh-full
+python -B tests/results/3.84.5/study.py collect --scratch OUT --only up-fresh-base up-fresh-off up-fresh-full
+```
+
 ## 3.84.4 장시간 창 사용과 단차
 
 [실험 절차](../results/3.84.4/README.md)에서 창을 내린 시점과 실제 물기, 움직임의 반전을 비교할 수 있습니다. 관전과 직접 체험은 별도 [TrailShow 연습장](../../tools/spear-show/README.md)에서만 실행합니다.

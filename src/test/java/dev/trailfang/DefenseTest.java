@@ -328,6 +328,19 @@ public final class DefenseTest {
         pause.sample(21,30,gold,true,true);
         pause.sample(21,32,gold,false,false);
         check(!pause.ready(21,32), "losing a frame breaks continuity");
+        // Short re-raises were common. No later cancellation of the same
+        // weapon may borrow its previous long thrust.
+        for (int hold = 1; hold <= 15; hold++) {
+            var watched = new SpearPause();
+            watched.sample(32,0,gold,true,true);
+            for (int tick = 1; tick <= hold; tick++) {
+                watched.sample(32,tick,gold,false,false);
+                check(watched.ready(32,tick) == (tick <= 12), "opening ends at the earlier limit");
+            }
+            watched.sample(32,hold+1,gold,true,false);
+            watched.sample(32,hold+2,gold,false,false);
+            check(!watched.ready(32,hold+2), "briefly using the same spear cannot reopen a window");
+        }
         var turn = new SpearSpace.Shoulder();
         check(turn.prefer(21,0,.01,-1)<0, "use the free side before a turn");
         turn.accepted(21,20,.32);
@@ -336,6 +349,10 @@ public final class DefenseTest {
         check(turn.prefer(22,21,-.03,-1)<0 && turn.prefer(21,24,-.03,-1)<0
                 && turn.prefer(21,21,-.14,-1)<0,
             "a new horse, expired stride or real sideways motion can change direction");
+        turn.accepted(23,90,-.5);
+        check(turn.prefer(23,92,.099,1)<0 && turn.prefer(23,92,.10,1)>0
+                && turn.prefer(23,93,.04,1)<0 && turn.prefer(23,94,.04,1)>0,
+            "looking up a recent step never extends its lifetime");
     }
 
     public static void main(String[] args) {

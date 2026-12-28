@@ -7,7 +7,7 @@ import gzip
 import json
 import math
 import re
-from trials import HERE, suites, digest
+from trials import HERE, VERSIONS, suites, digest
 from verify import verify, first, groupby, read, tag, victims, seal
 from motion import rows, motion
 
@@ -33,7 +33,7 @@ def samples(group, cases, openings):
                 if changed(k,field)*ascending<0:
                     pick(k,name+ending)
         for k in keys:
-            for other,desc in (("base","3.84.3"),("off","진입 끔"),("old","3.83.0")):
+            for other,desc in (("base",VERSIONS["base"]),("off","진입 끔"),("old",VERSIONS["old"])):
                 if other not in index:
                     continue
                 old=index[other][k]
@@ -131,7 +131,7 @@ def compressed(data):
     return base64.b64encode(gzip.compress(source,6,mtime=0)).decode("ascii")
 
 
-def build(scratch,out):
+def build(scratch,out,extend=None):
     verify(out)
     sources={r["job"]:r for r in read(out/"servers.csv")}
     cases=groupby(read(out/"cases.csv"),lambda r:r["job"])
@@ -140,6 +140,8 @@ def build(scratch,out):
     for group in suites():
         label=group.label
         selection=samples(group,cases,releases)
+        if extend:
+            extend(group,selection,releases)
         clips={}
         for mode in group.modes:
             job=label+"-"+mode

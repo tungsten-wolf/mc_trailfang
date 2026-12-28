@@ -22,6 +22,8 @@ finally:
 SCENES = tuple(m + k for k in ("SPEAR", "RUN", "PACK", "SCREEN", "MATE", "BUSY")
                for m in ("PIG", "RIDER"))
 VERSIONS = {"old":"3.83.0", "base":"3.84.3", "full":"3.84.4", "off":"3.84.4"}
+OPENING_MODES = {"full"}
+SUPPLEMENT = ()
 
 
 @dataclass(frozen=True)
@@ -76,6 +78,7 @@ def suites():
     for owner in ("normal","walk"):
         yield Series(owner,12,4,128500,85,321,8739,188,311,5597,("old","base","full"),
                      wide=False,owner=owner)
+    yield from SUPPLEMENT
 
 
 def jobs():
@@ -102,7 +105,7 @@ def build_control(scratch):
         assert body.count(anchor) == 1
         source.write_bytes(body.replace(anchor,b"return false && id == opponent && spear != null"))
         subprocess.run([sys.executable,"-B","scripts/build.py"],cwd=copy,check=True)
-        jar = copy/"releases/TrailFang-3.84.4.jar"
+        jar = copy/"releases"/release("full").name
         out = scratch/("no-opening-"+digest(jar)[:16]+".jar")
         if not out.exists():
             shutil.copyfile(jar,out)

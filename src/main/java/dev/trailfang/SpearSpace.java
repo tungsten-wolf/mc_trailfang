@@ -195,8 +195,8 @@ final class SpearSpace {
             side = shoulder ? c.shoulder.prefer(mob.getEntityId(), now, drift, away)
                 : Math.abs(drift) < .025 ? away : drift;
             if (shoulder) {
-                forward = Math.clamp((gap - .91) * 2.6, .10, .81);
-                pace = .51;
+                forward = Math.clamp((gap - .68) * 4, .18, .95);
+                pace = .78;
             }
         } else {
             // The faster the two bodies close along the shaft, the more of this step goes
