@@ -33,10 +33,12 @@ import org.bukkit.inventory.ItemStack;
 final class Visuals implements Listener {
     static final UUID FULL = UUID.fromString("b858db20-b79f-4568-85a6-770a09055001");
     static final UUID LITE = UUID.fromString("b858db20-b79f-4568-85a6-770a09055002");
+    private static final String FIRST_PACK = "1f1c177829199a6a5a28a6d3d287af4b04ca241b";
     final TrailFang app;
     private final String url;
     private final String mode;
     private final byte[] hash;
+    private final String sha1;
     private final UUID pack;
     private boolean badUrl;
     private final Map<UUID, Visuals.Mode> loaded = new HashMap<>();
@@ -51,9 +53,9 @@ final class Visuals implements Listener {
         }
 
         this.url = app.getConfig().getString("visuals.pack-url", "").trim();
-        String sha1 = app.getConfig().getString("visuals.pack-sha1", "").trim();
-        this.hash = parseSha1(sha1);
-        if (!sha1.isEmpty() && this.hash == null) {
+        this.sha1 = app.getConfig().getString("visuals.pack-sha1", "").trim();
+        this.hash = parseSha1(this.sha1);
+        if (!this.sha1.isEmpty() && this.hash == null) {
             app.getLogger().warning("Invalid TrailFang visuals.pack-sha1; ignoring hash");
         }
 
@@ -79,6 +81,12 @@ final class Visuals implements Listener {
             case "local-armor" -> Visuals.Mode.ARMOR;
             default -> Visuals.Mode.OFF;
         };
+    }
+
+    /** The first armor pack was made before turtle scute armor, and so was every full pack. A client shows nothing
+     * at all for an asset its pack lacks, so those viewers keep the green dyed armor of the item itself. */
+    static boolean drawsTurtle(Visuals.Mode mode, String url, String sha1) {
+        return mode == Visuals.Mode.ARMOR && !sha1.equalsIgnoreCase(FIRST_PACK) && !url.contains("TrailFang-3.6.0-Armor");
     }
 
     static String asset(Visuals.Mode mode, String body) {
@@ -177,7 +185,7 @@ final class Visuals implements Listener {
             for (Player viewer : wolf.getTrackedBy()) {
                 UUID viewerId = viewer.getUniqueId();
                 Visuals.Mode viewerMode = resolve(this.mode, this.loaded.getOrDefault(viewerId, Visuals.Mode.OFF));
-                String asset = asset(viewerMode, bodyType);
+                String asset = "turtle".equals(bodyType) && !drawsTurtle(viewerMode, this.url, this.sha1) ? null : asset(viewerMode, bodyType);
                 if (asset != null) {
                     current.add(viewerId);
                     viewer.sendEquipmentChange(wolf, EquipmentSlot.BODY, shown.computeIfAbsent(asset, key -> replacement(body, key)));

@@ -52,13 +52,15 @@ final class WolfForge implements Listener {
     private static final List<NamespacedKey> TABLE=List.of("protection","fire_protection","blast_protection",
             "projectile_protection","feather_falling","thorns","knockback","unbreaking","respiration","depth_strider")
             .stream().map(NamespacedKey::minecraft).toList();
-    /** Out of 100 at full cost: how often 2, 3, 4, 5 and 6 enchantments come together. */
+    /** Out of 100 at full cost and USUAL affinity: how often 2, 3, 4, 5 and 6 enchantments come together. */
     private static final int[] COUNTS={25,40,22,9,4};
     private static final int FULL_COST=30;
-    /** How often one enchantment comes at its highest level at full cost. High levels are the anvil's work. */
+    /** How often one enchantment comes at its highest level at full cost and USUAL affinity. High levels are the anvil's work. */
     private static final double TOP_LEVEL=0.05;
-    // Neither base material is enchantable in vanilla. Iron armor has 9.
-    private static final int ENCHANTABILITY=10;
+    /** COUNTS and TOP_LEVEL are the odds for this affinity, that of diamond. In vanilla the affinity adds a few
+     * levels to the cost, which would hardly show here: every enchantment of the table is open to any material at
+     * full cost. So it moves the odds themselves. */
+    static final int USUAL=10;
 
     // Stable while the vanilla seed stays the same. Minecraft still owns the
     // button, shelf count, player level, lapis cost, seed and item transaction.
@@ -76,56 +78,64 @@ final class WolfForge implements Listener {
     /** Everything one button gives, the shown enchantment first. It depends only on what the click event also
      * knows, so the button cannot promise one thing and give another. One of the three buttons always leads
      * with a wolf enchantment, because no book carries those. */
-    static Map<Enchantment,Integer> roll(int seed,int button,int cost,boolean wolfOnly) {
+    static Map<Enchantment,Integer> roll(int seed,int button,int cost,boolean wolfOnly,Armor.Tier tier) {
         var chosen=new LinkedHashMap<Enchantment,Integer>();
         Random shared=new Random(~(long)seed);
         boolean leads=wolfOnly && shared.nextInt(3)==button;
         Enchantment trait=leads?lookupOrNull(EXCLUSIVE.get(shared.nextInt(EXCLUSIVE.size()))):null;
         Random roll=new Random(seed*31L+button);
-        int part=ENCHANTABILITY/4+1;
+        int part=tier.affinity()/4+1;
+        double affinity=tier.affinity()/(double)USUAL;
         float spread=(roll.nextFloat()+roll.nextFloat()-1)*0.15f;
         int raised=cost+1+roll.nextInt(part)+roll.nextInt(part);
         int power=Math.max(1,Math.round(raised+raised*spread));
         double strength=Math.min(1,cost/(double)FULL_COST);
         var pool=new LinkedHashSet<Enchantment>();
         for(NamespacedKey key:TABLE)offer(pool,lookupOrNull(key),power);
-        if(trait!=null)chosen.put(trait,level(trait,strength,roll));
-        else draw(pool,chosen,strength,roll);
+        if(trait!=null)chosen.put(trait,level(trait,strength,affinity,roll));
+        else draw(pool,chosen,strength,affinity,roll);
         if(wolfOnly)for(NamespacedKey key:EXCLUSIVE)offer(pool,lookupOrNull(key),power);
-        for(int left=count(strength,roll)-1;left>0;left--) {
+        for(int left=count(strength,affinity,roll)-1;left>0;left--) {
             pool.removeIf(e->chosen.keySet().stream().anyMatch(old->old.equals(e) || old.conflictsWith(e) || e.conflictsWith(old)));
-            draw(pool,chosen,strength,roll);
+            draw(pool,chosen,strength,affinity,roll);
         }
         return chosen;
     }
-    /** A cheap button gives the same spread shrunk toward one. */
-    static int count(double strength,Random roll) {
-        int full=2,left=roll.nextInt(100);
+    /** Each further enchantment is more likely by the root of the affinity: 3 stays the usual number for every
+     * material, and 2 or 5 become the frequent exception. A cheap button gives the same spread shrunk toward one. */
+    static int count(double strength,double affinity,Random roll) {
+        double step=Math.sqrt(affinity),total=0,weight=1;
+        for(int share:COUNTS){total+=share*weight;weight*=step;}
+        int full=2;
+        double left=roll.nextDouble()*total;
+        weight=1;
         for(int share:COUNTS) {
-            if((left-=share)<0)break;
+            if((left-=share*weight)<0 || full==COUNTS.length+1)break;
+            weight*=step;
             full++;
         }
         return 1+(int)((full-1)*strength+roll.nextDouble());
     }
-    /** Every step up has the same chance, so that the last level comes TOP_LEVEL of the time at full cost. */
-    static int level(int max,double strength,Random roll) {
+    /** Every step up has the same chance, so that the last level comes TOP_LEVEL of the time at full cost,
+     * times the affinity. */
+    static int level(int max,double strength,double affinity,Random roll) {
         if(max<2)return 1;
-        double step=Math.pow(TOP_LEVEL,1.0/(max-1))*strength;
+        double step=Math.pow(TOP_LEVEL*affinity,1.0/(max-1))*strength;
         int level=1;
         while(level<max && roll.nextDouble()<step)level++;
         return level;
     }
-    private static int level(Enchantment e,double strength,Random roll) {return level(e.getMaxLevel(),strength,roll);}
+    private static int level(Enchantment e,double strength,double affinity,Random roll) {return level(e.getMaxLevel(),strength,affinity,roll);}
     /** Better enchantments still need the vanilla cost of their first level. */
     private static void offer(Set<Enchantment> pool,Enchantment e,int power) {
         if(e!=null && power>=e.getMinModifiedCost(1))pool.add(e);
     }
-    private static void draw(Set<Enchantment> pool,Map<Enchantment,Integer> chosen,double strength,Random roll) {
+    private static void draw(Set<Enchantment> pool,Map<Enchantment,Integer> chosen,double strength,double affinity,Random roll) {
         int total=pool.stream().mapToInt(Enchantment::getWeight).sum();
         if(total<=0)return;
         int left=roll.nextInt(total);
         for(Enchantment e:pool)if((left-=e.getWeight())<0) {
-            chosen.put(e,level(e,strength,roll));
+            chosen.put(e,level(e,strength,affinity,roll));
             return;
         }
     }
@@ -137,8 +147,10 @@ final class WolfForge implements Listener {
         if(!WolfGear.armorEnchantingEnabled || item.getAmount()!=1 || !item.getEnchantments().isEmpty()) {e.setCancelled(true);return;}
         int seed=e.getView().getEnchantmentSeed();
         int[] costs=costs(seed,e.getEnchantmentBonus());
+        Armor.Tier tier=tier(app.armor.body(item));
+        if(tier==null || tier.affinity()==0) {e.setCancelled(true);return;} // Scutes take books only.
         for(int i=0;i<3;i++) {
-            var first=roll(seed,i,costs[i],WolfGear.customEnchantmentsEnabled).entrySet().stream().findFirst();
+            var first=roll(seed,i,costs[i],WolfGear.customEnchantmentsEnabled,tier).entrySet().stream().findFirst();
             e.getOffers()[i]=first.isEmpty()?null:new EnchantmentOffer(first.get().getKey(),first.get().getValue(),costs[i]);
         }
         // Paper pre-cancels non-enchantable vanilla items before this event.
@@ -164,7 +176,9 @@ final class WolfForge implements Listener {
         }
         if(!WolfGear.armorEnchantingEnabled || e.getItem().getAmount()!=1 || !e.getItem().getEnchantments().isEmpty() ||
                 !(e.getView() instanceof EnchantmentView table)) {e.setCancelled(true);return;}
-        var rolled=roll(table.getEnchantmentSeed(),e.whichButton(),e.getExpLevelCost(),WolfGear.customEnchantmentsEnabled);
+        Armor.Tier tier=tier(app.armor.body(e.getItem()));
+        if(tier==null || tier.affinity()==0) {e.setCancelled(true);return;} // Scutes take books only.
+        var rolled=roll(table.getEnchantmentSeed(),e.whichButton(),e.getExpLevelCost(),WolfGear.customEnchantmentsEnabled,tier);
         Enchantment hint=e.getEnchantmentHint();
         // A reload while the menu is open can change the roll. Never give what the button did not show.
         if(rolled.isEmpty() || !rolled.keySet().iterator().next().equals(hint) || rolled.get(hint)!=e.getLevelHint()) {e.setCancelled(true);return;}
@@ -174,7 +188,7 @@ final class WolfForge implements Listener {
 
     // Share the original cost, rename, repair, level and compatibility logic.
     // Vanilla scute repair and simple renames are left to the normal menu.
-    static final Armor.Tier VANILLA=new Armor.Tier(Material.ARMADILLO_SCUTE,"바닐라",11,11,0,0,0,0,64);
+    static final Armor.Tier VANILLA=new Armor.Tier(Material.ARMADILLO_SCUTE,"바닐라",11,11,0,0,0,0,64,0);
     static Armor.Tier tier(String id) {return "vanilla".equals(id)?VANILLA:Armor.tier(id);}
     static boolean anvil(Armor armor,ItemStack item,ItemStack right) {
         return armor.isMineral(item) || item!=null && item.getType()==Material.WOLF_ARMOR &&

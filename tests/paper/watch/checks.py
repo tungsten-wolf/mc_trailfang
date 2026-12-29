@@ -18,7 +18,7 @@ from lanes import PROPERTIES
 PROBES = {'TeamProbe': 15, 'HornProbe': 8, 'SeatProbe': 11, 'PushProbe': 9, 'EdgeProbe': 2, 'RescueProbe': 19}
 
 
-EXTRA = {'WatchProbe': 17, 'WildProbe': 6, 'BoatProbe': 11, 'SquadProbe': 7, 'GearProbe': 7,
+EXTRA = {'WatchProbe': 17, 'WildProbe': 6, 'BoatProbe': 11, 'SquadProbe': 7, 'GearProbe': 8, 'ShellProbe': 9,
          'TemperamentProbe': 3, 'TemperamentProbe-lenient': 3, 'TemperamentProbe-exclusive': 3}
 
 

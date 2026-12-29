@@ -191,6 +191,12 @@ final class Motion {
         return sum;
     }
 
+    /** What Depth Strider or turtle scute armor adds to a dive. */
+    double fins() {
+        AttributeInstance attr = this.w.getAttribute(Attribute.WATER_MOVEMENT_EFFICIENCY);
+        return attr == null ? 1 : Diving.fins(this.worn(), attr.getValue());
+    }
+
     // Every movement order stays at vanilla's 1.0. The bonus is one attribute
     // modifier, so no order can multiply it and it never reaches the water.
     void stride() {

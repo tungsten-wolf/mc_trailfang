@@ -95,6 +95,7 @@ public final class GearProbe extends JavaPlugin {
                 this.add("bare", null, Map.of());
                 this.add("iron", mineral("iron"), Map.of());
                 this.add("iron, protection 4", mineral("iron"), Map.of(Enchantment.PROTECTION, 4));
+                this.add("turtle", mineral("turtle"), Map.of());
                 this.add("netherite, protection 4", mineral("netherite"), Map.of(Enchantment.PROTECTION, 4));
                 this.add("vanilla", new ItemStack(Material.WOLF_ARMOR), Map.of());
                 this.add("vanilla, protection 4", new ItemStack(Material.WOLF_ARMOR), Map.of(Enchantment.PROTECTION, 4));

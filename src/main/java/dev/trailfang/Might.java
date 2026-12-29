@@ -22,9 +22,10 @@ final class Might {
 
     /**
      * One wolf: its health, the damage that vanilla wolf armor takes in its place, what weakens a blow and its bite.
-     * With a coat the rest of the gear only decides how fast that wears down. Once it breaks, the wolf wears nothing.
+     * The coat takes this share of what is left of a blow: all of it with armadillo scute armor, a part with turtle
+     * scute armor, nothing with mineral armor. Once it breaks, the wolf wears nothing.
      */
-    record Body(double health, double coat, double armor, double toughness, int protection, int arrows, double bite) {
+    record Body(double health, double coat, double share, double armor, double toughness, int protection, int arrows, double bite) {
         /** What is left of a blow with this raw damage. */
         double taken(Blow blow) {
             double damage = Armor.afterArmor(blow.raw, this.armor, this.toughness);
@@ -38,13 +39,15 @@ final class Might {
         }
 
         private double lasts(Blow blow) {
-            if (this.coat <= 0) return this.health / this.taken(blow);
-            return this.coat / Math.ceil(this.taken(blow)) + this.health / Math.max(0.5, blow.raw);
+            double hit = this.taken(blow), felt = hit * (1 - this.share);
+            if (this.coat <= 0) return this.health / hit;
+            double coated = this.coat / Math.ceil(hit * this.share), left = this.health - coated * felt;
+            return left <= 0 ? this.health / felt : coated + left / Math.max(0.5, blow.raw);
         }
 
         /** The same wolf when it has recovered. */
         Body healed(double full) {
-            return new Body(Math.max(full, this.health), this.coat, this.armor, this.toughness, this.protection, this.arrows, this.bite);
+            return new Body(Math.max(full, this.health), this.coat, this.share, this.armor, this.toughness, this.protection, this.arrows, this.bite);
         }
     }
 
@@ -69,15 +72,16 @@ final class Might {
     static Body body(Companion c) {
         ItemStack item = c.wolf.getEquipment().getItem(EquipmentSlot.BODY);
         double health = c.wolf.getHealth() + c.wolf.getAbsorptionAmount(), bite = CombatRules.estimatedHit(c);
-        double coat = item != null && item.getType() == Material.WOLF_ARMOR ? Vitals.remaining(item) * Vitals.durability(item) / (1 - Unbreaking.saves(item.getEnchantmentLevel(Enchantment.UNBREAKING))) : 0;
+        double share = c.app.armor.share(item);
+        double coat = share > 0 ? Vitals.remaining(item) * Vitals.durability(item) / (1 - Unbreaking.saves(item.getEnchantmentLevel(Enchantment.UNBREAKING))) : 0;
         boolean counts = item != null && !item.isEmpty() && !c.app.armor.disabled(item);
-        return new Body(health, coat, stat(c.wolf, Attribute.ARMOR), stat(c.wolf, Attribute.ARMOR_TOUGHNESS),
+        return new Body(health, coat, share, stat(c.wolf, Attribute.ARMOR), stat(c.wolf, Attribute.ARMOR_TOUGHNESS),
             counts ? item.getEnchantmentLevel(Enchantment.PROTECTION) : 0, counts ? 2 * item.getEnchantmentLevel(Enchantment.PROJECTILE_PROTECTION) : 0, bite);
     }
 
     /** One that is born to this wolf, once it has grown up. It wears nothing. */
     static Body newborn(Companion parent) {
-        return new Body(parent.maxHP(), 0, base(parent.wolf, Attribute.ARMOR), base(parent.wolf, Attribute.ARMOR_TOUGHNESS), 0, 0, base(parent.wolf, Attribute.ATTACK_DAMAGE));
+        return new Body(parent.maxHP(), 0, 0, base(parent.wolf, Attribute.ARMOR), base(parent.wolf, Attribute.ARMOR_TOUGHNESS), 0, 0, base(parent.wolf, Attribute.ATTACK_DAMAGE));
     }
 
     /** What the weapon in the hand does. */

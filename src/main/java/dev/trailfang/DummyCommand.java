@@ -35,7 +35,7 @@ final class DummyCommand implements BasicCommand {
     private static final List<String> TRUST_SUBS = List.of("add", "remove", "list");
     private static final List<String> CLEANUP_MODES = List.of("all", "attributes", "standing");
     private static final List<String> SUBS = List.of("spawn", "wolf", "armor", "sit", "stand", "hostile", "wary", "clear");
-    private static final List<String> ARMORS = List.of("none", "vanilla", "leather", "copper", "gold", "chainmail", "iron", "diamond", "netherite");
+    private static final List<String> ARMORS = List.of("none", "vanilla", "leather", "copper", "gold", "chainmail", "turtle", "iron", "diamond", "netherite");
 
     private record PendingTransfer(UUID wolfId, UUID targetId, long expiresAt) {}
 
@@ -93,6 +93,7 @@ final class DummyCommand implements BasicCommand {
                 case "copper", "구리" -> "copper";
                 case "gold", "golden", "금" -> "gold";
                 case "chainmail", "chain", "사슬" -> "chainmail";
+                case "turtle", "turtle_scute", "거북", "거북인갑" -> "turtle";
                 case "iron", "철" -> "iron";
                 case "diamond", "dia", "다이아", "다이아몬드" -> "diamond";
                 case "netherite", "네더라이트" -> "netherite";

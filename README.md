@@ -1,8 +1,8 @@
-# TrailFang 3.88.0
+# TrailFang 3.89.0
 
 Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와 평판을 다루는 플러그인입니다. 일반 길은 Paper가 찾습니다. 도보 경로가 끊기면 늑대가 발판과 점프를 연결해 건널 길을 살핍니다.
 
-[**전체 기능 위키**](https://github.com/tungsten-wolf/mc_trailfang/wiki) · [이 브랜치의 위키 원본](docs/wiki/README.md) · [설치용 JAR](releases/TrailFang-3.88.0.jar) · [SHA-256](releases/TrailFang-3.88.0.jar.sha256) · [대련과 관측 도구](tools/duel/README.md) · [변경 내역](docs/RELEASE-3.88.0.md) · [근접전 비교](tests/results/3.84.5/README.md) · [검사 방법](tests/paper/README.md)
+[**전체 기능 위키**](https://github.com/tungsten-wolf/mc_trailfang/wiki) · [이 브랜치의 위키 원본](docs/wiki/README.md) · [설치용 JAR](releases/TrailFang-3.89.0.jar) · [SHA-256](releases/TrailFang-3.89.0.jar.sha256) · [대련과 관측 도구](tools/duel/README.md) · [변경 내역](docs/RELEASE-3.89.0.md) · [근접전 비교](tests/results/3.84.5/README.md) · [검사 방법](tests/paper/README.md)
 
 [대련 기록 1~488회와 재생 방법](data/duels/README.md) · [회차별 색인](data/duels/index.csv) · [대련 데이터 ZIP](https://raw.githubusercontent.com/tungsten-wolf/mc_trailfang/main/data/duels/TrailFang-duels-0001-0488.zip)
 
@@ -22,10 +22,19 @@ Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와
 ## 설치
 
 1. 서버를 저장하고 종료합니다. 월드와 `plugins/TrailFang/`을 백업합니다.
-2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.88.0.jar` 한 개를 넣습니다.
-3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.88.0`이 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
+2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.89.0.jar` 한 개를 넣습니다.
+3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.89.0`이 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
 
 3.43.0 이하에서 올릴 때는 아래의 광물 갑옷 전환 안내를 먼저 읽어 주세요. 예전 버전으로 되돌릴 때는 월드와 플러그인 데이터도 함께 복원해야 합니다. `/guard`는 대련 도구 GuardLab의 명령입니다. TrailFang 자체를 설치할 때 GuardLab은 필요하지 않습니다.
+
+## 3.89.0 마법 친화도와 거북 인갑 늑대 갑옷
+
+- 광물 갑옷의 재질마다 마법 친화도가 다릅니다. 금이 가장 높고 구리가 가장 낮습니다. 친화도가 높으면 마법부여대에서 마법이 더 많이 붙고 높은 레벨이 더 자주 나옵니다.
+- 거북 인갑 여섯 개로 늑대 갑옷을 만듭니다. 갑옷이 피해의 63%를 대신 받고, 잠수하면 10초 동안 숨이 차지 않습니다. 갑옷 리소스팩에도 그림이 들어갔습니다.
+- 아르마딜로 인갑과 거북 인갑 갑옷은 마법부여대에서 마법을 붙일 수 없습니다. 모루에서 책으로 붙입니다.
+- 물갈퀴가 있는 늑대가 잠수하면 오히려 느려지던 문제를 고쳤습니다.
+
+[확률표와 비교](docs/RELEASE-3.89.0.md)
 
 ## 3.88.0 넓은 길찾기와 사다리 타기
 
@@ -824,7 +833,7 @@ python scripts/build.py
 - 3.44.3부터 위 Python 빌드는 공백이나 `#`이 있는 경로를 처리하고 JAR 내부 파일의 순서와 시각을 고정합니다. 같은 환경에서 같은 입력으로 재빌드한 파일을 `releases/`의 SHA-256과 대조할 수 있습니다. JDK, 압축 라이브러리나 빌드 도구가 다르면 값이 달라질 수 있습니다.
 - 버전은 `src/main/resources/paper-plugin.yml` 한 곳에서만 바꾸면 두 빌드에 모두 반영됩니다.
 - Gradle 은 `gradle build` 로 실행합니다. Gradle 8.14 는 JDK 25 위에서 돌지 않으므로 `JAVA_HOME` 은 JDK 21 로 두고, 컴파일용 JDK 25 는 따로 설치해 두세요.
-- 광물 갑옷 텍스처 리소스팩: `resources/TrailFang-3.6.0-Armor.zip`
+- 광물 갑옷 텍스처 리소스팩: `resources/TrailFang-3.89.0-Armor.zip` (3.6.0 팩에 거북 인갑을 더한 것. 3.6.0 파일은 그 주소를 쓰는 서버를 위해 남겨 둡니다)
 
 ### 오프라인 테스트 실행
 ```bash

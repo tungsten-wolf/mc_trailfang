@@ -224,6 +224,7 @@ public final class TrailFang extends JavaPlugin implements Listener {
                     removedModifiers += removeMod(w, Attribute.MOVEMENT_SPEED, emergencySpeed);
                     removedModifiers += removeMod(w, Attribute.MOVEMENT_SPEED, Motion.STRIDE);
                     removedModifiers += removeMod(w, Attribute.WATER_MOVEMENT_EFFICIENCY, Motion.STROKE);
+                    removedModifiers += removeMod(w, Attribute.WATER_MOVEMENT_EFFICIENCY, WolfGear.SHELL);
                     removedModifiers += removeMod(w, Attribute.KNOCKBACK_RESISTANCE, WolfForge.RESIST);
                     removedModifiers += removeMod(w, Attribute.ARMOR_TOUGHNESS, resistTough);
                     removedModifiers += removeMod(w, Attribute.ARMOR, WolfGear.OFF);

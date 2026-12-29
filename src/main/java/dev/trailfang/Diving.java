@@ -138,9 +138,27 @@ final class Diving {
     }
 
     static Vector steer(Vector current, Vector toward, double speed) {
+        return steer(current, toward, speed, 1);
+    }
+
+    /**
+     * Water movement efficiency speeds up a swimmer who pushes against the water, but it also brakes. This swimming sets the
+     * velocity itself, so it only felt the brake and Depth Strider made a diver slower. Answer the brake, and give the
+     * share that the same boots give on the surface, a third more at level III.
+     */
+    static double fins(double worn, double efficiency) {
+        return worn <= 0 ? 1 : (1 + 0.33 * worn) * (1 - 0.38 * kept(efficiency)) / (1 - 0.38 * kept(2 * Pace.WATER_GRIP));
+    }
+
+    /** The share of its speed that a swimmer off the bottom keeps from one tick to the next. */
+    private static double kept(double efficiency) {
+        return 0.8 - 0.254 * Math.clamp(efficiency, 0, 1);
+    }
+
+    static Vector steer(Vector current, Vector toward, double speed, double fins) {
         Vector v = current.clone();
         if (!(toward.lengthSquared() < 0.05) && !(current.lengthSquared() > 0.36)) {
-            Vector desired = toward.clone().normalize().multiply(Math.min(0.27, 0.165 * speed));
+            Vector desired = toward.clone().normalize().multiply(Math.min(0.27, 0.165 * speed) * fins);
             v.multiply(0.38).add(desired.multiply(0.62));
             if (toward.getY() < -0.6) {
                 v.setY(Math.min(v.getY(), -0.105));
@@ -380,7 +398,7 @@ final class Diving {
             w.setVelocity(
                 toward.lengthSquared() < stopSq
                     ? current.multiply(0.35).setY(Math.clamp(toward.getY() * 0.12 - 0.025, -0.11, 0.1))
-                    : steer(current, toward, c.ownerId.equals(aim.getUniqueId()) ? c.app.cfg.followSwimSpeed : Pace.WALK)
+                    : steer(current, toward, c.ownerId.equals(aim.getUniqueId()) ? c.app.cfg.followSwimSpeed : Pace.WALK, c.motion.fins())
             );
             return true;
         }

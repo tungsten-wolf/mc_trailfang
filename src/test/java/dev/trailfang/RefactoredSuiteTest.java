@@ -714,6 +714,55 @@ public final class RefactoredSuiteTest {
         System.out.println("[PASS] testReputationAndStandingConfig");
     }
 
+    /** The odds at a full cost. Affinity 10 keeps the numbers of 3.73.0: 2 to 6, mostly 3, the top level 5%. */
+    private static void testAffinity() {
+        double lastCount = 0, lastTop = 0;
+        // Turtle scute armor leaves 37% of what gets through 9 points of armor. The wolf falls to the 15th blow of 9, as in an armadillo coat.
+        double part = Armor.SHELL_SHARE;
+        checkClose(Armor.afterArmor(Armor.reducedDamage(9, 9, 0, 1 - part, false), 9, 0), Armor.afterArmor(9, 9, 0) * (1 - part), .01, "the shell takes its share");
+        checkClose(Armor.reducedDamage(8, 9, 0, .5, true), 4, 1e-9, "also of a fall");
+        check(Armor.attack("turtle") == 0 && Armor.attack("iron") == 1, "turtle scute armor adds no damage");
+        var blow = new Might.Blow(9, false);
+        double iron = new Might.Body(40, 0, 0, 15, 0, 0, 0, 5).lasts(blow, null), shell = new Might.Body(40, 320, part, 9, 0, 0, 0, 4).lasts(blow, null), coat = new Might.Body(40, 64, 1, 0, 0, 0, 0, 4).lasts(blow, null);
+        check(iron < shell && Math.ceil(shell) == 15, "turtle scute armor lasts 15 blows: " + iron + " " + shell + " " + coat);
+        check(new Might.Body(40, 4, part, 9, 0, 0, 0, 4).lasts(blow, null) < shell, "a shell about to break counts less");
+        // The first armor pack has no turtle picture, and a client draws nothing for an asset it lacks.
+        String first = "https://example.com/TrailFang-3.6.0-Armor.zip", next = "https://example.com/pack.zip";
+        check(!Visuals.drawsTurtle(Visuals.Mode.ARMOR, first, "") && !Visuals.drawsTurtle(Visuals.Mode.ARMOR, next, "1F1C177829199A6A5A28A6D3D287AF4B04CA241B")
+            && !Visuals.drawsTurtle(Visuals.Mode.FULL, next, "") && Visuals.drawsTurtle(Visuals.Mode.ARMOR, next, ""), "only a pack with the turtle picture is asked for it");
+        // A diver without fins swims as before, Depth Strider I to III only adds.
+        double fins = Diving.fins(0, .48);
+        check(fins == 1, "no fins, no change");
+        for (double worn : new double[]{.2, 1 / 3., 2 / 3., 1}) {
+            double eff = worn + Pace.efficiency(false, worn), f = Diving.fins(worn, eff), kept = .8 - .254 * eff;
+            double pace = f / (1 - .38 * kept);
+            check(pace > fins / (1 - .38 * (.8 - .254 * .48)), "fins " + worn + " make a diver faster");
+            fins = pace * (1 - .38 * (.8 - .254 * .48));
+        }
+        for (int a : new int[]{8, 9, 10, 12, 15, 25}) {
+            java.util.Random roll = new java.util.Random(7);
+            int n = 200000, top = 0;
+            int[] counts = new int[9];
+            double sum = 0;
+            for (int i = 0; i < n; i++) {
+                int c = WolfForge.count(1, a / 10.0, roll);
+                counts[c]++;
+                sum += c;
+                if (WolfForge.level(3, 1, a / 10.0, roll) == 3) top++;
+            }
+            check(counts[1] == 0 && counts[7] + counts[8] == 0 && counts[6] > 0, "affinity " + a + " gives 2 to 6");
+            for (int c = 2; c <= 6; c++) check(c == 3 || counts[3] > counts[c], "affinity " + a + " mostly gives 3");
+            checkClose(top / (double) n, .05 * a / 10, .003, "affinity " + a + " top level");
+            check(sum / n > lastCount && top > lastTop, "affinity " + a + " beats the one below");
+            if (a == 10) {
+                checkClose(counts[2] / (double) n, .25, .01, "two at affinity 10");
+                checkClose(counts[6] / (double) n, .04, .005, "six at affinity 10");
+            }
+            lastCount = sum / n;
+            lastTop = top;
+        }
+    }
+
     private static void testBalanceAndLocalization() throws Exception {
         // Default 3.35.33 values
         WolfGear.resetDefaults();
@@ -729,11 +778,16 @@ public final class RefactoredSuiteTest {
         checkClose(new Settings(loadYaml(oldConfig.replace("42", "43") + "2.0\n")).resistanceToughnessPerLevel, 2.0, 1e-9, "a new config can still ask for 2");
 
         // Mineral armor: a full player set's armor and a chestplate's durability
-        int[][] stats = {{7, 0, 80}, {10, 0, 176}, {11, 0, 112}, {12, 0, 240}, {15, 0, 240}, {18, 2, 528}, {20, 3, 592}};
+        int[][] stats = {{7, 0, 80}, {10, 0, 176}, {11, 0, 112}, {12, 0, 240}, {9, 0, 320}, {15, 0, 240}, {18, 2, 528}, {20, 3, 592}};
+        // The enchantability of player armor. The two scute armors take no enchantments from the table.
+        int[] affinity = {15, 8, 25, 12, 0, 9, 10, 15};
+        check(stats.length == Armor.TIERS.size() && WolfForge.VANILLA.affinity() == 0, "every tier has a test");
         for (int i = 0; i < stats.length; i++) {
             Armor.Tier tier = Armor.TIERS.get(i);
             check(tier.armor() == stats[i][0] && tier.tough() == stats[i][1] && tier.durability() == stats[i][2], tier.name() + " armor stats");
+            check(tier.affinity() == affinity[i], tier.name() + " affinity");
         }
+        testAffinity();
         check(Armor.transferred(528, 1056, 528) == 264 && Armor.transferred(1343, 1344, 592) == 591, "old wear keeps its share and never breaks the armor");
 
         // Custom tuned balance
