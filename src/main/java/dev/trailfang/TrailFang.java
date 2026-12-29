@@ -113,6 +113,7 @@ public final class TrailFang extends JavaPlugin implements Listener {
     private long crowdedUntil;
     private long widePathAt = -5L;
     TerrainMaps terrain = new TerrainMaps();
+    final Atlas atlas = new Atlas();
     final HitboxMeshes meshes = new HitboxMeshes();
     /** The same ground, with magma blocks, campfires and berry bushes on it. */
     final HitboxMeshes boldMeshes = new HitboxMeshes(true);
@@ -422,6 +423,7 @@ public final class TrailFang extends JavaPlugin implements Listener {
         if (this.ownerTail != null) {
             this.ownerTail.restoreAll();
         }
+        this.atlas.stop();
         DummyOwner.shutdown(this.dummies);
         if (this.existing != null) {
             this.existing.close();
@@ -532,6 +534,7 @@ public final class TrailFang extends JavaPlugin implements Listener {
                                 && !WeakGround.settled(c, to)
                                 && !WeakGround.falls(c, from, to));
                         boolean edge = !c.motion.airborne()
+                            && !Trek.leads(c, this.time)
                             && !w.isInWater()
                             && w.getFallDistance() < 0.8
                             && (from.getBlockX() != to.getBlockX() || from.getBlockZ() != to.getBlockZ())
@@ -544,7 +547,7 @@ public final class TrailFang extends JavaPlugin implements Listener {
                         boolean sculk = c.ownerSneaking() && Landing.touchesSculk(to) && !Landing.touchesSculk(from);
                         boolean intoShaft = false;
                         Player owner = c.owner();
-                        if (owner != null && !c.inCombat() && !c.retreating) {
+                        if (owner != null && !c.inCombat() && !c.retreating && !Trek.leads(c, this.time)) {
                             TrailFang.VerticalShaft shaft = this.activeShaft(owner);
                             if (shaft != null
                                 && from.getY() >= shaft.topY - 1.5
@@ -615,6 +618,7 @@ public final class TrailFang extends JavaPlugin implements Listener {
         }
 
         this.faults.run("terrain maps", () -> this.terrain.tick(this.time));
+        this.faults.run("routes", () -> this.atlas.tick(this.time));
         this.faults.run("hitbox mesh", () -> this.meshes.tick(this.time));
         this.faults.run("bold hitbox mesh", () -> this.boldMeshes.tick(this.time));
         Set<UUID> changed = this.combat.takeRequests();

@@ -73,6 +73,7 @@ public final class FieldProbe extends JavaPlugin implements Listener {
                 || kind.equals("GOLDPACE") || kind.equals("GOLDFALL"))
             return new SpearCalibration(this, kind, number);
         if (EntryLane.SCENES.contains(kind) || SpearTrial.SCENES.contains(kind)) return new EntryLane(this,kind,number);
+        if (AtlasLane.SCENES.contains(kind)) return new AtlasLane(this, kind, number);
         if (RouteLane.SCENES.contains(kind)) return new RouteLane(this, kind, number);
         if (DimensionLane.SCENES.contains(kind)) return new DimensionLane(this, kind, number);
         if (FuseLane.SCENES.contains(kind)) return new FuseLane(this, kind, number);
