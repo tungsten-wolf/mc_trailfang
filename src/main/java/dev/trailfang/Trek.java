@@ -105,7 +105,7 @@ final class Trek {
     /** Runs once in a tick, before the usual care for ledges and speed. */
     boolean tick(Companion c, Player owner, long now) {
         Settings cfg = c.app.cfg;
-        if (cfg == null || !cfg.trek || !this.fit(c, owner, now)) {
+        if (cfg == null || !cfg.trek || c.app.atlas == null || !this.fit(c, owner, now)) {
             this.stop();
             return false;
         }
@@ -138,7 +138,8 @@ final class Trek {
         }
         this.collect(c, from, now);
         if (this.pads == null) {
-            if (this.wanted(c, from, end, gap, now)) this.ask(c, from, end, now);
+            // Whoever digs straight down is not to be followed over the edge.
+            if (this.wanted(c, from, end, gap, now) && (want == Kind.HUNT || c.app.activeShaft(owner) == null)) this.ask(c, from, end, now);
             return false;
         }
         // The target has moved on. Go along the known way until the new one is there.
@@ -156,6 +157,11 @@ final class Trek {
 
     /** Whether the game's own way there is no use. */
     private boolean wanted(Companion c, Location from, Location end, double gap, long now) {
+        if (this.failures > 1 && this.asked != null && this.asked.getWorld() == end.getWorld() && this.asked.distanceSquared(end) > 36) {
+            // Somewhere else now, so the answer may be another one.
+            this.failures = 1;
+            this.retry = Math.min(this.retry, now + 5);
+        }
         if (this.job != null || now < this.retry || gap < 3.5 && Math.abs(end.getY() - from.getY()) < 1.3 || gap > RANGE) {
             return false;
         }

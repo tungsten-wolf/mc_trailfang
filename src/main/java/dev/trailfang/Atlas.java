@@ -147,6 +147,10 @@ final class Atlas {
         }
         this.pump();
         if (now % 100 == 0) this.tidy(now);
+        Throwable failed = this.fault;
+        this.fault = null;
+        // Let the usual report of broken parts tell the administrator.
+        if (failed != null) throw new IllegalStateException("A route search failed", failed);
     }
 
     private void pump() {
