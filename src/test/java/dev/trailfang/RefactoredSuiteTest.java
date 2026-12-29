@@ -2454,6 +2454,27 @@ public final class RefactoredSuiteTest {
         System.out.println("[PASS] testVoiceModesQuietHurtAndEnhancedFollow");
     }
 
+    private static void testHornTruce() throws Exception {
+        TrailFang app = OBJENESIS.newInstance(TrailFang.class);
+        app.time = 1000L;
+        Companion c = OBJENESIS.newInstance(Companion.class);
+        setField(c, "app", app);
+        check(!Truce.active(c), "Without a horn there is no truce");
+        Truce.start(c);
+        app.time += Truce.GATHER - 1;
+        Truce.provoked(c);
+        check(Truce.active(c), "A blow while the wolves come back does not turn them round");
+        app.time++;
+        Truce.provoked(c);
+        check(!Truce.active(c), "An enemy that goes on attacking is fought");
+        Truce.start(c);
+        Truce.end(c);
+        check(!Truce.active(c), "The owner can start the fight again at once");
+        Truce.start(c);
+        app.time += Truce.LENGTH;
+        check(!Truce.active(c), "A forgotten horn runs out");
+    }
+
     public static void main(String[] args) throws Exception {
         testDefaultConfigParity();
         testPlatformBridgeIsolation();
@@ -2466,6 +2487,7 @@ public final class RefactoredSuiteTest {
         testPackSupplyAndPlayerCommands();
         testGrudgesFade();
         testGuestsAreOnlyWarned();
+        testHornTruce();
         testTravelAndRosterRows();
         testLowHealthWhineAndArrowDodgeModes();
         testOwnerHealthTailInCombat();
