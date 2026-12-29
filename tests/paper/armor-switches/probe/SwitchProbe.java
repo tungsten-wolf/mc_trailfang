@@ -75,7 +75,7 @@ public final class SwitchProbe extends JavaPlugin {
         check("turtle".equals(call("body", ItemStack.class, out)) && out.isSimilar(make("turtle")), "turtle: six scutes make the armor");
         ItemStack a = ItemStack.of(Material.ARMADILLO_SCUTE); check(Bukkit.craftItem(new ItemStack[]{a, n, n, a, a, a, a, n, a}, world, owner.bukkit).getType() == Material.WOLF_ARMOR, "turtle: armadillo scutes still make the vanilla armor");
         getLogger().info("PROBE turtle tooltip " + out.computeTooltipLines(io.papermc.paper.inventory.tooltip.TooltipContext.create(false, false), owner.bukkit).stream().map(l -> net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(l)).toList());
-        anvil("turtle: scute repairs a quarter", hurt(make("turtle"), 100), s, r -> r != null && r.getData(DataComponentTypes.DAMAGE) == 60);
+        anvil("turtle: scute repairs a quarter", hurt(make("turtle"), 100), s, r -> r != null && r.getData(DataComponentTypes.DAMAGE) == 20);
         anvil("turtle: respiration book", make("turtle"), book(Enchantment.RESPIRATION, 3), r -> r != null && r.getEnchantmentLevel(Enchantment.RESPIRATION) == 3);
         anvil("turtle: depth strider book", make("turtle"), book(Enchantment.DEPTH_STRIDER, 3), r -> r != null && r.getEnchantmentLevel(Enchantment.DEPTH_STRIDER) == 3);
         anvil("turtle: protection book", make("turtle"), book(Enchantment.PROTECTION, 3), r -> r != null && r.getEnchantmentLevel(Enchantment.PROTECTION) == 3);
@@ -87,7 +87,7 @@ public final class SwitchProbe extends JavaPlugin {
     static int breath(Wolf w) { var p = w.getPotionEffect(org.bukkit.potion.PotionEffectType.WATER_BREATHING); return p == null ? 0 : p.getDuration(); }
     /** One blow, and what the armor lost to it. */
     void share() { shell.setNoDamageTicks(0); int before = worn(shell).getData(DataComponentTypes.DAMAGE); double a = hit(shell, 9, DamageType.MOB_ATTACK); int b = worn(shell).getData(DataComponentTypes.DAMAGE) - before; double c = hit(shell, 8, DamageType.MAGIC); int d = worn(shell).getData(DataComponentTypes.DAMAGE) - before - b;
-        check(Math.abs(a - 3.69) < .02 && b == 4 && c == 8 && d == 0, "turtle: a blow of 9 hurts " + a + " and wears " + b + ", magic of 8 hurts " + c + " and wears " + d); }
+        check(Math.abs(a - 2.73) < .02 && b == 5 && c == 8 && d == 0, "turtle: a blow of 9 hurts " + a + " and wears " + b + ", magic of 8 hurts " + c + " and wears " + d); }
     /** Fills the table by hand in either order. A blank stands for what the client does to unenchantable items on every click. */
     void order(String name, ItemStack item, boolean armorFirst) {
         ItemStack lapis = ItemStack.of(Material.LAPIS_LAZULI, 9); int[] at = new int[1];
@@ -143,7 +143,7 @@ public final class SwitchProbe extends JavaPlugin {
             anvil("all on: armor passes bite on", make("iron"), make("iron", trait("bite"), 1), r -> r != null && r.getEnchantmentLevel(trait("bite")) == 1); anvil("all on: book on vanilla armor", ItemStack.of(Material.WOLF_ARMOR), book(P, 1), r -> r != null); });
         for (boolean first : new boolean[]{true, false}) { order("iron", make("iron"), first); order("gold", make("gold"), first); }
         step(30, () -> { check(breath(shell) > 150 && breath(shell) <= 200 && at(shell, Attribute.WATER_MOVEMENT_EFFICIENCY) == .2 && at(shell, Attribute.ARMOR) == 9, "turtle: worn, one of the first build is brought up to date, breath " + breath(shell) + ", swimming and armor"); owner.place(12, 100, 2, true); click(shell, ItemStack.of(Material.TURTLE_SCUTE, 2)); });
-        step(5, () -> { check(worn(shell).getData(DataComponentTypes.DAMAGE) == 68 && owner.bukkit.getInventory().getItemInMainHand().getAmount() == 1, "turtle: a scute in the hand repairs a fifth, damage " + worn(shell).getData(DataComponentTypes.DAMAGE)); });
+        step(5, () -> { check(worn(shell).getData(DataComponentTypes.DAMAGE) == 136 && owner.bukkit.getInventory().getItemInMainHand().getAmount() == 1, "turtle: a scute in the hand repairs a fifth, damage " + worn(shell).getData(DataComponentTypes.DAMAGE)); });
         step(20, () -> share());
         step(20, () -> set(false, true, true));
         step(260, () -> check(breath(shell) == 0 && at(shell, Attribute.WATER_MOVEMENT_EFFICIENCY) == 0 && at(shell, Attribute.ARMOR) == 0 && offers(make("turtle")) == 0, "mineral off: the turtle armor gives nothing"));

@@ -717,13 +717,19 @@ public final class RefactoredSuiteTest {
     /** The odds at a full cost. Affinity 10 keeps the numbers of 3.73.0: 2 to 6, mostly 3, the top level 5%. */
     private static void testAffinity() {
         double lastCount = 0, lastTop = 0;
-        // Turtle scute armor halves what a blow of 9 does behind 9 points of armor. The wolf outlasts one in iron, not one in an armadillo coat.
-        checkClose(Armor.afterArmor(Armor.reducedDamage(9, 9, 0, .5, false), 9, 0), Armor.afterArmor(9, 9, 0) / 2, .01, "the shell takes half");
+        // Turtle scute armor leaves 37% of what gets through 9 points of armor. The wolf falls to the 15th blow of 9, as in an armadillo coat.
+        double part = Armor.SHELL_SHARE;
+        checkClose(Armor.afterArmor(Armor.reducedDamage(9, 9, 0, 1 - part, false), 9, 0), Armor.afterArmor(9, 9, 0) * (1 - part), .01, "the shell takes its share");
         checkClose(Armor.reducedDamage(8, 9, 0, .5, true), 4, 1e-9, "also of a fall");
+        check(Armor.attack("turtle") == 0 && Armor.attack("iron") == 1, "turtle scute armor adds no damage");
         var blow = new Might.Blow(9, false);
-        double iron = new Might.Body(40, 0, 0, 15, 0, 0, 0, 5).lasts(blow, null), shell = new Might.Body(40, 160, .5, 9, 0, 0, 0, 4.5).lasts(blow, null), coat = new Might.Body(40, 64, 1, 0, 0, 0, 0, 4).lasts(blow, null);
-        check(iron < shell && shell < coat, "turtle scute armor lies between iron and armadillo: " + iron + " " + shell + " " + coat);
-        check(new Might.Body(40, 4, .5, 9, 0, 0, 0, 4.5).lasts(blow, null) < shell, "a shell about to break counts less");
+        double iron = new Might.Body(40, 0, 0, 15, 0, 0, 0, 5).lasts(blow, null), shell = new Might.Body(40, 320, part, 9, 0, 0, 0, 4).lasts(blow, null), coat = new Might.Body(40, 64, 1, 0, 0, 0, 0, 4).lasts(blow, null);
+        check(iron < shell && Math.ceil(shell) == 15, "turtle scute armor lasts 15 blows: " + iron + " " + shell + " " + coat);
+        check(new Might.Body(40, 4, part, 9, 0, 0, 0, 4).lasts(blow, null) < shell, "a shell about to break counts less");
+        // The first armor pack has no turtle picture, and a client draws nothing for an asset it lacks.
+        String first = "https://example.com/TrailFang-3.6.0-Armor.zip", next = "https://example.com/pack.zip";
+        check(!Visuals.drawsTurtle(Visuals.Mode.ARMOR, first, "") && !Visuals.drawsTurtle(Visuals.Mode.ARMOR, next, "1F1C177829199A6A5A28A6D3D287AF4B04CA241B")
+            && !Visuals.drawsTurtle(Visuals.Mode.FULL, next, "") && Visuals.drawsTurtle(Visuals.Mode.ARMOR, next, ""), "only a pack with the turtle picture is asked for it");
         // A diver without fins swims as before, Depth Strider I to III only adds.
         double fins = Diving.fins(0, .48);
         check(fins == 1, "no fins, no change");
@@ -772,7 +778,7 @@ public final class RefactoredSuiteTest {
         checkClose(new Settings(loadYaml(oldConfig.replace("42", "43") + "2.0\n")).resistanceToughnessPerLevel, 2.0, 1e-9, "a new config can still ask for 2");
 
         // Mineral armor: a full player set's armor and a chestplate's durability
-        int[][] stats = {{7, 0, 80}, {10, 0, 176}, {11, 0, 112}, {12, 0, 240}, {9, 0, 160}, {15, 0, 240}, {18, 2, 528}, {20, 3, 592}};
+        int[][] stats = {{7, 0, 80}, {10, 0, 176}, {11, 0, 112}, {12, 0, 240}, {9, 0, 320}, {15, 0, 240}, {18, 2, 528}, {20, 3, 592}};
         // The enchantability of player armor. The two scute armors take no enchantments from the table.
         int[] affinity = {15, 8, 25, 12, 0, 9, 10, 15};
         check(stats.length == Armor.TIERS.size() && WolfForge.VANILLA.affinity() == 0, "every tier has a test");

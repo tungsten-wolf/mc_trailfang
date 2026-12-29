@@ -84,7 +84,7 @@ final class Armor implements Listener {
         new Armor.Tier(Material.COPPER_INGOT, "구리", 10, 5, 0, 15239002, 12809293, 0.5, 176, 8),
         new Armor.Tier(Material.GOLD_INGOT, "금", 11, 7, 0, 16769851, 16766525, 0.75, 112, 25),
         new Armor.Tier(Material.CHAINMAIL_BOOTS, "사슬", 12, 8, 0, 8885151, -1, 0.875, 240, 12),
-        new Armor.Tier(Material.TURTLE_SCUTE, "거북 인갑", 9, 0, 0, 4695610, -1, 0.5, 160, 0),
+        new Armor.Tier(Material.TURTLE_SCUTE, "거북 인갑", 9, 0, 0, 4695610, -1, 0, 320, 0),
         new Armor.Tier(Material.IRON_INGOT, "철", 15, 10, 0, 15198183, 13949151, 1.0, 240, 9),
         new Armor.Tier(Material.DIAMOND, "다이아몬드", 18, 15, 2, 3010513, 4447449, 1.5, 528, 10),
         new Armor.Tier(Material.NETHERITE_INGOT, "네더라이트", 20, 18, 3, 4471613, 5327194, 2.0, 592, 15)
@@ -446,7 +446,8 @@ final class Armor implements Listener {
 
     /** Nothing else on the item tells how it works. */
     private static List<Component> shellLore() {
-        return List.of(line("받는 피해의 절반을 갑옷이 대신 받습니다", "Takes half of the damage itself"),
+        long percent = Math.round(100 * SHELL_SHARE);
+        return List.of(line("받는 피해의 " + percent + "%를 갑옷이 대신 받습니다", "Takes " + percent + "% of the damage itself"),
             line("잠수하면 10초 동안 숨이 차지 않습니다", "Water Breathing for the first 10 seconds of a dive"));
     }
 
@@ -695,7 +696,6 @@ final class Armor implements Listener {
                 meta.removeAttributeModifier(Attribute.ARMOR, modifier(OLD_ARMOR_KEY, t.oldArmor));
                 if (t.aquatic()) {
                     meta.removeAttributeModifier(Attribute.ARMOR, FIRST_SHELL);
-                    meta.lore(shellLore());
                 }
                 // Toughness goes back in last, so the tooltip lists armor first as on a new item.
                 Collection<AttributeModifier> toughness = meta.getAttributeModifiers(Attribute.ARMOR_TOUGHNESS);
@@ -705,6 +705,10 @@ final class Armor implements Listener {
                     toughness.forEach(old -> meta.addAttributeModifier(Attribute.ARMOR_TOUGHNESS, old));
                 }
             });
+        }
+
+        if (t.aquatic() && !shellLore().equals(item.lore())) {
+            item.lore(shellLore());
         }
 
         if (item.containsEnchantment(Enchantment.SHARPNESS)) {
@@ -1069,8 +1073,9 @@ final class Armor implements Listener {
     }
 
     /** Turtle scute armor stands between the two kinds. Armadillo scute armor takes a whole blow in place of the wolf
-     * and mineral armor only softens it. This softens it a little and takes half of what is left. */
-    static final double SHELL_SHARE = 0.5;
+     * and mineral armor only softens it. This softens it a little and takes most of what is left:
+     * a wolf of 40 health falls to the 15th blow of 9, as it does in an armadillo coat. */
+    static final double SHELL_SHARE = 0.63;
 
     /** How much of a blow this armor takes itself until it breaks. */
     double share(ItemStack item) {
@@ -1213,7 +1218,7 @@ final class Armor implements Listener {
     /** The affinity is what the game calls enchantability, with the values of player armor. See {@link WolfForge#roll}.
      * The enchanting table does not take armor whose affinity is 0. */
     record Tier(Material ore, String name, int armor, int oldArmor, int tough, int color, int previous, double bonus, int durability, int affinity) {
-        /** Turtle scute armor: takes half of a blow itself and gives the breath of a turtle helmet. */
+        /** Turtle scute armor: takes most of a blow itself and gives the breath of a turtle helmet. */
         boolean aquatic() {
             return this.ore == Material.TURTLE_SCUTE;
         }
