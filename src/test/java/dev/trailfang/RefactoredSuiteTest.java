@@ -270,6 +270,16 @@ public final class RefactoredSuiteTest {
         check(!s.postFootwork && !new Settings(loadYaml("")).postFootwork, "learned post footwork stays opt-in");
         check(new Settings(loadYaml("combat:\n  post-footwork: true\n")).postFootwork, "learned post footwork can be enabled");
         checkClose(s.followSwimSpeed, 1.2, 1e-9, "owner-only swimming");
+        check(new Settings(loadYaml("settings-version: 53\nmovement:\n  follow-swim-speed: 1.25\n")).followSwimSpeed == 1.25
+                && new Settings(loadYaml("movement:\n  swim-speed: 1.25\n")).followSwimSpeed == 1.2,
+            "a file without the removed burn time is not taken for the oldest format");
+        for (RecallClock.Cause cause : RecallClock.Cause.values())
+            check(Refuge.helps(cause) == switch (cause) {
+                case NONE, FOLLOW, WINGS, HELP, EVADING, FIRE -> false;
+                default -> true;
+            }, "another place helps against " + cause);
+        check(Refuge.columns().getFirst()[0] == 0 && Refuge.columns().getFirst()[1] == 0 && Math.hypot(Refuge.columns().getLast()[0], Refuge.columns().getLast()[1]) <= 12,
+            "a refuge is looked for from the wolf outwards");
         Settings oldPace = new Settings(loadYaml("settings-version: 40\nmovement:\n  swim-speed: 1.5\n  chase-speed: 1.34\n  flee-speed: 1.36\n  emergency-speed-bonus: 0.08\n"));
         check(oldPace.chaseSpeed == 1 && oldPace.fleeSpeed == 1 && oldPace.swimSpeed == 1, "legacy speeds isolated");
         check(Pace.selected(oldPace,false,true,1.22,true) == 1, "no boost when returning to a sentry post");

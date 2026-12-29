@@ -295,6 +295,11 @@ final class Landing {
         return room >= ROOM && level >= LEVEL;
     }
 
+    /** A platform with nothing harmful beside it. */
+    static boolean steady(Location at) {
+        return platform(at) && safeNeighbours(at);
+    }
+
     private static boolean safeNeighbours(Location at) {
         for (int x = -1; x <= 1; x++) {
             for (int z = -1; z <= 1; z++) {

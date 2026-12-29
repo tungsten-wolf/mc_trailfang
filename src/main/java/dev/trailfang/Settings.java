@@ -82,7 +82,6 @@ final class Settings {
     final boolean emergencyRescue;
     final int maxDrop;
     final double swimSpeed;
-    final double burnReduction;
     final double emergencySpeed;
     /** Learned footwork that drives a player away from a guarded place, once in contact. */
     final boolean postFootwork;
@@ -197,15 +196,15 @@ final class Settings {
         this.adaptive = flag(c, "movement.adaptive-teleport", true);
         this.emergencyRescue = flag(c, "movement.emergency-rescue", true);
         this.maxDrop = (int) read(c, "movement.max-drop", 5.0, 0.0, 5.0);
-        boolean legacy = !c.contains("movement.burn-time-reduction", true);
         boolean prevSwim = c.getInt("settings-version", 0) < 39;
+        // The first plugin versions had neither this key nor, later, any number that tells them apart.
+        boolean legacy = prevSwim && !c.contains("movement.burn-time-reduction", true);
         double speed = read(c, ownerKey(c, "follow-swim-speed", "swim-speed"), 1.2, 1.0, 1.6);
         this.swimSpeed = Pace.WALK;
         this.followSwimSpeed = (!legacy || speed != 1.25) && (!prevSwim || speed != 1.5) ? speed : 1.2;
         this.dive = flag(c, "movement.dive", false);
         this.enhancedFollowPathfinding = flag(c, "movement.enhanced-follow-pathfinding", true);
         this.routeSearch = flag(c, "movement.route-search", true);
-        this.burnReduction = legacy && c.getInt("movement.extra-fire-decay", 3) == 0 ? 0.0 : read(c, "movement.burn-time-reduction", 0.5, 0.0, 0.95);
         boolean oldDefaults = !c.contains("settings-version", true) || c.getInt("settings-version") < 32;
         this.burstRatio = migrate(c, oldDefaults, "combat.burst-damage-ratio", 0.3, 0.4, 0.1, 1.0);
         this.critical = read(c, "combat.owner-critical-ratio", 0.35, 0.0, 1.0);

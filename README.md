@@ -1,8 +1,8 @@
-# TrailFang 3.84.6
+# TrailFang 3.87.0
 
 Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와 평판을 다루는 플러그인입니다. 일반 길은 Paper가 찾습니다. 도보 경로가 끊기면 늑대가 발판과 점프를 연결해 건널 길을 살핍니다.
 
-[**전체 기능 위키**](https://github.com/tungsten-wolf/mc_trailfang/wiki) · [이 브랜치의 위키 원본](docs/wiki/README.md) · [설치용 JAR](releases/TrailFang-3.84.6.jar) · [SHA-256](releases/TrailFang-3.84.5.jar.sha256) · [대련과 관측 도구](tools/duel/README.md) · [변경 내역](docs/RELEASE-3.84.5.md) · [근접전 비교](tests/results/3.84.5/README.md) · [검사 방법](tests/paper/README.md)
+[**전체 기능 위키**](https://github.com/tungsten-wolf/mc_trailfang/wiki) · [이 브랜치의 위키 원본](docs/wiki/README.md) · [설치용 JAR](releases/TrailFang-3.87.0.jar) · [SHA-256](releases/TrailFang-3.87.0.jar.sha256) · [대련과 관측 도구](tools/duel/README.md) · [변경 내역](docs/RELEASE-3.87.0.md) · [근접전 비교](tests/results/3.84.5/README.md) · [검사 방법](tests/paper/README.md)
 
 [대련 기록 1~488회와 재생 방법](data/duels/README.md) · [회차별 색인](data/duels/index.csv) · [대련 데이터 ZIP](https://raw.githubusercontent.com/tungsten-wolf/mc_trailfang/main/data/duels/TrailFang-duels-0001-0488.zip)
 
@@ -22,10 +22,18 @@ Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와
 ## 설치
 
 1. 서버를 저장하고 종료합니다. 월드와 `plugins/TrailFang/`을 백업합니다.
-2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.84.5.jar` 한 개를 넣습니다.
-3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.84.6`이 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
+2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.87.0.jar` 한 개를 넣습니다.
+3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.87.0`이 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
 
 3.43.0 이하에서 올릴 때는 아래의 광물 갑옷 전환 안내를 먼저 읽어 주세요. 예전 버전으로 되돌릴 때는 월드와 플러그인 데이터도 함께 복원해야 합니다. `/guard`는 대련 도구 GuardLab의 명령입니다. TrailFang 자체를 설치할 때 GuardLab은 필요하지 않습니다.
+
+## 3.87.0 위험할 때 피하기와 불 끄기
+
+- 위험한 늑대가 주인에게 순간이동할 수 없으면 주변 12블록 안의 안전한 땅으로 순간이동합니다. 주인이 날고 있거나, 접속하지 않았거나, 늑대가 경비 중일 때입니다. 경비는 위험이 사라지면 자기 자리로 돌아갑니다.
+- 늑대의 연소 시간 감소를 없앴습니다. 불이 붙으면 바닐라 늑대만큼 오래 탑니다.
+- 불붙은 내 늑대를 좌클릭하면 불이 꺼집니다. 피해와 넉백은 없습니다. `/tf trust`로 신뢰한 친구도 꺼 줄 수 있습니다.
+
+[변경 내역과 비교](docs/RELEASE-3.87.0.md)
 
 ## 3.84.6 겉날개를 입은 주인 따라가기
 
@@ -747,6 +755,7 @@ compatibility:
 | `먹이/수리 재료 + 웅크리기 + 우클릭` | 누른 늑대의 팀(목걸이 색이 같은 12블록 안의 내 늑대)에게 **먹이를 하나씩 보급**(다 자란 늑대만, 누르고 있으면 계속) 또는 **손상된 갑옷(바닐라·광물) 일괄 수리**. 빈손이면 그 늑대의 먹이 회수 |
 | `휠 클릭` | 누른 늑대의 팀을 함께 앉히거나 일으킴 |
 | `웅크리기 + 휠 클릭` | 색과 관계없이 12블록 안의 내 늑대를 모두 앉히거나 일으킴 |
+| `불붙은 늑대 좌클릭` | 내 늑대나 나를 신뢰한 친구의 늑대에 붙은 불을 끔. 피해와 넉백 없음 |
 | `염소 뿔` | 64블록 안에서 앉아 있지 않은 내 늑대를 모두 부름. 다른 손에 염료를 들고 불면 그 색의 팀만 부름 |
 | `솔 + 웅크리기 + 우클릭` | 내 늑대의 털을 다음 종류로 바꿈 (솔은 닳지 않음) |
 | `소리 블록 + 웅크리기 + 우클릭` | 내 늑대의 울음소리를 다음 종류로 바꾸고 새 소리로 한 번 짖음 (소리 블록은 줄지 않음) |

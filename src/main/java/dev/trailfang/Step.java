@@ -40,7 +40,7 @@ final class Step {
     static void prevent(TrailFang app, EntityTeleportEvent event) {
         if (event.getEntity() instanceof Wolf wolf) {
             Companion pet = app.pet(wolf);
-            if (pet != null && guard(pet) && event.getTo() != null && nearOwner(pet, event.getTo())) {
+            if (pet != null && !pet.refuging && guard(pet) && event.getTo() != null && nearOwner(pet, event.getTo())) {
                 event.setCancelled(true);
             }
         }

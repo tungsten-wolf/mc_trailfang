@@ -41,7 +41,9 @@ final class WorkSpace implements Listener {
     static void install(TrailFang app) {
         AiTimer.listen(app, new WorkSpace(app));
         AiTimer.listen(app, new Enclosure(app));
-        AiTimer.listen(app, new Yield(app));
+        Yield yield = new Yield(app);
+        AiTimer.listen(app, yield);
+        AiTimer.listen(app, new Douse(app, yield));
         AiTimer.listen(app, new Station(app));
     }
 

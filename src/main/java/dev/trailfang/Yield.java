@@ -191,6 +191,11 @@ final class Yield implements Listener {
         }
     }
 
+    /** Whether {@link #swing} hands this swing to an enemy behind the wolf. */
+    boolean passes(Player p, Entity wolf) {
+        return this.own(p, wolf) != null && this.app.cfg.ownerProtection && !p.isSneaking() && this.behind(p) != null;
+    }
+
     /** Just built or mined something and still holds a block or a tool. Any other swing at a calm wolf is meant to push it. */
     private boolean atWork(Player p, Wolf w) {
         return this.wasBuilding(p) && this.holdsWork(p, w)
