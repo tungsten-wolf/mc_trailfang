@@ -1,9 +1,9 @@
 # TrailFang 사용 안내
 
-**3.87.0 · Paper 26.4 · Java 25**
+**3.89.0 · Paper 26.4 · Java 25**
 길들인 늑대와 원정을 떠나고, 집에 경비를 두고, 여러 마리가 주인을 함께 지키도록 하는 서버 플러그인입니다. 평소처럼 빈손으로 한 마리를 앉히거나 일으키면서 시작할 수 있습니다.
 
-[설치용 JAR](https://raw.githubusercontent.com/tungsten-wolf/mc_trailfang/main/releases/TrailFang-3.87.0.jar) · [SHA-256](https://github.com/tungsten-wolf/mc_trailfang/blob/main/releases/TrailFang-3.87.0.jar.sha256) · [소스 코드](https://github.com/tungsten-wolf/mc_trailfang) · [3.87.0에서 달라진 점](업데이트.md)
+[설치용 JAR](https://raw.githubusercontent.com/tungsten-wolf/mc_trailfang/main/releases/TrailFang-3.89.0.jar) · [SHA-256](https://github.com/tungsten-wolf/mc_trailfang/blob/main/releases/TrailFang-3.89.0.jar.sha256) · [소스 코드](https://github.com/tungsten-wolf/mc_trailfang) · [3.89.0에서 달라진 점](업데이트.md)
 
 ## 처음이라면
 
@@ -30,7 +30,7 @@
 | 별도 연습 도구 | [GuardLab 대련과 관측](대련과-관측.md) · [TrailSpar 연습 봇](연습-봇.md) |
 | 개발과 배포 | [빌드와 검증](빌드와-검증.md) · [버전별 변경과 배포 체크리스트](업데이트.md) |
 
-3.87.0은 [위험한 늑대가 주변으로 피하기](이동과-구조.md)와 [좌클릭으로 불 끄기](무리-조작.md)를 더하고 연소 시간 감소를 없앤 버전입니다. 3.86.0에서는 [내구성 인챈트가 늑대 갑옷을 방어구로 다룹니다](갑옷과-마법.md). 3.85.0에서는 [염소 뿔로 싸움을 멈추고 모으는 방법](무리-조작.md)이 바뀌었습니다. 3.84.6은 겉날개를 입은 주인이 좁은 곳에 있을 때의 구조와 추종을 고친 버전입니다. 3.84.5에서는 [창을 내렸을 때의 진입과 기마병 옆걸음](몬스터-호위.md)과 [관측 방법](대련과-관측.md)을 살펴보세요. [갑옷과 경사를 바꿔 직접 관전하기](https://github.com/tungsten-wolf/mc_trailfang/blob/main/tools/spear-show/README.md)도 가능합니다.
+3.89.0은 [재질마다 다른 마법 친화도와 거북 인갑 늑대 갑옷](갑옷과-마법.md)을 더한 버전입니다. 3.87.0은 [위험한 늑대가 주변으로 피하기](이동과-구조.md)와 [좌클릭으로 불 끄기](무리-조작.md)를 더하고 연소 시간 감소를 없앴습니다. 3.86.0에서는 [내구성 인챈트가 늑대 갑옷을 방어구로 다룹니다](갑옷과-마법.md). 3.85.0에서는 [염소 뿔로 싸움을 멈추고 모으는 방법](무리-조작.md)이 바뀌었습니다. 3.84.6은 겉날개를 입은 주인이 좁은 곳에 있을 때의 구조와 추종을 고친 버전입니다. 3.84.5에서는 [창을 내렸을 때의 진입과 기마병 옆걸음](몬스터-호위.md)과 [관측 방법](대련과-관측.md)을 살펴보세요. [갑옷과 경사를 바꿔 직접 관전하기](https://github.com/tungsten-wolf/mc_trailfang/blob/main/tools/spear-show/README.md)도 가능합니다.
 
 3.83.0은 기존 메인의 목걸이 팀·갑옷 설명과 호위 개발판의 이동·전투·관측을 통합한 버전입니다. 구버전을 쓰고 있다면 [3.75.0 두 배포본의 구분과 이전 안내](데이터와-호환성.md)를 확인하세요.
 

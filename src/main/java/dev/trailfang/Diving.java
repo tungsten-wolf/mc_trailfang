@@ -8,6 +8,8 @@ import org.bukkit.Fluid;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.block.Block;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
@@ -16,6 +18,9 @@ import org.bukkit.potion.PotionEffectType;
 import org.bukkit.util.Vector;
 
 final class Diving {
+    /** The push of turtle scute armor under water. Its grip also brakes, so this comes to about 5.6 blocks a second,
+     * a sprinting player's. Other wolves dive at 3. */
+    static final double SHELL_PUSH = 0.36;
     boolean active;
     boolean needsRescue;
     private boolean rising;
@@ -38,7 +43,13 @@ final class Diving {
     }
 
     static boolean unlimited(Wolf wolf) {
-        return wolf.canBreatheUnderwater() || wolf.hasPotionEffect(PotionEffectType.WATER_BREATHING);
+        return wolf.canBreatheUnderwater() || wolf.hasPotionEffect(PotionEffectType.WATER_BREATHING) || shell(wolf);
+    }
+
+    /** Turtle scute armor. WolfGear gives it as an oxygen bonus, so the game itself stops the air from running down. */
+    static boolean shell(Wolf wolf) {
+        AttributeInstance bonus = wolf.getAttribute(Attribute.OXYGEN_BONUS);
+        return bonus != null && bonus.getModifier(WolfGear.SHELL) != null;
     }
 
     static boolean tooDeep(int layers, boolean breathing) {
@@ -138,9 +149,13 @@ final class Diving {
     }
 
     static Vector steer(Vector current, Vector toward, double speed) {
+        return push(current, toward, Math.min(0.27, 0.165 * speed));
+    }
+
+    static Vector push(Vector current, Vector toward, double force) {
         Vector v = current.clone();
         if (!(toward.lengthSquared() < 0.05) && !(current.lengthSquared() > 0.36)) {
-            Vector desired = toward.clone().normalize().multiply(Math.min(0.27, 0.165 * speed));
+            Vector desired = toward.clone().normalize().multiply(force);
             v.multiply(0.38).add(desired.multiply(0.62));
             if (toward.getY() < -0.6) {
                 v.setY(Math.min(v.getY(), -0.105));
@@ -380,6 +395,7 @@ final class Diving {
             w.setVelocity(
                 toward.lengthSquared() < stopSq
                     ? current.multiply(0.35).setY(Math.clamp(toward.getY() * 0.12 - 0.025, -0.11, 0.1))
+                    : shell(w) ? push(current, toward, SHELL_PUSH)
                     : steer(current, toward, c.ownerId.equals(aim.getUniqueId()) ? c.app.cfg.followSwimSpeed : Pace.WALK)
             );
             return true;

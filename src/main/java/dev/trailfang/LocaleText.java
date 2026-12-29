@@ -39,6 +39,7 @@ final class LocaleText {
             "iron", "철",
             "diamond", "다이아몬드",
             "netherite", "네더라이트",
+            "turtle", "거북 인갑",
             "vanilla", "바닐라"
     );
     private static final Map<String, String> EN_ARMORS = Map.of(
@@ -49,6 +50,7 @@ final class LocaleText {
             "iron", "Iron",
             "diamond", "Diamond",
             "netherite", "Netherite",
+            "turtle", "Turtle Scute",
             "vanilla", "Vanilla"
     );
 

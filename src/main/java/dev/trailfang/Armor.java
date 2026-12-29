@@ -21,6 +21,8 @@ import java.util.UUID;
 import java.util.Map.Entry;
 import java.util.concurrent.ThreadLocalRandom;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
@@ -77,13 +79,14 @@ import org.bukkit.inventory.view.AnvilView;
 
 final class Armor implements Listener {
     static final List<Armor.Tier> TIERS = List.of(
-        new Armor.Tier(Material.LEATHER, "가죽", 7, 3, 0, 10050871, -1, 0.25, 80),
-        new Armor.Tier(Material.COPPER_INGOT, "구리", 10, 5, 0, 15239002, 12809293, 0.5, 176),
-        new Armor.Tier(Material.GOLD_INGOT, "금", 11, 7, 0, 16769851, 16766525, 0.75, 112),
-        new Armor.Tier(Material.CHAINMAIL_BOOTS, "사슬", 12, 8, 0, 8885151, -1, 0.875, 240),
-        new Armor.Tier(Material.IRON_INGOT, "철", 15, 10, 0, 15198183, 13949151, 1.0, 240),
-        new Armor.Tier(Material.DIAMOND, "다이아몬드", 18, 15, 2, 3010513, 4447449, 1.5, 528),
-        new Armor.Tier(Material.NETHERITE_INGOT, "네더라이트", 20, 18, 3, 4471613, 5327194, 2.0, 592)
+        new Armor.Tier(Material.LEATHER, "가죽", 7, 3, 0, 10050871, -1, 0.25, 80, 15),
+        new Armor.Tier(Material.COPPER_INGOT, "구리", 10, 5, 0, 15239002, 12809293, 0.5, 176, 8),
+        new Armor.Tier(Material.GOLD_INGOT, "금", 11, 7, 0, 16769851, 16766525, 0.75, 112, 25),
+        new Armor.Tier(Material.CHAINMAIL_BOOTS, "사슬", 12, 8, 0, 8885151, -1, 0.875, 240, 12),
+        new Armor.Tier(Material.TURTLE_SCUTE, "거북 인갑", 13, 0, 0, 4695610, -1, 0.875, 400, 9),
+        new Armor.Tier(Material.IRON_INGOT, "철", 15, 10, 0, 15198183, 13949151, 1.0, 240, 9),
+        new Armor.Tier(Material.DIAMOND, "다이아몬드", 18, 15, 2, 3010513, 4447449, 1.5, 528, 10),
+        new Armor.Tier(Material.NETHERITE_INGOT, "네더라이트", 20, 18, 3, 4471613, 5327194, 2.0, 592, 15)
     );
     /**
      * The tier of an item is read from its armor modifier. Items made before 3.43.1 use OLD_ARMOR_KEY with
@@ -107,7 +110,9 @@ final class Armor implements Listener {
 
         for (Armor.Tier t : TIERS) {
             this.byArmor.put(modifier(ARMOR_KEY, t.armor), t);
-            this.byArmor.put(modifier(OLD_ARMOR_KEY, t.oldArmor), t);
+            if (t.oldArmor > 0) {
+                this.byArmor.put(modifier(OLD_ARMOR_KEY, t.oldArmor), t);
+            }
         }
 
         this.retiredArmor = modifier(OLD_ARMOR_KEY, 12.0);
@@ -424,6 +429,11 @@ final class Armor implements Listener {
             if (t.tough > 0) {
                 meta.addAttributeModifier(Attribute.ARMOR_TOUGHNESS, modifier("mineral_toughness", t.tough));
             }
+            if (t.aquatic()) {
+                // Nothing else on the item tells what WolfGear gives for it.
+                meta.lore(List.of(Component.text(LocaleText.msg("물속에서 숨이 차지 않고 빠르게 헤엄칩니다", "Breathes underwater and swims fast"),
+                    NamedTextColor.BLUE).decoration(TextDecoration.ITALIC, false)));
+            }
         });
         out.setData(DataComponentTypes.EQUIPPABLE, equipment.toBuilder().damageOnHurt(false).canBeSheared(true));
         out.setData(DataComponentTypes.ITEM_MODEL, NamespacedKey.minecraft("wolf_armor"));
@@ -463,6 +473,9 @@ final class Armor implements Listener {
                     new MaterialChoice(Material.NETHERITE_INGOT),
                     false
                 );
+            } else if (t.aquatic()) {
+                // The shape of the armadillo scute armor. A turtle shell has no boots to go with it.
+                recipe = new ShapedRecipe(key, out).shape("M  ", "MMM", "M M").setIngredient('M', t.ore());
             } else {
                 String prefix = t.ore() == Material.GOLD_INGOT ? "GOLDEN" : mineral(t).toUpperCase(Locale.ROOT);
                 Material ing = repairMaterial(t);
@@ -955,6 +968,9 @@ final class Armor implements Listener {
 
                     for (Entry<Enchantment, Integer> entry : incoming.entrySet()) {
                         Enchantment ench = entry.getKey();
+                        if (WolfForge.idle(t, ench)) {
+                            continue;
+                        }
                         if ((
                                 WolfForge.fromArmor(ench, right, result)
                                     || ench.getKey().getNamespace().equals("minecraft") && allowedBook(ench.getKey().getKey())
@@ -1152,6 +1168,11 @@ final class Armor implements Listener {
         );
     }
 
-    record Tier(Material ore, String name, int armor, int oldArmor, int tough, int color, int previous, double bonus, int durability) {
+    /** The affinity is what the game calls enchantability, with the values of player armor. See {@link WolfForge#roll}. */
+    record Tier(Material ore, String name, int armor, int oldArmor, int tough, int color, int previous, double bonus, int durability, int affinity) {
+        /** Turtle scute armor: the wolf never runs out of breath and swims fast. */
+        boolean aquatic() {
+            return this.ore == Material.TURTLE_SCUTE;
+        }
     }
 }

@@ -106,6 +106,7 @@ final class Vitals {
                 default -> { }
             }
         }
+        if (Diving.shell(w)) airTicks=Integer.MAX_VALUE;
         WolfGear gear=Pack.state(c).gear;
         speed=Math.clamp(speed,.35,1.8)*(1+WolfGear.sprintBonus(gear.sprint));
         depth=gear.depth;breath=gear.breath;soul=gear.soul;feather=gear.feather;
