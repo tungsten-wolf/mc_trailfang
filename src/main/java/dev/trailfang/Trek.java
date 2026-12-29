@@ -275,7 +275,11 @@ final class Trek {
         Pad to = this.pads.get(this.next), last = this.pads.get(this.next - 1);
         if (now - this.checked >= 4 || now < this.checked) {
             this.checked = now;
-            if (!this.stillThere(body, last, to)) return this.give(now, 0);
+            if (!this.stillThere(body, to)) {
+                // Commands and other plugins change blocks without telling anyone.
+                c.app.atlas.forget(from.getWorld(), AtlasBody.floor(to.x()) >> 4, AtlasBody.floor(to.z()) >> 4);
+                return this.give(now, 0);
+            }
         }
         boolean moved = switch (to.way()) {
             case LEAP -> this.leap(c, body, from, last, to, now);
@@ -290,7 +294,7 @@ final class Trek {
     }
 
     /** The place ahead may have been broken, set alight or built over since the search. */
-    private boolean stillThere(AtlasBody body, Pad last, Pad to) {
+    private boolean stillThere(AtlasBody body, Pad to) {
         int x = AtlasBody.floor(to.x()), z = AtlasBody.floor(to.z()), y = AtlasBody.floor(to.y() + .01);
         return switch (to.mode()) {
             case GROUND -> !Double.isNaN(body.stand(x, z, to.y() - .15, to.y() + .15));
