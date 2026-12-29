@@ -200,6 +200,7 @@ final class CombatEvents implements Listener {
                     for (Companion c : this.app.pets.values()) {
                         if (c.ownerId.equals(p.getUniqueId())) {
                             c.returningToOwner = false;
+                            Truce.end(c);
                         }
                     }
 
@@ -239,6 +240,7 @@ final class CombatEvents implements Listener {
                     if (finalDamage > 0 && (pvpHit || attacker instanceof Mob m && CombatRules.validMob(m))) {
                         state.attacker = attacker.getUniqueId();
                         state.hurtAt = this.app.time;
+                        if (!pvpHit) Truce.provoked(this.app, p.getUniqueId());
                     }
                     if (pvpHit) {
                         PvpIntent.receive(this.combat, p.getUniqueId(), p.getWorld(), p.getLocation(), (Player)attacker, finalDamage, e, this.app);
@@ -271,6 +273,7 @@ final class CombatEvents implements Listener {
                         if (CombatRules.directPlayerAttack(e.getCause(), enemy instanceof Player, CombatRules.pvpAllowed(wxx.getWorld()))) {
                             PvpIntent.receive(this.combat, cxx.ownerId, wxx.getWorld(), wxx.getLocation(), (Player)enemy, finalDamage, e, this.app);
                         } else if (enemy instanceof Mob mob && CombatRules.validMob(mob)) {
+                            if (finalDamage > 0.0) Truce.provoked(this.app, cxx.ownerId);
                             if (this.app.cfg.meleeEntry && !wxx.isSitting() && e.getDamager() == mob
                                     && e.getCause() == DamageCause.ENTITY_ATTACK && MeleeEntry.melee(mob)) {
                                 cxx.melee.hurt(mob.getUniqueId(), this.app.time, finalDamage);
