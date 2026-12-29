@@ -132,8 +132,10 @@ final class Odds {
         double coat = 0.0;
         EntityEquipment kit = c.wolf.getEquipment();
         ItemStack body = kit == null ? null : kit.getItem(EquipmentSlot.BODY);
-        if (body != null && body.getType() == Material.WOLF_ARMOR) {
+        double share = c.app.armor == null ? 0 : c.app.armor.share(body);
+        if (share > 0) {
             coat = Vitals.remaining(body) * Vitals.durability(body);
+            if (share < 1) coat = Math.min(coat, c.wolf.getHealth() * share / (1 - share));
         }
 
         return c.wolf.getHealth() + c.wolf.getAbsorptionAmount() + coat - c.maxHP() * c.app.cfg.retreat;

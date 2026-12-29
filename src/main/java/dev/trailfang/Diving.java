@@ -8,8 +8,6 @@ import org.bukkit.Fluid;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
-import org.bukkit.attribute.Attribute;
-import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.block.Block;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
@@ -18,9 +16,6 @@ import org.bukkit.potion.PotionEffectType;
 import org.bukkit.util.Vector;
 
 final class Diving {
-    /** The push of turtle scute armor under water. Its grip also brakes, so this comes to about 5.6 blocks a second,
-     * a sprinting player's. Other wolves dive at 3. */
-    static final double SHELL_PUSH = 0.36;
     boolean active;
     boolean needsRescue;
     private boolean rising;
@@ -43,13 +38,7 @@ final class Diving {
     }
 
     static boolean unlimited(Wolf wolf) {
-        return wolf.canBreatheUnderwater() || wolf.hasPotionEffect(PotionEffectType.WATER_BREATHING) || shell(wolf);
-    }
-
-    /** Turtle scute armor. WolfGear gives it as an oxygen bonus, so the game itself stops the air from running down. */
-    static boolean shell(Wolf wolf) {
-        AttributeInstance bonus = wolf.getAttribute(Attribute.OXYGEN_BONUS);
-        return bonus != null && bonus.getModifier(WolfGear.SHELL) != null;
+        return wolf.canBreatheUnderwater() || wolf.hasPotionEffect(PotionEffectType.WATER_BREATHING);
     }
 
     static boolean tooDeep(int layers, boolean breathing) {
@@ -149,13 +138,27 @@ final class Diving {
     }
 
     static Vector steer(Vector current, Vector toward, double speed) {
-        return push(current, toward, Math.min(0.27, 0.165 * speed));
+        return steer(current, toward, speed, 1);
     }
 
-    static Vector push(Vector current, Vector toward, double force) {
+    /**
+     * Water movement efficiency speeds up a swimmer who pushes against the water, but it also brakes. This swimming sets the
+     * velocity itself, so it only felt the brake and Depth Strider made a diver slower. Answer the brake, and give the
+     * share that the same boots give on the surface, a third more at level III.
+     */
+    static double fins(double worn, double efficiency) {
+        return worn <= 0 ? 1 : (1 + 0.33 * worn) * (1 - 0.38 * kept(efficiency)) / (1 - 0.38 * kept(2 * Pace.WATER_GRIP));
+    }
+
+    /** The share of its speed that a swimmer off the bottom keeps from one tick to the next. */
+    private static double kept(double efficiency) {
+        return 0.8 - 0.254 * Math.clamp(efficiency, 0, 1);
+    }
+
+    static Vector steer(Vector current, Vector toward, double speed, double fins) {
         Vector v = current.clone();
         if (!(toward.lengthSquared() < 0.05) && !(current.lengthSquared() > 0.36)) {
-            Vector desired = toward.clone().normalize().multiply(force);
+            Vector desired = toward.clone().normalize().multiply(Math.min(0.27, 0.165 * speed) * fins);
             v.multiply(0.38).add(desired.multiply(0.62));
             if (toward.getY() < -0.6) {
                 v.setY(Math.min(v.getY(), -0.105));
@@ -395,8 +398,7 @@ final class Diving {
             w.setVelocity(
                 toward.lengthSquared() < stopSq
                     ? current.multiply(0.35).setY(Math.clamp(toward.getY() * 0.12 - 0.025, -0.11, 0.1))
-                    : shell(w) ? push(current, toward, SHELL_PUSH)
-                    : steer(current, toward, c.ownerId.equals(aim.getUniqueId()) ? c.app.cfg.followSwimSpeed : Pace.WALK)
+                    : steer(current, toward, c.ownerId.equals(aim.getUniqueId()) ? c.app.cfg.followSwimSpeed : Pace.WALK, c.motion.fins())
             );
             return true;
         }

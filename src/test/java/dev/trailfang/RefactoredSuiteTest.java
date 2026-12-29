@@ -717,7 +717,23 @@ public final class RefactoredSuiteTest {
     /** The odds at a full cost. Affinity 10 keeps the numbers of 3.73.0: 2 to 6, mostly 3, the top level 5%. */
     private static void testAffinity() {
         double lastCount = 0, lastTop = 0;
-        for (int a : new int[]{5, 9, 10, 15, 25}) {
+        // Turtle scute armor halves what a blow of 9 does behind 9 points of armor. The wolf outlasts one in iron, not one in an armadillo coat.
+        checkClose(Armor.afterArmor(Armor.reducedDamage(9, 9, 0, .5, false), 9, 0), Armor.afterArmor(9, 9, 0) / 2, .01, "the shell takes half");
+        checkClose(Armor.reducedDamage(8, 9, 0, .5, true), 4, 1e-9, "also of a fall");
+        var blow = new Might.Blow(9, false);
+        double iron = new Might.Body(40, 0, 0, 15, 0, 0, 0, 5).lasts(blow, null), shell = new Might.Body(40, 160, .5, 9, 0, 0, 0, 4.5).lasts(blow, null), coat = new Might.Body(40, 64, 1, 0, 0, 0, 0, 4).lasts(blow, null);
+        check(iron < shell && shell < coat, "turtle scute armor lies between iron and armadillo: " + iron + " " + shell + " " + coat);
+        check(new Might.Body(40, 4, .5, 9, 0, 0, 0, 4.5).lasts(blow, null) < shell, "a shell about to break counts less");
+        // A diver without fins swims as before, Depth Strider I to III only adds.
+        double fins = Diving.fins(0, .48);
+        check(fins == 1, "no fins, no change");
+        for (double worn : new double[]{.2, 1 / 3., 2 / 3., 1}) {
+            double eff = worn + Pace.efficiency(false, worn), f = Diving.fins(worn, eff), kept = .8 - .254 * eff;
+            double pace = f / (1 - .38 * kept);
+            check(pace > fins / (1 - .38 * (.8 - .254 * .48)), "fins " + worn + " make a diver faster");
+            fins = pace * (1 - .38 * (.8 - .254 * .48));
+        }
+        for (int a : new int[]{8, 9, 10, 12, 15, 25}) {
             java.util.Random roll = new java.util.Random(7);
             int n = 200000, top = 0;
             int[] counts = new int[9];
@@ -756,10 +772,10 @@ public final class RefactoredSuiteTest {
         checkClose(new Settings(loadYaml(oldConfig.replace("42", "43") + "2.0\n")).resistanceToughnessPerLevel, 2.0, 1e-9, "a new config can still ask for 2");
 
         // Mineral armor: a full player set's armor and a chestplate's durability
-        int[][] stats = {{7, 0, 80}, {10, 0, 176}, {11, 0, 112}, {12, 0, 240}, {13, 0, 400}, {15, 0, 240}, {18, 2, 528}, {20, 3, 592}};
-        // The enchantability of player armor. Wolfgang chose 5 for armadillo scute.
-        int[] affinity = {15, 8, 25, 12, 9, 9, 10, 15};
-        check(stats.length == Armor.TIERS.size() && WolfForge.VANILLA.affinity() == 5, "every tier has a test");
+        int[][] stats = {{7, 0, 80}, {10, 0, 176}, {11, 0, 112}, {12, 0, 240}, {9, 0, 160}, {15, 0, 240}, {18, 2, 528}, {20, 3, 592}};
+        // The enchantability of player armor. The two scute armors take no enchantments from the table.
+        int[] affinity = {15, 8, 25, 12, 0, 9, 10, 15};
+        check(stats.length == Armor.TIERS.size() && WolfForge.VANILLA.affinity() == 0, "every tier has a test");
         for (int i = 0; i < stats.length; i++) {
             Armor.Tier tier = Armor.TIERS.get(i);
             check(tier.armor() == stats[i][0] && tier.tough() == stats[i][1] && tier.durability() == stats[i][2], tier.name() + " armor stats");

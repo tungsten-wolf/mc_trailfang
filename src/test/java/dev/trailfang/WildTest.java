@@ -127,7 +127,7 @@ public final class WildTest {
     }
 
     private static Might.Body wolf(double health, double coat, double armor, double toughness, int protection, double bite) {
-        return new Might.Body(health, coat, armor, toughness, protection, 0, bite);
+        return new Might.Body(health, coat, coat > 0 ? 1 : 0, armor, toughness, protection, 0, bite);
     }
 
     private static boolean near(double a, double b) {
@@ -149,7 +149,7 @@ public final class WildTest {
         check(near(warded.taken(best), clad.taken(best) * 0.84), "protection IV takes sixteen percent off");
         check(near(coated.lasts(iron, null), 64 / Math.ceil(coated.taken(iron)) + 40 / 6.0), "vanilla wolf armor wears down first, then nothing is left of it");
         check(near(clad.lasts(iron, best), clad.lasts(best, null)), "the harder of what it holds and what it did counts");
-        Might.Body feathered = new Might.Body(40, 0, 0, 0, 0, 8, 4);
+        Might.Body feathered = new Might.Body(40, 0, 0, 0, 0, 0, 8, 4);
         check(near(feathered.taken(new Might.Blow(10, true)), 6.8) && near(feathered.taken(iron), 6), "projectile protection helps against arrows only");
         double all = Might.odds(Collections.nCopies(4, clad), lord, best, null), none = Might.odds(Collections.nCopies(4, bare), lord, best, null);
         double mixed = Might.odds(List.of(clad, bare, bare, bare), lord, best, null);

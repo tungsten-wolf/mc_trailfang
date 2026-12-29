@@ -39,6 +39,7 @@ import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.attribute.AttributeModifier.Operation;
 import org.bukkit.damage.DamageSource;
 import org.bukkit.damage.DamageType;
+import org.bukkit.tag.DamageTypeTags;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Enemy;
 import org.bukkit.entity.LivingEntity;
@@ -83,7 +84,7 @@ final class Armor implements Listener {
         new Armor.Tier(Material.COPPER_INGOT, "구리", 10, 5, 0, 15239002, 12809293, 0.5, 176, 8),
         new Armor.Tier(Material.GOLD_INGOT, "금", 11, 7, 0, 16769851, 16766525, 0.75, 112, 25),
         new Armor.Tier(Material.CHAINMAIL_BOOTS, "사슬", 12, 8, 0, 8885151, -1, 0.875, 240, 12),
-        new Armor.Tier(Material.TURTLE_SCUTE, "거북 인갑", 13, 0, 0, 4695610, -1, 0.875, 400, 9),
+        new Armor.Tier(Material.TURTLE_SCUTE, "거북 인갑", 9, 0, 0, 4695610, -1, 0.5, 160, 0),
         new Armor.Tier(Material.IRON_INGOT, "철", 15, 10, 0, 15198183, 13949151, 1.0, 240, 9),
         new Armor.Tier(Material.DIAMOND, "다이아몬드", 18, 15, 2, 3010513, 4447449, 1.5, 528, 10),
         new Armor.Tier(Material.NETHERITE_INGOT, "네더라이트", 20, 18, 3, 4471613, 5327194, 2.0, 592, 15)
@@ -95,6 +96,8 @@ final class Armor implements Listener {
      */
     private static final String ARMOR_KEY = "mineral_defense";
     private static final String OLD_ARMOR_KEY = "mineral_armor";
+    /** Turtle scute armor of the first build of 3.89.0. */
+    private static final AttributeModifier FIRST_SHELL = modifier(ARMOR_KEY, 13);
     private static final Map<String, Armor.Tier> BY_ID = new HashMap<>();
     private final Map<AttributeModifier, Armor.Tier> byArmor = new HashMap<>();
     private final TrailFang app;
@@ -115,6 +118,7 @@ final class Armor implements Listener {
             }
         }
 
+        this.byArmor.put(FIRST_SHELL, tier("turtle"));
         this.retiredArmor = modifier(OLD_ARMOR_KEY, 12.0);
         this.retiredToughness = modifier("mineral_toughness", 1.0);
     }
@@ -430,9 +434,7 @@ final class Armor implements Listener {
                 meta.addAttributeModifier(Attribute.ARMOR_TOUGHNESS, modifier("mineral_toughness", t.tough));
             }
             if (t.aquatic()) {
-                // Nothing else on the item tells what WolfGear gives for it.
-                meta.lore(List.of(Component.text(LocaleText.msg("물속에서 숨이 차지 않고 빠르게 헤엄칩니다", "Breathes underwater and swims fast"),
-                    NamedTextColor.BLUE).decoration(TextDecoration.ITALIC, false)));
+                meta.lore(shellLore());
             }
         });
         out.setData(DataComponentTypes.EQUIPPABLE, equipment.toBuilder().damageOnHurt(false).canBeSheared(true));
@@ -440,6 +442,16 @@ final class Armor implements Listener {
         out.setData(DataComponentTypes.DYED_COLOR, DyedItemColor.dyedItemColor(Color.fromRGB(t.color)));
         icon(out, t);
         return normalize(out, t);
+    }
+
+    /** Nothing else on the item tells how it works. */
+    private static List<Component> shellLore() {
+        return List.of(line("받는 피해의 절반을 갑옷이 대신 받습니다", "Takes half of the damage itself"),
+            line("잠수하면 10초 동안 숨이 차지 않습니다", "Water Breathing for the first 10 seconds of a dive"));
+    }
+
+    private static Component line(String ko, String en) {
+        return Component.text(LocaleText.msg(ko, en), NamedTextColor.BLUE).decoration(TextDecoration.ITALIC, false);
     }
 
     ItemStack createByKey(String canonical) {
@@ -681,6 +693,10 @@ final class Armor implements Listener {
         if (!currentArmor(item, t)) {
             item.editMeta(meta -> {
                 meta.removeAttributeModifier(Attribute.ARMOR, modifier(OLD_ARMOR_KEY, t.oldArmor));
+                if (t.aquatic()) {
+                    meta.removeAttributeModifier(Attribute.ARMOR, FIRST_SHELL);
+                    meta.lore(shellLore());
+                }
                 // Toughness goes back in last, so the tooltip lists armor first as on a new item.
                 Collection<AttributeModifier> toughness = meta.getAttributeModifiers(Attribute.ARMOR_TOUGHNESS);
                 meta.removeAttributeModifier(Attribute.ARMOR_TOUGHNESS);
@@ -755,7 +771,10 @@ final class Armor implements Listener {
                             current = normalize(current, t);
                         }
 
-                        int units = Math.min(t.durability(), wear(e.getFinalDamage()));
+                        int units = Math.min(t.durability(), t.aquatic() ? shellWear(e) : wear(e.getFinalDamage()));
+                        if (units == 0) {
+                            return;
+                        }
                         int level = current.getEnchantmentLevel(Enchantment.UNBREAKING);
                         int spent = Unbreaking.spent(units, level);
 
@@ -968,9 +987,6 @@ final class Armor implements Listener {
 
                     for (Entry<Enchantment, Integer> entry : incoming.entrySet()) {
                         Enchantment ench = entry.getKey();
-                        if (WolfForge.idle(t, ench)) {
-                            continue;
-                        }
                         if ((
                                 WolfForge.fromArmor(ench, right, result)
                                     || ench.getKey().getNamespace().equals("minecraft") && allowedBook(ench.getKey().getKey())
@@ -1027,9 +1043,8 @@ final class Armor implements Listener {
         return damage * (1.0 - points / 25.0);
     }
 
-    static double epfAdjustedDamage(double raw, double armor, double toughness, int ep, boolean bypassesArmor) {
-        if (!(raw <= 0.0) && ep > 0) {
-            double factor = 1.0 - 0.04 * Math.min(20, ep);
+    static double reducedDamage(double raw, double armor, double toughness, double factor, boolean bypassesArmor) {
+        if (!(raw <= 0.0) && factor < 1.0) {
             if (!bypassesArmor && !(armor <= 0.0)) {
                 double target = afterArmor(raw, armor, toughness) * factor;
                 double lo = 0.0;
@@ -1051,6 +1066,28 @@ final class Armor implements Listener {
         }
 
         return raw;
+    }
+
+    /** Turtle scute armor stands between the two kinds. Armadillo scute armor takes a whole blow in place of the wolf
+     * and mineral armor only softens it. This softens it a little and takes half of what is left. */
+    static final double SHELL_SHARE = 0.5;
+
+    /** How much of a blow this armor takes itself until it breaks. */
+    double share(ItemStack item) {
+        if (item == null || item.isEmpty()) return 0;
+        if (item.getType() == Material.WOLF_ARMOR) return 1;
+        Armor.Tier t = this.disabled(item) ? null : tier(this.body(item));
+        return t != null && t.aquatic() ? SHELL_SHARE : 0;
+    }
+
+    /** What even armadillo scute armor lets through: magic, drowning, thorns and the like. */
+    private static boolean shelled(EntityDamageEvent e) {
+        return !DamageTypeTags.BYPASSES_WOLF_ARMOR.isTagged(e.getDamageSource().getDamageType());
+    }
+
+    /** As with armadillo scute armor, one point of durability for each point of damage the shell took. */
+    private static int shellWear(EntityDamageEvent e) {
+        return shelled(e) ? (int) Math.ceil(e.getFinalDamage() * SHELL_SHARE / (1 - SHELL_SHARE)) : 0;
     }
 
     private static boolean bypassesArmor(DamageCause cause) {
@@ -1105,12 +1142,17 @@ final class Armor implements Listener {
                             ep += 2 * this.extra(item, Enchantment.PROJECTILE_PROTECTION);
                     }
 
-                    if (ep > 0) {
+                    double factor = 1.0 - 0.04 * Math.min(20, ep);
+                    if (tier(this.body(item)) instanceof Armor.Tier t && t.aquatic() && shelled(e)) {
+                        factor *= 1.0 - SHELL_SHARE;
+                    }
+
+                    if (factor < 1.0) {
                         AttributeInstance armorAttr = w.getAttribute(Attribute.ARMOR);
                         AttributeInstance toughAttr = w.getAttribute(Attribute.ARMOR_TOUGHNESS);
                         double armor = armorAttr == null ? 0.0 : armorAttr.getValue();
                         double tough = toughAttr == null ? 0.0 : toughAttr.getValue();
-                        e.setDamage(epfAdjustedDamage(e.getDamage(), armor, tough, ep, bypassesArmor(e.getCause())));
+                        e.setDamage(reducedDamage(e.getDamage(), armor, tough, factor, bypassesArmor(e.getCause())));
                     }
                 }
             }
@@ -1168,9 +1210,10 @@ final class Armor implements Listener {
         );
     }
 
-    /** The affinity is what the game calls enchantability, with the values of player armor. See {@link WolfForge#roll}. */
+    /** The affinity is what the game calls enchantability, with the values of player armor. See {@link WolfForge#roll}.
+     * The enchanting table does not take armor whose affinity is 0. */
     record Tier(Material ore, String name, int armor, int oldArmor, int tough, int color, int previous, double bonus, int durability, int affinity) {
-        /** Turtle scute armor: the wolf never runs out of breath and swims fast. */
+        /** Turtle scute armor: takes half of a blow itself and gives the breath of a turtle helmet. */
         boolean aquatic() {
             return this.ore == Material.TURTLE_SCUTE;
         }

@@ -16,7 +16,7 @@ import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
 
-/** Turtle scute armor next to no armor and next to Depth Strider III with Respiration III, one pool for each. */
+/** Turtle scute armor next to no armor, with and without Depth Strider III and Respiration III. One pool for each wolf. */
 public final class ShellProbe extends JavaPlugin {
     private static final int LENGTH = 76, DEPTH = 12, FLOOR = 100, TOP = FLOOR + DEPTH;
     private int failed;
@@ -29,7 +29,8 @@ public final class ShellProbe extends JavaPlugin {
         Drowned foe;
         Location last;
         final List<Double> steps = new ArrayList<>();
-        double fastest, gap, widest;
+        double fastest, gap, widest, nearest;
+        int choking = -1, under;
         int air = 300, bitten = -1, reached = -1;
         double health;
 
@@ -80,8 +81,8 @@ public final class ShellProbe extends JavaPlugin {
         f.setAccessible(true);
         var m = f.get(app).getClass().getDeclaredMethod("createByKey", String.class);
         m.setAccessible(true);
-        ItemStack item = (ItemStack) m.invoke(f.get(app), name.equals("turtle") ? "turtle" : "iron");
-        if (!name.equals("turtle")) {
+        ItemStack item = (ItemStack) m.invoke(f.get(app), name.startsWith("turtle") ? "turtle" : "iron");
+        if (name.endsWith("enchanted")) {
             item.addUnsafeEnchantment(Enchantment.DEPTH_STRIDER, 3);
             item.addUnsafeEnchantment(Enchantment.RESPIRATION, 3);
         }
@@ -118,7 +119,7 @@ public final class ShellProbe extends JavaPlugin {
             World world = Bukkit.getWorlds().getFirst();
             world.setDifficulty(Difficulty.EASY);
             world.setGameRule(org.bukkit.GameRules.SPAWN_MOBS, false);
-            String[] names = {"bare", "enchanted", "turtle"};
+            String[] names = {"bare", "iron enchanted", "turtle", "turtle enchanted"};
             for (int i = 0; i < names.length; i++) this.lanes.add(new Lane(names[i], i, world));
         }
         for (Lane l : this.lanes) {
@@ -135,25 +136,27 @@ public final class ShellProbe extends JavaPlugin {
         }
         if (t == 420) {
             for (Lane l : this.lanes) report(l, "surface");
-            check(cruise(2) > cruise(0) * 1.3, "turtle scute swims clearly faster than no armor");
-            check(cruise(2) > cruise(1) * .9, "and as fast as Depth Strider III");
+            check(cruise(2) > cruise(0) && cruise(2) < cruise(0) * 1.2, "turtle scute swims a little faster than no armor");
+            check(cruise(3) > cruise(2) * 1.1 && cruise(3) > cruise(1) * .9, "and Depth Strider III works on it");
         }
-        // 2. The owner dives and swims along the bottom.
-        if (t == 430) for (Lane l : this.lanes) { l.owner.place(1, TOP + .3, l.z + .5, false); l.spawn(2, TOP); l.reached = -1; l.air = 300; }
+        // 2. The owner dives, swims a little along the bottom and stays there.
+        if (t == 430) for (Lane l : this.lanes) { l.owner.place(1, TOP + .3, l.z + .5, false); l.spawn(2, TOP); l.reached = -1; l.air = 300; l.nearest = 99; }
         if (t > 470 && t <= 1100) for (Lane l : this.lanes) {
             int s = t - 470;
-            double y = Math.max(FLOOR + 2, TOP - s * .15), x = 3 + Math.min(50, Math.max(0, s - 100) * .27);
+            double y = Math.max(FLOOR + 2, TOP - s * .15), x = 3 + Math.min(8, Math.max(0, s - 100) * .1);
             l.owner.nms.setSwimming(true);
             l.owner.place(x, y, l.z + .5, false);
             l.pace();
             l.air = Math.min(l.air, l.wolf.getRemainingAir());
-            if (s > 300 && l.reached < 0 && l.gap < 5) l.reached = s;
+            if (y <= FLOOR + 2 && l.reached < 0 && l.gap < 4) l.reached = s;
+            if (l.wolf.isUnderWater()) l.under++;
         }
         if (t == 1100) {
             for (Lane l : this.lanes) report(l, "bottom");
-            Lane shell = this.lanes.get(2);
-            check(shell.wolf.isUnderWater() && shell.gap < 6, "turtle scute wolf is with its owner on the bottom");
-            check(shell.air >= 290 && shell.wolf.getHealth() >= shell.wolf.getAttribute(Attribute.MAX_HEALTH).getValue(), "it still has its breath after 30 seconds");
+            for (Lane l : this.lanes.subList(2, 4)) {
+                check(l.reached > 0, l.name + " reaches its owner on the bottom");
+                check(l.wolf.getHealth() >= l.wolf.getAttribute(Attribute.MAX_HEALTH).getValue(), l.name + " comes up in time, health " + l.wolf.getHealth());
+            }
         }
         // 3. A drowned on the bottom, the owner up on the edge.
         if (t == 1110) for (Lane l : this.lanes) {
@@ -173,21 +176,20 @@ public final class ShellProbe extends JavaPlugin {
         // 4. Held under for a minute. Taking the armor off ends it.
         if (t == 1660) for (Lane l : this.lanes) {
             l.owner.place(3, TOP + 1, l.z + 4.5, true);
-            l.spawn(30.5, FLOOR + 3);
+            l.spawn(30.5, TOP);
+            l.wolf.teleport(new Location(l.wolf.getWorld(), 30.5, TOP + 1, l.z + 4.5));
             for (int x = 29; x <= 31; x++) for (int dz = -1; dz <= 1; dz++) for (int y = FLOOR + 1; y <= FLOOR + 5; y++)
                 if (x != 30 || dz != 0 || y == FLOOR + 5) l.wolf.getWorld().getBlockAt(x, y, l.z + dz).setType(Material.GLASS, false);
             l.wolf.setSitting(true);
             l.wolf.setAI(false);
         }
+        if (t == 1700) for (Lane l : this.lanes) l.wolf.teleport(new Location(l.wolf.getWorld(), 30.5, FLOOR + 2, l.z + .5));
+        if (t > 1700 && t <= 2300) for (Lane l : this.lanes) if (l.choking < 0 && l.wolf.getRemainingAir() < 300) l.choking = t - 1700;
         if (t == 2300) {
-            for (Lane l : this.lanes) this.getLogger().info("PROBE data held " + l.name + ": air " + l.wolf.getRemainingAir() + ", health " + l.wolf.getHealth() + (l.wolf.isDead() ? ", dead" : ""));
-            Wolf w = this.lanes.get(2).wolf;
-            check(!w.isDead() && w.getRemainingAir() >= 290, "turtle scute wolf held under for 32 seconds keeps its breath");
-            w.getEquipment().setItem(EquipmentSlot.BODY, ItemStack.empty());
-        }
-        if (t == 2420) {
-            Wolf w = this.lanes.get(2).wolf;
-            check(w.getRemainingAir() < 200 && w.getAttribute(Attribute.WATER_MOVEMENT_EFFICIENCY).getModifiers().stream().noneMatch(m -> m.getKey().getKey().equals("turtle_shell")), "without the armor the breath runs down again, air " + w.getRemainingAir());
+            for (Lane l : this.lanes) this.getLogger().info("PROBE data held " + l.name + ": breath runs down from tick " + l.choking + ", air " + l.wolf.getRemainingAir() + ", health " + l.wolf.getHealth() + (l.wolf.isDead() ? ", dead" : ""));
+            int from = this.lanes.get(2).choking;
+            check(this.lanes.get(0).choking < 10 && from >= 180 && from <= 205, "turtle scute gives the 10 seconds of a turtle helmet, " + from + " ticks");
+            check(this.lanes.get(3).wolf.getRemainingAir() > this.lanes.get(2).wolf.getRemainingAir(), "and Respiration III works on it");
             finish();
         }
     }
@@ -197,6 +199,6 @@ public final class ShellProbe extends JavaPlugin {
     private static double cruise(Lane l) { return l.steps.size() < 200 ? 0 : l.steps.subList(60, 200).stream().mapToDouble(Double::doubleValue).sum() / 7; }
 
     private void report(Lane l, String scene) {
-        this.getLogger().info(String.format("PROBE data %s %s: cruise %.2f, fastest second %.2f, widest gap %.1f, gap at the end %.1f, close again tick %d, least air %d, under water %s", scene, l.name, cruise(l), l.fastest, l.widest, l.gap, l.reached, l.air, l.wolf.isUnderWater()));
+        this.getLogger().info(String.format("PROBE data %s %s: cruise %.2f, fastest second %.2f, widest gap %.1f, gap at the end %.1f, close again tick %d, least air %d, ticks under water %d", scene, l.name, cruise(l), l.fastest, l.widest, l.gap, l.reached, l.air, l.under));
     }
 }

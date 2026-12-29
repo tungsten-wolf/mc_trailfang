@@ -92,7 +92,6 @@ final class WolfForge implements Listener {
         double strength=Math.min(1,cost/(double)FULL_COST);
         var pool=new LinkedHashSet<Enchantment>();
         for(NamespacedKey key:TABLE)offer(pool,lookupOrNull(key),power);
-        pool.removeIf(e->idle(tier,e));
         if(trait!=null)chosen.put(trait,level(trait,strength,affinity,roll));
         else draw(pool,chosen,strength,affinity,roll);
         if(wolfOnly)for(NamespacedKey key:EXCLUSIVE)offer(pool,lookupOrNull(key),power);
@@ -101,11 +100,6 @@ final class WolfForge implements Listener {
             draw(pool,chosen,strength,affinity,roll);
         }
         return chosen;
-    }
-    /** Whether the armor itself already does all that this enchantment could add. */
-    static boolean idle(Armor.Tier tier,Enchantment e) {
-        String key=e.getKey().toString();
-        return tier.aquatic() && (key.equals("minecraft:respiration") || key.equals("minecraft:depth_strider"));
     }
     /** Each further enchantment is more likely by the root of the affinity: 3 stays the usual number for every
      * material, and 2 or 5 become the frequent exception. A cheap button gives the same spread shrunk toward one. */
@@ -154,7 +148,7 @@ final class WolfForge implements Listener {
         int seed=e.getView().getEnchantmentSeed();
         int[] costs=costs(seed,e.getEnchantmentBonus());
         Armor.Tier tier=tier(app.armor.body(item));
-        if(tier==null) {e.setCancelled(true);return;}
+        if(tier==null || tier.affinity()==0) {e.setCancelled(true);return;} // Scutes take books only.
         for(int i=0;i<3;i++) {
             var first=roll(seed,i,costs[i],WolfGear.customEnchantmentsEnabled,tier).entrySet().stream().findFirst();
             e.getOffers()[i]=first.isEmpty()?null:new EnchantmentOffer(first.get().getKey(),first.get().getValue(),costs[i]);
@@ -183,7 +177,7 @@ final class WolfForge implements Listener {
         if(!WolfGear.armorEnchantingEnabled || e.getItem().getAmount()!=1 || !e.getItem().getEnchantments().isEmpty() ||
                 !(e.getView() instanceof EnchantmentView table)) {e.setCancelled(true);return;}
         Armor.Tier tier=tier(app.armor.body(e.getItem()));
-        if(tier==null) {e.setCancelled(true);return;}
+        if(tier==null || tier.affinity()==0) {e.setCancelled(true);return;} // Scutes take books only.
         var rolled=roll(table.getEnchantmentSeed(),e.whichButton(),e.getExpLevelCost(),WolfGear.customEnchantmentsEnabled,tier);
         Enchantment hint=e.getEnchantmentHint();
         // A reload while the menu is open can change the roll. Never give what the button did not show.
@@ -194,7 +188,7 @@ final class WolfForge implements Listener {
 
     // Share the original cost, rename, repair, level and compatibility logic.
     // Vanilla scute repair and simple renames are left to the normal menu.
-    static final Armor.Tier VANILLA=new Armor.Tier(Material.ARMADILLO_SCUTE,"바닐라",11,11,0,0,0,0,64,5);
+    static final Armor.Tier VANILLA=new Armor.Tier(Material.ARMADILLO_SCUTE,"바닐라",11,11,0,0,0,0,64,0);
     static Armor.Tier tier(String id) {return "vanilla".equals(id)?VANILLA:Armor.tier(id);}
     static boolean anvil(Armor armor,ItemStack item,ItemStack right) {
         return armor.isMineral(item) || item!=null && item.getType()==Material.WOLF_ARMOR &&

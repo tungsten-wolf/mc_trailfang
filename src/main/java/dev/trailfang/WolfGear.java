@@ -14,6 +14,8 @@ import org.bukkit.event.Listener;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.EquipmentSlotGroup;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
 
 /** Transient, uniquely keyed effects on the wearer. Never rewrite base
  * attributes or bake effects into an item that can be ground or upgraded. */
@@ -21,7 +23,9 @@ final class WolfGear {
     private static final NamespacedKey WALK=new NamespacedKey("trailfang","sprint_step");
     private static final NamespacedKey TOUGH=new NamespacedKey("trailfang","resistance_toughness");
     /** Cancels the item's own armor points on the wearer while mineral armor is turned off. */
-    /** What turtle scute armor gives. Diving reads it too. */
+    /** Turtle scute armor: 10 seconds of Water Breathing, and a little less than Depth Strider I. */
+    private static final int SHELL_BREATH=200;
+    private static final double SHELL_SWIM=.2;
     static final NamespacedKey SHELL=new NamespacedKey("trailfang","turtle_shell");
     static final NamespacedKey OFF=new NamespacedKey("trailfang","disabled_armor");
     // Configurable balance parameters synced from Settings (3.35.33 values, except the resistance toughness).
@@ -134,9 +138,13 @@ final class WolfGear {
                 }
             }
         }
-        // The same behaviour in the water as with the highest Depth Strider and Respiration.
+        // It lets the wolf dive, like Respiration.
         boolean shell=shell(c.app.armor,coat);
-        if(shell)water=air=3;
+        if(shell) {
+            air=Math.max(air,1);
+            // What the turtle helmet does for a player: the time runs from the moment the head goes under.
+            if(!c.wolf.isUnderWater())c.wolf.addPotionEffect(new PotionEffect(PotionEffectType.WATER_BREATHING,SHELL_BREATH,0,false,false,true));
+        }
         // Keep the original precedence even on items made by another plugin.
         if(teeth>0)speed=0;
         if(teeth+speed>0)resist=0;
@@ -193,9 +201,7 @@ final class WolfGear {
         change(w.getAttribute(Attribute.MOVEMENT_SPEED),WolfForge.SPRINT,sprintBonus(speed),Operation.MULTIPLY_SCALAR_1);
         change(w.getAttribute(Attribute.KNOCKBACK_RESISTANCE),WolfForge.RESIST,resistKnockbackPerLevel*effResist,Operation.ADD_NUMBER);
         change(w.getAttribute(Attribute.ARMOR_TOUGHNESS),TOUGH,resistToughnessPerLevel*effResist,Operation.ADD_NUMBER);
-        // One tick of air in 1025 is used, 4 hours for a full breath. The swimming equals Depth Strider III.
-        change(w.getAttribute(Attribute.OXYGEN_BONUS),SHELL,shell?1024:0,Operation.ADD_NUMBER);
-        change(w.getAttribute(Attribute.WATER_MOVEMENT_EFFICIENCY),SHELL,shell?1:0,Operation.ADD_NUMBER);
+        change(w.getAttribute(Attribute.WATER_MOVEMENT_EFFICIENCY),SHELL,shell?SHELL_SWIM:0,Operation.ADD_NUMBER);
         // Clean up this plugin's old sprint modifier on already worn
         // armor as well. Never change base height or another modifier.
         change(w.getAttribute(Attribute.STEP_HEIGHT),WALK,0,Operation.ADD_NUMBER);

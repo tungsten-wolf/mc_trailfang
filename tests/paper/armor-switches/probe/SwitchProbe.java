@@ -63,7 +63,6 @@ public final class SwitchProbe extends JavaPlugin {
             v.getTopInventory().clear(); p.closeInventory(); }
             if (traits >= 1) led++; }
         getLogger().info("PROBE table " + name + " shelves " + shelves + ": how many at once per button " + Arrays.deepToString(many) + " " + found);
-        if (name.equals("turtle")) check(found.keySet().stream().noneMatch(k -> k.matches("(respiration|depth_strider) .")), "turtle: the table never gives what the armor already does");
         if (shelves == 15) { int[] m = many[2]; double sum = 0; for (int i = 0; i < 9; i++) sum += i * m[i]; tables.put(name, sum / seeds); check(m[0] + m[1] + m[7] + m[8] == 0 && m[3] > m[2] && m[3] > m[4] && m[5] + m[6] < seeds / (name.equals("gold") ? 2.5 : 4) && (seeds < 400 || m[6] > 0), name + ": full cost gives 2 to 6, mostly 3 " + Arrays.toString(m)); }
         boolean traitSeen = found.keySet().stream().anyMatch(k -> k.matches("(bite|sprint|resistance) .")), vanillaSeen = found.keySet().stream().anyMatch(k -> k.startsWith("protection"));
         check(wrong == 0 && none == 0 && clash == 0 && paid == seeds * 3, name + " " + shelves + " shelves: every button gives what it shows, wrong " + wrong + " empty " + none + " conflicting " + clash + " paid " + paid);
@@ -73,18 +72,22 @@ public final class SwitchProbe extends JavaPlugin {
     void turtle() throws Exception {
         ItemStack s = ItemStack.of(Material.TURTLE_SCUTE), n = ItemStack.empty();
         ItemStack out = Bukkit.craftItem(new ItemStack[]{s, n, n, s, s, s, s, n, s}, world, owner.bukkit);
-        check("turtle".equals(call("body", ItemStack.class, out)) && out.isSimilar(make("turtle")) && offers(out) == 3, "turtle: six scutes make the armor, the table takes it");
+        check("turtle".equals(call("body", ItemStack.class, out)) && out.isSimilar(make("turtle")), "turtle: six scutes make the armor");
         ItemStack a = ItemStack.of(Material.ARMADILLO_SCUTE); check(Bukkit.craftItem(new ItemStack[]{a, n, n, a, a, a, a, n, a}, world, owner.bukkit).getType() == Material.WOLF_ARMOR, "turtle: armadillo scutes still make the vanilla armor");
         getLogger().info("PROBE turtle tooltip " + out.computeTooltipLines(io.papermc.paper.inventory.tooltip.TooltipContext.create(false, false), owner.bukkit).stream().map(l -> net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(l)).toList());
-        anvil("turtle: scute repairs a quarter", hurt(make("turtle"), 200), s, r -> r != null && r.getData(DataComponentTypes.DAMAGE) == 100);
-        anvil("turtle: respiration book has no use", make("turtle"), book(Enchantment.RESPIRATION, 3), r -> r == null);
-        anvil("turtle: depth strider book has no use", make("turtle"), book(Enchantment.DEPTH_STRIDER, 3), r -> r == null);
+        anvil("turtle: scute repairs a quarter", hurt(make("turtle"), 100), s, r -> r != null && r.getData(DataComponentTypes.DAMAGE) == 60);
+        anvil("turtle: respiration book", make("turtle"), book(Enchantment.RESPIRATION, 3), r -> r != null && r.getEnchantmentLevel(Enchantment.RESPIRATION) == 3);
+        anvil("turtle: depth strider book", make("turtle"), book(Enchantment.DEPTH_STRIDER, 3), r -> r != null && r.getEnchantmentLevel(Enchantment.DEPTH_STRIDER) == 3);
         anvil("turtle: protection book", make("turtle"), book(Enchantment.PROTECTION, 3), r -> r != null && r.getEnchantmentLevel(Enchantment.PROTECTION) == 3);
         anvil("turtle: not with iron", make("turtle"), make("iron"), r -> r == null);
-        Wolf w = wolf(12, 4, hurt(make("turtle"), 200), "turtle"); shell = w;
+        ItemStack first = make("turtle"); first.editMeta(m -> { m.removeAttributeModifier(Attribute.ARMOR); m.addAttributeModifier(Attribute.ARMOR, new org.bukkit.attribute.AttributeModifier(new NamespacedKey("trailfang", "mineral_defense"), 13, org.bukkit.attribute.AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.BODY)); }); first.setData(DataComponentTypes.MAX_DAMAGE, 160);
+        Wolf w = wolf(12, 4, hurt(first, 100), "turtle"); shell = w;
     }
     Wolf shell;
-    static double oxygen(Wolf w) { return at(w, Attribute.OXYGEN_BONUS); }
+    static int breath(Wolf w) { var p = w.getPotionEffect(org.bukkit.potion.PotionEffectType.WATER_BREATHING); return p == null ? 0 : p.getDuration(); }
+    /** One blow, and what the armor lost to it. */
+    void share() { shell.setNoDamageTicks(0); int before = worn(shell).getData(DataComponentTypes.DAMAGE); double a = hit(shell, 9, DamageType.MOB_ATTACK); int b = worn(shell).getData(DataComponentTypes.DAMAGE) - before; double c = hit(shell, 8, DamageType.MAGIC); int d = worn(shell).getData(DataComponentTypes.DAMAGE) - before - b;
+        check(Math.abs(a - 3.69) < .02 && b == 4 && c == 8 && d == 0, "turtle: a blow of 9 hurts " + a + " and wears " + b + ", magic of 8 hurts " + c + " and wears " + d); }
     /** Fills the table by hand in either order. A blank stands for what the client does to unenchantable items on every click. */
     void order(String name, ItemStack item, boolean armorFirst) {
         ItemStack lapis = ItemStack.of(Material.LAPIS_LAZULI, 9); int[] at = new int[1];
@@ -134,15 +137,16 @@ public final class SwitchProbe extends JavaPlugin {
         step(50, () -> { on[0] = at(bite, Attribute.ARMOR); on[1] = at(res, Attribute.ARMOR_TOUGHNESS); on[2] = boost(bite); on[3] = at(van, Attribute.MOVEMENT_SPEED); on[4] = at(bare, Attribute.MOVEMENT_SPEED);
             on[5] = hit(bite, 10, DamageType.MOB_ATTACK); on[6] = hit(bite, 10, DamageType.MAGIC);
             check(on[0] == 15 && on[1] == 8 && on[2] == 3 && on[3] > on[4], "all on: armor, toughness, boost, van speed, bare speed, hit, magic " + Arrays.toString(on));
-            check(recipe() && offers(make("iron")) == 3 && offers(ItemStack.of(Material.WOLF_ARMOR)) == 3, "all on: recipe and table offers"); table("iron", make("iron"), 15, 1000, true); table("iron", make("iron"), 0, 400, true); table("vanilla", ItemStack.of(Material.WOLF_ARMOR), 15, 1000, true); table("gold", make("gold"), 15, 1000, true); table("turtle", make("turtle"), 15, 1000, true);
-            check(tables.get("vanilla") < tables.get("iron") && tables.get("iron") < tables.get("gold"), "affinity: enchantments at full cost " + tables); turtle();
+            check(recipe() && offers(make("iron")) == 3 && offers(ItemStack.of(Material.WOLF_ARMOR)) == 0 && offers(make("turtle")) == 0, "all on: recipe and table offers, none for the two scute armors"); table("iron", make("iron"), 15, 1000, true); table("iron", make("iron"), 0, 400, true); table("copper", make("copper"), 15, 1000, true); table("gold", make("gold"), 15, 1000, true);
+            check(tables.get("copper") < tables.get("iron") && tables.get("iron") < tables.get("gold"), "affinity: enchantments at full cost " + tables); turtle();
             check(offers(ItemStack.of(Material.LEATHER_HORSE_ARMOR)) == 0, "all on: plain horse armor still cannot be enchanted"); anvil("all on: book", make("iron"), book(P, 2), r -> r != null && r.getEnchantmentLevel(P) == 2);
             anvil("all on: armor passes bite on", make("iron"), make("iron", trait("bite"), 1), r -> r != null && r.getEnchantmentLevel(trait("bite")) == 1); anvil("all on: book on vanilla armor", ItemStack.of(Material.WOLF_ARMOR), book(P, 1), r -> r != null); });
-        for (boolean first : new boolean[]{true, false}) { order("iron", make("iron"), first); order("vanilla", ItemStack.of(Material.WOLF_ARMOR), first); }
-        step(30, () -> { check(oxygen(shell) == 1024 && at(shell, Attribute.WATER_MOVEMENT_EFFICIENCY) == 1 && at(shell, Attribute.ARMOR) == 13, "turtle: worn, air, swimming and armor"); owner.place(12, 100, 2, true); click(shell, ItemStack.of(Material.TURTLE_SCUTE, 2)); });
-        step(5, () -> { check(worn(shell).getData(DataComponentTypes.DAMAGE) == 120 && owner.bukkit.getInventory().getItemInMainHand().getAmount() == 1, "turtle: a scute in the hand repairs a fifth, damage " + worn(shell).getData(DataComponentTypes.DAMAGE)); });
+        for (boolean first : new boolean[]{true, false}) { order("iron", make("iron"), first); order("gold", make("gold"), first); }
+        step(30, () -> { check(breath(shell) > 150 && breath(shell) <= 200 && at(shell, Attribute.WATER_MOVEMENT_EFFICIENCY) == .2 && at(shell, Attribute.ARMOR) == 9, "turtle: worn, one of the first build is brought up to date, breath " + breath(shell) + ", swimming and armor"); owner.place(12, 100, 2, true); click(shell, ItemStack.of(Material.TURTLE_SCUTE, 2)); });
+        step(5, () -> { check(worn(shell).getData(DataComponentTypes.DAMAGE) == 68 && owner.bukkit.getInventory().getItemInMainHand().getAmount() == 1, "turtle: a scute in the hand repairs a fifth, damage " + worn(shell).getData(DataComponentTypes.DAMAGE)); });
+        step(20, () -> share());
         step(20, () -> set(false, true, true));
-        step(30, () -> check(oxygen(shell) == 0 && at(shell, Attribute.WATER_MOVEMENT_EFFICIENCY) == 0 && at(shell, Attribute.ARMOR) == 0 && offers(make("turtle")) == 0, "mineral off: the turtle armor gives nothing"));
+        step(260, () -> check(breath(shell) == 0 && at(shell, Attribute.WATER_MOVEMENT_EFFICIENCY) == 0 && at(shell, Attribute.ARMOR) == 0 && offers(make("turtle")) == 0, "mineral off: the turtle armor gives nothing"));
         int[] wear = new int[1];
         step(10, () -> { wear[0] = worn(bite).getData(DataComponentTypes.DAMAGE);
             check(at(bite, Attribute.ARMOR) == 0 && at(res, Attribute.ARMOR) == 0 && at(res, Attribute.ARMOR_TOUGHNESS) == 0 && boost(bite) == 0, "mineral off: armor " + at(bite, Attribute.ARMOR) + " tough " + at(res, Attribute.ARMOR_TOUGHNESS) + " boost " + boost(bite));
@@ -150,7 +154,7 @@ public final class SwitchProbe extends JavaPlugin {
             check(a == b && c == d && e == 10, "mineral off: hit " + a + " bare " + b + ", magic " + c + " bare " + d + ", fall " + e);
             check(worn(bite).getData(DataComponentTypes.DAMAGE) == wear[0] && worn(bite).getEnchantments().size() == 2, "mineral off: armor stays worn, no wear");
             check(!recipe() && offers(make("iron")) == 0, "mineral off: no recipe, table"); anvil("mineral off: repair", hurt(make("iron"), 50), ItemStack.of(Material.IRON_INGOT), r -> r == null); anvil("mineral off: book", make("iron"), book(P, 1), r -> r == null); anvil("mineral off: joining", hurt(make("iron"), 50), hurt(make("iron"), 50), r -> r == null); anvil("mineral off: book on vanilla armor", ItemStack.of(Material.WOLF_ARMOR), book(P, 1), r -> r != null);
-            check(offers(ItemStack.of(Material.WOLF_ARMOR)) == 3 && at(van, Attribute.MOVEMENT_SPEED) == on[3], "mineral off: vanilla armor unaffected");
+            check(at(van, Attribute.MOVEMENT_SPEED) == on[3], "mineral off: vanilla armor unaffected");
             owner.place(2, 100, 0.5, true); click(bare, make("iron")); check(worn(bare).isEmpty() && holding(Material.LEATHER_HORSE_ARMOR), "mineral off: cannot put on, item stays in hand: " + worn(bare).getType() + " " + owner.bukkit.getInventory().getItemInMainHand().getType());
             var describe = armor.getClass().getDeclaredMethod("describeArmor", Wolf.class); describe.setAccessible(true); getLogger().info("PROBE label " + describe.invoke(armor, bite)); });
         step(1, () -> { Zombie z = world.spawn(new Location(world, 5, 100, 5), Zombie.class, v -> { v.setAI(false); v.setShouldBurnInDay(false); }); double[] r = new double[2]; int n = 0;
