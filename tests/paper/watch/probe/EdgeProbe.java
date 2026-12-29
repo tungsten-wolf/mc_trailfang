@@ -95,7 +95,9 @@ public final class EdgeProbe extends JavaPlugin {
     private void look(Scene s) {
         if (s.wolf.isDead()) return;
         Location at = s.wolf.getLocation();
-        if (!s.wolf.isOnGround() && !s.wolf.isInLava() && Math.abs(at.getY() - s.last) < 1e-6) s.hover++;
+        // A wolf that has just been rescued from the lava stands on stone before the game says so.
+        boolean stands = at.getY() == Math.rint(at.getY()) && at.clone().subtract(0, .5, 0).getBlock().isSolid();
+        if (!stands && !s.wolf.isOnGround() && !s.wolf.isInLava() && Math.abs(at.getY() - s.last) < 1e-6) s.hover++;
         s.last = at.getY();
         if (this.tick < HIT + 12) s.reach = Math.max(s.reach, at.getX());
         if (at.getY() < Y - 0.5 && s.fell == 0) s.fell = this.tick - HIT;

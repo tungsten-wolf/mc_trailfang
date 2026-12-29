@@ -16,7 +16,7 @@ FIELD = PAPER / "field"
 sys.path.insert(0, str(PAPER))
 from lanes import PROPERTIES
 
-VERSION = "3.84.5"
+VERSION = "3.87.0"
 RELEASE = ROOT / f"releases/TrailFang-{VERSION}.jar"
 LAUNCH = ("java -XX:ActiveProcessorCount=4 -Xms384M -Xmx2304M -Dfile.encoding=UTF-8 "
           "-Dtrial.owner_dodge=normal -Dtrial.spear_wide=true -Dmount=paired -jar server.jar --nogui")
