@@ -31,7 +31,7 @@ SOURCE = "https://raw.githubusercontent.com/tungsten-wolf/mc_trailfang/main/"
 LIMIT = 32 * 1024 * 1024
 TF = "TrailFang-3.87.0.jar"
 JARS = {
-    TF: "f4bce23d36bb0ff79c6c8f8da95bb623dff4f758b5523b2d5108c35d1c72c065",
+    TF: "5440d6aaec72022f7696bb87bd6b4b3cd6addfda059fc7a25f4ac7a01a632adc",
     "GuardLab-1.16.0.jar": "9c1ad8039d1e7ddb4c34719ca728fefe80293c764132a4bcf53cacb2168d8e90",
 }
 FIXED = {

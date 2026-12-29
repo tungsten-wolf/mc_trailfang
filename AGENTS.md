@@ -136,6 +136,7 @@
 
 ## 검사와 배포
 
+- 내구성 확률은 `Unbreaking.saves` 하나로 정합니다(`equipment.unbreaking-as-armor`, 2026-12-28 Wolfgang 요청). 게임은 바닐라 늑대 갑옷을 도구로 보고 먼저 굴린 뒤 다 아꼈으면 이벤트도 보내지 않습니다. 그래서 피해 이벤트와 마모 이벤트 사이에만 인챈트를 떼었다가 돌려놓습니다. 바꿀 때는 `tests/paper/watch/run.sh`의 `WearProbe`로 게임의 흉갑, 곡괭이와 비교하고 인챈트가 남는지 봅니다.
 - 마법부여대는 `WolfForge.roll`이 씨앗, 버튼, 비용만으로 결과를 정합니다. 클릭 이벤트가 아는 것만 써야 버튼에 보인 것과 받는 것이 같습니다. 전용 인챈트는 책이 없으므로 세 버튼 중 하나는 늘 전용 인챈트가 먼저 나옵니다. 늑대에게 효과가 없는 인챈트는 `TABLE`에 넣지 마세요. 개수(`COUNTS`)와 최고 레벨 확률(`TOP_LEVEL`)은 바닐라와 일부러 다릅니다. 클라이언트는 늑대 갑옷을 인챈트할 수 없는 아이템으로 보고 칸이 바뀔 때마다 버튼을 지우므로, 서버가 버튼을 다시 보내야 합니다(`WolfForge.show`). 바꿀 때는 `tests/paper/armor-switches`를 돌립니다.
 - 버전은 `src/main/resources/paper-plugin.yml`에서 읽습니다. 기본 설정의 버전 안내와 README의 다운로드 링크도 점검하세요.
 - `python scripts/test.py`는 JAR을 다시 만들고 오프라인 검사 20종을 실행합니다. `combat-golden.txt`는 동작 변경 이유를 조사한 뒤 갱신합니다. 기존 배포 JAR은 보존합니다.

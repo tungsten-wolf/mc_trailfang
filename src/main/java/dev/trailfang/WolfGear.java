@@ -26,6 +26,7 @@ final class WolfGear {
     static volatile boolean mineralArmorEnabled = true;
     static volatile boolean armorEnchantingEnabled = true;
     static volatile boolean customEnchantmentsEnabled = true;
+    static volatile boolean unbreakingAsArmor = true;
     static volatile double biteDamageBase = 1.0;
     static volatile double biteDamagePerLevel = 0.5;
     static volatile int biteSlownessBaseTicks = 12;
@@ -39,6 +40,7 @@ final class WolfGear {
         mineralArmorEnabled = cfg.mineralArmorEnabled;
         armorEnchantingEnabled = cfg.armorEnchantingEnabled;
         customEnchantmentsEnabled = cfg.customEnchantmentsEnabled;
+        unbreakingAsArmor = cfg.unbreakingAsArmor;
         biteDamageBase = cfg.biteDamageBase;
         biteDamagePerLevel = cfg.biteDamagePerLevel;
         biteSlownessBaseTicks = cfg.biteSlownessBaseTicks;
@@ -52,6 +54,7 @@ final class WolfGear {
         mineralArmorEnabled = true;
         armorEnchantingEnabled = true;
         customEnchantmentsEnabled = true;
+        unbreakingAsArmor = true;
         biteDamageBase = 1.0;
         biteDamagePerLevel = 0.5;
         biteSlownessBaseTicks = 12;

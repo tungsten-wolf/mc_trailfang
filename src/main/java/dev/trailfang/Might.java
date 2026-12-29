@@ -69,8 +69,7 @@ final class Might {
     static Body body(Companion c) {
         ItemStack item = c.wolf.getEquipment().getItem(EquipmentSlot.BODY);
         double health = c.wolf.getHealth() + c.wolf.getAbsorptionAmount(), bite = CombatRules.estimatedHit(c);
-        // The game counts unbreaking here as on a tool: on average each point of damage is spent once in level + 1 times.
-        double coat = item != null && item.getType() == Material.WOLF_ARMOR ? Vitals.remaining(item) * Vitals.durability(item) * (1 + item.getEnchantmentLevel(Enchantment.UNBREAKING)) : 0;
+        double coat = item != null && item.getType() == Material.WOLF_ARMOR ? Vitals.remaining(item) * Vitals.durability(item) / (1 - Unbreaking.saves(item.getEnchantmentLevel(Enchantment.UNBREAKING))) : 0;
         boolean counts = item != null && !item.isEmpty() && !c.app.armor.disabled(item);
         return new Body(health, coat, stat(c.wolf, Attribute.ARMOR), stat(c.wolf, Attribute.ARMOR_TOUGHNESS),
             counts ? item.getEnchantmentLevel(Enchantment.PROTECTION) : 0, counts ? 2 * item.getEnchantmentLevel(Enchantment.PROJECTILE_PROTECTION) : 0, bite);

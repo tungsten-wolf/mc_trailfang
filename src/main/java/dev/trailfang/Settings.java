@@ -141,6 +141,7 @@ final class Settings {
     final boolean mineralArmorEnabled;
     final boolean armorEnchantingEnabled;
     final boolean customEnchantmentsEnabled;
+    final boolean unbreakingAsArmor;
     final double biteDamageBase;
     final double biteDamagePerLevel;
     final int biteSlownessBaseTicks;
@@ -319,6 +320,7 @@ final class Settings {
         this.mineralArmorEnabled = flag(c, "equipment.mineral-armor-enabled", true);
         this.armorEnchantingEnabled = flag(c, "equipment.armor-enchanting-enabled", true);
         this.customEnchantmentsEnabled = flag(c, "equipment.custom-enchantments-enabled", true);
+        this.unbreakingAsArmor = flag(c, "equipment.unbreaking-as-armor", true);
         this.biteDamageBase = read(c, "equipment.bite-damage-base", 1.0, 0.0, 10.0);
         this.biteDamagePerLevel = read(c, "equipment.bite-damage-per-level", 0.5, 0.0, 5.0);
         this.biteSlownessBaseTicks = (int) read(c, "equipment.bite-slowness-base-ticks", 12.0, 0.0, 200.0);

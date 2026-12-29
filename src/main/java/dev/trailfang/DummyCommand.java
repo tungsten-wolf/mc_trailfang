@@ -594,8 +594,8 @@ final class DummyCommand implements BasicCommand {
                 ), NamedTextColor.WHITE));
             sender.sendMessage(Component.text(
                 LocaleText.msg(
-                    "장비/인챈트: 광물 갑옷=" + cfg.mineralArmorEnabled + ", 갑옷 인챈트=" + cfg.armorEnchantingEnabled + ", 전용 인챈트=" + cfg.customEnchantmentsEnabled,
-                    "Equipment/Enchants: mineralArmor=" + cfg.mineralArmorEnabled + ", armorEnchanting=" + cfg.armorEnchantingEnabled + ", customEnchants=" + cfg.customEnchantmentsEnabled
+                    "장비/인챈트: 광물 갑옷=" + cfg.mineralArmorEnabled + ", 갑옷 인챈트=" + cfg.armorEnchantingEnabled + ", 전용 인챈트=" + cfg.customEnchantmentsEnabled + ", 내구성=" + (cfg.unbreakingAsArmor ? "방어구" : "도구"),
+                    "Equipment/Enchants: mineralArmor=" + cfg.mineralArmorEnabled + ", armorEnchanting=" + cfg.armorEnchantingEnabled + ", customEnchants=" + cfg.customEnchantmentsEnabled + ", unbreaking=" + (cfg.unbreakingAsArmor ? "armor" : "tool")
                 ), NamedTextColor.WHITE));
             sender.sendMessage(Component.text(
                 LocaleText.msg(

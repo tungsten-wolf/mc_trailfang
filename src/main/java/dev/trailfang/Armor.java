@@ -744,17 +744,10 @@ final class Armor implements Listener {
 
                         int units = Math.min(t.durability(), wear(e.getFinalDamage()));
                         int level = current.getEnchantmentLevel(Enchantment.UNBREAKING);
-                        int spent = 0;
-                        int i = 0;
-
-                        for (; i < units; i++) {
-                            if (level <= 0 || ThreadLocalRandom.current().nextDouble() >= saveChance(level)) {
-                                spent++;
-                            }
-                        }
+                        int spent = Unbreaking.spent(units, level);
 
                         if (spent != 0) {
-                            i = loss(current);
+                            int i = loss(current);
                             int prevStage = crackStage(i, t.durability());
                             int damage = i + spent;
                             if (damage >= t.durability()) {
@@ -854,11 +847,6 @@ final class Armor implements Listener {
         if (this.ours(e.getInventory()) && !this.diamond(e.getInventory().getInputEquipment())) {
             e.setCancelled(true);
         }
-    }
-
-    static double saveChance(int level) {
-        int n = Math.clamp((long)level, 0, 3);
-        return 0.4 * n / (n + 1);
     }
 
     static int joinedLoss(int left, int right, int max) {
