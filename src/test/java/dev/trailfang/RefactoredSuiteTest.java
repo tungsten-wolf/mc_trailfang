@@ -291,6 +291,7 @@ public final class RefactoredSuiteTest {
         check(s.mineralArmorEnabled, "mineralArmorEnabled default true");
         check(s.armorEnchantingEnabled, "armorEnchantingEnabled default true");
         check(s.customEnchantmentsEnabled, "customEnchantmentsEnabled default true");
+        check(s.unbreakingAsArmor, "unbreakingAsArmor default true");
         checkClose(s.biteDamageBase, 1.0, 1e-9, "biteDamageBase default 1.0");
         checkClose(s.biteDamagePerLevel, 0.5, 1e-9, "biteDamagePerLevel default 0.5");
         check(s.biteSlownessBaseTicks == 12, "biteSlownessBaseTicks default 12");
@@ -765,6 +766,11 @@ public final class RefactoredSuiteTest {
         checkClose(WolfGear.biteBonus(3), 2.0, 1e-9, "Vanilla wolf armor keeps bite while mineral armor is off");
         WolfGear.applySettings(new Settings(loadYaml("equipment:\n  armor-enchanting-enabled: false\n")));
         check(WolfGear.mineralArmorEnabled && !WolfGear.armorEnchantingEnabled && WolfGear.customEnchantmentsEnabled, "Only enchanting off");
+        for (int level = 0; level <= 3; level++) checkClose(Unbreaking.saves(level), new double[]{0, .2, 4 / 15., .3}[level], 1e-9, "Unbreaking " + level + " saves as on player armor");
+        check(Unbreaking.spent(1000, 0) == 1000 && Unbreaking.spent(0, 3) == 0, "Nothing is saved without the enchantment");
+        WolfGear.applySettings(new Settings(loadYaml("equipment:\n  unbreaking-as-armor: false\n")));
+        check(WolfGear.mineralArmorEnabled && WolfGear.armorEnchantingEnabled && WolfGear.customEnchantmentsEnabled, "Only the odds of unbreaking change");
+        for (int level = 0; level <= 3; level++) checkClose(Unbreaking.saves(level), level / (level + 1.0), 1e-9, "Unbreaking " + level + " saves as on a tool");
 
         // Bootstrap config reader
         FileConfiguration bootCfg = loadYaml("""

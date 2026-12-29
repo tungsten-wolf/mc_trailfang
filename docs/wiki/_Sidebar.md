@@ -1,4 +1,4 @@
-**[TrailFang 3.85.0](README.md)**
+**[TrailFang 3.86.0](README.md)**
 
 - [시작하기](시작하기.md)
 - [명령어](명령어.md)
