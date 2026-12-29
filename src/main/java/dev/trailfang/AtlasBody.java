@@ -171,4 +171,19 @@ final class AtlasBody {
         }
         return true;
     }
+
+    /** Nobody jumps over fire or lava. The next push of a mob would be the last. */
+    boolean burning(int x, int z, int a, int b, double feet) {
+        int steps = Math.max(Math.abs(a - x), Math.abs(b - z));
+        int y = floor(feet + .01);
+        for (int i = 1; i < steps; i++) {
+            int px = x + Math.round((a - x) * (float) i / steps), pz = z + Math.round((b - z) * (float) i / steps);
+            for (int k = 1; k <= 12; k++) {
+                AtlasCell c = cells.at(px, y - k, pz);
+                if (c.danger) return true;
+                if (c.boxes.length > 0 || c.water) break;
+            }
+        }
+        return false;
+    }
 }

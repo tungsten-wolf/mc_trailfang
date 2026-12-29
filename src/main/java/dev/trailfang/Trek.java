@@ -39,7 +39,7 @@ final class Trek {
     private long at = -100, movedAt, retry, launched, checked = -100, soughtAt = -100;
     private int bad, failures;
     private Location anchor;
-    private boolean flying;
+    private boolean flying, running;
     private int flight;
     
     private Location aim;
@@ -49,8 +49,6 @@ final class Trek {
         return this.at == now;
     }
 
-    static final boolean LOG = System.getenv("TREKLOG") != null; //DBG
-    private void log(long now, String m) { if (LOG) System.out.println("TREK " + now + " " + Integer.toHexString(this.hashCode() & 0xfff) + " " + m); } //DBG
 
     static boolean leads(Companion c, long now) {
         return c.trek != null && c.trek.leads(now);
@@ -72,7 +70,7 @@ final class Trek {
 
     /** Whether to let the wolf arrive on foot. */
     boolean promising(long now) {
-        return this.pads != null ? this.left() <= LONGEST : this.job != null && now - this.job.asked < 20;
+        return this.pads != null ? this.left() <= LONGEST : this.job != null && this.failures == 0 && now - this.job.asked < 20;
     }
 
     private double left() {
@@ -89,7 +87,6 @@ final class Trek {
     }
 
     private boolean give(long now, int pause) {
-        if (LOG) log(now, "give next=" + this.next + "/" + this.pads.size() + " " + (this.next < this.pads.size() ? this.pads.get(this.next) : "end") + " moved=" + this.movedAt + " by " + StackWalker.getInstance().walk(f -> f.skip(1).findFirst().get().getLineNumber())); //DBG
         this.stop();
         this.retry = now + pause;
         return false;
@@ -211,14 +208,17 @@ final class Trek {
     private void collect(Companion c, Location from, long now) {
         if (this.job == null || this.job.result == null) return;
         AtlasSearch.Result found = this.job.result;
-        if (LOG) log(now, "found " + found.end() + " pads=" + found.pads().size() + " ticks=" + (int) found.ticks() + " exp=" + found.expanded() + " after=" + (now - this.job.asked) + " ms=" + this.job.nanos / 1e6 + " ask=" + this.job.ask + " hp=" + c.wolf.getHealth() + " rounds=" + this.job.rounds + " " + c.app.atlas.fault); //DBG
-        if (LOG && found.pads().size() < 60) for (Pad p : found.pads()) System.out.print(p.way() + "/" + p.mode() + "(" + p.x() + "," + p.y() + "," + p.z() + ") "); //DBG
         this.job = null;
         if (found.end() != AtlasSearch.End.FOUND || found.pads().size() < 2) {
             if (this.pads == null) {
                 this.failures = Math.min(5, this.failures + 1);
                 this.retry = now + (10L << this.failures);
             }
+            return;
+        }
+        if (this.kind == Kind.HUNT && this.pads == null && ordinary(found, from)) {
+            // The tactics that got it here know better how to close in on open ground.
+            this.retry = now + 30;
             return;
         }
         if (this.kind == Kind.FOLLOW && found.ticks() > LONGEST * 1.5) {
@@ -251,6 +251,13 @@ final class Trek {
         this.checked = -100;
     }
 
+    /** Nothing here that the wolf could not do by itself, and no great detour either. */
+    private static boolean ordinary(AtlasSearch.Result found, Location from) {
+        for (Pad p : found.pads()) if (p.way() != Way.WALK && p.way() != Way.HOP) return false;
+        Pad end = found.pads().getLast();
+        return found.ticks() < 15 + 1.6 * AtlasSearch.WALK * Math.hypot(end.x() - from.getX(), end.z() - from.getZ());
+    }
+
     private static double square(double v) {
         return v * v;
     }
@@ -281,15 +288,17 @@ final class Trek {
                 return this.give(now, 0);
             }
         }
-        boolean moved = switch (to.way()) {
+        boolean soft = !c.wolf.isOnGround() && !c.wolf.isInWater() && to.mode() == Mode.GROUND && to.way() != Way.CLIMB && to.way() != Way.LEAP
+            && last.mode() == Mode.GROUND && from.getY() > to.y() + .02;
+        boolean moved = soft ? this.coast(c, body, from, now) : switch (to.way()) {
             case LEAP -> this.leap(c, body, from, last, to, now);
             case DROP -> this.drop(c, from, to, now);
             case CLIMB -> this.climb(c, from, last, to);
-            default -> last.mode() == Mode.WATER || to.mode() == Mode.WATER ? this.swim(c, from, last, to) : this.walk(c, body, from, now);
+            default -> last.mode() == Mode.WATER || to.mode() == Mode.WATER ? this.swim(c, from, last, to)
+                : this.stride(c, body, from, now) || this.walk(c, body, from, now);
         };
         if (!moved) return this.give(now, 2);
         this.at = now;
-        if (LOG && now % 4 == 0) log(now, String.format("at %.2f %.2f %.2f v=%.2f,%.2f,%.2f g=%b w=%b next=%d %s", from.getX(), from.getY(), from.getZ(), c.wolf.getVelocity().getX(), c.wolf.getVelocity().getY(), c.wolf.getVelocity().getZ(), c.wolf.isOnGround(), c.wolf.isInWater(), this.next, to)); //DBG
         return true;
     }
 
@@ -372,12 +381,89 @@ final class Trek {
         return true;
     }
 
+    /**
+     * Takes a step up in its run. The game would walk against the block, stop, hop and speed up again.
+     * The jump starts early enough to clear the edge and comes down as far on as the ground there allows.
+     */
+    private boolean stride(Companion c, AtlasBody body, Location from, long now) {
+        Wolf w = c.wolf;
+        Pad to = this.pads.get(this.next);
+        if (!w.isOnGround() || w.isInWater() || to.mode() != Mode.GROUND || to.way() != Way.HOP) return false;
+        int ticks = AtlasBody.flight(to.y() - from.getY());
+        if (ticks == 0) return false;
+        double most = Math.min(AtlasSearch.REACH, this.speed(c) * .26);
+        int end = this.next;
+        for (int i = this.next; i < this.pads.size() && i <= this.next + 3; i++) {
+            Pad p = this.pads.get(i);
+            if (i > this.next && (p.way() != Way.WALK || p.mode() != Mode.GROUND || Math.abs(p.y() - to.y()) > .01)) break;
+            double d = Math.hypot(p.x() - from.getX(), p.z() - from.getZ());
+            if (d / ticks > most) break;
+            if (d / ticks >= .14 && body.arc(from.getX(), from.getY(), from.getZ(), p.x(), p.y(), p.z(), ticks)) end = i;
+            else if (i > this.next) break;
+            else end = -1;
+        }
+        // Too close for a run. Then straight up along the wall and over the edge.
+        if (end < 0 && Math.hypot(to.x() - from.getX(), to.z() - from.getZ()) < 1.15
+            && body.free(from.getX(), from.getZ(), from.getY(), to.y() + .3 + AtlasBody.TALL)
+            && body.free(to.x(), to.z(), to.y(), to.y() + .3 + AtlasBody.TALL)) end = this.next;
+        else if (end < 0) return false;
+        Pad p = this.pads.get(end);
+        double dx = p.x() - from.getX(), dz = p.z() - from.getZ(), d = Math.hypot(dx, dz);
+        if (!c.motion.safePath(from, new Location(from.getWorld(), p.x(), p.y(), p.z()))) return false;
+        w.setVelocity(new Vector(dx / ticks, .42, dz / ticks));
+        this.face(w, dx, dz, 0);
+        this.next = end;
+        this.flying = true;
+        this.flight = ticks;
+        this.launched = now;
+        this.running = true;
+        return true;
+    }
+
+    private void face(Wolf w, double dx, double dz, float pitch) {
+        w.setRotation((float) Math.toDegrees(Math.atan2(-dx, dz)), pitch);
+    }
+
+    /** Off a step or a slope of steps. It keeps its pace and comes down on the furthest place that it can reach. */
+    private boolean coast(Companion c, AtlasBody body, Location from, long now) {
+        Vector v = c.wolf.getVelocity();
+        Pad best = null;
+        int time = 0;
+        double high = from.getY(), before = this.pads.get(this.next).y();
+        for (int i = this.next; i < this.pads.size() && i <= this.next + 3; i++) {
+            Pad p = this.pads.get(i);
+            if (p.mode() != Mode.GROUND || i > this.next && p.way() != Way.WALK && p.way() != Way.DROP || p.y() > before + .01
+                || i > this.next && high - p.y() > 2.3) break;
+            before = p.y();
+            int ticks = 0;
+            double y = high, fall = Math.min(v.getY(), 0);
+            while (y > p.y() + .001 && ticks < 40) {
+                y += fall;
+                fall = (fall - .08) * .98;
+                ticks++;
+            }
+            double d = Math.hypot(p.x() - from.getX(), p.z() - from.getZ()) - (i > this.next ? .15 : 0);
+            if (best != null && (d / Math.max(1, ticks) > .33 || !body.free((from.getX() + p.x()) / 2, (from.getZ() + p.z()) / 2, Math.max(p.y(), (high + p.y()) / 2 - .3), high + AtlasBody.TALL)
+                || !body.free(p.x(), p.z(), p.y(), high + AtlasBody.TALL))) break;
+            best = p;
+            time = Math.max(1, ticks);
+            this.next = i;
+        }
+        if (best == null) return false;
+        double dx = best.x() - from.getX(), dz = best.z() - from.getZ(), d = Math.hypot(dx, dz);
+        Vector want = d < .02 ? new Vector() : new Vector(dx / d, 0, dz / d).multiply(Math.min(.33, d / time));
+        c.wolf.setVelocity(Motion.steerAir(v, want, .06));
+        this.movedAt = now;
+        return true;
+    }
+
     private boolean drop(Companion c, Location from, Pad to, long now) {
         double dx = to.x() - from.getX(), dz = to.z() - from.getZ(), d = Math.hypot(dx, dz);
         Wolf w = c.wolf;
         if (w.isOnGround()) {
-            this.movedAt = Math.min(this.movedAt, now);
-            return this.steer(c, to.x(), to.y(), to.z(), Math.min(this.speed(c), 1.05));
+            if (from.getY() - to.y() > AtlasSearch.SOFT && (this.pads.get(this.next).mode() != Mode.WATER
+                    || !c.app.atlas.live(from.getWorld()).free(to.x(), to.z(), to.y() + 1, from.getY() + AtlasBody.TALL))) return false;
+            return this.steer(c, to.x(), to.y(), to.z(), from.getY() - to.y() > 1.3 ? Math.min(this.speed(c), 1.05) : this.speed(c));
         }
         // Falling. Stay over the middle of the place below.
         Vector v = w.getVelocity();
@@ -397,7 +483,11 @@ final class Trek {
         if (ticks == 0 || Math.hypot(dx, dz) / ticks > AtlasSearch.REACH + .03) {
             return off >= .1 && this.steer(c, last.x(), last.y(), last.z(), .6);
         }
-        if (!body.arc(from.getX(), from.getY(), from.getZ(), to.x(), to.y(), to.z(), ticks)) return false;
+        if (!body.arc(from.getX(), from.getY(), from.getZ(), to.x(), to.y(), to.z(), ticks)
+                || body.burning(from.getBlockX(), from.getBlockZ(), AtlasBody.floor(to.x()), AtlasBody.floor(to.z()), from.getY())) {
+            c.app.atlas.forget(from.getWorld(), from.getBlockX() >> 4, from.getBlockZ() >> 4);
+            return false;
+        }
         Location pad = new Location(from.getWorld(), to.x(), to.y(), to.z());
         if (!c.motion.safePath(from, pad)) return false;
         // Another wolf stands there. It moves on in a moment.
@@ -407,6 +497,7 @@ final class Trek {
         this.flying = true;
         this.flight = ticks;
         this.launched = now;
+        this.running = false;
         return true;
     }
 
@@ -417,11 +508,17 @@ final class Trek {
         if (age > 1 && (w.isOnGround() || w.isInWater()) || age > this.flight + 12) {
             this.flying = false;
             double d = Math.hypot(to.x() - from.getX(), to.z() - from.getZ());
-            if (d > 1 || Math.abs(from.getY() - to.y()) > .6) return this.give(now, 2);
-            // Dig in, as the next place may be a jump away again.
-            Vector v = w.getVelocity();
-            w.setVelocity(v.setX(v.getX() * .35).setZ(v.getZ() * .35));
-            this.next++;
+            if (d > 1 || Math.abs(from.getY() - to.y()) > .6) {
+                // Short of it, or on the step before. The way still goes on from there.
+                if (!this.running || !this.resume(from)) return this.give(now, 2);
+            } else {
+                this.next++;
+                boolean on = this.running && this.next < this.pads.size() && this.pads.get(this.next).way() != Way.LEAP
+                    && !(this.pads.get(this.next).way() == Way.DROP && from.getY() - this.pads.get(this.next).y() > 1.3);
+                Vector v = w.getVelocity();
+                // Dig in, as the next place may be a jump away again.
+                if (!on) w.setVelocity(v.setX(v.getX() * .35).setZ(v.getZ() * .35));
+            }
             this.movedAt = now;
             this.at = now;
             return this.next < this.pads.size() || this.give(now, 0);
@@ -430,11 +527,23 @@ final class Trek {
             Vector way = new Vector(to.x() - from.getX(), 0, to.z() - from.getZ());
             double d = way.length();
             if (d > .01) way.multiply(Rules.gapSpeed(d, this.flight - age) / d);
-            w.setVelocity(Motion.steerAir(w.getVelocity(), way, .065));
+            w.setVelocity(Motion.steerAir(w.getVelocity(), way, age <= 2 ? .2 : .1));
         }
         this.movedAt = now;
         this.at = now;
         return true;
+    }
+
+    /** The place on the way that the wolf stands on now. */
+    private boolean resume(Location from) {
+        for (int i = Math.min(this.next, this.pads.size() - 1); i >= Math.max(0, this.next - 4); i--) {
+            Pad p = this.pads.get(i);
+            if (p.mode() != Mode.GROUND || Math.abs(p.y() - from.getY()) > .3
+                || square(p.x() - from.getX()) + square(p.z() - from.getZ()) > .8 * .8) continue;
+            this.next = Math.min(i + 1, this.pads.size() - 1);
+            return true;
+        }
+        return false;
     }
 
     /** Up and down ladders and vines at the pace of a player, and off the top onto the floor. */
@@ -471,7 +580,7 @@ final class Trek {
             dz = this.pads.get(i).z() - last.z();
         }
         if (dx * dx + dz * dz < .1) return;
-        w.setRotation((float) Math.toDegrees(Math.atan2(-dx, dz)), to.y() > last.y() ? -35 : 25);
+        this.face(w, dx, dz, to.y() > last.y() ? -35 : 25);
     }
 
     private boolean swim(Companion c, Location from, Pad last, Pad to) {
