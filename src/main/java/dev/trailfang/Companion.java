@@ -91,6 +91,8 @@ final class Companion {
     long runUntil;
     boolean urgent;
     long protectUntil;
+    /** Since when, and when last, the search for a wide pad beside an owner with elytra found nothing. */
+    private long padless = -1L, padlessAt;
     final Rejoin rejoin = new Rejoin();
     final Distress distress = new Distress();
     final Pressure pressure = new Pressure();
@@ -127,6 +129,8 @@ final class Companion {
     double pvpWeaveMag = 1.25;
     final Map<UUID, Long> pvpTaps = new HashMap<>();
     boolean emergencyRescue;
+    boolean refuging;
+    final Refuge refuge = new Refuge();
     boolean transferring;
     boolean alreadyRescuedFromFire;
     final RecallClock clock = new RecallClock();
@@ -969,8 +973,8 @@ final class Companion {
                             this.rejoin(p);
                         } else if (cause == RecallClock.Cause.HELP) {
                             if (this.recall(p, false, false, true)) this.app.combat.request(this.ownerId);
-                        } else {
-                            this.recall(p);
+                        } else if (!this.recall(p)) {
+                            this.takeRefuge(cause);
                         }
                     } else if (cause == RecallClock.Cause.ESCAPE && !busy
                             && this.clock.earlyEscape(now, this.pressure.elapsed(now))) {
@@ -981,13 +985,18 @@ final class Companion {
                 } else {
                     this.rejoin.reset();
                     this.distress.reset();
-                    this.clock.clear();
+                    // A guard, or a wolf whose owner is away, has only its surroundings to go to.
+                    RecallClock.Cause cause = roaming ? this.harm() : RecallClock.Cause.NONE;
+                    if (cause == RecallClock.Cause.HAZARD && !this.hazardAt(this.wolf.getLocation())) cause = RecallClock.Cause.NONE;
+                    if (this.clock.due(now, cause, 0L)) this.takeRefuge(cause);
                 }
+                this.refuge.note(this, now);
             }
         }
     }
 
-    private RecallClock.Cause reason(Player p, boolean busy) {
+    /** Harm to the body of the wolf, whoever and wherever its owner is. */
+    private RecallClock.Cause harm() {
         if (this.app.cfg.adaptive && this.motion.blastRescue) {
             return RecallClock.Cause.BLAST;
         } else if (this.wolf.isInLava()) {
@@ -1007,56 +1016,100 @@ final class Companion {
                 return RecallClock.Cause.HAZARD;
             } else if (this.wolf.isInPowderedSnow()) {
                 return RecallClock.Cause.FREEZE;
-            } else if (!this.app.cfg.adaptive || !this.motion.needsRescue && !this.pressure.failed(this.wolf, this.app.time)) {
-                if (this.app.cfg.emergencyRescue
-                    && !this.alreadyRescuedFromFire
-                    && PvpManeuvers.calm(this.wolf.getFireTicks(), this) > 0
-                    && !this.wolf.hasPotionEffect(PotionEffectType.FIRE_RESISTANCE)) {
-                    return RecallClock.Cause.FIRE;
-                } else if (this.app.cfg.adaptive && this.pressure.fleeing(this.app.time) && this.pressure.threat(this.wolf, this.app.time) != null) {
-                    return RecallClock.Cause.EVADING;
-                }
-
-                // Escape from immediate harm still has priority. Do not follow a flyover,
-                // even via a blocked route, a short wing fold or an old recall timer.
-                if (WingLanding.waiting(p, this.app.time)) {
-                    this.distress.reset();
-                    return RecallClock.Cause.NONE;
-                }
-
-                if (!busy && this.escape == null && !Trek.leads(this, this.app.time) && this.distress.blocked(this, p, this.app.time)) {
-                    return RecallClock.Cause.HELP;
-                }
-
-                if (this.app.columns.waiting(this, p) != null) {
-                    return RecallClock.Cause.NONE;
-                }
-
-                double d2 = this.wolf.getLocation().distanceSquared(p.getLocation());
-                if (!busy && !this.rest.deepOwner && this.escape == null && this.needsFollow(p, d2)) {
-                    if (d2 < 48 * 48 && this.trek.promising(this.app.time)) {
-                        // It is on its way over a ladder or a gap, however far round that leads.
-                        this.clock.clear();
-                        return RecallClock.Cause.NONE;
-                    }
-
-                    Location at = this.wolf.getLocation();
-                    boolean wings = this.app.cfg.adaptive && d2 >= 81 && WingLanding.worn(p);
-                    if ((!wings || d2 < 256) && this.rejoin
-                        .progress(Math.sqrt(d2), at.getX(), at.getY(), at.getZ(), this.goal.followingOwner() && this.travelling())) {
-                        this.clock.clear();
-                    }
-
-                    return wings ? RecallClock.Cause.WINGS : RecallClock.Cause.FOLLOW;
-                }
-
-                return RecallClock.Cause.NONE;
             }
-
-            return RecallClock.Cause.ESCAPE;
+            return RecallClock.Cause.NONE;
         } else {
             return RecallClock.Cause.AIR;
         }
+    }
+
+    private RecallClock.Cause reason(Player p, boolean busy) {
+        RecallClock.Cause harm = this.harm();
+        if (harm != RecallClock.Cause.NONE) return harm;
+        if (!this.app.cfg.adaptive || !this.motion.needsRescue && !this.pressure.failed(this.wolf, this.app.time)) {
+            if (this.app.cfg.emergencyRescue
+                && !this.alreadyRescuedFromFire
+                && PvpManeuvers.calm(this.wolf.getFireTicks(), this) > 0
+                && !this.wolf.hasPotionEffect(PotionEffectType.FIRE_RESISTANCE)) {
+                return RecallClock.Cause.FIRE;
+            } else if (this.app.cfg.adaptive && this.pressure.fleeing(this.app.time) && this.pressure.threat(this.wolf, this.app.time) != null) {
+                return RecallClock.Cause.EVADING;
+            }
+
+            // Escape from immediate harm still has priority. Do not follow a flyover,
+            // even via a blocked route, a short wing fold or an old recall timer.
+            if (WingLanding.waiting(p, this.app.time)) {
+                this.distress.reset();
+                return RecallClock.Cause.NONE;
+            }
+
+            if (!busy && this.escape == null && !Trek.leads(this, this.app.time) && this.distress.blocked(this, p, this.app.time)) {
+                return RecallClock.Cause.HELP;
+            }
+
+            if (this.app.columns.waiting(this, p) != null) {
+                return RecallClock.Cause.NONE;
+            }
+
+            double d2 = this.wolf.getLocation().distanceSquared(p.getLocation());
+            if (!busy && !this.rest.deepOwner && this.escape == null && this.needsFollow(p, d2)) {
+                if (d2 < 48 * 48 && this.trek.promising(this.app.time)) {
+                    // It is on its way over a ladder or a gap, however far round that leads.
+                    this.clock.clear();
+                    return RecallClock.Cause.NONE;
+                }
+
+                Location at = this.wolf.getLocation();
+                boolean wings = this.app.cfg.adaptive && d2 >= 81 && WingLanding.worn(p);
+                if ((!wings || d2 < 256) && this.rejoin
+                    .progress(Math.sqrt(d2), at.getX(), at.getY(), at.getZ(), this.goal.followingOwner() && this.travelling())) {
+                    this.clock.clear();
+                }
+
+                return wings ? RecallClock.Cause.WINGS : RecallClock.Cause.FOLLOW;
+            }
+
+            return RecallClock.Cause.NONE;
+        }
+
+        return RecallClock.Cause.ESCAPE;
+    }
+
+    /** To safe ground nearby, because the owner is out of reach. A null cause is the void below the world. */
+    private boolean takeRefuge(RecallClock.Cause cause) {
+        boolean fallen = cause == null;
+        if (!this.app.cfg.emergencyRescue || this.transferring || !fallen && (!Refuge.helps(cause) || !this.free())) return false;
+        Location spot = fallen ? this.refuge.fromVoid(this) : this.refuge.find(this, cause, this.app.time);
+        this.transferring = this.refuging = true;
+        try {
+            if (!Landing.transfer(this.wolf, spot, fallen)) return false;
+        } finally {
+            this.transferring = this.refuging = false;
+        }
+        this.settle(30L);
+        this.app.roster.note(this.wolf);
+        return true;
+    }
+
+    /** The place changed under the wolf: nothing it had planned fits any more. */
+    private void settle(long pause) {
+        this.battleUntil = this.calledUntil = 0L;
+        this.ride.clear();
+        this.clearTactics();
+        this.pressure.clear();
+        this.pursuit.reset();
+        this.rejoin.reset();
+        this.app.contact.markDirty();
+        this.app.visuals.change(this);
+        this.intercept = null;
+        this.recallUntil = 0L;
+        this.withdraw(this.app.time + pause);
+        this.wolf.getPathfinder().stopPathfinding();
+        this.motion.reset();
+        this.goal.reset();
+        this.escape = null;
+        this.clock.landed(this.app.time);
+        this.distress.landed(this.app.time);
     }
 
     boolean returning(Player p) {
@@ -1165,15 +1218,16 @@ final class Companion {
 
     boolean rescueFromVoid() {
         if (Step.guard(this)) {
-            return Step.rescue(this);
+            return Step.rescue(this) || this.takeRefuge(null);
         }
 
         Player p = Bukkit.getPlayer(this.ownerId);
-        if (p != null && !this.emergencyRescue && this.wolf.isValid() && !this.wolf.isDead()) {
+        if (p == null) return this.takeRefuge(null);
+        if (!this.emergencyRescue && this.wolf.isValid() && !this.wolf.isDead()) {
             this.emergencyRescue = true;
 
             try {
-                return this.recall(p, true, false);
+                return this.recall(p, true, false) || this.takeRefuge(null);
             } finally {
                 this.emergencyRescue = false;
             }
@@ -1233,6 +1287,29 @@ final class Companion {
         return this.recall(p, emergency, choosy, false);
     }
 
+    /** Elytra are worn in mines and on bridges, too, where no wide pad exists. A wolf in danger then takes the place
+     * it would take beside any other owner. One that only follows tries every sample of the wide search first. */
+    private Location wingSpot(Player p, boolean emergency, boolean choosy, boolean help, boolean different) {
+        boolean danger = emergency || help || !choosy && !different;
+        long now = this.app.time;
+        Location spot = WingLanding.find(this, p, this.app.hazards, emergency || help || !choosy);
+        if (spot != null) {
+            this.padless = -1L;
+            return spot;
+        }
+        if (!danger) {
+            if (this.padless < 0L || now - this.padlessAt > 40L) this.padless = now;
+            this.padlessAt = now;
+            // It may already stand on the nearest pad while the owner is on ice or among fires.
+            if (WingLanding.find(this, p, this.app.hazards, true) != null) this.padless = -1L;
+            return this.padless < 0L || now - this.padless < WingLanding.SEARCH ? null
+                : Landing.near(this, p, this.app.hazards, false, true);
+        }
+        return different ? Landing.across(this, p, this.app.hazards)
+            : help ? Landing.help(this, p, this.app.hazards)
+            : Landing.near(this, p, this.app.hazards, emergency, choosy);
+    }
+
     private boolean recall(Player p, boolean emergency, boolean choosy, boolean help) {
         return this.recall(p, emergency, choosy, help, null);
     }
@@ -1250,7 +1327,7 @@ final class Companion {
 
         boolean different = this.wolf.getWorld() != p.getWorld();
         Location spot = hunter != null ? Landing.flank(this, p, this.app.hazards, hunter.getLocation())
-            : WingLanding.worn(p) ? WingLanding.find(this, p, this.app.hazards, emergency || help || !choosy)
+            : WingLanding.worn(p) ? this.wingSpot(p, emergency, choosy, help, different)
             : different ? Landing.across(this, p, this.app.hazards)
             : help ? Landing.help(this, p, this.app.hazards)
             : Landing.near(this, p, this.app.hazards, emergency, choosy);
@@ -1276,23 +1353,7 @@ final class Companion {
             }
         }
 
-        this.battleUntil = this.calledUntil = 0L;
-        this.ride.clear();
-        this.clearTactics();
-        this.pressure.clear();
-        this.pursuit.reset();
-        this.rejoin.reset();
-        this.app.contact.markDirty();
-        this.app.visuals.change(this);
-        this.intercept = null;
-        this.recallUntil = 0L;
-        this.withdraw(this.app.time + (!different && !defending ? 30 : 0));
-        this.wolf.getPathfinder().stopPathfinding();
-        this.motion.reset();
-        this.goal.reset();
-        this.escape = null;
-        this.clock.landed(this.app.time);
-        this.distress.landed(this.app.time);
+        this.settle(!different && !defending ? 30 : 0);
         Companion rebound = this.app.pets.get(this.wolf.getUniqueId());
         if (rebound != null && rebound != this) {
             rebound.clock.landed(this.app.time);

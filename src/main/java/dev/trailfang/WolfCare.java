@@ -13,15 +13,12 @@ import org.bukkit.SoundCategory;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
-import org.bukkit.attribute.AttributeModifier;
-import org.bukkit.attribute.AttributeModifier.Operation;
 import org.bukkit.entity.Enemy;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Tameable;
 import org.bukkit.entity.Wolf;
-import org.bukkit.inventory.EquipmentSlotGroup;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 
@@ -40,27 +37,18 @@ final class WolfCare {
         this.w = pet.wolf;
     }
 
-    static double burnFactor(double reduction) {
-        return 1.0 - Math.clamp(reduction, 0.0, 0.95);
-    }
-
     private static void ignoreRails(Wolf w) {
         PlatformBridge.clearRailMalus(w);
     }
 
-    void attach() {
+    /** Up to 3.86 wolves burned for a shorter time. A plugin reload can leave that on a loaded wolf. */
+    private void burnLikeAnyWolf() {
         AttributeInstance burn = this.w.getAttribute(Attribute.BURNING_TIME);
-        if (burn != null) {
-            burn.removeModifier(this.pet.app.burnKey);
-            if (this.pet.app.cfg.burnReduction > 0.0) {
-                burn.addTransientModifier(
-                    new AttributeModifier(
-                        this.pet.app.burnKey, burnFactor(this.pet.app.cfg.burnReduction) - 1.0, Operation.MULTIPLY_SCALAR_1, EquipmentSlotGroup.ANY
-                    )
-                );
-            }
-        }
+        if (burn != null) burn.removeModifier(this.pet.app.burnKey);
+    }
 
+    void attach() {
+        this.burnLikeAnyWolf();
         PersistentDataContainer data = this.w.getPersistentDataContainer();
         if (data.has(this.pet.app.quietKey, PersistentDataType.BYTE)) {
             this.w.setSilent(false);
@@ -73,11 +61,7 @@ final class WolfCare {
 
     void detach() {
         this.pet.restoreStealthSilence();
-        AttributeInstance burn = this.w.getAttribute(Attribute.BURNING_TIME);
-        if (burn != null) {
-            burn.removeModifier(this.pet.app.burnKey);
-        }
-
+        this.burnLikeAnyWolf();
         Voices.apply(this.w, false);
     }
 

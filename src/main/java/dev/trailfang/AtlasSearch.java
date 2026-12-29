@@ -363,8 +363,23 @@ final class AtlasSearch {
             double distance = Math.hypot(dx, dz);
             if (ticks == 0 || distance / ticks > REACH) continue;
             double price = base + ticks + 5 + distance * .5 + this.heat(a, AtlasBody.floor(t), b);
-            if (this.body.arc(x + .5, feet, z + .5, a + .5, t, b + .5, ticks)) this.visit(a, b, round(t), Mode.GROUND, Way.LEAP, n, price);
+            if (this.body.arc(x + .5, feet, z + .5, a + .5, t, b + .5, ticks) && !this.burning(x, z, a, b, feet)) this.visit(a, b, round(t), Mode.GROUND, Way.LEAP, n, price);
         }
+    }
+
+    /** Nobody jumps over fire or lava. The next push of a mob would be the last. */
+    private boolean burning(int x, int z, int a, int b, double feet) {
+        int steps = Math.max(Math.abs(a - x), Math.abs(b - z));
+        int y = AtlasBody.floor(feet + .01);
+        for (int i = 1; i < steps; i++) {
+            int px = x + Math.round((a - x) * (float) i / steps), pz = z + Math.round((b - z) * (float) i / steps);
+            for (int k = 1; k <= 12; k++) {
+                AtlasCell c = this.body.at(px, y - k, pz);
+                if (c.danger) return true;
+                if (c.boxes.length > 0 || c.water) break;
+            }
+        }
+        return false;
     }
 
     private void water(int n) {

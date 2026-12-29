@@ -127,7 +127,8 @@ final class Roster implements Listener {
             Roster.Entry e = new Roster.Entry(
                 w.getOwnerUniqueId(),
                 region,
-                !w.isSitting()
+                // A standing wolf also strikes the sitting pose for a tick at a time while its owner is away.
+                !(w.isSitting() && PlatformBridge.orderedToSit(w))
                     && (c == null || c.sitHome == null)
                     && !w.isLeashed()
                     && !w.isInsideVehicle()
@@ -358,7 +359,16 @@ final class Roster implements Listener {
         this.retry.put(r, this.app.time + 1200L);
         // A specific saved chunk, never generation or a search of neighbouring chunks.
         world.getChunkAtAsync(r.x, r.z, false, urgent || across != null)
-            .whenComplete((chunk, error) -> this.ready.add(new Roster.Ready(r, chunk, error, across != null)));
+            .whenComplete((chunk, error) -> {
+                // Without a ticket the server may unload the chunk again before the next tick. The wolf in it
+                // is then loaded twice in a row, and can no longer be found by its id.
+                if (error == null && chunk != null && Bukkit.isPrimaryThread() && this.app.isEnabled()) this.keep(r, chunk);
+                this.ready.add(new Roster.Ready(r, chunk, error, across != null));
+            });
+    }
+
+    private void keep(Roster.Region r, Chunk chunk) {
+        if (chunk.addPluginChunkTicket(this.app)) this.tickets.put(r, this.app.time + 140L);
     }
 
     /** Whether this has a ticket for the chunk. */
@@ -393,9 +403,7 @@ final class Roster implements Listener {
             } else {
                 this.transientMiss.remove(r);
                 Chunk chunk = done.chunk;
-                if (chunk.addPluginChunkTicket(this.app)) {
-                    this.tickets.put(r, this.app.time + 140L);
-                }
+                this.keep(r, chunk);
 
                 boolean found = false;
 

@@ -99,7 +99,7 @@ final class Trek {
         Wolf w = c.wolf;
         return c.free() && w.getWidth() <= .62 && w.getHeight() <= .87 && c.sitHome == null && c.escape == null && c.kite == null
             && c.intercept == null && !c.diving.active && !c.rest.deepOwner && c.rest.spot == null && !c.transferring && !c.paused
-            && !c.shoved.on(w, now) && !c.ownerSneaking() && w.getFireTicks() <= 0 && !w.isInLava() && !w.isInPowderedSnow()
+            && !c.shoved.on(w, now) && !c.motion.needsRescue && !c.motion.persistentDanger && !c.motion.blastRescue && !c.ownerSneaking() && w.getFireTicks() <= 0 && !w.isInLava() && !w.isInPowderedSnow()
             && !c.reflex.leads(now) && !c.piglin.dodging(now) && !(w.getTarget() instanceof Player)
             && (this.flying || !c.motion.airborne()) && Precision.controlled(w)
             && (owner == null || !WingLanding.waiting(owner, now) && c.app.columns.waiting(c, owner) == null);
