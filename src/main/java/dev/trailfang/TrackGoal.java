@@ -73,7 +73,8 @@ final class TrackGoal extends WolfGoal {
         Decision.refresh(this.pet);
         if (!this.pet.free()) {
             return null;
-        } else if (this.pet.escape != null || this.pet.motion.airborne() || this.pet.sidestep.leads(this.app.time)) {
+        } else if (this.pet.escape != null || this.pet.motion.airborne() || this.pet.sidestep.leads(this.app.time)
+                || Trek.leads(this.pet, this.app.time)) {
             return this.w;
         } else if (this.pet.sitHome == null) {
             Player owner = this.pet.owner();
@@ -321,6 +322,12 @@ final class TrackGoal extends WolfGoal {
     void run() {
         if (this.pet.kite != null || this.pet.piglin.running(this.app.time))
             this.app.combat.coverBite(this.pet);
+        if (Trek.leads(this.pet, this.app.time)) {
+            this.movedAt = this.app.time;
+            this.previous = null;
+            this.nextPath = 0L;
+            return;
+        }
         if (this.pet.piglin.dodging(this.app.time)) return;
         if (this.pet.sidestep.leads(this.app.time) || this.app.cfg.meleeEntry && this.pet.reflex.leads(this.app.time)
                 && this.w.getTarget() instanceof Mob) return;

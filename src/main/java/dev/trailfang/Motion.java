@@ -262,7 +262,7 @@ final class Motion {
     }
 
     boolean airborne() {
-        return this.landing != null || this.fall.active();
+        return this.landing != null || this.fall.active() || this.pet.trek != null && this.pet.trek.airborne();
     }
 
     boolean safePath(Location from, Location to) {
