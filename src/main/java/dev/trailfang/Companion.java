@@ -74,6 +74,7 @@ final class Companion {
     boolean counter;
     long escortUntil;
     long calledUntil;
+    long truceFrom, truceUntil; // Truce
     long battleUntil;
     long lastSeparation = -1L;
     final Call gaze = new Call();
@@ -378,6 +379,7 @@ final class Companion {
         if (TrustList.trusted(this.app, this.ownerId, attacker) || Exile.hides(this, attacker)) {
             return;
         }
+        Truce.provoked(this);
         if (this.grudge.makeHostile(attacker, this.app.time)) {
             this.saveGrudge();
         }
@@ -636,6 +638,7 @@ final class Companion {
             && this.escape == null
             && this.intercept == null
             && this.app.time >= this.recallUntil
+            && !Truce.active(this)
             && this.wolf.isAdult()
             && this.free();
     }

@@ -964,34 +964,29 @@ public final class TrailFang extends JavaPlugin implements Listener {
         return Team.of((horn == EquipmentSlot.OFF_HAND ? hands.getItemInMainHand() : hands.getItemInOffHand()).getType());
     }
 
+    /** Calls off the fight and gathers the wolves that hear the horn. Guards stop as well, but go back to their places. */
     private void rally(Player owner, DyeColor team) {
-        Location center = owner.getLocation();
-        double maxSq = 4096.0;
         if (team == null) {
             this.combat.clearOrder(owner.getUniqueId()); // Otherwise the other teams go on with it.
         }
+        List<Companion> hearing = Truce.hearing(this, owner, team);
+        Truce.call(hearing, owner, this.time);
         boolean barked = false;
 
-        for (Companion c : List.copyOf(this.pets.values())) {
+        for (Companion c : hearing) {
             Wolf w = c.wolf;
-            if (c.ownedBy(owner) && (team == null || w.getCollarColor() == team) && c.free() && c.sitHome == null && w.getWorld() == owner.getWorld() && !(w.getLocation().distanceSquared(center) > maxSq)) {
-                c.withdraw(this.time + 100L);
+            if (!c.free()) continue;
+            if (c.sitHome == null) {
+                c.withdraw(this.time + Truce.GATHER);
                 c.calledUntil = this.time + 140L;
                 c.rest.spot = null;
-                c.intercept = null;
-                if (!owner.isSneaking()) {
-                    Cue.answer(w);
-                }
-                if (!barked && !owner.isSneaking() && !w.isSilent() && w.getLocation().distanceSquared(center) > 25.0) {
+            }
+            c.intercept = null;
+            if (!owner.isSneaking()) {
+                Cue.answer(w);
+                if (!barked && !w.isSilent() && w.getLocation().distanceSquared(owner.getLocation()) > 25.0) {
                     barked = true;
-                    w.getWorld()
-                        .playSound(
-                            w.getLocation(),
-                            Voices.bark(w),
-                            SoundCategory.NEUTRAL,
-                            0.8F,
-                            w.getSoundPitch()
-                        );
+                    w.getWorld().playSound(w.getLocation(), Voices.bark(w), SoundCategory.NEUTRAL, 0.8F, w.getSoundPitch());
                 }
             }
         }
@@ -1039,9 +1034,11 @@ public final class TrailFang extends JavaPlugin implements Listener {
                         pet.sitIdle();
                     } else {
                         pet.sit();
+                        Truce.end(pet);
                     }
                 } else if (!this.syncingPack && intent != null) {
                     pet.clearSitHome();
+                    Truce.end(pet);
                 } else if (!this.syncingPack && pet.sitHome == null && (w.isInWater() || w.isInLava() || w.getFireTicks() > 0)) {
                     pet.floated();
                 }

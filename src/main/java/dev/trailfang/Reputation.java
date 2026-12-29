@@ -304,7 +304,7 @@ final class Reputation implements Listener {
                 w.getPassengers().isEmpty() && !c.restricted && !c.transferring && !c.retreating &&
                 !c.returningHome && !c.emergencyRescue && !c.motion.airborne() && !c.diving.active &&
                 c.escape==null && c.kite==null && c.intercept==null && c.fetch==null &&
-                c.app.time>=c.recallUntil && !c.rest.deepOwner && !c.app.syncingPack;
+                c.app.time>=c.recallUntil && !Truce.active(c) && !c.rest.deepOwner && !c.app.syncingPack;
     }
     static Location station(Companion c){
         Wolf w=c.wolf;
