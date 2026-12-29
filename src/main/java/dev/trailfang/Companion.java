@@ -99,6 +99,7 @@ final class Companion {
     final Odds odds = new Odds();
     final Reflex reflex = new Reflex();
     final Sidestep sidestep = new Sidestep();
+    final Trek trek = new Trek();
     final CombatObservation observation = new CombatObservation();
     final Resolve resolve = new Resolve();
     final Pressure.Ride ride = new Pressure.Ride();
@@ -943,9 +944,12 @@ final class Companion {
                     this.rest.tick(this, p, now);
                 }
 
-                this.motion.urgency(roaming);
-                this.motion.safety(roaming);
-                if (roaming && this.goal.route.active()) this.goal.route.maintain(this,now);
+                if (!roaming) this.trek.stop();
+                if (!roaming || !this.trek.tick(this, p, now)) {
+                    this.motion.urgency(roaming);
+                    this.motion.safety(roaming);
+                    if (roaming && this.goal.route.active()) this.goal.route.maintain(this,now);
+                }
                 if (roaming && p != null && this.sitHome == null) {
                     boolean busy = this.motion.fall.active();
                     if (!busy
@@ -1005,7 +1009,8 @@ final class Companion {
                 && !this.wolf.isOnGround()
                 && !this.wolf.isInWater()
                 && this.wolf.getFallDistance() >= 3.0F
-                && this.wolf.getVelocity().getY() < 0.0) {
+                && this.wolf.getVelocity().getY() < 0.0
+                && !Trek.leads(this, this.app.time)) {
                 return RecallClock.Cause.FALL;
             } else if (this.app.cfg.adaptive && this.motion.persistentDanger) {
                 return RecallClock.Cause.HAZARD;
@@ -1038,7 +1043,7 @@ final class Companion {
                 return RecallClock.Cause.NONE;
             }
 
-            if (!busy && this.escape == null && this.distress.blocked(this, p, this.app.time)) {
+            if (!busy && this.escape == null && !Trek.leads(this, this.app.time) && this.distress.blocked(this, p, this.app.time)) {
                 return RecallClock.Cause.HELP;
             }
 
@@ -1048,6 +1053,12 @@ final class Companion {
 
             double d2 = this.wolf.getLocation().distanceSquared(p.getLocation());
             if (!busy && !this.rest.deepOwner && this.escape == null && this.needsFollow(p, d2)) {
+                if (d2 < 48 * 48 && this.trek.promising(this.app.time)) {
+                    // It is on its way over a ladder or a gap, however far round that leads.
+                    this.clock.clear();
+                    return RecallClock.Cause.NONE;
+                }
+
                 Location at = this.wolf.getLocation();
                 boolean wings = this.app.cfg.adaptive && d2 >= 81 && WingLanding.worn(p);
                 if ((!wings || d2 < 256) && this.rejoin
@@ -1182,6 +1193,7 @@ final class Companion {
     /** Whether the wolf fights without a path. All of these end by themselves when nothing comes of it. */
     private boolean steered() {
         return this.reflex.leads(this.app.time)
+            || Trek.leads(this, this.app.time)
             || this.goal.steering(this.app.time)
             || this.goal.route.steering(this.app.time)
             || Pack.state(this).precision.mesh.steering(this.app.time)

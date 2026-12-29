@@ -90,6 +90,9 @@ final class Settings {
     final boolean dive;
     final boolean enhancedFollowPathfinding;
     final boolean routeSearch;
+    final boolean trek;
+    final boolean trekClimb;
+    final boolean trekDive;
 
     // Combat
     final int guardRadius;
@@ -206,6 +209,9 @@ final class Settings {
         this.dive = flag(c, "movement.dive", false);
         this.enhancedFollowPathfinding = flag(c, "movement.enhanced-follow-pathfinding", true);
         this.routeSearch = flag(c, "movement.route-search", true);
+        this.trek = flag(c, "movement.far-routes", true);
+        this.trekClimb = flag(c, "movement.climb", true);
+        this.trekDive = flag(c, "movement.high-dive", true);
         boolean oldDefaults = !c.contains("settings-version", true) || c.getInt("settings-version") < 32;
         this.burstRatio = migrate(c, oldDefaults, "combat.burst-damage-ratio", 0.3, 0.4, 0.1, 1.0);
         this.critical = read(c, "combat.owner-critical-ratio", 0.35, 0.0, 1.0);
