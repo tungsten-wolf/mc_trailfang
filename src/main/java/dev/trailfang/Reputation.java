@@ -288,7 +288,7 @@ final class Reputation implements Listener {
                 !w.hasAI() || !w.isAware() || !actor(p) || w.isAlliedTo(p) ||
                 TrustList.trusted(c.app,c.ownerId,p.getUniqueId()))return false;
         Player owner=c.owner();
-        if(owner!=null && (owner.isAlliedTo(p) || !owner.canSee(p)))return false;
+        if(owner==null ? PackRelations.onTeam(c.ownerId,p) : owner.isAlliedTo(p) || !owner.canSee(p))return false;
         return true;
     }
     static boolean witness(Companion c,Player p){

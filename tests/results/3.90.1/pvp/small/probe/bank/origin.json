@@ -1,0 +1,36 @@
+{
+  "jar": "ae84d9e5c771ea2d8f0e95d2dfb93b4a082ddd881604aa015d7c4c81b08cba17",
+  "offset": 16,
+  "count": 8,
+  "sizes": [
+    3
+  ],
+  "samples": "first repeat, positions in thousandths, tick 1 or 2 and every fourth tick",
+  "batches": {
+    "g3": {
+      "csv": "b0034c867988becfbce308e076206c6abe938f5a54ccea59803e205dcc4dc874",
+      "scenes": [
+        "FLOOD_PLAIN_RAID_DRY_3_PLATE",
+        "FLOOD_PLAIN_RAID_STREAM_3_PLATE",
+        "FLOOD_PLAIN_RAID_CYCLE_3_PLATE",
+        "FLOOD_PLAIN_KITE_FEET_3_PLATE",
+        "FLOOD_STAIR_BACK_STREAM_3_PLATE",
+        "FLOOD_PLAIN_KITE_DRY_3_HEAVY",
+        "FLOOD_PLAIN_KITE_STREAM_3_HEAVY",
+        "FLOOD_PLAIN_KITE_STREAM_3_COAT",
+        "FLOOD_PLAIN_PUSH_CYCLE_3_IRON"
+      ]
+    },
+    "w3": {
+      "csv": "a6428e3f0ad3ec0ae15af9ee0752ca78ebb9f846952d694da43413c9804312ad",
+      "scenes": [
+        "FLOOD_PLAIN_HUNT_DRY_3_HEAVY_NEAR",
+        "FLOOD_PLAIN_HUNT_STREAM_3_HEAVY_NEAR",
+        "FLOOD_PLAIN_SWAP_DRY_3_HEAVY_NEAR",
+        "FLOOD_PLAIN_SWAP_STREAM_3_HEAVY_NEAR",
+        "FLOOD_PLAIN_TRAP_DRY_3_HEAVY_NEAR",
+        "FLOOD_PLAIN_TRAP_STREAM_3_HEAVY_NEAR"
+      ]
+    }
+  }
+}

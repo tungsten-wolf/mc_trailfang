@@ -327,7 +327,7 @@ final class PvpIntent implements Listener {
                 || !(e.getEntity() instanceof LivingEntity victim) || !ownerId.equals(pack(victim))
                 || victim.isAlliedTo(other)) return;
         Player owner = victim instanceof Player p ? p : Bukkit.getPlayer(ownerId);
-        if (owner!=null && (owner.isAlliedTo(other) || !owner.canSee(other))) return;
+        if (owner==null ? PackRelations.onTeam(ownerId,other) : owner.isAlliedTo(other) || !owner.canSee(other)) return;
         if (victim instanceof Player && !participant(owner,world)) return;
         long now=app.time;
         Blow blow=e instanceof EntityDamageByEntityEvent by
@@ -395,6 +395,7 @@ final class PvpIntent implements Listener {
             if (!recorded && near && !helper && blow.damage()>0 && (blow.kind()==Kind.DIRECT ||
                     blow.kind()==Kind.ARROW && !c.grudge.foes.contains(id))) {
                 Reputation.harm(app,other,ownerId);
+                if (app.cfg.wild && !Truce.active(c)) app.wild.exile.raided(ownerId,id,now);
                 recorded=true;
             }
             c.makeHostile(id);

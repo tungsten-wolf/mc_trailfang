@@ -19,6 +19,7 @@ final class GuardPatrol {
     static final int CONTACT = 28;
     private static final int SEPARATED = 24;
     private static final int MAX_TEAM = 4;
+    private static final int RETALIATION = 8;
     private static final int REVIEW = 10;
     private static final int COOLDOWN = 600;
     private static final int STUCK = 200;
@@ -210,8 +211,13 @@ final class GuardPatrol {
                     .min(Comparator.comparingDouble(s -> s.distanceSquared(enemy))).orElse(null);
                 if (post == null) continue;
                 double d2 = post.distanceSquared(enemy);
-                if (d2 <= Companion.SENTRY_SIGHT_RADIUS * Companion.SENTRY_SIGHT_RADIUS || d2 >= nearest
-                        || d2 > farthest * farthest || !p.getWorld().getWorldBorder().isInside(enemy)) continue;
+                boolean revenge = app.cfg.wild && app.wild.exile.raider(c.ownerId, id, now);
+                // A raider who actually hurt this owner's pack takes precedence over
+                // an older grudge at a comparable distance. Threats here still come first.
+                double rank = revenge ? d2 * .36 : d2;
+                if (d2 <= Companion.SENTRY_SIGHT_RADIUS * Companion.SENTRY_SIGHT_RADIUS || rank >= nearest
+                        || d2 > farthest * farthest || !p.getWorld().getWorldBorder().isInside(enemy))
+                    continue;
                 if (dangerAtPost(squad, id) || covered(c, squad, p, post, d2)) continue;
                 List<Companion> available = new ArrayList<>();
                 for (Companion m : squad) {
@@ -220,16 +226,21 @@ final class GuardPatrol {
                 if (available.isEmpty()) continue;
                 // A lone sentry may make a decisive trip. The last healthy
                 // defender of a wounded team should stay with its pack.
-                if (available.size() == 1 && squad.stream().anyMatch(m -> m.grudge.foes.contains(id)
-                        && m.wolf.getHealth() < m.maxHP() * .55)) continue;
+                boolean wounded = squad.stream().anyMatch(
+                        m -> m.grudge.foes.contains(id) && m.wolf.getHealth() < m.maxHP() * .55);
+                if (available.size() == 1 && wounded) continue;
                 // Prefer the guards already fighting. Leave the others at home
                 // as soon as the actual dispatch can win on its own.
                 available.sort(Comparator.comparing((Companion m) -> m.wolf.getTarget() != p)
                     .thenComparingDouble(m -> m.wolf.getLocation().distanceSquared(p.getLocation()))
                     .thenComparing(m -> m.wolf.getUniqueId()));
                 var strength = GuardStrength.assess(available.getFirst(), p, post, 0);
-                int max = Math.min(available.size(), MAX_TEAM);
-                for (int size = Math.min(2, max); size <= max; size++) {
+                // A wild group can commit a larger team to a recently observed attacker.
+                // Keep at least one able adult with badly injured packmates.
+                int max = revenge ? Math.min(available.size() - (wounded ? 1 : 0), RETALIATION)
+                                  : Math.min(available.size(), MAX_TEAM);
+                int start = revenge ? 3 : 2;
+                for (int size = Math.min(start, max); size <= max; size++) {
                     List<Companion> part = available.subList(0, size);
                     double cost = strength.cost(part);
                     if (!GuardStrength.decisive(cost, false)) continue;
@@ -239,7 +250,7 @@ final class GuardPatrol {
                     if (part.stream().anyMatch(m -> !within(m, enemy, Reputation.station(m), budget)
                             || lead.distanceSquared(m.wolf.getLocation()) > SEPARATED * SEPARATED)) break;
                     chosen = p;
-                    nearest = d2;
+                    nearest = rank;
                     radius = budget;
                     team = List.copyOf(part);
                     break;

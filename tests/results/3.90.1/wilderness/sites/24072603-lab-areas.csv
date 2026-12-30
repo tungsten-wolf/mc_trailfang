@@ -1,0 +1,17 @@
+area,target,x,z
+s01,river,-120,72
+s02,stony_shore,136,264
+s03,forest,72,-120
+s04,taiga,-632,456
+s05,windswept_hills,712,1672
+s06,meadow,-248,520
+s07,plains,264,-248
+s08,swamp,584,1992
+s09,savanna,392,-440
+s10,badlands,520,-2168
+s11,jungle,-184,-248
+s12,dark_forest,1352,-1336
+s13,snowy_slopes,-1144,840
+s14,old_growth_spruce_taiga,-504,648
+s15,cherry_grove,-1080,-184
+s16,windswept_gravelly_hills,392,1864

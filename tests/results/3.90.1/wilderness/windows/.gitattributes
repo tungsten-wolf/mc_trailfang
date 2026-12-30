@@ -1,0 +1,2 @@
+# Preserve byte digests of the uncompressed Paper CSV exports on every platform.
+**/lab-results.csv -text

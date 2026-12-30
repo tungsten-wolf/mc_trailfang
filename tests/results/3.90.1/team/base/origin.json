@@ -1,0 +1,15 @@
+{
+  "jar": "438be0babdd80a3f851a873e2e8b5c27dc412fca1caa91f8986eb2ce35b8dc70",
+  "sites": "44e65e8bff14e354b74f9fc91025b073c565be09e19608d1af6a24b7e2171e1c",
+  "trials": {
+    "Q-pack-0": "0c274c17db28bc32e18505ad61601f00d579e974e82ea2086b191e0addf2cc97",
+    "N-pack-0": "581a23e4459fb35fb375b77986df40cfa369428ab4f91ca17eb09308a6ecae3d",
+    "Q-six-0": "a4e473c8e5af8260079f8e0222f0ea4601c1d954cd093f54445d9abb2cc58f2a",
+    "N-six-0": "c057cd5e76727b312f75824e8320e4fd0db7f563a8a799bc42073acc42644df7",
+    "Q-twelve-0": "d6f12f8187dc6b7f6743f4bf79a1e8a36c2064ab70f3bc7662f998df5fbbe868",
+    "N-twelve-0": "9ab5530751dea8df8e54f3be2eb360fe579cefa0ce27d62db2756c2c20c84f06",
+    "R-pack-0": "b47c6054f88c91d9e121e84a629d535dc78efe34b5aa61810afa002b966c48e8",
+    "B-six-0": "850accb1dbda7bffc76f7fb7255ec0fa792265cc9754235ca33e6cd5bbbcc2b0",
+    "B-twelve-0": "8c734bda4f01619f937339af1c21afe63360ade07f7fb2a2b4342daedc5906b8"
+  }
+}

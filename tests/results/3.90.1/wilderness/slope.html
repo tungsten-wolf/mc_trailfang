@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TrailFang · D09 언덕에서 끊긴 공격</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#efece5;color:#222c28;font:15px/1.6 "Malgun Gothic","Noto Sans KR",sans-serif;word-break:keep-all;font-variant-numeric:tabular-nums;--paper:#fffefb;--jade:#076759;--rust:#a34426;--mid:#586761;--rule:#d5d8d1;--purple:#6f55a0}main{max-width:1270px;margin:auto;padding:24px clamp(14px,3vw,42px) 60px}
+a{color:var(--jade);text-underline-offset:4px}button,select{font:inherit;border:1px solid #b4bdb5;border-radius:7px;color:inherit;background:var(--paper);padding:6px 12px;cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #0c80ac;outline-offset:3px}
+button:hover{background:#e3ede7}button[aria-pressed=true],button.dark{background:var(--jade);color:white;border-color:var(--jade)}
+header,.line,.top,.navline{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+header{border-bottom:1px solid #acb5aa;padding:0 0 13px;font-size:13px;color:#45544a}.word{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:1.6px;color:var(--jade)}.word svg{height:22px;width:34px}header span{font-weight:500;color:var(--mid);letter-spacing:0}
+h1,h2,p{margin:0}h1{font-weight:750;letter-spacing:-.06em;font-size:clamp(25px,3.3vw,46px);line-height:1.25}
+h2{font-size:20px;letter-spacing:-.04em}p{color:var(--mid)}.title{padding:24px 0 20px}.title p{margin-top:8px}.id{font-size:13px;background:#dde4db;padding:5px 11px;border-radius:5px}
+.sheet{background:var(--paper);border:1px solid #d8d8cf;border-radius:14px;padding:16px;min-width:0}.nav{padding:15px 19px}
+.line{justify-content:flex-start;gap:8px}.nav input[type=range]{width:100%;accent-color:var(--jade);display:block;cursor:ew-resize;margin:10px 0 2px}
+output{font-size:21px;font-weight:700;min-width:126px;color:var(--jade)}.badge,small,label,.note,summary{color:var(--mid);font-size:13px}summary{cursor:pointer}
+label{display:flex;align-items:center;gap:6px}input{accent-color:var(--jade)}.mini{font-size:13px;padding:5px 9px}
+.views{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}.pane{position:relative}.pane .top label{font-weight:700}.top select{max-width:100%;font-size:16px;font-weight:700}.pill{padding:4px 9px;border-radius:5px;background:#eaf1ec;color:#08584a;font-size:13px}.done{color:var(--rust);background:#f7ebe1}
+svg.plot{width:100%;display:block;overflow:visible;touch-action:pan-y}.plot text,.trace text{font-family:inherit;font-size:13px;fill:#56645b}.plot .num{font-weight:700;font-size:12px;fill:white;pointer-events:none}.plot .dot{cursor:pointer}.plot .dot:hover circle{stroke:#162d29;stroke-width:2}.stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;margin-top:11px}.stats>div{border-left:2px solid var(--rule);padding-left:10px}.stats b{display:block;font-size:21px;line-height:1.3}.stats small{display:block}.stats>div:nth-child(1){border-color:var(--jade)}.stats>div:nth-child(2){border-color:var(--rust)}.hint{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:#56645b}.mark{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}.guard{background:var(--jade)}.escort{background:var(--purple);border-radius:1px}.hurt{background:var(--rust)}.selected{border:2px solid #815403;background:#ffd375}
+.pick{padding:10px 11px;background:#f5f4ed;border-radius:7px;margin:4px 0 10px;min-height:73px}.pick b{font-size:15px}.pick div{font-size:13px;color:#525d57}
+.roster{display:grid;grid-template-columns:repeat(12,1fr);gap:3px;margin:8px 0}
+.roster button{font-size:13px;min-width:0;font-weight:600;position:relative;padding:5px 0 7px;border-radius:4px;overflow:hidden;border:1px solid #c8cfc9}
+.roster button[aria-pressed=true]{background:#ffdc88;color:#432c04;border:1px solid #976a20}
+.roster button::after{content:"";position:absolute;left:0;bottom:0;width:var(--life);background:var(--color);height:4px}
+.roster button.fallen{color:#818985;text-decoration:line-through;background:#edede9}
+.roster button.fallen[aria-pressed=true]{background:#ffe6a6;color:#805b26}
+.trace{width:100%;height:auto;cursor:crosshair;touch-action:pan-y;display:block}.event{min-height:50px;font-size:14px;color:#46564f}.jump{color:var(--jade);font-weight:650;border:0;background:#e6f1eb;max-width:100%;font-size:13px;padding:4px 9px}.next{display:flex;align-items:baseline;flex-wrap:wrap;justify-content:space-between;gap:4px;border-top:1px solid var(--rule);padding-top:10px}
+.tablewrap{overflow:auto}table{border-collapse:collapse;white-space:nowrap;font-size:14px;width:100%;margin:8px 0}th,td{text-align:right;border-bottom:1px solid var(--rule);padding:9px}th{font-weight:500;color:var(--mid)}td:first-child,th:first-child{text-align:left}tr.now{background:#edf4f0}td button{border:0;background:none;color:#075d50;font-weight:600;padding:2px 5px;text-decoration:underline;text-underline-offset:4px}
+.foot{padding:14px 4px 0;color:var(--mid);font-size:13px}.foot p{margin-top:7px}.foot details{margin-top:7px}.foot code{display:block;overflow-wrap:anywhere;word-break:break-all}.rail{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;margin-top:10px;gap:10px}
+@media(max-width:860px){.views{grid-template-columns:1fr}.nav .navline{gap:8px}.nav{padding:12px}.pane{padding:13px}.top select{max-width:65vw}.hint{gap:4px 10px}.title{padding:16px 0}.stats b{font-size:18px} .line{gap:6px}.pick{min-height:auto}.stats>div{padding-left:7px}.word span{display:none}.rail>.note{font-size:12px}.event{min-height:auto;margin-bottom:9px}button,select{padding:5px 8px}output{font-size:18px;min-width:0}svg.plot{margin:3px 0 5px} .plot text{font-size:16px}.plot .num{font-size:14px}.navline>.line:first-child{width:100%}.navline output{margin-left:auto}.navline .line:nth-child(2){justify-content:space-between;width:100%}}
+</style>
+<main>
+<header>
+<div class="word"><svg viewBox="0 0 36 23" aria-hidden="true"><path d="M1 20h6v-6h6V8h6V2h6v6h5v6h5v6" fill="none" stroke="#076759" stroke-width="3" stroke-linejoin="round"/><circle cx="20" cy="16" r="3" fill="#a34426"/></svg>TRAILFANG <span>야생 전투 관측실</span></div>
+<div class="line"><span>Paper 26.4</span> <span class="id">월드 D · 09</span></div></header>
+<div class="title">
+<h1>언덕에서 왜 공격이 끊겼을까?</h1>
+<p>주인이 로그아웃한 경비 12마리와 호위 12마리를 데려온 상대가 만났습니다. 같은 틱에서 경비의 위치와 체력을 비교하세요.</p>
+</div>
+<div class="sheet nav">
+<div class="navline"><div class="line"><button class="dark" id="play">재생</button>
+<button id="prev" aria-label="4틱 전">−4틱</button><button id="next" aria-label="4틱 후">+4틱</button>
+<select id="rate" aria-label="재생 속도"><option value=".5">0.5배</option><option value="1" selected>1배</option><option value="2">2배</option><option value="4">4배</option></select>
+<output id="clock" for="time"></output></div>
+<div class="line"><label>경비 번호<select id="focus" aria-label="경비 번호"></select></label>
+<label><input id="companions" type="checkbox" checked>상대 호위 표시</label>
+<button class="mini" id="share">장면 주소</button></div>
+</div>
+<input id="time" type="range" min="1" max="880" value="384" aria-label="두 판의 공통 관측 틱">
+<div class="rail"><div class="line" id="moments"></div><span class="note" id="ready">관측 기록 여는 중…</span></div></div>
+<div class="rail"><div class="hint"><span><i class="mark guard"></i>경비</span><span><i class="mark hurt"></i>경비 체력 12 이하</span><span><i class="mark escort"></i>상대 호위</span><span><i class="mark selected"></i>선택한 경비</span></div>
+<span class="note">가로는 상대와의 수평 거리, 세로는 상대 발 기준 높이입니다.</span></div>
+<div class="views" id="views"></div>
+<section class="sheet">
+<div class="top"><h2>각 전투의 최종 결과</h2><a class="note" id="replay" href="#">야생 지도로 보기 ↗</a></div>
+<div class="tablewrap"><table><thead><tr><th>오른쪽에서 보기</th><th>결과</th><th>경비 생존</th><th>상대 체력</th><th>플레이어 물기</th><th>경비 → 호위</th><th>호위 → 경비</th><th>긴 공백</th><th>높은 곳 대기</th></tr></thead><tbody id="matrix"></tbody></table></div>
+<p class="note">긴 공백은 상대 플레이어를 문 뒤 다음 물기 또는 경기 종료까지 가장 오래 걸린 시간입니다. 높은 곳 대기는 상대보다 3.35블록 넘게 높은 경비가 플레이어를 노리며 벼랑 끝을 피한 4틱 간격의 관측 수입니다. 같은 틱의 여러 마리를 각각 셉니다.</p>
+</section>
+<div class="foot"><p id="survey"></p>
+<p>표시된 점은 판정 상자 크기를 나타내지 않습니다. 방향을 접고 거리를 펼친 그림이라 다른 방향에 있는 두 마리가 겹칠 수 있어요. 경비 번호 아래 막대가 남은 체력입니다. 번호를 선택하면 해당 마리의 최근 60틱 이동이 보입니다. 두 판의 같은 번호는 같은 출발 자리입니다.</p>
+<p>실제 피해는 발생한 틱에 표시합니다. 발 위치와 체력, 이동 이유는 첫 틱과 이후 4틱마다 기록해 직전 표본을 보여 줍니다. 이동 이유는 최근 명령입니다. 거리가 가까워도 시야, 공격 대기 시간, 피격 무적 시간에 따라 공격이 불가능할 수 있습니다.</p>
+<p>Paper 서버에서 입력을 바꾸는 모의 플레이어를 사용했습니다. 물 양동이를 쓰지 않는 한 장소의 사례입니다. 같은 입력으로 시작해도 전투는 매번 달라질 수 있어 이 한 판에서 전술의 평균 효과를 추정할 수 없습니다.</p>
+<details><summary>빌드별 SHA-256</summary><div id="hashes"></div></details></div>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),fmt=n=>String(+(n/1000).toFixed(2));
+const results={PACK:'경비 전멸',FOE:'상대 처치',LIMIT:'시간 종료'};
+const more={PET_SCREEN:'주인을 문 늑대 막기',PET_WATCH:'호위 늑대 경계',PACK_SWAP:'동료 쪽으로 이탈',BANK_RESCUE:'물가 턱 내려가기',BANK_HOLD:'벼랑 끝 피하기',PACK_BITE:'교대 진입',PACK_COVER:'다음 진입 대기',STREAM_BITE:'얕은 물 돌파',STREAM_EDGE:'물가 자리 잡기',HOT_LINE:'마그마 왕복 경계',KITE:'거리 조절',ASSAULT:'주인 쪽 진입',OWNER:'주인',CHASE:'추격',SHORE_WAIT:'물가 대기',BANK:'물가 이동',KEEP_OFF:'거리 유지',SHOAL:'얕은 물 전투',STANCE:'자세 조절',BITE:'물기',WITHDRAW:'이탈',IDLE:'대기',JOIN:'합류',STALEMATE:'교착 해소',RELIEF:'교대',CLING:'밀착',SWIM:'수영',HUNT:'추적',DETOUR:'우회',STEP:'발판 이동',DODGE:'회피',PINCER:'협공'};
+const why={TRIAL_RELIEF:'두 마리 재진입',APPROACH:'접근',DECOY:'유인',FLANK:'측면 이동',PERCH:'고지 대응',ORBIT:'주변 돌기',STANDOFF:'대치',WALL_EXIT:'벽 탈출',WAY_DOWN:'내려가기',LEAP:'도약',SPACING:'간격 유지',PRESS:'압박',FREE:'자유 이동',...more};
+const cards=['a','b'],params=new URLSearchParams(location.hash.slice(1));
+let trials={},left,right,t=384,who=6,frame=null,xMax=8,yMax=8,yMin=-2,anim=0,start=0,lastT=1,length=880;
+function clamp(n,lo,hi){return Math.max(lo,Math.min(hi,Math.round(n)))}
+function player(k){return k===-1?'상대':k<0?'지형':k>=12?'호위 '+(k-11)+'번':'경비 '+(k+1)+'번'}
+function card(id,i){
+ return '<section class="sheet pane"><div class="top"><label>'+(i?'B':'A')+'<select id="'+id+'select" aria-label="'+(i?'오른쪽':'왼쪽')+' 전술"></select></label><span class="pill" id="'+id+'at"></span></div>'+
+ '<div class="stats"><div><small>경비 생존</small><b id="'+id+'live"></b></div><div><small>상대 체력</small><b id="'+id+'hp"></b></div><div><small>플레이어 물기</small><b id="'+id+'bites"></b></div></div>'+
+ '<svg class="plot" id="'+id+'plot" viewBox="0 0 564 270" role="img" aria-label="상대와의 수평 거리와 높이"></svg>'+
+ '<div class="roster" id="'+id+'dogs" aria-label="경비 선택과 남은 체력"></div><div class="pick" id="'+id+'pick"></div><div class="line"><small>윗줄은 플레이어를 문 순간, 아랫줄은 경비 사망</small></div>'+
+ '<svg class="trace" id="'+id+'trace" viewBox="0 0 564 64" aria-label="공격과 사망 시각"></svg><div class="event" id="'+id+'event"></div>'+
+ '<div class="next"><small id="'+id+'gap"></small><button id="'+id+'skip" class="jump">공백 한가운데 보기</button></div></section>';
+}
+function axes(){
+ let cells=Object.values(trials).flatMap(r=>r.frames.flatMap(v=>v[3].filter(Boolean)));
+ xMax=4*Math.ceil(Math.max(8000,...cells.map(e=>e[0]).filter(v=>v<50000))/4000);
+ yMax=2*Math.ceil(Math.max(4000,...cells.map(e=>e[1]))/2000);yMin=2*Math.floor(Math.min(-2000,...cells.map(e=>e[1]))/2000);
+}
+const xp=x=>50+489*Math.min(xMax,x/1000)/xMax,yp=h=>225-192*(h/1000-yMin)/(yMax-yMin);
+function plot(f,r,id,tick){
+ let html='';
+ for(let x=0;x<=xMax;x+=xMax>28?8:xMax>12?4:2){
+  let a=xp(x*1000);
+  html+='<path d="M'+a+' 31V227" stroke="#e0e5df"/><text x="'+a+'" y="248" text-anchor="middle">'+x+'</text>';
+ }
+ for(let y=yMin;y<=yMax;y+=(yMax-yMin>16?4:2)){
+  let b=yp(y*1000);
+  html+='<path d="M48 '+b+'H545" stroke="#d6ded7"/><text x="35" y="'+(b+5)+'" text-anchor="end">'+(y>0?'+':'')+y+'</text>';
+ }
+ html+='<path d="M44 '+yp(0)+'H545" stroke="#8d9b8f" stroke-dasharray="5 3"/><text x="7" y="15">높이 차이</text><text x="545" y="16" text-anchor="end">상대 발 높이 Y '+fmt(f[1])+'</text><text x="540" y="267" text-anchor="end">수평 거리 · 블록</text>';
+ const a=xp(0),b=yp(0);
+ html+='<path d="M'+a+' '+(b-7)+'l7 7-7 7-7-7z" fill="#29352d"><title>상대 플레이어</title></path>';
+ let trail=r.frames.filter(u=>u[0]>=tick-60&&u[0]<=tick&&u[3][who]).map(u=>xp(u[3][who][0])+','+yp(u[3][who][1])).join(' ');
+ if(trail)html+='<polyline points="'+trail+'" fill="none" stroke="#9f731e" stroke-linejoin="round" stroke-width="2" opacity=".8"/>';
+ if($('companions').checked)for(let i=12;i<24;i++){
+   let e=f[3][i];if(!e||!e[2])continue;
+   html+='<rect x="'+(xp(e[0])-5)+'" y="'+(yp(e[1])-5)+'" width="10" height="10" rx="1.5" fill="#745999" opacity=".68" stroke="#45286d"><title>'+player(i)+' · 체력 '+fmt(e[2])+'</title></rect>';
+ }
+ for(let i of [...Array(12).keys()].filter(i=>i!==who).concat(who)){
+  let e=f[3][i];if(!e||!e[2]||r.fallen[i]<=tick)continue;
+  let x=xp(e[0]),y=yp(e[1]),focus=i===who;
+  html+='<g class="dot" data-w="'+i+'" transform="translate('+x+' '+y+')"><title>'+player(i)+' · 체력 '+fmt(e[2])+' · '+(why[e[3]]||e[3])+'</title>'+
+    (focus?'<circle r="16.5" stroke="#946420" fill="#ffda7e" stroke-width="1.4"/>':'')+
+    '<circle r="'+(focus?12.8:10.2)+'" fill="'+(e[2]<=12000?'#a34426':'#09695a')+'" stroke="#fffdfa" stroke-width="1.3"/><text class="num" text-anchor="middle" y="4.4">'+(i+1)+'</text></g>';
+ }
+ $(id+'plot').innerHTML=html;
+ let roster=$(id+'dogs');
+ for(let i=0;i<12;i++){
+  let dog=roster.children[i],e=f[3][i],hp=r.fallen[i]<=tick||!e?0:e[2];
+  dog.classList.toggle('fallen',!hp);
+  dog.style.setProperty('--life',Math.min(100,hp/400)+'%');
+  dog.style.setProperty('--color',hp<=12000?'#a34426':'#09695a');
+  dog.setAttribute('aria-pressed',String(i===who));
+  dog.title=hp?player(i)+' · 체력 '+fmt(hp)+' · 높이 '+fmt(e[1]):player(i)+' · 사망';
+  dog.setAttribute('aria-label',dog.title);
+ }
+}
+function ribbon(r,id){
+ let x=t=>Math.max(1,Math.min(length,t))*560/length+2;
+ let svg='<rect x="2" y="8" width="'+(x(r.end)-2)+'" height="21" rx="3" fill="#e2eee7"/><rect x="2" y="34" width="'+(x(r.end)-2)+'" height="21" rx="3" fill="#f4eae5"/>';
+ if(r.gap[0])svg+='<rect x="'+x(r.gap[1])+'" y="8" width="'+(x(r.gap[2])-x(r.gap[1]))+'" height="21" fill="#f1c061" opacity=".56" rx="3"/>';
+ for(let b of r.bites)svg+='<path d="M'+x(b)+' 10v17" stroke="#076759" stroke-width="3"><title>'+b+'틱 물기</title></path>';
+ for(let f of r.fatal)svg+='<circle cx="'+x(f)+'" cy="44.5" r="5" fill="#a34426"><title>'+f+'틱 사망</title></circle>';
+ svg+='<path id="'+id+'tip" d="M0 3V60" stroke="#253832" stroke-width="2.5"/>';
+ $(id+'trace').innerHTML=svg;
+ $(id+'gap').textContent='가장 긴 공백 '+r.gap[0]+'틱 · '+r.gap[1]+'~'+r.gap[2]+'틱';
+ $(id+'skip').disabled=!r.gap[0];
+ $(id+'skip').onclick=()=>seek((r.gap[1]+r.gap[2])/2);
+}
+function show(r,id){
+ let tick=Math.min(t,r.end),done=t>=r.end,idx=Math.min(r.frames.length-1,Math.floor(tick/4)),f=r.frames[idx];
+ let e=f[3][who],died=r.fallen[who],dead=died<=tick;
+ let hp=done?r.enemy:f[2];
+ let hits=r.bites.filter(v=>v<=tick);
+ $(id+'at').textContent=done?results[r.outcome]+' · '+r.end+'틱':f[0]+'틱 표본';
+ $(id+'at').classList.toggle('done',done);
+ $(id+'live').textContent=(12-r.fatal.filter(v=>v<=tick).length)+' / 12';
+ $(id+'hp').textContent=fmt(hp);
+ $(id+'bites').textContent=hits.length+'회';
+ $(id+'tip').setAttribute('transform','translate('+(tick*560/length+2)+' 0)');
+ plot(f,r,id,tick);
+ let name=player(who),h=dead?died+'틱 사망':e?(why[e[3]]||e[3]):'기록 없음';
+ let reading=dead?'마지막 위치는 시간 막대를 앞쪽으로 옮겨 확인하세요.':!e?'':('체력 '+fmt(e[2])+' · 거리 '+fmt(e[0])+' · 높이 '+(e[1]>0?'+':'')+fmt(e[1])+(e[4]?' · 물속':'')+' · '+e[3]);
+ $(id+'pick').innerHTML='<b>'+name+'　'+h+'</b><div>'+reading+'</div>';
+ let z=r.hits.filter(row=>row[0]<=tick).at(-1);
+ $(id+'event').textContent=(z?'최근 피해 '+z[0]+'틱 · '+player(z[1])+' → '+player(z[2])+'　'+fmt(z[3])+' HP':'피해 기록 없음')+(hits.length?'　마지막 물기 후 '+(tick-hits.at(-1))+'틱':'　첫 물기 전');
+}
+function render(){
+ $('time').value=t;
+ $('clock').textContent=t+' / '+length+'틱';
+ show(left,'a');show(right,'b');
+ $('replay').href='TrailFang-3.90.1-rivals-fresh.html#site=61724083-s09&n=12&mode=dry&scope=post&enemyN=12&t='+Math.min(843,t)+'&log=1&filterhit=dog';
+}
+function pause(){if(anim)cancelAnimationFrame(anim);anim=0;$('play').textContent='재생'}
+function seek(x){pause();t=clamp(x,1,length);render()}
+function run(now){
+ let next=clamp(lastT+(now-start)*Number($('rate').value)/50,1,length);
+ if(next!==t){t=next;render()}
+ if(t>=length)pause();else anim=requestAnimationFrame(run);
+}
+function pick(k){who=k;$('focus').value=k;render()}
+function choose(){
+ pause();left=trials[$('aselect').value];right=trials[$('bselect').value];length=Math.max(left.end,right.end);
+ $('time').max=length;
+ ribbon(left,'a');ribbon(right,'b');
+ for(let r of $('matrix').rows)r.classList.toggle('now',r.dataset.id===right.id||r.dataset.id===left.id);
+ seek(t);
+}
+async function startUp(){
+ const code='/*DATA*/';
+ const bytes=Uint8Array.from(atob(code),c=>c.charCodeAt(0));
+ const data=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+ trials=Object.fromEntries(data.trials.map(v=>[v.id,v]));
+ axes();
+ $('views').innerHTML=cards.map(card).join('');
+ let labels=Object.values(trials);
+ for(let key of cards){
+  let sel=$(key+'select');
+  for(let i=0;i<12;i++){let b=document.createElement('button');b.textContent=i+1;b.onclick=()=>pick(i);$(key+'dogs').append(b)}
+  for(let r of labels)sel.add(new Option(r.name,r.id));
+  let option=params.get(key);
+  sel.value=Object.hasOwn(trials,option)?option:key==='a'?'base':'candidate';
+  sel.onchange=choose;
+  $(key+'plot').onclick=e=>{let dot=e.target.closest('[data-w]');if(dot)pick(+dot.dataset.w)};
+  $(key+'trace').onclick=e=>{let bb=e.currentTarget.getBoundingClientRect();seek((e.clientX-bb.left)/bb.width*length)};
+ }
+ for(let k=0;k<12;k++)$('focus').add(new Option((k+1)+'번',k));
+ $('focus').onchange=e=>pick(+e.target.value);
+ $('companions').onchange=render;
+ $('play').onclick=()=>{
+  if(anim)return pause();
+  if(t>=length)seek(1);
+  start=performance.now();lastT=t;
+  $('play').textContent='정지';anim=requestAnimationFrame(run);
+ };
+ $('rate').onchange=()=>{start=performance.now();lastT=t};
+ $('prev').onclick=()=>seek(t-4);$('next').onclick=()=>seek(t+4);
+ $('time').oninput=e=>seek(+e.target.value);
+ $('share').onclick=()=>{
+  location.hash=new URLSearchParams({a:left.id,b:right.id,t,w:who+1});
+  $('share').textContent='주소창에 반영됨';setTimeout(()=>$('share').textContent='장면 주소',1900);
+ };
+ for(let [when,what] of [[1,'시작'],[91,'91틱'],[220,'220틱'],[384,'384틱'],[460,'460틱'],[780,'780틱'],[880,'종료']]){
+  let btn=document.createElement('button');btn.textContent=what;btn.className='mini';btn.onclick=()=>seek(when);$('moments').append(btn);
+ }
+ for(let r of labels){
+  let row=$('matrix').insertRow();row.dataset.id=r.id;
+  let b=document.createElement('button');b.textContent=r.name;b.onclick=()=>{$('bselect').value=r.id;choose();$('clock').scrollIntoView({block:'center'})};
+  row.insertCell().append(b);
+  for(let x of [results[r.outcome],12-r.deaths,fmt(r.enemy),r.bites.length,r.returned,r.against,r.gap[0]+'틱',r.cliff])row.insertCell().textContent=x;
+  let code=document.createElement('code');code.textContent=r.name+'　'+r.sha;$('hashes').append(code);
+ }
+ let [biome,x,y,z,relief]=data.site;
+ $('survey').textContent='시드 61724083 · '+biome+' · 시작 지점 ('+[x,y,z].join(', ')+') · 주변 고저차 '+relief+'블록. 지도 링크는 같은 장소의 정식 두 버전을 엽니다.';
+ $('ready').textContent=labels.length+'판 · 20틱을 1초로 재생';
+ let startAt=Number(params.get('t')),slot=Number(params.get('w'))-1;
+ t=startAt>0?startAt:384;who=params.has('w')&&Number.isInteger(slot)&&slot>=0&&slot<12?slot:6;
+ $('focus').value=who;choose();document.body.dataset.ready='yes';
+}
+startUp().catch(e=>{$('ready').textContent='기록을 열지 못했습니다.';throw e});
+</script></html>

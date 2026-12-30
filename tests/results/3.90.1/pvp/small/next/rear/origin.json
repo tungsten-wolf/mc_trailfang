@@ -1,0 +1,62 @@
+{
+  "jar": "902bf60985991599790aad0d50f107f9ca9c1d45cfccf781058d50c010d427b9",
+  "offset": 32,
+  "count": 12,
+  "sizes": [
+    1,
+    3
+  ],
+  "samples": "first repeat, positions in thousandths, tick 1 or 2 and every fourth tick",
+  "batches": {
+    "g1": {
+      "csv": "b05fd10dceef302b7fc155a4c8cdc27dd32cfc47b4384f19f903cdc2789c838a",
+      "scenes": [
+        "FLOOD_PLAIN_RAID_DRY_1_PLATE",
+        "FLOOD_PLAIN_RAID_STREAM_1_PLATE",
+        "FLOOD_PLAIN_RAID_CYCLE_1_PLATE",
+        "FLOOD_PLAIN_KITE_FEET_1_PLATE",
+        "FLOOD_STAIR_BACK_STREAM_1_PLATE",
+        "FLOOD_PLAIN_KITE_DRY_1_HEAVY",
+        "FLOOD_PLAIN_KITE_STREAM_1_HEAVY",
+        "FLOOD_PLAIN_KITE_STREAM_1_COAT",
+        "FLOOD_PLAIN_PUSH_CYCLE_1_IRON"
+      ]
+    },
+    "w1": {
+      "csv": "9ce55f679c671696138edf9122db867adb4d5398ae6b27573c10b8c320b91fdb",
+      "scenes": [
+        "FLOOD_PLAIN_HUNT_DRY_1_HEAVY_NEAR",
+        "FLOOD_PLAIN_HUNT_STREAM_1_HEAVY_NEAR",
+        "FLOOD_PLAIN_SWAP_DRY_1_HEAVY_NEAR",
+        "FLOOD_PLAIN_SWAP_STREAM_1_HEAVY_NEAR",
+        "FLOOD_PLAIN_TRAP_DRY_1_HEAVY_NEAR",
+        "FLOOD_PLAIN_TRAP_STREAM_1_HEAVY_NEAR"
+      ]
+    },
+    "g3": {
+      "csv": "28be617550883ccbdbc342449c0992a76e0899eb09da0dbc6b901001eb4cbd79",
+      "scenes": [
+        "FLOOD_PLAIN_RAID_DRY_3_PLATE",
+        "FLOOD_PLAIN_RAID_STREAM_3_PLATE",
+        "FLOOD_PLAIN_RAID_CYCLE_3_PLATE",
+        "FLOOD_PLAIN_KITE_FEET_3_PLATE",
+        "FLOOD_STAIR_BACK_STREAM_3_PLATE",
+        "FLOOD_PLAIN_KITE_DRY_3_HEAVY",
+        "FLOOD_PLAIN_KITE_STREAM_3_HEAVY",
+        "FLOOD_PLAIN_KITE_STREAM_3_COAT",
+        "FLOOD_PLAIN_PUSH_CYCLE_3_IRON"
+      ]
+    },
+    "w3": {
+      "csv": "62384d44fed54a1574cf6476911529ae8fd93cc5e75cb7d1ffcccbd1491286d4",
+      "scenes": [
+        "FLOOD_PLAIN_HUNT_DRY_3_HEAVY_NEAR",
+        "FLOOD_PLAIN_HUNT_STREAM_3_HEAVY_NEAR",
+        "FLOOD_PLAIN_SWAP_DRY_3_HEAVY_NEAR",
+        "FLOOD_PLAIN_SWAP_STREAM_3_HEAVY_NEAR",
+        "FLOOD_PLAIN_TRAP_DRY_3_HEAVY_NEAR",
+        "FLOOD_PLAIN_TRAP_STREAM_3_HEAVY_NEAR"
+      ]
+    }
+  }
+}

@@ -98,11 +98,42 @@ final class Ward {
         return support == Support.NEARBY && remaining <= STEP_IN ? Math.min(distance, FRONT) : distance;
     }
 
+    /** A returning raider can turn a rear bite into a speed boost. Yield only
+     * to a guard on the same post that can meet it from the other direction.
+     * No attack is transferred or scheduled. Every wolf checks contact itself. */
+    private boolean frontTurn(Companion c, Player p, Player owner, long now) {
+        if (!c.app.cfg.wardCooperation || !c.app.cfg.squads || !c.app.cfg.concert || owner.isDead() || p.isBlocking()
+                || p.getHealth() + p.getAbsorptionAmount() <= 4 || !c.wolf.hasLineOfSight(p))
+            return false;
+        Pack.Role role = Pack.role(p, c.ownerId);
+        Location home = owner.getLocation(), at = p.getLocation();
+        if (role.count < 3 || home.distanceSquared(at) > NEAR * NEAR || !Rotation.approaching(role, home, at)
+                || push(c.wolf.getLocation(), at, home) > -.27)
+            return false;
+        if (now > this.asked + 3) this.waiting = now;
+        this.asked = now;
+        if (now - this.waiting >= 6) return false;
+        for (Companion m : Squad.of(c).members) {
+            if (m == c || m.sitHome == null || m.wolf.getTarget() != p || !m.canFight() || !m.free()
+                    || m.nextAttack > now + 4 || m.escape != null || m.wolf.getWorld() != at.getWorld())
+                continue;
+            Location there = m.wolf.getLocation();
+            if (there.distanceSquared(at) > 13 || push(there, at, home) < SQUARE || !m.wolf.hasLineOfSight(p))
+                continue;
+            if (Tactics.touches(m.wolf, p)
+                    || (Math.abs(there.getY() - at.getY()) < .82
+                            && there.distanceSquared(at) < (m.wolf.isInWater() ? 6.25 : 11.56)))
+                return true;
+        }
+        return false;
+    }
+
     /** A bite is ready. Whether the wolf had better wait for a better angle first. */
     boolean holds(Companion c, Player p, long now) {
         Player owner = c.owner();
-        if (!c.app.cfg.ward || owner == null || c.sitHome != null || !p.getUniqueId().equals(this.coming)
-                || now > this.came + RETURN || owner.getWorld() != p.getWorld()) return false;
+        if (!c.app.cfg.ward || owner == null || owner.getWorld() != p.getWorld()) return false;
+        if (c.sitHome != null) return frontTurn(c, p, owner, now);
+        if (!p.getUniqueId().equals(this.coming) || now > this.came + RETURN) return false;
         Pack.Role role = Pack.role(p, c.ownerId);
         if (now > role.flung + THROWN) return false;
         Location from = c.wolf.getLocation(), at = p.getLocation(), home = owner.getLocation();

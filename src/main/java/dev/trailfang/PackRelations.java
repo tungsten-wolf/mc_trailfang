@@ -24,6 +24,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.persistence.PersistentDataContainer;
@@ -34,6 +35,8 @@ import org.bukkit.util.Vector;
 final class PackRelations implements Listener {
     final TrailFang app;
     static final Map<Companion, PackRelations.Hit> fights = new WeakHashMap<>();
+    private static final int RESPONSE_TICKS = 80;
+    private static final int COVER_TICKS = 26;
     static Companion striking;
     static LivingEntity victim;
 
@@ -65,6 +68,7 @@ final class PackRelations implements Listener {
 
     @EventHandler
     public void join(PlayerJoinEvent event) {
+        names.put(event.getPlayer().getUniqueId(), event.getPlayer().getName());
         AiTimer.later(this.app, () -> unlock(this.app, event.getPlayer()));
     }
 
@@ -169,6 +173,24 @@ final class PackRelations implements Listener {
         }
     }
 
+    // A tame wolf may stop inheriting a player's team while that player
+    // is offline. Resolve the name once, but consult current entries for
+    // every decision: a scoreboard change takes effect during a fight.
+    private static final Map<UUID, String> names = new WeakHashMap<>();
+
+    static boolean onTeam(UUID id, Player other) {
+        var board = Bukkit.getScoreboardManager().getMainScoreboard();
+        var team = board.getEntityTeam(other);
+        if (team == null) return false;
+        var player = Bukkit.getPlayer(id);
+        if (player != null) return team.hasEntity(player);
+        String name = names.computeIfAbsent(id, key -> {
+            String known = Bukkit.getOfflinePlayer(key).getName();
+            return known == null ? key.toString() : known;
+        });
+        return team.hasEntry(name);
+    }
+
     static boolean enemy(Companion pet, Player foe) {
         if (foe != null
             && foe.isOnline()
@@ -181,7 +203,9 @@ final class PackRelations implements Listener {
             && pet.grudge.foes.contains(foe.getUniqueId())
             && !pet.wolf.isAlliedTo(foe)) {
             Player owner = pet.owner();
-            return owner != null ? owner.canSee(foe) && !owner.isAlliedTo(foe) : pet.sitHome != null;
+            return owner != null
+                    ? owner.canSee(foe) && foe.canSee(owner) && !owner.isAlliedTo(foe) && !foe.isAlliedTo(owner)
+                    : pet.sitHome != null && !onTeam(pet.ownerId, foe);
         }
 
         return false;
@@ -189,41 +213,172 @@ final class PackRelations implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void hurt(EntityDamageByEntityEvent event) {
-        if (!(event.getFinalDamage() <= 0.0)) {
-            Entity damager = event.getDamager();
-            if (damager instanceof Projectile projectile && projectile.getShooter() instanceof Entity shooterEntity) {
-                damager = shooterEntity;
+        if (!(event.getFinalDamage() > 0)) return;
+        Entity damager = event.getDamager();
+        if (damager instanceof Projectile shot && shot.getShooter() instanceof Entity entity) damager = entity;
+        if (!(damager instanceof Tameable attacker) || !attacker.isTamed()) return;
+        UUID id = attacker.getOwnerUniqueId();
+        UUID victimOwner = switch (event.getEntity()) {
+            case Player player -> player.getUniqueId();
+            case Tameable pet -> pet.getOwnerUniqueId();
+            default -> null;
+        };
+        if (id == null || victimOwner == null || id.equals(victimOwner)) return;
+        Player player = Bukkit.getPlayer(id);
+        boolean direct = event.getDamager() == attacker && event.getCause() == DamageCause.ENTITY_ATTACK;
+
+        // Count a dog's bite as part of this fight's cost, never as a sword swing.
+        if (direct && player != null && this.app.cfg.guardSkirmish && attacker instanceof Wolf wolf
+                && event.getEntity() instanceof Wolf hit) {
+            Companion guard = this.app.pet(hit);
+            if (guard != null && guard.sitHome != null && guard.exile == null && enemy(guard, player)
+                    && separate(guard, attacker, id)) {
+                Pack.role(player, guard.ownerId)
+                        .siege.toll.countered(wolf.getUniqueId(), event.getFinalDamage(), this.app.time);
             }
-
-            if (damager instanceof Tameable attackerPet && attackerPet.isTamed() && attackerPet.getOwnerUniqueId() != null) {
-                UUID victimOwner = switch (event.getEntity()) {
-                    case Player player -> player.getUniqueId();
-                    case Tameable pet -> pet.getOwnerUniqueId();
-                    default -> null;
-                };
-                if (victimOwner != null && !victimOwner.equals(attackerPet.getOwnerUniqueId())) {
-                    Player attackerOwner = Bukkit.getPlayer(attackerPet.getOwnerUniqueId());
-
-                    for (Companion pet : this.app.pets.values()) {
-                        if (pet.ownerId.equals(victimOwner) && enemy(pet, attackerOwner) && PvpManeuvers.within(pet.wolf.getLocation(), attackerPet.getLocation(), 144.0)) {
-                            fights.put(pet, new PackRelations.Hit(attackerPet.getUniqueId(), attackerPet.getOwnerUniqueId(), this.app.time + 80L));
-                        }
+        }
+        boolean handler = direct && event.getEntity() instanceof Player && attacker instanceof Wolf;
+        boolean assist = handler && player != null && app.cfg.ward && app.cfg.wardCooperation && app.cfg.squads;
+        List<Companion> witnesses = assist ? new ArrayList<>() : List.of();
+        Location seen = attacker.getLocation();
+        Companion responder = null;
+        double best = Double.POSITIVE_INFINITY;
+        for (Companion pet : this.app.pets.values()) {
+            if (!pet.ownerId.equals(victimOwner) || !PvpManeuvers.within(pet.wolf.getLocation(), seen, 144.0)
+                    || !ready(pet) || !separate(pet, attacker, id))
+                continue;
+            if (!enemy(pet, player)) {
+                if (handler && postAttack(pet, attacker)) {
+                    // Only one standing follower borrows a counter when its
+                    // owner is bitten by a sentry. Do not enlist the whole pack.
+                    double d = pet.wolf.getLocation().distance(seen);
+                    double cost = Math.max(d * 3.5, pet.nextAttack - app.time)
+                            + (pet.wolf.hasLineOfSight(attacker) ? 0 : 18) + d;
+                    if (cost < best) {
+                        best = cost;
+                        responder = pet;
                     }
                 }
+                continue;
             }
+            Hit prior = fights.get(pet);
+            if (!handler && prior != null && prior.intercepting(app.time)) continue;
+            fights.put(pet, new Hit(attacker.getUniqueId(), id, this.app.time + RESPONSE_TICKS));
+            if (assist && pet.sitHome != null && pet.wolf.getTarget() == player && pet.wolf.hasLineOfSight(attacker)
+                    && pet.wolf.getLocation().distanceSquared(seen) < 8 * 8)
+                witnesses.add(pet);
+        }
+        if (responder != null)
+            fights.put(responder, new Hit(attacker.getUniqueId(), id, app.time + RESPONSE_TICKS, Response.ANSWER));
+        if (assist) protect(witnesses, (Wolf) attacker, player, app.time);
+    }
+
+    /** Prefer a short response to a real bite on the handler. The guards
+     * which are already on the swordsman stay there when a reserve can help.
+     * Nothing in here creates a target, grudge, or extra attack. */
+    private static void protect(List<Companion> witnesses, Wolf attacker, Player foe, long now) {
+        if (witnesses.isEmpty()) return;
+        Location danger = attacker.getLocation();
+        witnesses.sort(java.util.Comparator.comparingDouble(c -> {
+            double d = c.wolf.getLocation().distance(danger);
+            double wait = Math.max(0, c.nextAttack - now - Math.max(0, d - 1.8) * 3.5);
+            double front = Tactics.touches(c.wolf, foe) && !CombatRules.waitHit(c, foe) ? 2.6 : 0;
+            return d + .25 * wait + front + (1 - c.wolf.getHealth() / c.maxHP()) * 2;
+        }));
+        int n = witnesses.size() >= 7 ? 2 : 1;
+        for (int i = 0; i < n; i++) {
+            Companion c = witnesses.get(i);
+            fights.put(c, new Hit(attacker.getUniqueId(), foe.getUniqueId(), now + RESPONSE_TICKS, Response.COVER));
         }
     }
 
+    static Wolf threat(Companion c, Player foe, long now) {
+        Hit hit = fights.get(c);
+        if (hit == null || !hit.intercepting(now) || !hit.owner.equals(foe.getUniqueId())) return null;
+        return Bukkit.getEntity(hit.pet) instanceof Wolf rival && opponent(c, rival) ? rival : null;
+    }
+
+    /** A raised guard may bite an intruder while its owner is offline. The
+     * victim's followers may answer that particular attacker. This grants
+     * neither a new grudge nor permission to hunt down its packmates. */
+    private static boolean postAttack(Companion pet, Tameable target) {
+        if (!(target instanceof Wolf wolf) || pet.sitHome != null || !ready(pet)) return false;
+        Companion guard = pet.app.pet(wolf);
+        if (guard == null || guard.sitHome == null || !ready(guard) || !guard.grudge.foes.contains(pet.ownerId)
+                || !guard.ownerId.equals(wolf.getOwnerUniqueId()))
+            return false;
+        Player player = pet.owner();
+        if (player == null || player.getGameMode() == GameMode.CREATIVE || !player.canSee(wolf)
+                || player.isAlliedTo(wolf) || wolf.isAlliedTo(player))
+            return false;
+        Player tamer = Bukkit.getPlayer(guard.ownerId);
+        if (tamer == null) return !onTeam(guard.ownerId, player);
+        return tamer.isOnline() && !tamer.isDead() && tamer.getWorld() == player.getWorld()
+                && tamer.getGameMode() != GameMode.CREATIVE && tamer.getGameMode() != GameMode.SPECTATOR
+                && player.canSee(tamer) && tamer.canSee(player) && !player.isAlliedTo(tamer)
+                && !tamer.isAlliedTo(player);
+    }
+
+    private static boolean ready(Companion c) {
+        return c.exile == null && !c.restricted && !c.paused && !c.returningHome && c.canFight()
+                && !PlatformBridge.orderedToSit(c.wolf);
+    }
+
+    private static boolean separate(Companion pet, Tameable target, UUID owner) {
+        Wolf wolf = pet.wolf;
+        if (owner == null || owner.equals(pet.ownerId) || !pet.ownerId.equals(wolf.getOwnerUniqueId())
+                || wolf.getWorld() != target.getWorld() || !CombatRules.pvpAllowed(wolf.getWorld())
+                || !wolf.getWorld().getPVP() || !target.isValid() || target.isDead() || wolf.isAlliedTo(target)
+                || target.isAlliedTo(wolf) || TrustList.trusted(pet.app, pet.ownerId, owner)
+                || TrustList.trusted(pet.app, owner, pet.ownerId))
+            return false;
+        // A tame animal may inherit its owner's team even when an operator
+        // has explicitly put the two wolves on one team.
+        var board = Bukkit.getScoreboardManager().getMainScoreboard();
+        var team = board.getEntityTeam(wolf);
+        if (team != null && team.hasEntity(target)) return false;
+        Player handler = pet.owner();
+        if (handler != null && !handler.canSee(target)) return false;
+        if (target instanceof Wolf rival) {
+            if (!rival.isAdult() || !rival.getPassengers().isEmpty() || rival.isSitting()
+                    || PlatformBridge.orderedToSit(rival) || rival.isLeashed() || rival.isInsideVehicle())
+                return false;
+            Companion other = pet.app.pet(rival);
+            if (other != null
+                    && (other.paused || other.restricted || other.returningHome || other.exile != null
+                            || other.recallUntil > pet.app.time || Truce.active(other)))
+                return false;
+        }
+        return true;
+    }
+
+    // Leave a bite ready while a swordsman is about to enter reach. There
+    // is little value in trading scratches with the escort in that window.
+    private static boolean openBite(Companion c, Tameable rival, UUID id) {
+        if (c.sitHome == null || !c.app.cfg.guardSkirmish) return false;
+        Player player = Bukkit.getPlayer(id);
+        if (!enemy(c, player) || !c.wolf.hasLineOfSight(player)) return false;
+        if (Tactics.touches(c.wolf, player) && !CombatRules.waitHit(c, player)) return true;
+        if (!c.app.cfg.concert || !c.app.cfg.squads || Pack.role(player, c.ownerId).count < 7
+                || rival.getHealth() + rival.getAbsorptionAmount() <= 5 || !Concert.blade(player))
+            return false;
+        Location target = player.getLocation(), here = c.wolf.getLocation();
+        return Math.abs(here.getY() - target.getY()) <= 1.65 && here.distanceSquared(target) <= 13.69;
+    }
+
+    private static boolean opponent(Companion pet, Tameable target) {
+        Hit hit = fights.get(pet);
+        if (hit == null || hit.end <= pet.app.time || !hit.pet.equals(target.getUniqueId())
+                || !hit.owner.equals(target.getOwnerUniqueId()) || !target.isTamed() || !ready(pet)
+                || !separate(pet, target, hit.owner))
+            return false;
+        return hit.response == Response.ANSWER ? postAttack(pet, target) : enemy(pet, Bukkit.getPlayer(hit.owner));
+    }
+
     static boolean permit(Companion pet, LivingEntity target) {
-        return pet != null
-            && striking == pet
-            && victim == target
-            && target instanceof Tameable tame
-            && tame.isTamed()
-            && tame.getOwnerUniqueId() != null
-            && enemy(pet, Bukkit.getPlayer(tame.getOwnerUniqueId()))
-            && !target.isInsideVehicle()
-            && !target.isAlliedTo(pet.wolf);
+        return pet != null && striking == pet && victim == target && target instanceof Tameable tame && tame.isTamed()
+                && tame.getOwnerUniqueId() != null && opponent(pet, tame) && !target.isInsideVehicle()
+                && !target.isAlliedTo(pet.wolf);
     }
 
     static boolean protectedPet(boolean isProtected, LivingEntity target, Wolf attacker) {
@@ -231,48 +386,34 @@ final class PackRelations implements Listener {
     }
 
     void counter() {
-        if (!fights.isEmpty()) {
-            for (Companion pet : List.copyOf(fights.keySet())) {
-                PackRelations.Hit fight = fights.get(pet);
-                if (fight != null) {
-                    Wolf wolf = pet.wolf;
-                    if (this.app.pet(wolf) == pet
-                        && this.app.time < fight.end
-                        && enemy(pet, Bukkit.getPlayer(fight.owner))
-                        && Bukkit.getEntity(fight.pet) instanceof Tameable opponent) {
-                        if (opponent.isValid() && !opponent.isDead() && fight.owner.equals(opponent.getOwnerUniqueId()) && wolf.getWorld() == opponent.getWorld()) {
-                            if (pet.canFight()
-                                && pet.free()
-                                && !wolf.isDead()
-                                && wolf.isTicking()
-                                && opponent.isTicking()
-                                && wolf.getWorld().getPVP()
-                                && pet.nextAttack <= this.app.time
-                                && !opponent.isInsideVehicle()
-                                && !opponent.isAlliedTo(wolf)
-                                && PvpManeuvers.state(pet).restUntil <= this.app.time
-                                && (pet.fireResponse == null || !pet.fireResponse.seeking)) {
-                                if (Tactics.touches(wolf, opponent) && wolf.hasLineOfSight(opponent)) {
-                                    striking = pet;
-                                    victim = opponent;
-
-                                    try {
-                                        if (permit(pet, opponent)) {
-                                            pet.nextAttack = this.app.time + this.app.cfg.attackTicks;
-                                            this.app.combat.strike(pet, opponent);
-                                        }
-                                    } finally {
-                                        striking = null;
-                                        victim = null;
-                                    }
-                                }
-                            }
-                            continue;
-                        }
-                    }
-
-                    fights.remove(pet);
+        if (fights.isEmpty()) return;
+        long now = this.app.time;
+        for (Companion pet : List.copyOf(fights.keySet())) {
+            Hit hit = fights.get(pet);
+            Wolf wolf = pet.wolf;
+            if (hit == null || now >= hit.end || this.app.pet(wolf) != pet
+                    || !(Bukkit.getEntity(hit.pet) instanceof Tameable rival) || !opponent(pet, rival)) {
+                fights.remove(pet);
+                continue;
+            }
+            if (pet.nextAttack > now || !wolf.isTicking() || !rival.isTicking() || rival.isInsideVehicle()
+                    || PvpManeuvers.state(pet).restUntil > now || pet.fireResponse != null && pet.fireResponse.seeking
+                    || !Tactics.touches(wolf, rival) || !wolf.hasLineOfSight(rival) || CombatRules.waitHit(pet, rival)
+                    || !hit.intercepting(now) && openBite(pet, rival, hit.owner))
+                continue;
+            striking = pet;
+            victim = rival;
+            try {
+                if (permit(pet, rival)) {
+                    pet.nextAttack = now + this.app.cfg.attackTicks;
+                    this.app.combat.strike(pet, rival);
+                    // Do not spend the same incident on a second bite. A new
+                    // hit can immediately earn its own response.
+                    fights.remove(pet, hit);
                 }
+            } finally {
+                striking = null;
+                victim = null;
             }
         }
     }
@@ -365,6 +506,16 @@ final class PackRelations implements Listener {
         }
     }
 
-    record Hit(UUID pet, UUID owner, long end) {
+    private enum Response {
+        NORMAL, // a known adversary
+        COVER, // intercept for the first 26 of the 80 ticks
+        ANSWER // only the exact sentry that bit this handler
+    }
+
+    record Hit(UUID pet, UUID owner, long end, Response response) {
+        Hit(UUID pet, UUID owner, long end) { this(pet, owner, end, Response.NORMAL); }
+        boolean intercepting(long now) {
+            return response == Response.COVER && now < end - RESPONSE_TICKS + COVER_TICKS;
+        }
     }
 }

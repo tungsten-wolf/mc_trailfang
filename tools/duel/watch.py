@@ -7,6 +7,17 @@ from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parent / "runtime/plugins/GuardLab"
+PACK_RULES = {
+    "PACK_BITE": "교대 진입",
+    "PACK_COVER": "다음 진입 대기",
+    "PACK_SWAP": "동료 쪽으로 이탈",
+    "PET_SCREEN": "주인을 문 늑대 막기",
+    "STREAM_BITE": "얕은 물 돌파",
+    "STREAM_EDGE": "물가 자리 잡기",
+    "BANK_RESCUE": "물가 턱 내려가기",
+    "BANK_HOLD": "벼랑 끝 피하기",
+    "HOT_LINE": "마그마 왕복 경계",
+}
 
 
 def fluid(row):
@@ -25,8 +36,13 @@ def fluid(row):
 
 def decision(w):
     """Report the wolf's actual target separately from distance to the recorder."""
+    rule = w.get("rule")
+    label = PACK_RULES.get(rule)
+    if label:
+        age = w.get("ruleTicks")
+        label += f" ({rule})" + (f" · {age}틱 경과" if age and age != "0" else "")
     if not w.get("combatState"):
-        return ""
+        return label or ""
     phases = {"PAUSED":"일시 정지","TRANSFER":"이동 중","SITTING":"앉음","HELD":"이동 제한",
               "ESCAPE":"위험 회피","RETREAT":"후퇴","INTERCEPT":"크리퍼 저지","DODGE":"투사체 회피",
               "REFLEX":"회피 기동","DIVE":"잠수","RETURN":"복귀","KITE":"거리 벌리기","ASSIST":"동료 지원",
@@ -49,8 +65,8 @@ def decision(w):
         if w.get(field) in table:
             before = w.get(age)
             notes.append(table[w[field]] + (f"({before}틱 전)" if before and before != "0" else ""))
-    if w.get("rule"):
-        notes.append(w["rule"])
+    if rule:
+        notes.append(label or rule)
     if w.get("quarry"):
         notes.append("표적 " + w["quarry"])
     if w.get("targetGap"):

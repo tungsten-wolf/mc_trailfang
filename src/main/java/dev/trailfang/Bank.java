@@ -25,10 +25,21 @@ final class Bank {
     }
 
     static boolean wadable(Companion c,Player p,Location from,Location end,Location hazard) {
+        return wadable(c, p, from, end, hazard, false);
+    }
+
+    // A bucket flooded a level floor. The wolf is on the bed, not on the raised
+    // bank used by Waterline. Every wet column still needs a solid base and air.
+    static boolean flooded(Companion c, Player p, Location from, Location end) {
+        return wadable(c, p, from, end, null, true);
+    }
+
+    private static boolean wadable(
+            Companion c, Player p, Location from, Location end, Location hazard, boolean flooded) {
         if(!canWade(c) || !Traversal.loaded(from) || !Traversal.loaded(end) ||
                 from.getWorld()!=end.getWorld() || !Stride.inside(c,p,end) || from.distanceSquared(end)>25 ||
                 !Footing.clear(from,end) || !c.motion.safeCombatPath(from,end))return false;
-        int top=Waterline.crossing(from,end);
+        int top = flooded ? Integer.MIN_VALUE : Waterline.crossing(from, end);
         if(top!=Integer.MIN_VALUE)return Waterline.clear(c,p,from,end,hazard,top);
         if(Math.abs(from.getY()-end.getY())>.62)return false;
         int n=Math.max(1,(int)Math.ceil(from.distance(end)/.22));

@@ -501,6 +501,12 @@ def details(folder):
     note=watch.decision(sight)
     assert "표적 시야 막힘" in note and "공격권 양보" in note and "거리 1.70 / 1.90칸" in note
     assert "이전 상대 경계(2틱 전)" in note
+    for code, label in watch.PACK_RULES.items():
+        assert code + ":[" in page and label in page
+        for row in (dict(sight, rule=code, ruleTicks="8"), dict(rule=code, ruleTicks="8")):
+            summary = watch.decision(row)
+            assert code in summary and label in summary and "8틱 경과" in summary
+    assert "FUTURE_ORDER" in watch.decision(dict(sight, rule="FUTURE_ORDER"))
     assert snapshot["T"][1][1][65:]==["INSIDE",0,7.52,5,.11]
     matching = watch.decision(dict(spear,defenseMove="RUN_WITH",chargeAim="PACK",chargeFocus="OTHER"))
     assert "돌진 표적 동료" in matching and "다른 상대와 교전 중" in matching

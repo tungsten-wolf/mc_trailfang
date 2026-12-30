@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TrailFang · 용암에 닿기까지</title>
+<style>
+:root{font:15px/1.5 "Pretendard","Malgun Gothic",system-ui,sans-serif;color:#f9f6ed;background:#111719;--low:#bdcecd;--hot:#ffa363;--lime:#dcf186;--line:#405054;--panel:#1c292c;font-variant-numeric:tabular-nums;word-break:keep-all}
+*{box-sizing:border-box}body{margin:0 auto;max-width:1250px;padding:26px 3vw}h1,h2,p{margin:0}h1{letter-spacing:-.05em;font-size:clamp(24px,4.6vw,40px);margin:6px 0}h2{font-size:19px}p{color:var(--low);margin:6px 0 9px}
+.top{text-transform:uppercase;color:var(--hot);font:700 12px monospace;letter-spacing:.14em}
+input,select,button{font:inherit;accent-color:var(--lime);border-radius:7px;color:inherit;background:#28373a;border:1px solid #566869;padding:7px 10px;max-width:100%;min-height:38px}
+select,button{cursor:pointer}button:disabled{opacity:.45}button:hover:not(:disabled){background:#485758}
+:focus-visible{outline:3px solid var(--lime);outline-offset:2px}#play{color:#182422;background:var(--lime);font-weight:bold;min-width:73px}
+.filters{display:grid;grid-template-columns:1fr 1.05fr 1.2fr 1fr 1.8fr;gap:10px;margin:18px 0 10px}
+label{display:grid;gap:5px;color:var(--low);font-size:13px;min-width:0}select{font-size:14px;color:#fff}
+.band{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:14px;margin-top:12px}.band strong{margin-left:auto;color:var(--lime)}
+#scene{flex:1;min-width:min(100%,300px)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0}
+.stat,article,details{padding:15px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.stat{display:grid;gap:3px;font-size:13px;color:var(--low)}.stat b{font-size:23px;color:#fff}
+main{display:grid;grid-template-columns:1.1fr 1fr;gap:15px;margin-top:12px}article{min-width:0}
+canvas{background:#11191b;border-radius:9px;display:block;width:100%;margin:10px 0}#map{max-width:620px}#profile{cursor:crosshair}
+.legend{display:flex;flex-wrap:wrap;gap:10px;color:var(--low);font-size:13px}.legend i{display:inline-block;width:10px;height:10px;background:var(--c);margin-right:3px}
+#strip{position:sticky;top:3px;z-index:2;background:#192527fa;padding:9px 13px;border:1px solid #61736e;border-radius:12px;margin:12px 0}
+#strip .band{margin:1px 0}#timeline{width:100%;padding:0;min-height:18px;margin:0}
+#kind{color:var(--hot)}#who{color:var(--lime)}#empty{color:var(--hot)}
+#event{display:grid;gap:6px;margin-top:11px;max-height:218px;overflow:auto}#event button{font-size:13px;text-align:left}#event button.now{background:#485d52;color:#f6ffb4}
+summary{cursor:pointer;font-weight:bold}footer,small{font-size:13px;color:var(--low)}#code{font-size:13px}
+#totals{font-size:14px}code{overflow-wrap:anywhere}hr{border:0;border-top:1px solid var(--line);margin:15px 0}dt{color:var(--low)}
+dl{display:grid;grid-template-columns:1fr auto;gap:4px;margin:12px 0;font-size:14px}dd{margin:0}
+[hidden]{display:none!important}
+@media(max-width:850px){main{grid-template-columns:1fr}.filters{grid-template-columns:repeat(2,1fr)}label:last-child{grid-column:1/-1}#scene{min-width:100%}.stats{grid-template-columns:1fr 1fr}.stat{padding:10px}.stat b{font-size:20px}body{padding:16px 12px}#strip{top:0;padding:6px 9px}.band{gap:6px}.band button,.band select{font-size:13px;padding:6px 8px}article{padding:12px}#strip .band strong{margin-left:2px}}
+</style></head>
+<body>
+<div class="top">TrailFang · contact log</div>
+<h1>용암에 닿기까지 무슨 일이 있었나</h1>
+<p id="intro"></p>
+<div class="filters">
+<label>버전<select id="ver"></select></label>
+<label>무리 규모<select id="size"><option value="all">3·6·12마리</option><option value="3">3마리</option><option value="6">6마리</option><option value="12">12마리</option></select></label>
+<label>상대<select id="mob"><option value="all">전체 몹</option><option value="IRON">철 골렘</option><option value="RAVAGER">파괴수</option><option value="HOGLIN">호글린</option><option value="SLIME">슬라임</option><option value="MAGMA">마그마 큐브</option></select></label>
+<label>추적 대상<select id="actor"><option value="dog">늑대</option><option value="owner">주인</option></select></label>
+<label>접촉 전 몹의 타격<select id="cause"><option value="all">모두</option><option value="none">그전까지 맞지 않음</option><option value="air">35틱을 넘긴 긴 체공</option><option value="direct">직전 35틱 내 피격</option><option value="distant">더 이른 피격 이력</option></select></label>
+</div>
+<p id="totals"></p>
+<div class="stats" id="stats"></div>
+<div class="band"><select id="scene" aria-label="장면 선택"></select><button id="prev">이전</button><button id="next">다음</button><button id="copy">링크 복사</button><strong id="number"></strong></div>
+<p id="empty" hidden>이 조건에서 용암에 닿은 기록이 없습니다. 다른 조건을 선택하세요.</p>
+<div id="strip">
+<input id="timeline" type="range" min="1" max="480" value="1" aria-label="현재 틱">
+<div class="band"><button id="play">재생</button><button id="hit">맞은 순간</button><button id="drop">용암 접촉</button><button id="slower">−1틱</button><button id="faster">+1틱</button><select id="speed" aria-label="배속"><option value=".25">¼배</option><option value=".5" selected>½배</option><option value="1">1배</option></select><strong id="timer"></strong></div>
+</div>
+<main id="detail">
+<article>
+<h2 id="mapTitle"></h2>
+<div id="code"></div>
+<canvas id="map" width="1060" height="930" aria-label="기록한 위치와 충돌면을 위에서 본 지도"></canvas>
+<div class="legend"><span><i style="--c:#dcf186"></i>추적 대상</span><span><i style="--c:#c8e5fb"></i>늑대</span><span><i style="--c:#57eee4"></i>주인</span><span><i style="--c:#fb7265"></i>몹</span><span><i style="--c:#ff792c"></i>용암</span></div>
+<p><small>발 높이 근처의 시작 지형을 잘라 표시합니다. 사각형은 몸의 가로 크기, 가는 선은 시선입니다. 서로 다른 높이에 있는 개체는 흐리게 그립니다. 지형은 시작 후 용암 흐름 등으로 달라질 수 있습니다.</small></p>
+</article>
+<article>
+<h2 id="who"></h2><p id="kind"></p>
+<canvas id="profile" width="960" height="390" aria-label="추적 개체의 시간별 발 높이 그래프"></canvas>
+<p><small>가로는 전투 틱, 세로는 발 높이입니다. 그래프를 누르면 해당 틱으로 이동합니다.</small></p>
+<dl id="facts"></dl>
+<hr>
+<h2>기록에서 시점 선택</h2><div id="event"></div>
+</article>
+</main>
+
+<details><summary>실험 조건과 자료 해석</summary>
+<p>처음 480틱 동안 각 개체가 용암에 처음 닿은 시각을 찾아 최대 64틱 전부터 24틱 뒤까지 매 틱 기록을 보존했습니다. 전체 전투를 대조하려면 <code>team/verify.py</code>, 근거 장면은 <code>team/splashes.py</code>를 사용합니다. 같은 전투에서 여러 개체가 용암에 닿을 수 있습니다. 접촉 뒤 사망에는 화상이나 후속 공격 등 다른 원인도 포함됩니다.</p>
+<p>‘35틱을 넘긴 긴 체공’은 최근 64틱 안에 몹에게 직접 맞았고, 마지막 타격이 35틱보다 오래됐으며, 그 타격 2틱 후부터 용암에 닿기 직전까지 땅을 딛지 않았고 순간이동도 없던 경우입니다. ‘더 이른 피격 이력’은 35틱 이전에 맞고 이 조건에 들지 않은 경우입니다. ‘그전까지 맞지 않음’은 전투 시작부터 첫 용암 접촉까지 그 몹에게 피해를 받지 않았다는 뜻입니다.</p>
+<p>몸의 겹침은 35틱 이내에 서버의 위치와 폭·높이로 계산한 충돌 상자가 겹친 마지막 시각입니다. 여러 개체의 간격과 관성, 길찾기 입력도 영향을 줍니다. 한 장면에서 겹쳤다고 밀어낸 원인을 확정할 수는 없습니다. 모든 물리 충돌은 켠 채로 관측했습니다.</p>
+<p>현무암 삼각주는 다른 시드 두 개의 24곳에서 블록과 깊이를 보존해 실험 서버에 옮겼습니다. T자 다리의 출발점과 폭은 통제했습니다. 파괴수는 출발점을 바꾼 추가 시험이 있어 몹끼리 단순 합계를 비교하면 안 됩니다. 상대의 첫 목표가 주인인지 늑대인지 지정한 뒤에는 서버가 표적을 바꿀 수 있습니다. 움직이는 주인은 서버 안의 모의 플레이어입니다.</p>
+</details>
+<footer id="status" role="status"></footer>
+<script>
+'use strict';
+const D=/*CASES*/;
+const $=id=>document.getElementById(id), text=(id,s)=>$(id).textContent=s, value=id=>$(id).value;
+const who=i=>i===-2?'주인':i===-1?'몹':i<0?'환경':'늑대 '+(i+1);
+const floor={BASINTEE:'T자 다리',BASINRIM:'T자 다리 끝',STEM:'좁은 다리',NATURAL:'현무암 삼각주'};
+const names={IRON:'철 골렘',SLIME:'슬라임',MAGMA:'마그마 큐브',HOGLIN:'호글린',RAVAGER:'파괴수'};
+const versions={base:'3.90.0',candidate:'3.90.1'};
+const filters=['ver','actor','cause','size','mob'];
+let r=null,g=null,options=[],token=0,playing=false,now=0,elapsed=0,before=0;
+const order={none:0,air:1,distant:2,direct:3};
+const title=o=>[floor[o.floor],names[o.mob],o.n+'마리',who(o.slot),o.t+'틱',o.k+(o.run+1),o.target==='HUNT'?'주인 표적':'늑대 표적'].join(' · ');
+for(let tag of ['candidate','base'])if(D.records.some(x=>x.version===tag))$('ver').add(new Option(versions[tag],tag));
+text('intro','Paper 26.4 · 움직이는 주인과 동행 늑대 · 전투 '+D.results.length.toLocaleString('ko-KR')+'판 · 첫 용암 접촉 '+D.records.length+'건');
+function choose(){
+ const base=o=>o.version===value('ver')&&(value('size')==='all'||o.n==+value('size'))&&(value('mob')==='all'||o.mob===value('mob'));
+ const population=D.results.filter(([version,n,mob])=>base({version,n,mob}));
+ const scenes=D.records.filter(o=>base(o)&&((o.slot<0)===(value('actor')==='owner')));
+ options=scenes.filter(o=>value('cause')==='all'||o.cause===value('cause')).sort((a,b)=>order[a.cause]-order[b.cause]||b.drop-a.drop||a.t-b.t);
+ 
+ const total=population.reduce((s,x)=>s+x[value('actor')==='owner'?6:4],0);
+ if(total!==scenes.length)throw Error('Missing records');
+ text('totals',versions[value('ver')]+' · '+population.length+'판에 참가한 '+(value('actor')==='owner'?'주인 '+population.length+'명':'늑대 '+population.reduce((s,x)=>s+x[1],0).toLocaleString('ko-KR')+'마리')+' 중 '+total+'건의 첫 용암 접촉을 기록했습니다.');
+ const box=$('stats');box.replaceChildren();
+ for(let [title,count]of [['선택한 접촉',options.length],['35틱보다 긴 체공',options.filter(x=>x.cause==='air').length],['직접 피격 없음',options.filter(x=>x.cause==='none').length],['접촉 뒤 전투 중 사망',options.filter(x=>x.death>0).length]]){
+  const div=document.createElement('div');div.className='stat';div.innerHTML=title+'<b>'+count+'건</b>';box.append(div);
+ }
+ $('scene').replaceChildren(...options.map((o,i)=>new Option(title(o),i)));
+ for(let id of ['scene','prev','next','copy'])$(id).disabled=!options.length;
+ $('empty').hidden=!!options.length;
+ $('detail').hidden=$('strip').hidden=!options.length;
+}
+async function decode(x){
+ let bytes=Uint8Array.from(atob(x),c=>c.charCodeAt(0));
+ return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+}
+function stop(){playing=false;text('play','재생')}
+function seek(k){stop();now=Math.min(r.end,Math.max(r.start,k));draw()}
+const signal={PUSH:'넉백',PORT:'순간이동',VELOCITY:'속도 기록',ENTITY_ATTACK:'공격',FIRE_TICK:'화상',FALL:'추락',LAVA:'용암',FIRE:'불',CONTACT:'접촉 피해'};
+async function showCase(i,time=null){
+ stop();let turn=++token;delete document.body.dataset.ready;g=null;r=null;text('status','');
+ if(!options.length){text('number','0건');document.body.dataset.ready='empty';return}
+ $('scene').selectedIndex=(i+options.length)%options.length;
+ let a=options[$('scene').selectedIndex],q=await decode(a.clip);
+ if(token!==turn)return;
+ r=a;g=q;
+ $('timeline').min=r.start;$('timeline').max=r.end;
+ text('number',($('scene').selectedIndex+1)+' / '+options.length);
+ text('mapTitle',names[r.mob]+' · '+floor[r.floor]);
+ let site=D.geography.maps[r.run%24];
+ text('code',(r.floor==='NATURAL'?'시드 '+site.label[0]+'　'+site.label.slice(1).join(' / '):'용암 위 한 칸 폭')+'　·　'+(r.target==='HUNT'?'주인':'늑대')+' 먼저 노림');
+ text('who',who(r.slot)+' · 첫 접촉 '+r.t+'틱');
+ text('kind', ({none:'이 몹에게 한 번도 맞지 않고 용암에 닿았습니다.',air:'타격 뒤 길게 떠 있다가 용암에 닿았습니다.',distant:'일찍 맞은 기록이 있고 최근 35틱에는 맞지 않았습니다.',direct:'최근 35틱 안에 몹에게 맞았습니다.'})[r.cause]);
+ const at=v=>v?v+'틱':'없음';
+ const facts=[['직전 몹 타격',r.hit?r.hit+'틱 · '+r.age+'틱 전':'없음'],['직전 넉백 이벤트',at(r.push)],['35틱 내 몹과 겹침',at(r.touch)],['35틱 내 동료 늑대와 겹침',at(r.teammate)],['처음 닿은 뒤 순간이동',at(r.laterPort)],['전투 종료까지',r.death?r.death+'틱 사망':'480틱 생존']];
+ $('facts').replaceChildren();
+ for(let [label,v]of facts)for(let [k,u]of [['dt',label],['dd',v]]){let z=document.createElement(k);z.textContent=u;$('facts').append(z)}
+ let events=[[r.t,'첫 용암 접촉']];
+ if(r.teammate)events.push([r.teammate,'동료 늑대와 겹침']);
+ if(r.touch)events.push([r.touch,'몹과 겹침']);
+ if(r.death&&r.death<=r.end)events.push([r.death,'사망']);
+ for(let [t,op,a,b,f]of q.events){
+  if(op==='VELOCITY')continue;
+  let marked=op==='PUSH'||op==='PORT';
+  events.push([t,marked?(signal[op]+' · '+who(a)):who(b)+' → '+who(a)+' · '+(signal[op]||op)+' '+f.toFixed(1)+' HP']);
+ }
+ $('event').replaceChildren();
+ for(let [t,s]of events.sort((a,b)=>a[0]-b[0])){
+  let b=document.createElement('button');b.textContent=t+'틱　'+s;b.onclick=()=>seek(t);b.dataset.t=t;$('event').append(b)
+ }
+ $('event').scrollTop=0;
+ $('hit').disabled=!r.hit||r.hit<r.start;
+ seek(time??Math.max(r.start,(r.hit>=r.start?r.hit:r.t-10)-5));document.body.dataset.ready=String(turn);
+}
+function tile(x,z,ceiling){
+ if(r.floor==='NATURAL'){
+  let a=D.geography.maps[r.run%24],i=x-6;
+  if(Math.abs(i)>13||Math.abs(z)>13)return ['unknown',-100];
+  if(Math.abs(i)===13||Math.abs(z)===13)return ['wall',ceiling];
+  for(let y=Math.min(7,ceiling);y>=a.low;y--){
+   let slot=(y-a.low)*625+(z+12)*25+i+12;
+   let name=D.geography.kinds[a.tiles.charCodeAt(slot)-65];
+   if(name&&!['air','cave_air','fire','soul_fire','brown_mushroom','red_mushroom','crimson_roots','warped_roots'].includes(name))return [name,y];
+  }
+  return ['blackstone',a.low-1];
+ }
+ const tee=r.floor==='STEM'||r.floor==='BASINTEE';
+ let walk=x===6&&Math.abs(z)<=9||x>=6&&x<14&&z===0||x>=(r.floor==='STEM'?17:14)&&x<=22&&Math.abs(z)<=6||
+    r.floor==='STEM'&&x>=14&&x<=16&&z===0||tee&&x>=3&&x<=9&&Math.abs(z)>=7&&Math.abs(z)<=15;
+ if(walk&&ceiling>=-1)return ['blackstone',-1];
+ return x>=-5&&x<=21&&Math.abs(z)<=18?['lava',-7]:['unknown',-100];
+}
+function map(){
+ let c=$('map'),ctx=c.getContext('2d'),w=c.width,h=c.height;
+ let current=now-r.start,frames=g.frames,hero=frames[r.slot+2],p=hero[current],edge=hero[r.t-r.start];
+ let xx=edge[0]/100,zz=edge[2]/100,x0=Math.floor(xx)-9,z0=Math.round(zz)-8;
+ let step=55,X=x=>(x-x0)*step+8,Z=z=>(z-z0+.5)*step;
+ let cut=Math.floor(p[1]/100+1.48);
+ ctx.clearRect(0,0,w,h);
+ for(let x=x0;x<=x0+18;x++)for(let z=z0;z<=z0+16;z++){
+  let [kind,y]=tile(x,z,cut);
+  ctx.fillStyle=kind==='lava'?'#ee722a':kind==='magma_block'?'#ad4426':kind==='unknown'?'#10191b':kind==='wall'?'#172124':
+    'hsl(186 14% '+Math.max(12,39-4*(cut-y))+'%)';
+  ctx.fillRect(X(x),Z(z-.5),step-1,step-1);
+  if(kind==='lava'||kind==='magma_block'){
+   ctx.fillStyle=kind==='lava'?'#ffae54':'#ff7540';
+   ctx.fillRect(X(x)+8,Z(z)-9,20,4);ctx.fillRect(X(x)+26,Z(z)+4,16,4)
+  }
+ }
+ ctx.lineCap='round';ctx.lineJoin='round';
+ ctx.beginPath();ctx.strokeStyle='#e7fa93';ctx.lineWidth=5;
+ for(let i=0;i<=current;i++){
+  let a=hero[i],b=hero[i-1];if(!(a[6]&1))break;
+  let x=X(a[0]/100),z=Z(a[2]/100);
+  if(!b||Math.hypot(a[0]-b[0],a[2]-b[2])>175)ctx.moveTo(x,z);else ctx.lineTo(x,z)
+ }
+ ctx.stroke();
+ let actor=(s,i)=>{
+  const q=s[current],k=i-2,on=k===r.slot;
+  if(!(q[6]&1))return;
+  let x=X(q[0]/100),z=Z(q[2]/100),d=g.dims[i][0]*step,yaw=q[4]*Math.PI/18000;
+  let color=on?'#dcf186':k===-1?'#fb7265':k===-2?'#57eee4':'#c8e5fb';
+  ctx.save();ctx.globalAlpha=Math.abs(q[1]-p[1])>240?.25:1;
+  ctx.fillStyle=color;ctx.strokeStyle='#0a1b1d';ctx.lineWidth=3;
+  ctx.fillRect(x-d/2,z-d/2,d,d);ctx.strokeRect(x-d/2,z-d/2,d,d);
+  ctx.lineWidth=5;ctx.strokeStyle=color;
+  ctx.beginPath();ctx.moveTo(x,z);ctx.lineTo(x-(d*.61+20)*Math.sin(yaw),z+(d*.61+20)*Math.cos(yaw));ctx.stroke();
+  ctx.textAlign='center';ctx.fillStyle='#0e2226';ctx.font='bold 22px "Malgun Gothic"';ctx.fillText(k<0?who(k).slice(0,1):k+1,x,z+8);
+  if(on){ctx.strokeStyle='#ffffec';ctx.lineWidth=3;ctx.beginPath();ctx.arc(x,z,d*.72+6,0,7);ctx.stroke()}
+  ctx.restore();
+ };
+ actor(frames[1],1);
+ for(let i=0;i<frames.length;i++)if(i!==1&&i!==r.slot+2)actor(frames[i],i);
+ actor(hero,r.slot+2);
+ ctx.fillStyle='#0a161ae0';ctx.fillRect(10,8,w-20,57);ctx.fillStyle='#fff';ctx.textAlign='left';ctx.font='bold 30px "Malgun Gothic"';
+ ctx.fillText(now+'틱   '+who(r.slot)+'    '+(p[3]/100).toFixed(1)+' HP    높이 '+(p[1]/100).toFixed(2)+'    '+(!(p[6]&1)?'사망':p[6]&4?'용암 접촉':p[6]&2?'지면':'공중'),24,47);
+}
+function chart(){
+ const ctx=$('profile').getContext('2d'),hero=g.frames[r.slot+2],ys=hero.filter(p=>p[6]&1).map(p=>p[1]/100);
+ let top=Math.ceil(Math.max(...ys))+1,bottom=Math.floor(Math.min(...ys))-1,X=t=>68+(t-r.start)/(r.end-r.start)*855,Y=y=>65+(top-y)/(top-bottom)*252;
+ ctx.clearRect(0,0,960,390);ctx.textAlign='right';ctx.font='24px "Malgun Gothic"';
+ for(let h=top;h>=bottom;h-=Math.ceil((top-bottom)/4)){
+  let y=Y(h);ctx.fillStyle='#a7c0b7';ctx.fillText(h,57,y+7);ctx.fillStyle='#324944';ctx.fillRect(66,y,863,2);
+ }
+ if(r.hit>=r.start){
+   ctx.fillStyle='#f57466';ctx.fillRect(X(r.hit)-2,57,4,268);ctx.textAlign='center';ctx.fillText('피격',Math.max(108,X(r.hit)),39);
+ }
+ ctx.fillStyle='#ff9e4a';ctx.fillRect(X(r.t)-3,57,6,268);ctx.textAlign='center';ctx.fillText('용암',Math.min(901,X(r.t)),r.t-r.hit<8?78:39);
+ ctx.lineWidth=6;ctx.strokeStyle='#e4f5a2';ctx.beginPath();
+ for(let i=0;i<hero.length;i++){
+  let p=hero[i];if(!(p[6]&1))break;
+  let x=X(r.start+i),y=Y(p[1]/100);i===0?ctx.moveTo(x,y):ctx.lineTo(x,y)
+ }
+ ctx.stroke();ctx.fillStyle='#f3faf7';
+ ctx.fillRect(X(now)-1,53,2,274);
+ ctx.beginPath();ctx.arc(X(now),Y(hero[now-r.start][1]/100),9,0,7);ctx.fill();
+ ctx.fillText(now+'틱',Math.min(879,Math.max(117,X(now))),366)
+}
+function draw(){
+ if(!g)return;
+ $('timeline').value=now;text('timer',now+' / '+r.end+'틱');
+ for(let b of $('event').children)b.classList.toggle('now',Number(b.dataset.t)===now);
+ $('slower').disabled=now===r.start;$('faster').disabled=now===r.end;map();chart()
+}
+$('profile').onclick=e=>{let b=e.currentTarget.getBoundingClientRect();seek(Math.round(r.start+(r.end-r.start)*(((e.clientX-b.left)*960/b.width-68)/855)))};
+$('timeline').oninput=()=>seek(+value('timeline'));
+$('faster').onclick=()=>seek(now+1);$('slower').onclick=()=>seek(now-1);
+$('drop').onclick=()=>seek(r.t);$('hit').onclick=()=>seek(r.hit);
+$('prev').onclick=()=>showCase($('scene').selectedIndex-1);$('next').onclick=()=>showCase($('scene').selectedIndex+1);
+$('scene').onchange=()=>showCase($('scene').selectedIndex);
+for(let id of filters)$(id).onchange=()=>{choose();showCase(0)};
+function advance(t){
+ if(!playing||!g)return;
+ elapsed+=Math.max(0,Math.min(225,t-before))*(+value('speed'))/50;before=t;
+ let n=Math.floor(elapsed);elapsed-=n;
+ if(n){now=Math.min(r.end,now+n);draw()}
+ if(now===r.end)stop();else requestAnimationFrame(advance)
+}
+$('play').onclick=()=>{
+ if(!r||!g)return;if(playing){stop();return}
+ if(now===r.end)seek(r.start);
+ playing=true;before=performance.now();elapsed=0;text('play','일시 정지');requestAnimationFrame(advance)
+};
+function idFor(o){return [o.k,o.floor,o.mob,o.target,o.n,o.run,o.slot].join('_')}
+$('copy').onclick=async()=>{
+ if(!g)return;
+ let q=new URLSearchParams(filters.map(f=>[f,value(f)]));
+ q.set('id',idFor(r));q.set('t',String(now));history.replaceState(null,'','#'+q.toString());
+ try{await navigator.clipboard.writeText(location.href);text('status','현재 틱이 포함된 링크를 복사했습니다.')}
+ catch(e){text('status','주소창의 링크로 이 장면을 다시 열 수 있습니다.')}
+};
+function setup(){
+ const q=new URLSearchParams(location.hash.slice(1));
+ for(let f of filters)if([...$(f).options].some(v=>v.value===q.get(f)))$(f).value=q.get(f);
+ choose();
+ let i=options.findIndex(o=>idFor(o)===q.get('id'));
+ showCase(Math.max(0,i),q.has('t')&&/^\d+$/.test(q.get('t'))?Number(q.get('t')):null);
+}
+window.addEventListener('hashchange',setup);setup()
+</script></body></html>

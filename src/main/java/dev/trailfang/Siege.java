@@ -80,6 +80,8 @@ final class Siege {
         /** About two blows of a sword. One is bad luck. */
         private static final double PROOF = 11;
         private double pack, foe;
+        private long lastHit = -200;
+        private int cuts;
         private long at;
         private boolean losing;
 
@@ -90,7 +92,25 @@ final class Siege {
             this.at = now;
         }
 
+        // Only wolves which actually hurt this owner's sentries count. Keep
+        // IDs, not entity handles, and never count a second bite as a new wolf.
+        private Map<UUID, Long> escorts;
+        void countered(UUID id, double damage, long now) {
+            hurt(damage, now);
+            if (escorts == null) escorts = new HashMap<>();
+            escorts.put(id, now);
+        }
+
+        int escorts(long now) {
+            if (escorts == null) return 0;
+            escorts.values().removeIf(t -> now - t > 80);
+            return escorts.size();
+        }
+
         void hurt(double damage, long now) {
+            if (now - lastHit > 100) cuts = 0;
+            if (lastHit != now) cuts++;
+            lastHit = now;
             this.fade(now);
             this.pack += damage;
         }
@@ -98,6 +118,16 @@ final class Siege {
         void bite(double damage, long now) {
             this.fade(now);
             this.foe += damage;
+        }
+
+        // A losing exchange at a distant post is not an invitation to leave
+        // after every lucky hit. Compare several real blows to the remaining
+        // health and require a clear deficit. Do not change Siege's latch.
+        boolean beingPickedOff(double packHealth, double foeHealth, long now) {
+            if (cuts < 2 || now - lastHit > 90 || foeHealth < 7 || packHealth < 1) return false;
+            double loss = pack * Math.exp(-Math.max(0, now - at) / FADE);
+            return loss >= Math.min(32, Math.max(16, .083 * packHealth))
+                    && pack * foeHealth > (foe + .8) * packHealth * 1.35;
         }
 
         /** Whether the pack would be dead before the opponent if it went on like this. */

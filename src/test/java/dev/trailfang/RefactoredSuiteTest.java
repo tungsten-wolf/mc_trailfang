@@ -1871,9 +1871,31 @@ public final class RefactoredSuiteTest {
         Field serverField = Bukkit.class.getDeclaredField("server");
         serverField.setAccessible(true);
         Object prevServer = serverField.get(null);
-        serverField.set(null, proxy(Server.class, (m, a) -> null));
+        // Paper supplies a main scoreboard even when the tamer is offline.
+        boolean[] onTeam = {false};
+        var offlineOwner = proxy(org.bukkit.OfflinePlayer.class, (m, a) -> switch (m) {
+            case "getUniqueId" -> ownerId;
+            case "getName" -> "AbsentOwner";
+            default -> null;
+        });
+        var team = proxy(org.bukkit.scoreboard.Team.class, (m, a) ->
+                "hasEntry".equals(m) && onTeam[0] && "AbsentOwner".equals(a[0]));
+        var board = proxy(org.bukkit.scoreboard.Scoreboard.class, (m, a) ->
+                "getEntityTeam".equals(m) && a[0] == guest ? team : null);
+        var scores = proxy(org.bukkit.scoreboard.ScoreboardManager.class, (m, a) ->
+                "getMainScoreboard".equals(m) ? board : null);
+        serverField.set(null, proxy(Server.class, (m, a) -> switch (m) {
+            case "getScoreboardManager" -> scores;
+            case "getOfflinePlayer" -> ownerId.equals(a[0]) ? offlineOwner : null;
+            default -> null;
+        }));
         try {
             check(Reputation.ready(comp), "The test guard is ready");
+            check(Reputation.guard(comp, guest), "A guest is not automatically a teammate");
+            onTeam[0] = true;
+            check(!Reputation.guard(comp, guest), "A teammate of an offline owner is safe");
+            onTeam[0] = false;
+            check(Reputation.guard(comp, guest), "Team membership is checked again after a change");
             var ctor = Reputation.class.getDeclaredConstructor(TrailFang.class);
             ctor.setAccessible(true);
             Reputation rep = ctor.newInstance(app);

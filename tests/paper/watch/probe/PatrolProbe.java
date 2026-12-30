@@ -33,9 +33,14 @@ public final class PatrolProbe extends JavaPlugin implements Listener {
         FORGIVE(160), INVISIBLE(120), MIXED(145), RETURN(145), FOLLOW(135), CHASE(18), LURE(165),
         WOUND(175), NEWBED(175), FLIER(160),
         FRESH(590), PAIR(590), TIRED(590), CAMP(590), POSTGONE(590), NEWCAMP(590), OUTSIDE(720),
-        RECOVER(590), SWAY(610), EXTEND(610), TOWARD(720), MOMENT(590), REAPPEAR(165);
+        RECOVER(590), SWAY(610), EXTEND(610), TOWARD(720), MOMENT(590), REAPPEAR(165),
+        RAID3(165), RAID6(165), RAID12(165), MEMORY(165), ANCHOR(165), DISGUISE(165),
+        PEACE(165), HIDDEN(165), STRONG(165), RECENT(165), RAIDEDGE(480), BLOOD(165), BLEED(165), REPEAT(165), REPEAT12(165), LONG12(480);
         final int range;
         Test(int range) { this.range = range; }
+        boolean repeat() { return this == REPEAT || this == REPEAT12; }
+        boolean expedition() { return ordinal() >= RAID3.ordinal(); }
+        int group() { return this == RAID3 ? 3 : this == RAID12 || this == MEMORY || this == ANCHOR || this == REPEAT12 || this == LONG12 ? 12 : 6; }
     }
 
     static Object field(Object o, String s) throws Exception {
@@ -69,7 +74,7 @@ public final class PatrolProbe extends JavaPlugin implements Listener {
         final int z;
         final List<Wolf> wolves = new ArrayList<>();
         final List<Location> seats = new ArrayList<>();
-        final double[] far = new double[3];
+        final double[] far = new double[12];
         int bites, ports, lost, empty, when = -1, first = -1, back = -1;
         int launch, low, high, second = -1;
         boolean noRadius;
@@ -93,12 +98,15 @@ public final class PatrolProbe extends JavaPlugin implements Listener {
         void build() throws Exception {
             actor = new Fake(new UUID(92,z), "Patrol" + z, world, X + kind.range + .5, Y, z + .5);
             if (kind == Test.ARMOR) armor(actor);
+            if (kind == Test.BLOOD || kind == Test.BLEED || kind.repeat())
+                actor.bukkit.getInventory().setItemInMainHand(new ItemStack(Material.DIAMOND_SWORD));
             if (kind == Test.BED || kind == Test.CAMP) actor.bukkit.setRespawnLocation(actor.bukkit.getLocation(), true);
             if (kind == Test.INVISIBLE) actor.bukkit.setInvisible(true);
             UUID owner = new UUID(93,z);
             boolean solo = kind == Test.SOLO || kind == Test.EDGE || kind == Test.BED || kind == Test.NEWBED;
-            for (int i=0; i < (solo ? 1 : kind == Test.PAIR ? 2 : 3); i++) {
-                Location seat = new Location(world, X+.5, Y, z+.5+(i==2?-2:2*i), -90, 0);
+            for (int i=0; i < (kind.expedition() ? kind.group() : solo ? 1 : kind == Test.PAIR ? 2 : 3); i++) {
+                int line = i%3;
+                Location seat = new Location(world, X+.5-1.5*(i/3), Y, z+.5+(line==2?-2:2*line), -90, 0);
                 seats.add(seat);
                 wolves.add(world.spawn(seat, Wolf.class, w -> {
                     w.setAdult();
@@ -135,9 +143,41 @@ public final class PatrolProbe extends JavaPlugin implements Listener {
             }
         }
 
+        void raid() {
+            Wolf victim = wolves.getFirst();
+            actor.place(victim.getX()+2.25,Y,victim.getZ(),true);
+            actor.look(victim.getLocation());
+            double old = victim.getHealth();
+            if (victim.getLocation().distanceSquared(actor.bukkit.getLocation()) > 9)
+                throw new AssertionError("Out of reach " + kind);
+            actor.bukkit.attack(victim);
+            if (victim.getHealth() >= old) throw new AssertionError("No raid " + kind);
+            actor.place(X+kind.range+.5,Y,z+.5,true);
+        }
+
         void play(int t) throws Exception {
             if (actor == null) return;
-            if (t == 0 && kind != Test.NEUTRAL) {
+            if (t == -16 && kind.repeat()) raid();
+            // The patrol fixture isolates dispatch from grudge distribution. Each sentry
+            // except in RECENT, BLOOD, BLEED and REPEAT* is explicitly hostile. Only the actual blow is recent.
+            if (t == 0 && kind.expedition()) {
+                if (kind != Test.RECENT && kind != Test.BLOOD && kind != Test.BLEED && !kind.repeat())
+                    for (Wolf w : wolves) hostile(pet(plugin, w), actor.bukkit.getUniqueId());
+                if (kind == Test.BLEED) wolves.getLast().setHealth(16);
+                if (kind != Test.MEMORY) raid();
+                var inv=actor.bukkit.getInventory();
+                if (kind == Test.STRONG) armor(actor);
+                else if (kind != Test.RAID3 && kind != Test.RECENT) {
+                    inv.setHelmet(new ItemStack(Material.IRON_HELMET));
+                    inv.setChestplate(new ItemStack(Material.IRON_CHESTPLATE));
+                    inv.setLeggings(new ItemStack(Material.IRON_LEGGINGS));
+                    inv.setBoots(new ItemStack(Material.IRON_BOOTS));
+                    inv.setItemInMainHand(new ItemStack(Material.DIAMOND_SWORD));
+                }
+                if (kind == Test.ANCHOR) actor.bukkit.setRespawnLocation(actor.bukkit.getLocation(),true);
+                if (kind == Test.HIDDEN) actor.bukkit.setInvisible(true);
+            }
+            if (t == 0 && kind != Test.NEUTRAL && !kind.expedition()) {
                 if (kind == Test.TIRED) for (Wolf w : wolves) w.setHealth(30);
                 if (kind == Test.RECOVER) wolves.getLast().setHealth(16);
                 for (Wolf w : wolves) {
@@ -145,7 +185,7 @@ public final class PatrolProbe extends JavaPlugin implements Listener {
                     hostile(pet(plugin,w),actor.bukkit.getUniqueId());
                 }
             }
-            if (t == 120 && kind == Test.SWAP) armor(actor);
+            if (t == 120 && (kind == Test.SWAP || kind == Test.DISGUISE)) armor(actor);
             if (t == 120 && kind == Test.NEWCAMP) actor.bukkit.setRespawnLocation(actor.bukkit.getLocation(),true);
             if (t == 160 && kind == Test.RECOVER) wolves.getLast().setHealth(40);
             if ((kind == Test.POSTGONE || kind == Test.MOMENT) && t == 120) {
@@ -163,7 +203,7 @@ public final class PatrolProbe extends JavaPlugin implements Listener {
                 actor.bukkit.setAllowFlight(true);
                 actor.bukkit.setFlying(true);
             }
-            if (t == 120 && kind == Test.FORGIVE) {
+            if (t == 120 && (kind == Test.FORGIVE || kind == Test.PEACE)) {
                 for (Wolf w : wolves) {
                     var grudges = field(pet(plugin,w),"grudge");
                     ((java.util.Set<?>)field(grudges,"foes")).remove(actor.bukkit.getUniqueId());
@@ -223,7 +263,7 @@ public final class PatrolProbe extends JavaPlugin implements Listener {
             }
             getLogger().info(String.format(Locale.ROOT,
                 "PROBE ok %s: range=%d wolves=%d sent=%d max=%.2f first=%d bites=%d contact=%d home=%d back=%d empty=%d ports=%d lost=%d unloaded=%d launch=%d low=%d high=%d second=%d",
-                kind, kind.range, wolves.size(), sent, Math.max(far[0], Math.max(far[1], far[2])), first, bites, when, home, back, empty, ports, lost, unloaded?1:0, launch, low, high, second));
+                kind, kind.range, wolves.size(), sent, java.util.Arrays.stream(far).max().orElse(0), first, bites, when, home, back, empty, ports, lost, unloaded?1:0, launch, low, high, second));
         }
     }
 

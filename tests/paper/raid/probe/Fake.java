@@ -63,8 +63,11 @@ final class Fake {
     /** Sounds that reached this player since the last clear, by name. A stop is written as "stop NAME". */
     final java.util.List<String> heard = new java.util.ArrayList<>();
     java.util.function.Consumer<net.minecraft.network.protocol.game.ClientboundSoundPacket> onSound;
+    java.util.function.Consumer<Vec3> onMotion;
     private void hear(Object packet) {
         if (packet instanceof net.minecraft.network.protocol.game.ClientboundBundlePacket b) b.subPackets().forEach(this::hear);
+        else if (packet instanceof net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket v
+                && v.id() == this.nms.getId() && onMotion != null) onMotion.accept(v.movement());
         else if (packet instanceof net.minecraft.network.protocol.game.ClientboundSoundPacket s) {
             this.heard.add(s.getSound().value().location().getPath());
             if (onSound != null) onSound.accept(s);
@@ -87,6 +90,10 @@ final class Fake {
         this.nms.connection.tickClientLoadTimeout();
         this.nms.doTick();
         this.bukkit.setFoodLevel(20);
+        drain();
+    }
+
+    void drain() {
         for (Object sent; (sent = this.channel.readOutbound()) != null; ) this.hear(sent);
     }
 

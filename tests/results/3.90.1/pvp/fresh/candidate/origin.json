@@ -1,0 +1,152 @@
+{
+  "jar": "00bf182969ff5ec6831dca30bf3a2e630c27e24081989cb377036ff849386664",
+  "offset": 24,
+  "count": 10,
+  "sizes": [
+    3,
+    6,
+    12
+  ],
+  "samples": "first repeat, positions in thousandths, tick 1 or 2 and every fourth tick",
+  "batches": {
+    "h01": {
+      "csv": "337e41bcbd53a28a27c2bad89c7fb7d9450a13e170b39d7881918b66e29795d5",
+      "scenes": [
+        "FLOOD_PLAIN_RUSH_DRY_3_PLATE",
+        "FLOOD_PLAIN_RUSH_STREAM_3_PLATE",
+        "FLOOD_PLAIN_RUSH_CYCLE_3_PLATE",
+        "FLOOD_PLAIN_RUSH_DRY_6_PLATE",
+        "FLOOD_PLAIN_RUSH_STREAM_6_PLATE",
+        "FLOOD_PLAIN_RUSH_CYCLE_6_PLATE",
+        "FLOOD_PLAIN_RUSH_DRY_12_PLATE",
+        "FLOOD_PLAIN_RUSH_STREAM_12_PLATE",
+        "FLOOD_PLAIN_RUSH_CYCLE_12_PLATE"
+      ]
+    },
+    "h02": {
+      "csv": "68591fc717c1c098f26a2895f6eaedec9206c09e2e979acc501db94b816ecab9",
+      "scenes": [
+        "FLOOD_PLAIN_TURN_DRY_3_PLATE",
+        "FLOOD_PLAIN_TURN_STREAM_3_PLATE",
+        "FLOOD_PLAIN_TURN_CYCLE_3_PLATE",
+        "FLOOD_PLAIN_TURN_DRY_6_PLATE",
+        "FLOOD_PLAIN_TURN_STREAM_6_PLATE",
+        "FLOOD_PLAIN_TURN_CYCLE_6_PLATE",
+        "FLOOD_PLAIN_TURN_DRY_12_PLATE",
+        "FLOOD_PLAIN_TURN_STREAM_12_PLATE",
+        "FLOOD_PLAIN_TURN_CYCLE_12_PLATE"
+      ]
+    },
+    "h03": {
+      "csv": "1ce7e652f0897a4dcca6ef6cc057d5f70ff0943b8c817c0e143f45fd545a34e5",
+      "scenes": [
+        "FLOOD_PLAIN_RUSH_DRY_3_DEPTH",
+        "FLOOD_PLAIN_RUSH_STREAM_3_DEPTH",
+        "FLOOD_PLAIN_RUSH_CYCLE_3_DEPTH",
+        "FLOOD_PLAIN_RUSH_DRY_6_DEPTH",
+        "FLOOD_PLAIN_RUSH_STREAM_6_DEPTH",
+        "FLOOD_PLAIN_RUSH_CYCLE_6_DEPTH",
+        "FLOOD_PLAIN_RUSH_DRY_12_DEPTH",
+        "FLOOD_PLAIN_RUSH_STREAM_12_DEPTH",
+        "FLOOD_PLAIN_RUSH_CYCLE_12_DEPTH"
+      ]
+    },
+    "h04": {
+      "csv": "0d8f8271fe986806136cb22f6ca48990be2446207f765a717211338e430bafec",
+      "scenes": [
+        "FLOOD_PLAIN_TURN_DRY_3_HEAVY",
+        "FLOOD_PLAIN_TURN_STREAM_3_HEAVY",
+        "FLOOD_PLAIN_TURN_CYCLE_3_HEAVY",
+        "FLOOD_PLAIN_TURN_DRY_6_HEAVY",
+        "FLOOD_PLAIN_TURN_STREAM_6_HEAVY",
+        "FLOOD_PLAIN_TURN_CYCLE_6_HEAVY",
+        "FLOOD_PLAIN_TURN_DRY_12_HEAVY",
+        "FLOOD_PLAIN_TURN_STREAM_12_HEAVY",
+        "FLOOD_PLAIN_TURN_CYCLE_12_HEAVY"
+      ]
+    },
+    "h05": {
+      "csv": "7ba1577967e945fd8badf4c24561fc8f30b7d5e37bdcb7d330b45944f8b84f5b",
+      "scenes": [
+        "FLOOD_PLAIN_RUSH_DRY_3_IRON",
+        "FLOOD_PLAIN_RUSH_STREAM_3_IRON",
+        "FLOOD_PLAIN_RUSH_CYCLE_3_IRON",
+        "FLOOD_PLAIN_RUSH_DRY_6_IRON",
+        "FLOOD_PLAIN_RUSH_STREAM_6_IRON",
+        "FLOOD_PLAIN_RUSH_CYCLE_6_IRON",
+        "FLOOD_PLAIN_RUSH_DRY_12_IRON",
+        "FLOOD_PLAIN_RUSH_STREAM_12_IRON",
+        "FLOOD_PLAIN_RUSH_CYCLE_12_IRON"
+      ]
+    },
+    "h06": {
+      "csv": "994b80521ce292d82819bde85dd68026a9b137dc0b62bce18d9776c8635ebb26",
+      "scenes": [
+        "FLOOD_PLAIN_TURN_DRY_3_COAT",
+        "FLOOD_PLAIN_TURN_STREAM_3_COAT",
+        "FLOOD_PLAIN_TURN_CYCLE_3_COAT",
+        "FLOOD_PLAIN_TURN_DRY_6_COAT",
+        "FLOOD_PLAIN_TURN_STREAM_6_COAT",
+        "FLOOD_PLAIN_TURN_CYCLE_6_COAT",
+        "FLOOD_PLAIN_TURN_DRY_12_COAT",
+        "FLOOD_PLAIN_TURN_STREAM_12_COAT",
+        "FLOOD_PLAIN_TURN_CYCLE_12_COAT"
+      ]
+    },
+    "m01": {
+      "csv": "58a08755639bbf95641bc8d1522af4a569617557bf038e285a5470dca1d500a3",
+      "scenes": [
+        "EMBER_TUNNEL_1_3G_BAIT_FROST",
+        "EMBER_TUNNEL_2_3G_BAIT_FROST",
+        "EMBER_TUNNEL_1_6G_BAIT_FROST",
+        "EMBER_TUNNEL_2_6G_BAIT_FROST",
+        "EMBER_TUNNEL_1_12G_BAIT_FROST",
+        "EMBER_TUNNEL_2_12G_BAIT_FROST"
+      ]
+    },
+    "m07": {
+      "csv": "8fa97ae12eb7e79ce862391d3a67a884e6be0aada7b75335d2b712e2ef7ca19b",
+      "scenes": [
+        "EMBER_TUNNEL_1_3G_RAID_FROST",
+        "EMBER_TUNNEL_2_3G_RAID_FROST",
+        "EMBER_TUNNEL_1_6G_RAID_FROST",
+        "EMBER_TUNNEL_2_6G_RAID_FROST",
+        "EMBER_TUNNEL_1_12G_RAID_FROST",
+        "EMBER_TUNNEL_2_12G_RAID_FROST"
+      ]
+    },
+    "m14": {
+      "csv": "cf366a4b1ce1be46685b86c134ca3110a4b7ffae506f0ef2a75c95dc78d024d7",
+      "scenes": [
+        "EMBER_TUNNEL_1_3G_DODGE_FROST",
+        "EMBER_TUNNEL_2_3G_DODGE_FROST",
+        "EMBER_TUNNEL_1_6G_DODGE_FROST",
+        "EMBER_TUNNEL_2_6G_DODGE_FROST",
+        "EMBER_TUNNEL_1_12G_DODGE_FROST",
+        "EMBER_TUNNEL_2_12G_DODGE_FROST"
+      ]
+    },
+    "m15": {
+      "csv": "a7be38bf38c1ae65d849531ff3d20b200d1564976e0bdf7cb0e94bc196a2f4e5",
+      "scenes": [
+        "EMBER_ROAD_1_3G_DODGE_FROST",
+        "EMBER_ROAD_2_3G_DODGE_FROST",
+        "EMBER_ROAD_1_6G_DODGE_FROST",
+        "EMBER_ROAD_2_6G_DODGE_FROST",
+        "EMBER_ROAD_1_12G_DODGE_FROST",
+        "EMBER_ROAD_2_12G_DODGE_FROST"
+      ]
+    },
+    "m16": {
+      "csv": "2c74ea02a4a33f170d120fc1b2b4ed3d1f4295b3226b4203caa963eb38b26e22",
+      "scenes": [
+        "EMBER_TUNNEL_1_3G_IRON_FROST",
+        "EMBER_TUNNEL_2_3G_IRON_FROST",
+        "EMBER_TUNNEL_1_6G_IRON_FROST",
+        "EMBER_TUNNEL_2_6G_IRON_FROST",
+        "EMBER_TUNNEL_1_12G_IRON_FROST",
+        "EMBER_TUNNEL_2_12G_IRON_FROST"
+      ]
+    }
+  }
+}

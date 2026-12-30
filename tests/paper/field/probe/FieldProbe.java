@@ -67,7 +67,11 @@ public final class FieldProbe extends JavaPlugin implements Listener {
     }
 
     private Lane scene(String kind, int number) {
+        if (kind.startsWith("FLOOD_")) return new FloodLane(this,kind,number);
+        if (kind.startsWith("EMBER_")) return new EmberLane(this,kind,number);
         if (kind.equals("BODY_SURVEY")) return new DeltaSurvey(this,kind,number);
+        if (kind.startsWith("BODY_") && System.getProperty("body.team") != null)
+            return new TeamLane(this,kind,number);
         if (kind.startsWith("BODY_") && System.getProperty("body.pack") != null)
             return new PackBodyLane(this,kind,number);
         if (kind.startsWith("BODY_")) return new BodyLane(this,kind,number);
@@ -162,6 +166,9 @@ public final class FieldProbe extends JavaPlugin implements Listener {
                 }
                 if (l instanceof EntryLane test && time > 1 && test.footwork != null)
                     test.footwork.input(test, time);
+                if (l instanceof TeamLane team && time > 1) team.input(time);
+                if (l instanceof FloodLane flood) flood.input(time);
+                if (l instanceof EmberLane duel) duel.input(time);
                 if (l.owner != null) l.owner.tick();
                 else if (!(l instanceof DimensionLane)) continue;
                 if (time > 0) {
@@ -428,6 +435,7 @@ public final class FieldProbe extends JavaPlugin implements Listener {
         if (l instanceof RoughLane rough && e.getEntity() instanceof Wolf m && rough.mates.contains(m)) rough.ported.add(m);
         if (l instanceof PackSpreadLane pack && e.getEntity() instanceof Wolf m && pack.mates.contains(m)) pack.ported.add(m);
         if (l instanceof PackBodyLane pack && e.getTo() != null) pack.ported(e.getEntity(), time);
+        if (l instanceof TeamLane team && e.getTo() != null) team.ported(e.getEntity(), time);
         if (l != null && l.wolf != null && e.getEntity().getUniqueId().equals(l.wolf.getUniqueId()) && e.getTo() != null) l.port(e.getTo(), time);
     }
 
@@ -448,6 +456,7 @@ public final class FieldProbe extends JavaPlugin implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void impulse(io.papermc.paper.event.entity.EntityKnockbackEvent e) {
+        if (lane(e.getEntity()) instanceof TeamLane team) team.force(e, time);
         if (e.getEntity() instanceof Wolf && lane(e.getEntity()) instanceof BodyLane body
                 && body.wolf == e.getEntity()) body.impulse(time);
         if (TrialStreams.enabled() && e.getEntity() instanceof org.bukkit.entity.Player
@@ -471,7 +480,8 @@ public final class FieldProbe extends JavaPlugin implements Listener {
     public void lineUp(io.papermc.paper.event.entity.EntityMoveEvent e) {
         if (time>0 || !(e.getEntity() instanceof Wolf w)) return;
         int i=(int)Math.round(w.getZ()/SPACING);
-        if(i>=0 && i<lanes.size() && lanes.get(i) instanceof BodyLane body && body.actors.contains(w)
+        if(i>=0 && i<lanes.size() && (lanes.get(i) instanceof BodyLane || lanes.get(i) instanceof EmberLane || lanes.get(i) instanceof FloodLane)
+                && lanes.get(i).actors.contains(w)
                 && e.getFrom().distanceSquared(e.getTo())>1e-12) e.setCancelled(true);
     }
 

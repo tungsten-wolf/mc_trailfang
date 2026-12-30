@@ -1,9 +1,9 @@
 # TrailFang 사용 안내
 
-**3.90.0 · Paper 26.4 · Java 25**
+**3.90.1 · Paper 26.4 · Java 25**
 길들인 늑대와 원정을 떠나고, 집에 경비를 두고, 여러 마리가 주인을 함께 지키도록 하는 서버 플러그인입니다. 평소처럼 빈손으로 한 마리를 앉히거나 일으키면서 시작할 수 있습니다.
 
-[설치용 JAR](https://raw.githubusercontent.com/tungsten-wolf/mc_trailfang/main/releases/TrailFang-3.90.0.jar) · [SHA-256](https://github.com/tungsten-wolf/mc_trailfang/blob/main/releases/TrailFang-3.90.0.jar.sha256) · [소스 코드](https://github.com/tungsten-wolf/mc_trailfang) · [3.90.0에서 달라진 점](업데이트.md)
+[설치용 JAR](https://raw.githubusercontent.com/tungsten-wolf/mc_trailfang/main/releases/TrailFang-3.90.1.jar) · [SHA-256](https://github.com/tungsten-wolf/mc_trailfang/blob/main/releases/TrailFang-3.90.1.jar.sha256) · [소스 코드](https://github.com/tungsten-wolf/mc_trailfang) · [3.90.1에서 달라진 점](업데이트.md)
 
 ## 처음이라면
 
@@ -29,6 +29,8 @@
 | 서버 운영 | [시작하기](시작하기.md) · [관리와 설정](관리와-설정.md) · [설정 사전](설정-사전.md) · [데이터와 호환성](데이터와-호환성.md) |
 | 별도 연습 도구 | [GuardLab 대련과 관측](대련과-관측.md) · [TrailSpar 연습 봇](연습-봇.md) |
 | 개발과 배포 | [빌드와 검증](빌드와-검증.md) · [버전별 변경과 배포 체크리스트](업데이트.md) |
+
+3.90.1에서는 [상대도 늑대 무리를 데려왔을 때의 대응과 물가 전투](플레이어-전투.md)가 달라졌습니다. [야성 경비](성격과-야성.md)는 최근 공격자를 기억하고 피신 중에도 반격할 때를 다시 살핍니다. [주인 접속 여부와 양쪽 무리의 수를 바꾼 실험](https://github.com/tungsten-wolf/mc_trailfang/blob/main/tests/results/3.90.1/wilderness/README.md)에서 경비와 주인의 피해를 따로 볼 수 있습니다.
 
 3.90.0에서는 [비탈·다락문·문·엔드 막대와 점적석을 지나는 방법](이동과-구조.md)이 달라졌습니다. 뛰어넘을 수 있는 약한 위험물과 반드시 우회하는 불·용암을 구분합니다. [험지와 화재 실험 결과](https://github.com/tungsten-wolf/mc_trailfang/blob/main/tests/results/3.90.0/README.md)에서 실제로 불이 번지고 용암이 흐르는 조건도 볼 수 있습니다.
 

@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TrailFang · 두 무리의 교전 기록</title>
+<style>
+*{box-sizing:border-box}html{color-scheme:dark;background:#10191e;color:#f7f4eb;font:15px/1.62 system-ui,"Malgun Gothic",sans-serif;word-break:keep-all;font-variant-numeric:tabular-nums}
+body{width:min(1180px,96%);padding:22px 10px 54px;margin:auto}
+h1,h2,p{margin:0}h1{font-size:clamp(24px,4vw,38px);letter-spacing:-.04em}h2{font-size:18px}
+a{color:#99e5eb}strong,.amber{color:#ffd58a}.mint{color:#79e4c1}.red{color:#ff9b85}small,.hint{font-size:13px;color:#afc0c8}
+header,section,footer{margin:16px 0}.kicker{font-size:12px;letter-spacing:.18em;font-weight:700;color:#79e4c1}
+select,button,.link{font:inherit;background:#233741;color:inherit;border:1px solid #465c65;border-radius:6px;padding:8px 11px;cursor:pointer;text-decoration:none;max-width:100%;min-height:41px}
+.link{background:#ffd58a;color:#15232a;font-weight:700;border-color:#ffd58a}
+:focus-visible{outline:2px solid #ffcb69;outline-offset:2px}button:hover,select:hover{border-color:#68cfbd}
+button[disabled]{opacity:.37;cursor:auto}label{display:grid;gap:5px;font-size:13px;color:#b9c9cd}label select{font-size:15px;color:#fff}
+.panel{padding:18px;border-radius:12px;background:#17252d;border:1px solid #2d414b}
+.line{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.spread{justify-content:space-between}
+.pick{align-items:end}.pick label{flex:1 1 125px}.pick label:first-child{flex:2 1 204px}.pick label:last-child{flex:2 1 180px}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.metrics div{padding:12px 14px;background:#1d3039;border-radius:8px}
+.metrics b{display:block;font-size:21px}.metrics span{font-size:13px;color:#b1c6cf}
+.notes{margin-top:12px;display:grid;gap:4px}.legend{font-size:13px;color:#e3ebe9;margin:13px 0 7px;gap:14px}
+.chart{overflow-x:auto;background:#101d23;border-radius:7px}.chart svg{width:100%;min-width:680px;display:block;cursor:crosshair}
+.chart text{font-family:inherit;font-size:13px;fill:#d6e1e8}
+#detail{margin:14px 0 6px;font-size:16px;min-height:34px}
+#seek{accent-color:#ffcd70;width:100%}#ticker{min-width:108px;font-weight:700;text-align:center}
+.mov{display:grid;grid-template-columns:max-content minmax(140px,1fr) max-content;align-items:center;gap:13px;margin-top:14px}
+#target{font-size:19px}.status{font-size:14px;background:#142129;border:1px solid #38505b;padding:3px 10px;border-radius:4px}
+.list{overflow:auto;max-height:325px;border-radius:6px;margin-top:11px}table{border-collapse:separate;border-spacing:0;width:100%;text-align:left;white-space:nowrap;font-size:14px}
+td,th{border-bottom:1px solid #314451;padding:6px 12px}th{position:sticky;top:0;background:#273c46;font-weight:500;z-index:1}td button{padding:3px 9px;min-height:30px}
+tr.sel{background:#3e392b}tr.pin{outline:1px solid #ddb767;outline-offset:-1px}
+.numbers{display:flex;gap:5px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.numbers button{padding:2px 8px;min-height:33px;font-size:14px}
+#times button.on{background:#94e0d4;color:#0a1a20;border-color:#94e0d4}
+#summary{margin:12px 0 0}summary{cursor:pointer}.note{border-left:2px solid #80d8be;padding:3px 12px;margin-top:14px;color:#d4e5e4}
+[hidden]{display:none!important}
+@media(max-width:720px){body{padding:8px 4px 35px}.panel{padding:12px}.metrics{grid-template-columns:1fr 1fr}.metrics b{font-size:19px}
+.mov{grid-template-columns:1fr 1fr;gap:5px}.mov .line{gap:5px}.mov button{padding:5px 7px}#seek{grid-row:1;grid-column:span 2}.mov .line:last-child{justify-content:end}#ticker{min-width:81px;font-size:14px}
+td,th{padding:5px 4px}.legend{gap:6px 10px}.chart text{font-size:16px}table{font-size:12px}td button{font-size:12px}.metrics div{padding:9px}.pick label,.pick label:first-child,.pick label:last-child{flex:1 1 118px}.pick label:first-child,.pick label:last-child{flex-basis:100%}}
+</style>
+<header><div class="kicker">TRAILFANG　/　PACK COMBAT</div>
+<h1>다음에는 어느 늑대가 물었을까?</h1>
+<p id="sample"></p><p class="hint">두 주인이 첫 틱에 한 번씩 검을 쓴 뒤, 이동하면서 늑대들만 싸운 기록입니다. 시간 단위는 서버 틱입니다.</p></header>
+<section class="panel">
+<div class="pick line">
+<label>교전 조건<select id="mode"></select></label>
+<label>버전<select id="version"></select></label>
+<label>경비와 상대 수<select id="numbers"></select></label>
+<label>물 양동이<select id="kind"></select></label>
+<label>장소<select id="area"></select></label>
+<label>살펴볼 플레이어<select id="player"><option value="0">경비 쪽 주인</option><option value="1">상대 주인</option></select></label></div>
+<p id="arms" class="hint" style="margin-top:10px"></p>
+<div class="note" id="summary"></div>
+</section>
+<section class="metrics" id="tiles"></section>
+<section class="panel">
+<div class="line spread"><div class="line"><h2 id="target"></h2><span id="status" class="status"></span></div>
+<a class="link" id="open" hidden>지형에서 이 장면 보기 ↗</a></div>
+<div class="line legend"><span class="red">● 플레이어를 묾</span><span class="mint">◆ 반대편 늑대에게 물림</span><span class="amber">▲ 반대편 늑대를 묾</span><span>× 사망</span><span class="hint">행마다 한 마리 · 좌우 스크롤 · 위치를 눌러 이동</span></div>
+<div class="chart" id="chart"></div>
+<div class="mov">
+<div class="line"><button id="prev" aria-label="직전 사건">‹</button><span id="ticker"></span><button id="next" aria-label="다음 사건">›</button></div>
+<input id="seek" type="range" min="1" step="1" aria-label="교전 틱">
+<div class="line"><button id="drop">첫 사망</button><button id="last">끝</button></div></div>
+<p id="detail" aria-live="polite"></p>
+<div id="times" class="numbers"></div><p class="hint">숫자는 공격한 늑대의 번호입니다. 누르면 해당 물기로 이동합니다.</p>
+</section>
+<section class="panel">
+<div class="line spread"><h2>실제 피해 순서</h2><select id="filter" aria-label="피해 대상 필터"><option value="near">선택한 플레이어와 늑대 간 교전</option><option value="player">선택한 플레이어가 받은 피해</option><option value="pets">늑대끼리의 물기</option><option value="all">모든 피해</option></select></div>
+<div class="list" id="list"><table><thead><tr><th>틱</th><th>공격</th><th>피해 대상</th><th>피해 HP</th><th>관측</th></tr></thead><tbody id="hits"></tbody></table></div>
+<p class="hint" style="margin-top:12px">피해 사건의 최종 수치입니다. 남은 체력이나 회복 때문에 실제로 줄어든 체력과 다를 수 있습니다. 같은 틱에는 서버에 기록된 순서로 표시합니다.</p>
+</section>
+<footer><details><summary>세는 방법과 한계</summary>
+<p>첫 검 공격은 물기 횟수에서 제외합니다. 플레이어를 문 개체와 다음에 문 개체가 다르면 교대로 셉니다. 앞의 공격자가 다시 돌아와도 한 번을 더합니다. 의도적인 교대 지시 여부는 이 기록만으로 알 수 없습니다.</p>
+<p>반격은 플레이어가 물린 뒤 그 늑대에게 자기 쪽 늑대가 실제로 피해를 준 경우입니다. 물린 틱부터 26틱을 끝까지 볼 수 있었던 경우만 집계합니다. 같은 틱에 먼저 들어간 공격은 빼고, 한 반격이 서로 다른 관측 구간에 들어갈 수 있습니다.</p>
+<p>각 판의 두 무리는 같은 버전을 사용합니다. 모든 주인은 서버에 접속한 모의 플레이어입니다. 늑대 간 충돌을 유지하고 직접 공격 대상을 지정하지 않았습니다. 표의 ×는 서버의 사망 이벤트를 사용합니다.</p>
+</details></footer>
+<script>
+const D=/*RESULT*/;
+const $=id=>document.getElementById(id),val=id=>$(id).value;
+const condition={duel:'양쪽 경비 · 상대 선공',reply:'경비 대 동행 · 상대 선공',visitor:'양쪽 경비 · 철 장비 · 상대 선공',host:'양쪽 경비 · 철 장비 · 주인 선공','walk-visitor':'상대 동행 · 철 장비 · 상대 선공','walk-host':'상대 동행 · 철 장비 · 주인 선공'};
+const modes=['duel','reply','visitor','host','walk-visitor','walk-host'],labels={base:'3.90.0',candidate:'3.90.1'};
+const fields=['mode','version','numbers','kind','area','player'];
+const iron=m=>m==='visitor'||m==='host'||m.startsWith('walk-');
+const q=new URLSearchParams(location.hash.slice(1));
+const defaults={mode:'duel',version:'candidate',numbers:'12v12',kind:'pour',area:'A04',player:'0'};
+let game,side,at,shots=[],dots=[],stamps=[],lastChoice=-1,W=1000,x0=90,x1=965,units=29;
+const slot=i=>i<0?(i===-2?'경비 주인':i===-1?'상대 주인':'환경'):i<game.n?'경비 '+(i+1):'상대 '+(i-game.n+1);
+const ours=i=>i>=0&&(i<game.n)===(side===0);
+const rival=i=>i>=0&&!ours(i);
+const protectedId=()=>side-2;
+const activeSeat=()=>side===0?'경비 주인':'상대 주인';
+function options(id,list,best){
+ const control=$(id);const was=best||control.value;
+ control.replaceChildren(...list.map(([k,l])=>new Option(l,k)));
+ if(list.some(([k])=>k===was))control.value=was;
+ control.disabled=list.length===1;
+}
+function bites(g){
+ const s=side-2;
+ return g.hits.flatMap(([t,a,w,h],i)=>a>=0&&w===s&&h?[[i,t,a]]:[]);
+}
+function chain(g){
+ const hits=bites(g);
+ let swaps=0,full=0,responses=0,replaced=0;
+ hits.forEach(([i,t,a],j)=>{
+  if(j&&a!==hits[j-1][2])swaps++;
+  if(t+25>g.stop)return;
+  full++;
+  let answer=g.hits.findIndex(([u,k,w,h],l)=>l>i&&u-t<26&&w===a&&k>=0&&h>0);
+  if(answer<0)return;
+  responses++;
+  const next=hits[j+1];
+  if(next&&next[1]-t<26&&next[0]>answer&&next[2]!==a)replaced++;
+ });
+ return [hits.length,swaps,full,responses,replaced,g.dead[side]];
+}
+function select(initial=false){
+ let pool=D.games;
+ let wanted=id=>initial?q.get(id)||defaults[id]:val(id);
+ for(const [key,fn,choices]of [
+  ['mode',g=>g.mode,modes.map(k=>[k,condition[k]])],
+  ['version',g=>g.v,Object.entries(labels)],
+  ['numbers',g=>g.n+'v'+g.m,['6v6','6v12','12v6','12v12'].map(k=>[k,k.replace('v',' 대 ')])],
+  ['kind',g=>g.style,[['dry','미사용'],['pour','한 번 시도']]]]){
+   options(key,choices.filter(([k])=>pool.some(g=>fn(g)===k)),wanted(key));
+   pool=pool.filter(g=>fn(g)===val(key));
+ }
+ const p=wanted('player');$('player').value=p==='1'?'1':'0';side=+val('player');
+ options('area',pool.map(g=>[g.site,g.site+(Object.keys(g.fallen).length?' · 늑대 사망':'')]),wanted('area'));
+ game=pool.find(g=>g.site===val('area'));
+ const sum=pool.map(chain).reduce((a,b)=>a.map((v,i)=>v+b[i]));
+ $('summary').innerHTML='<strong>같은 조건 '+pool.length+'곳</strong>에서 '+activeSeat()+'이 죽은 판은 '+sum[5]+'판입니다. 물린 뒤 26틱을 볼 수 있던 '+sum[2]+'건 중 '+sum[3]+'건에서 반격했습니다. 그중 '+sum[4]+'건은 반격한 뒤 같은 구간에 다른 늑대가 이어서 물었습니다.';
+ $('arms').textContent=iron(game.mode)?'양쪽 모두 철검과 철 방어구, 같은 회피 규칙을 씁니다. '+(game.mode.startsWith('walk-')?'상대는 서서 따라오는 늑대를 데려옵니다.':'양쪽 늑대는 경비 상태에서 시작합니다.'): '경비 주인은 철검과 철 방어구, 상대 주인은 네더라이트 검과 방어구를 씁니다. '+(game.style==='pour'?'이 판에서 상대는 '+game.pour+'회 물을 놓았습니다.':'양동이는 쓰지 않았습니다.');
+ $('target').textContent=game.site+' · '+(side===0?'상대':'경비')+' 늑대별 공격 기록';
+ $('status').textContent=activeSeat()+(game.dead[side]?' 사망':' 생존')+' · '+game.stop+'틱 종료';
+ const c=chain(game);shots=bites(game);
+ let count=Object.keys(game.fallen).map(Number).filter(rival).length;
+ $('tiles').innerHTML=[['플레이어가 물린 횟수',c[0]+'회'],['공격에 참여한 늑대',new Set(shots.map(x=>x[2])).size+'마리'],['물던 늑대가 바뀐 횟수',c[1]+'회'],['공격하는 쪽 늑대 사망',count+'마리']].map(([l,v])=>'<div><span>'+l+'</span><b>'+v+'</b></div>').join('');
+ stamps=Array.from(new Set([1,game.stop,...game.hits.map(e=>e[0]),...Object.values(game.fallen)])).sort((a,b)=>a-b);
+ $('seek').max=game.stop;
+ $('drop').disabled=count===0;
+ $('drop').title=(side===0?'상대':'경비')+' 늑대가 처음 죽은 틱으로 이동';
+ $('open').hidden=!D.links;
+ $('times').innerHTML=shots.length?shots.map(([j,t,a])=>'<button title="'+t+'틱" data-event="'+j+'">'+(a<game.n?a+1:a-game.n+1)+'</button>').join(' › '):'<small>이 플레이어를 문 늑대가 없습니다.</small>';
+ graph();ledger();
+ let start=count?Math.min(...Object.keys(game.fallen).map(Number).filter(rival).map(i=>game.fallen[i])):shots[0]?.[1]||1;
+ setTick(initial&&q.has('t')?Number(q.get('t')):start);
+}
+const x=t=>x0+(x1-x0)*(t-1)/Math.max(1,game.stop-1);
+function graph(){
+ const start=side===0?game.n:0,size=side===0?game.m:game.n,H=48+units*size;
+ let svg='<svg id="plot" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="공격자별 피해 시각. 아래 표에서도 사건별로 이동할 수 있습니다.">';
+ const y=i=>38+(i-start)*units;
+ for(let i=start;i<start+size;i++){
+  let a=y(i),end=game.fallen[i]||game.stop;
+  svg+='<rect x="'+x0+'" y="'+(a-12)+'" width="'+Math.max(1,x(end)-x0)+'" height="24" rx="4" fill="'+(i%2?'#1e303b':'#253c46')+'"/>';
+ }
+ const gap=game.stop<=230?20:game.stop<=420?40:80;
+ const marks=[1];
+ for(let t=gap;t<game.stop-gap*.52;t+=gap)marks.push(t);
+ marks.push(game.stop);
+ for(let t of marks){
+  svg+='<path d="M'+x(t)+' 23 V'+(H-24)+'" stroke="#3d5057" stroke-dasharray="2 4"/><text x="'+x(t)+'" y="16" text-anchor="middle">'+t+'</text>';
+ }
+ dots=[];
+ game.hits.forEach(([t,a,b,h],j)=>{
+  let i=rival(a)?a:rival(b)?b:-1;
+  if(i<0||(!ours(a)&&!ours(b)&&b!==protectedId()))return;
+  let p=x(t),r=y(i);
+  let title=slot(a)+' → '+slot(b)+' · '+t+'틱 · '+(h/1000)+' HP';
+  dots.push([p,r,j]);
+  svg+='<g data-event="'+j+'" transform="translate('+p+' '+r+')"><title>'+title+'</title>';
+  svg+=b===protectedId()?'<circle r="6" cy="-5" fill="#ff937a"/>':i===b?'<path d="M0 -1L6 5L0 11L-6 5Z" fill="#79e4c1"/>':'<path d="M0 -11L6 0L-6 0Z" fill="#ffd58a"/>';
+  svg+='</g>';
+ });
+ for(let [idx,when]of Object.entries(game.fallen)){
+  if(!rival(+idx))continue;
+  svg+='<text x="'+(x(when)+5)+'" y="'+(y(+idx)+5)+'" style="font-weight:bold;font-size:20px">×</text>';
+ }
+ svg+='<g id="labels"><rect width="81" height="'+H+'" fill="#101d23"/>';
+ for(let i=start;i<start+size;i++)svg+='<text x="9" y="'+(y(i)+5)+'">'+slot(i)+'</text>';
+ svg+='</g>';
+ $('chart').innerHTML=svg+'<path id="guide" d="M0 20 V'+(H-18)+'" stroke="#f8f8f8" stroke-width="1.6" pointer-events="none"/></svg>';
+ $('chart').onscroll=pinRows;
+ $('plot').onclick=e=>{
+  if(e.target.closest('#labels'))return;
+  const box=$('plot').getBoundingClientRect(),pos=(e.clientX-box.x)*W/box.width,height=(e.clientY-box.y)*H/box.height;
+  let id=e.target.closest('[data-event]')?.dataset.event;
+  if(id!==undefined){setTick(game.hits[id][0],+id);return}
+  let tap=dots.find(([a,b,i])=>Math.abs(a-pos)<6&&Math.abs(b-height)<11);
+  if(tap)setTick(game.hits[tap[2]][0],tap[2]);
+  else setTick(1+(pos-x0)/(x1-x0)*(game.stop-1));
+ };
+}
+function pinRows(){
+ const plot=$('plot'),rail=$('chart');
+ $('labels').setAttribute('transform','translate('+(rail.scrollLeft*W/plot.getBoundingClientRect().width)+' 0)');
+}
+function center(){
+ const rail=$('chart'),width=$('plot').getBoundingClientRect().width;
+ let pos=x(at)*width/W-rail.scrollLeft,edge=x0*width/W;
+ if(pos<edge+12||pos>rail.clientWidth-24)rail.scrollLeft+=pos-(rail.clientWidth+edge)/2;
+ pinRows();
+}
+window.addEventListener('resize',()=>{if(game)center()});
+function tag(j){
+ const [t,a,b]=game.hits[j];
+ if(t===1&&a<0)return '첫 교전';
+ if(a>=0&&b===protectedId()){
+  let i=shots.findIndex(r=>r[0]===j);
+  if(i===0)return '첫 물기';
+  if(i>0)return shots[i-1][2]!==a?'공격자 교대':'같은 늑대';
+ }
+ if(b>=0&&game.fallen[b]&&Math.abs(game.fallen[b]-t)<=1&&!game.hits.slice(j+1).some(e=>e[2]===b))return '사망 직전 피해';
+ if(b<0&&b>=-2&&game.dead[b+2]&&!game.hits.slice(j+1).some(e=>e[2]===b))return '마지막 피해';
+ if(a>=0&&b>=0)return '늑대끼리';
+ return '';
+}
+function ledger(){
+ const how=val('filter');
+ $('hits').innerHTML=game.hits.map(([t,a,b,h],j)=>{
+  let crossed=a>=0&&b>=0,owner=b===protectedId();
+  if(!(how==='all'||(how!=='pets'&&owner)||(how!=='player'&&crossed)))return '';
+  const style=owner?'red':ours(a)?'mint':rival(a)?'amber':'';
+  return '<tr data-stamp="'+t+'" data-row="'+j+'"><td><button data-event="'+j+'">'+t+'</button></td><td class="'+style+'">'+slot(a)+'</td><td>'+slot(b)+'</td><td>'+String(h/1000)+'</td><td>'+tag(j)+'</td></tr>';
+ }).join('')||'<tr><td colspan="5">해당하는 피해가 없습니다.</td></tr>';
+}
+function replay(){
+ if(!D.links)return;
+ const eq=iron(game.mode),i={reply:8,duel:10,host:2,visitor:0,'walk-host':6,'walk-visitor':4}[game.mode];
+ const h=new URLSearchParams({site:game.place,n:game.n,mode:game.style,scope:'both',enemyN:game.m,campA:i,campB:i+1,
+  t:at,log:1,filterhit:'all',teamlog:game.v==='base'?'0':'1'});
+ const selected=game.hits[lastChoice];
+ if(selected&&Math.max(selected[1],selected[2])>=0)h.set('pick'+(game.v==='base'?0:1),String(2+Math.max(selected[1],selected[2])));
+ $('open').href='TrailFang-3.90.1-'+(eq?'parity':'camps')+'.html#'+h;
+}
+function setTick(t,j=-1){
+ at=Math.min(game.stop,Math.max(1,Math.round(t)||1));lastChoice=j;
+ $('ticker').textContent=at+' / '+game.stop+'틱';
+ $('seek').value=at;$('guide').setAttribute('transform','translate('+x(at)+',0)');
+ center();
+ let parts=game.hits.flatMap(([u,a,b,h],i)=>u===at?[(i===j?'▶ ':'')+slot(a)+' → '+slot(b)+' · '+h/1000+' HP']:[]);
+ for(const [idx,z]of Object.entries(game.fallen))if(z===at)parts.push(slot(+idx)+' 사망');
+ $('detail').textContent=parts.join('　/　')||'이 틱에는 기록된 피해가 없습니다.';
+ $('prev').disabled=at===1;$('next').disabled=at===game.stop;
+ $('times').querySelectorAll('button').forEach(b=>b.classList.toggle('on',game.hits[+b.dataset.event][0]===at));
+ let seek=null;
+ for(let row of $('hits').rows){
+  let t=Number(row.dataset.stamp);
+  row.classList.toggle('sel',t===at);row.classList.toggle('pin',+row.dataset.row===j);
+  if((t>=at&&!seek)||+row.dataset.row===j)seek=row;
+ }
+ let list=$('list');
+ if(seek)list.scrollTop+=seek.getBoundingClientRect().top-list.getBoundingClientRect().top-list.clientHeight*.48;
+ else list.scrollTop=list.scrollHeight;
+ let hash=new URLSearchParams(fields.map(k=>[k,val(k)]));hash.set('t',at);
+ try{history.replaceState(null,'','#'+hash)}catch{}
+ replay();
+}
+$('prev').onclick=()=>setTick([...stamps].reverse().find(t=>t<at)||1);
+$('next').onclick=()=>setTick(stamps.find(t=>t>at)||game.stop);
+$('drop').onclick=()=>setTick(Math.min(...Object.keys(game.fallen).map(Number).filter(rival).map(i=>game.fallen[i])));
+$('last').onclick=()=>setTick(game.stop);
+$('seek').oninput=e=>setTick(+e.target.value);
+$('filter').onchange=()=>{ledger();setTick(at,lastChoice)};
+for(let id of ['hits','times'])$(id).onclick=e=>{
+ let j=e.target.closest('button')?.dataset.event;
+ if(j!==undefined)setTick(game.hits[j][0],+j);
+};
+for(let id of fields)$(id).onchange=()=>select();
+$('sample').textContent=D.pilot?'A 월드 15곳 · 양쪽 경비 12마리 · 3.90.1 예비 관측':'A·B 월드 31곳 · 6대6부터 12대12까지 · 두 버전 총 '+D.games.length.toLocaleString('ko-KR')+'판';
+select(true);document.body.dataset.ready='1';
+</script>
+</html>

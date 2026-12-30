@@ -1,0 +1,114 @@
+{
+  "jar": "970abcd8dc03183b9c5b7693845b51e8a47e7e6bf551744ffbbc025b1f05aa26",
+  "offset": 48,
+  "count": 8,
+  "sizes": [
+    1,
+    3,
+    6,
+    12
+  ],
+  "samples": "first repeat, positions in thousandths, tick 1 or 2 and every fourth tick",
+  "batches": {
+    "g1": {
+      "csv": "23a1ae811ca4f42c0f17db6ada0446704f7637ae559d0d50bf528ae22d899141",
+      "scenes": [
+        "FLOOD_PLAIN_RAID_DRY_1_PLATE",
+        "FLOOD_PLAIN_RAID_STREAM_1_PLATE",
+        "FLOOD_PLAIN_RAID_CYCLE_1_PLATE",
+        "FLOOD_PLAIN_KITE_FEET_1_PLATE",
+        "FLOOD_STAIR_BACK_STREAM_1_PLATE",
+        "FLOOD_PLAIN_KITE_DRY_1_HEAVY",
+        "FLOOD_PLAIN_KITE_STREAM_1_HEAVY",
+        "FLOOD_PLAIN_KITE_STREAM_1_COAT",
+        "FLOOD_PLAIN_PUSH_CYCLE_1_IRON"
+      ]
+    },
+    "w1": {
+      "csv": "a407353a199823828dc4ff08495d79979d678f5ef95b2ddc1a62e9d30b7fa693",
+      "scenes": [
+        "FLOOD_PLAIN_HUNT_DRY_1_HEAVY_NEAR",
+        "FLOOD_PLAIN_HUNT_STREAM_1_HEAVY_NEAR",
+        "FLOOD_PLAIN_SWAP_DRY_1_HEAVY_NEAR",
+        "FLOOD_PLAIN_SWAP_STREAM_1_HEAVY_NEAR",
+        "FLOOD_PLAIN_TRAP_DRY_1_HEAVY_NEAR",
+        "FLOOD_PLAIN_TRAP_STREAM_1_HEAVY_NEAR"
+      ]
+    },
+    "g3": {
+      "csv": "70d49c22164b351057cac8b16bc047559c6b1ff3ce3db91999b3da59a2bd271c",
+      "scenes": [
+        "FLOOD_PLAIN_RAID_DRY_3_PLATE",
+        "FLOOD_PLAIN_RAID_STREAM_3_PLATE",
+        "FLOOD_PLAIN_RAID_CYCLE_3_PLATE",
+        "FLOOD_PLAIN_KITE_FEET_3_PLATE",
+        "FLOOD_STAIR_BACK_STREAM_3_PLATE",
+        "FLOOD_PLAIN_KITE_DRY_3_HEAVY",
+        "FLOOD_PLAIN_KITE_STREAM_3_HEAVY",
+        "FLOOD_PLAIN_KITE_STREAM_3_COAT",
+        "FLOOD_PLAIN_PUSH_CYCLE_3_IRON"
+      ]
+    },
+    "w3": {
+      "csv": "f5441e580824854fb49f9bd9e69a9f8f9f1571b5aac234ab1feeebe73679c581",
+      "scenes": [
+        "FLOOD_PLAIN_HUNT_DRY_3_HEAVY_NEAR",
+        "FLOOD_PLAIN_HUNT_STREAM_3_HEAVY_NEAR",
+        "FLOOD_PLAIN_SWAP_DRY_3_HEAVY_NEAR",
+        "FLOOD_PLAIN_SWAP_STREAM_3_HEAVY_NEAR",
+        "FLOOD_PLAIN_TRAP_DRY_3_HEAVY_NEAR",
+        "FLOOD_PLAIN_TRAP_STREAM_3_HEAVY_NEAR"
+      ]
+    },
+    "g6": {
+      "csv": "4b998d8a024d55967c9f9c8c473701ba9a84e00960ac59cf061e0879e39ea713",
+      "scenes": [
+        "FLOOD_PLAIN_RAID_DRY_6_PLATE",
+        "FLOOD_PLAIN_RAID_STREAM_6_PLATE",
+        "FLOOD_PLAIN_RAID_CYCLE_6_PLATE",
+        "FLOOD_PLAIN_KITE_FEET_6_PLATE",
+        "FLOOD_STAIR_BACK_STREAM_6_PLATE",
+        "FLOOD_PLAIN_KITE_DRY_6_HEAVY",
+        "FLOOD_PLAIN_KITE_STREAM_6_HEAVY",
+        "FLOOD_PLAIN_KITE_STREAM_6_COAT",
+        "FLOOD_PLAIN_PUSH_CYCLE_6_IRON"
+      ]
+    },
+    "w6": {
+      "csv": "d5b6d69f89c645007ca53b0202edb4da10089acadefec990b22ec7c1c6429ac5",
+      "scenes": [
+        "FLOOD_PLAIN_HUNT_DRY_6_HEAVY_NEAR",
+        "FLOOD_PLAIN_HUNT_STREAM_6_HEAVY_NEAR",
+        "FLOOD_PLAIN_SWAP_DRY_6_HEAVY_NEAR",
+        "FLOOD_PLAIN_SWAP_STREAM_6_HEAVY_NEAR",
+        "FLOOD_PLAIN_TRAP_DRY_6_HEAVY_NEAR",
+        "FLOOD_PLAIN_TRAP_STREAM_6_HEAVY_NEAR"
+      ]
+    },
+    "g12": {
+      "csv": "957e53582c7b69372cb4745687b4e20d2e12d94db91a8b756eb810bafae71315",
+      "scenes": [
+        "FLOOD_PLAIN_RAID_DRY_12_PLATE",
+        "FLOOD_PLAIN_RAID_STREAM_12_PLATE",
+        "FLOOD_PLAIN_RAID_CYCLE_12_PLATE",
+        "FLOOD_PLAIN_KITE_FEET_12_PLATE",
+        "FLOOD_STAIR_BACK_STREAM_12_PLATE",
+        "FLOOD_PLAIN_KITE_DRY_12_HEAVY",
+        "FLOOD_PLAIN_KITE_STREAM_12_HEAVY",
+        "FLOOD_PLAIN_KITE_STREAM_12_COAT",
+        "FLOOD_PLAIN_PUSH_CYCLE_12_IRON"
+      ]
+    },
+    "w12": {
+      "csv": "340f2fedb40e154e968541e8f4c7f528ff553842d48a8a200fcef44a1cde3871",
+      "scenes": [
+        "FLOOD_PLAIN_HUNT_DRY_12_HEAVY_NEAR",
+        "FLOOD_PLAIN_HUNT_STREAM_12_HEAVY_NEAR",
+        "FLOOD_PLAIN_SWAP_DRY_12_HEAVY_NEAR",
+        "FLOOD_PLAIN_SWAP_STREAM_12_HEAVY_NEAR",
+        "FLOOD_PLAIN_TRAP_DRY_12_HEAVY_NEAR",
+        "FLOOD_PLAIN_TRAP_STREAM_12_HEAVY_NEAR"
+      ]
+    }
+  }
+}

@@ -115,6 +115,10 @@ final class Pack implements Listener {
   final Juke juke=new Juke();
   final Verge.Way verge=new Verge.Way();
   final Shortcut shortcut=new Shortcut();
+  final Rotation.Step turns=new Rotation.Step();
+  final Handoff handoff=new Handoff();
+  final LowerBank lower=new LowerBank();
+  final Spill spill=new Spill();
   final Puddle puddle=new Puddle();
   final Plunge plunge=new Plunge();
   final Stalemate stalemate=new Stalemate();
@@ -141,7 +145,7 @@ final class Pack implements Listener {
    duel.reset();perch.reset();surf.reset();brink.reset();waypoint.reset();support.reset();footwork.reset();footstep.crossing.clear();evasion.reset();stride.reset();intent=Campaign.Move.NEUTRAL;
    crossing.reset();
    bankArcher.reset();drying.reset();
-   wallExit.reset();wayDown.reset();vault.reset();rushTrial.reset();cling.reset();ward.reset();relief.reset();juke.reset();verge.reset();shortcut.reset();puddle.reset();stalemate.reset();refuge=null;rally=null;
+   wallExit.reset();wayDown.reset();vault.reset();rushTrial.reset();cling.reset();ward.reset();relief.reset();juke.reset();verge.reset();shortcut.reset();puddle.reset();spill.clear();lower.reset();handoff.reset();stalemate.reset();refuge=null;rally=null;
    foe=id;started=t;next=failed=approachUntil=arcUntil=retryJoin=0;
    controlling=flank=avoiding=false;goal=null;
    random.setSeed(31L*seed+t);side=random.nextBoolean()?1:-1;
@@ -212,6 +216,9 @@ final class Pack implements Listener {
    s.verge.carry(c,s,opponent,t);
    s.relief.carry(c,s,opponent,t);
    s.shortcut.carry(c,s,opponent,t);
+   s.lower.carry(c,s,opponent,t);
+   s.spill.carry(c,s,opponent,t);
+   s.turns.carry(c,s,opponent,t);
   }
   if(w.getTarget() instanceof Player opponent && s.avoiding){
    History recent=s.enemies.get(opponent.getUniqueId());
@@ -311,6 +318,9 @@ final class Pack implements Listener {
  }
  static class Role {
   // Shield pressure uses individual bite timers.
+  final Rotation rotation=new Rotation();
+  final Spill.Exchange exchange=new Spill.Exchange();
+  final HotLine line=new HotLine();
   final Habits habits=new Habits();
   final Foresight foresight=new Foresight();
   final Ambush ambush=new Ambush();
@@ -389,6 +399,7 @@ final class Pack implements Listener {
     group.add(m);positions.add(new Member(m.wolf.getUniqueId(),at));
    }
    lane.plan(group,this,p,center,front,t);
+   rotation.plan(group,this,p,center,front,t);
    Hunt.order(this,center,front);
    if(c.app.cfg.foresight){
     // A single witness suffices for this pack. A wall must not feed either
@@ -539,9 +550,20 @@ final class Pack implements Listener {
    if(t-s.wetLast>5)s.wetSince=t;
    s.wetLast=t;
   }
+  if(hazard==null && !urgent && DropRim.guard(c,s,p,here,center,pf,t))return true;
   if(!urgent && hazard==null && s.falling!=null && s.falling.move(c,s,p,here,pf,t))return s.motive.set(Motive.Why.DODGE,t);
   if(!urgent && hazard==null && s.crack.move(c,s,p,here,t))return s.motive.set(Motive.Why.STEP,t);
   if(!urgent && hazard==null && s.wayDown.proceed(c,s,p,here,pf,t))return s.motive.set(Motive.Why.WAY_DOWN,t);
+  if(hazard==null && visible && !bow && DropRim.shift(c,s,p,here,center,pf,t))return true;
+  boolean atOwner=c.sitHome!=null && owner!=null && !owner.isDead() && owner.getWorld()==center.getWorld()
+    && owner.getLocation().distanceSquared(center)<16 && (t-h.ownerHit<40 || owner.getHealth()<=8);
+  if(hazard==null && PackCover.screen(c,s,p,owner,here,pf,t))return true;
+  if(!urgent && !atOwner && hazard==null && !bow && visible && d>bite && role.line.waitForReturn(c,s,role,p,here,center,pf,t,d,bite))
+   return s.motive.set(Motive.Why.HOT_LINE,t);
+  if(!urgent && hazard==null && !bow && visible && s.handoff.leave(c,s,role,p,here,center,pf,t,d,bite))return true;
+  if(!urgent && hazard==null && !bow && visible && d>bite && s.lower.advance(c,s,role,p,here,center,pf,t,d,bite))return true;
+  if(!urgent && hazard==null && !bow && visible && d>bite && s.spill.move(c,s,role,p,here,center,pf,t,d,bite))
+   return s.motive.set(s.spill.motive(),t);
   if(!urgent && hazard==null && !bow && d<14 && Rally.trained(c)){
    if(s.rally==null)s.rally=new Rally();
    if(s.rally.move(c,s,p,here,center,pf,t,bite,dot))return s.motive.set(Motive.Why.JOIN,t);
@@ -566,6 +588,9 @@ final class Pack implements Listener {
   if(!urgent && !bow && hazard==null && !wet && c.app.cfg.cornerLeap && Breakout.leap(c,s,h,p,here,center,t)){hold(s,pf);return s.motive.set(Motive.Why.LEAP,t);}
   if(!urgent && !bow && hazard==null && !wet && c.app.cfg.breakStalemate && !RushTrial.active(c) &&
       s.stalemate.move(c,s,h,role,p,here,center,pf,bite,d,t))return s.motive.set(Motive.Why.STALEMATE,t);
+  // Reserves must not lock a door, cut across a retreat or hold a quiet
+  // formation forever. Keep Doorway, Siege and Stalemate ahead of them.
+  if(!urgent && hazard==null && !bow && !wet && c.app.cfg.concert && role.rotation.move(c,s,role,p,here,center,pf,t,d,bite))return true;
   if(!urgent && !bow && hazard==null && (visible || WallExit.recent(h,t)) &&
       s.wallExit.move(c,s,h,p,here,center,pf,t,visible && dot>.62 && d>bite+.22 && (!wet || w.isInWater())))return s.motive.set(Motive.Why.WALL_EXIT,t);
   if(!urgent && hazard==null && d<=24 && (visible || WallExit.recent(h,t) || w.hasLineOfSight(p)) &&
@@ -823,6 +848,7 @@ final class Pack implements Listener {
      h.disengage.hit(c.app.time,p.getLocation());
       var group=role(p,c.ownerId);
       group.lane.struck(w.getLocation(),c.app.time);
+      if(w.isInWater() || p.isInWater())group.exchange.hit(c.app.time);
       if(p.isInWater() && (w.isInWater() || ShoreApproach.near(w.getLocation()))){
        group.lipThreat=p.getLocation();
        group.lipThreatUntil=c.app.time+36;
@@ -862,6 +888,7 @@ final class Pack implements Listener {
      h.disengage.bite(c.app.time);
      role(p,c.ownerId).siege.toll.bite(e.getFinalDamage(),c.app.time);
      role(p,c.ownerId).lane.bite(c.app.time);
+     role(p,c.ownerId).exchange.bite(c.app.time);
      role(p,c.ownerId).concert.bite(w.getUniqueId(),c.app.time);
      role(p,c.ownerId).shore.bite(c.app.time);
      role(p,c.ownerId).shoal.bite(c.app.time);

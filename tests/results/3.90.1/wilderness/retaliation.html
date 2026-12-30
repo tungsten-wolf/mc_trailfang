@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TrailFang · 열 번의 반격</title>
+<style>
+:root{--bg:#f2eee5;--paper:#fffef9;--ink:#182e2c;--muted:#586b64;--line:#d5d9cd;--jade:#006455;--orange:#b64d21;--sun:#ffbd6a;--blue:#3352a2}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Malgun Gothic","Noto Sans KR",sans-serif;word-break:keep-all;font-variant-numeric:tabular-nums}
+main{width:min(1224px,100%);margin:auto;padding:18px clamp(12px,3.4vw,46px) 55px}
+h1,h2,p,small{margin:0}h1{letter-spacing:-.06em;font-size:clamp(30px,4vw,51px);line-height:1.18;margin:19px 0 13px}
+h2{font-size:18px;letter-spacing:-.04em}
+p{max-width:850px}small,.muted{color:var(--muted);font-size:13px}
+a{color:var(--jade);text-underline-offset:4px}
+header,.row,.tabs,.name,.key,.player,.stagebar,.values{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{border-bottom:1px solid #b5bfb3;padding:3px 0 15px;justify-content:space-between}
+header b{letter-spacing:.12em;font-size:14px}.name{gap:16px}.mark{color:var(--jade);font-size:12px;font-weight:700;border:1px solid #91b4a1;padding:2px 9px;border-radius:30px}
+button,select{background:var(--paper);color:var(--ink);font:inherit;font-size:14px;padding:8px 12px;border:1px solid #adbaad;border-radius:7px;cursor:pointer}
+button:hover{background:#eef6ed}button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+button:disabled{cursor:default;opacity:.48}button[aria-pressed=true],#play{background:var(--jade);color:white;border-color:var(--jade)}
+.tabs{margin:20px 0 12px;gap:7px}.tabs button{font-weight:bold}.tabs .offer{margin-left:auto;color:var(--muted);font-size:13px}
+.values{margin:0 0 12px;background:#e6e9df;border:1px solid #d5dbcf;display:grid;grid-template-columns:repeat(4,1fr);border-radius:10px;gap:0}
+.values div{padding:11px 16px}.values div+div{border-left:1px solid #d0d7ca}
+.values b{display:block;font-size:clamp(18px,2vw,23px);letter-spacing:-.04em}
+.card{border-radius:12px;background:var(--paper);border:1px solid var(--line);min-width:0;padding:15px 17px}
+.timeline{padding-bottom:11px}.row{justify-content:space-between}.key{font-size:12px;color:var(--muted);gap:12px}.dot{display:inline-block;width:9px;height:9px;background:var(--c);border-radius:50%;margin-right:5px}
+canvas{display:block;width:100%;touch-action:pan-y}#ribbon{height:136px;cursor:crosshair}
+.player{gap:7px}.player button{min-width:50px}.player output{min-width:110px;font-weight:700}
+#scrub{flex:1;accent-color:var(--jade);min-width:104px}
+.panes{display:grid;grid-template-columns:minmax(0,1.06fr) minmax(0,.94fr);gap:12px;margin:12px 0}
+.field{background:#152f2c;color:white;padding:14px;align-self:start}.field .key,.field small{color:#d2dfd4}
+.stagebar{justify-content:space-between}.stagebar button{background:#224840;color:#eee;border:1px solid #507469}
+#map{aspect-ratio:1.26;margin:12px 0 8px;border-radius:7px}
+#mapLabel{font-size:13px;min-height:43px;margin-top:8px;color:#d6e5dc}
+#callTitle{font-size:19px}#callNote{font-size:14px;color:var(--muted);margin:4px 0 12px;min-height:46px}
+#events{display:grid;grid-template-columns:1fr;gap:2px}
+.ev{display:grid;grid-template-columns:44px 1fr 67px 68px;column-gap:5px;align-items:center;text-align:left;border-color:transparent;width:100%;padding:5px 6px;font-size:13px}
+.ev span:nth-child(3),.ev span:nth-child(4){text-align:right}
+.ev b{letter-spacing:-.03em}
+.ev.head{color:var(--muted);border-bottom:1px solid var(--line);font-size:12px}
+.ev.outgoing{background:#fff0d9;color:#833a18}.ev[aria-current=true]{background:#d8eee5;box-shadow:inset 3px 0 var(--jade)}
+.ev.outgoing[aria-current=true]{background:#ffdfac;box-shadow:inset 3px 0 var(--orange)}
+.ev:hover{border-color:#7b9487}.tick{font-family:Consolas,monospace}
+.card.notes p{font-size:14px;margin-top:7px;max-width:100%}
+.notes .row{gap:14px}.ref{font-size:12px;color:var(--muted);overflow-wrap:anywhere;margin-top:13px}
+#copy{width:100%;padding:7px;color:var(--ink);margin:7px 0}
+@media(max-width:890px){.panes{grid-template-columns:1fr}.values{grid-template-columns:repeat(2,1fr)}.values div:nth-child(3){border-left:0}.values div:nth-child(n+3){border-top:1px solid #d0d7ca}.tabs .offer{margin-left:0}.field{max-width:none}}
+@media(max-width:540px){body{font-size:14px}main{padding-top:12px}.card{padding:11px}h2{font-size:16px}.player button,.tabs button{padding:7px 9px;font-size:13px}.player{gap:5px}#scrub{order:-1;flex:0 0 99%}#clock{font-size:13px;min-width:90px}.ev{font-size:12px;grid-template-columns:34px 1fr 54px 53px;padding:7px 3px;column-gap:4px}.key{gap:8px}.values div{padding:9px 11px}.field .key{font-size:11px}#map{aspect-ratio:1.05}#callNote{min-height:0}#ribbon{height:129px}.values b{font-size:17px}.tabs button{flex:1}.tabs .offer{flex-basis:100%;text-align:right}.stagebar button{font-size:12px;padding:5px}}
+</style>
+</head>
+<body>
+<main>
+<header><div class="name"><b>TRAILFANG</b><span class="mark">실험용 전술</span></div><small>Paper 26.4 · 20 TPS 설정 · 피해 사건과 4틱 위치 기록</small></header>
+<h1>한 마리를 문 건 몇 마리였을까?</h1>
+<p>새 야생 지형의 384판에서 상대 늑대 3,456마리 중 두 마리가 죽었습니다. 두 사례 모두 한 마리가 공격한 뒤 여러 경비가 돌아가며 물었습니다. 열 번의 반격 사이로 상대가 다시 무는 순간과 지원 지시를 살펴보세요.</p>
+<div class="tabs" id="tabs"><span class="offer" id="setting"></span></div>
+<section class="values" aria-label="선택한 전투 요약">
+<div><small>집중해서 볼 개체</small><b id="focus"></b></div>
+<div><small>이 개체를 문 경비</small><b id="how"></b></div>
+<div><small>경비 사망</small><b id="cost"></b></div>
+<div><small>전투 결과</small><b id="result"></b></div>
+</section>
+<section class="card timeline" aria-label="체력 시간표">
+<div class="row"><h2 id="hp"></h2><div class="key"><span><i class="dot" style="--c:#b64d21"></i>상대가 문 순간</span><span><i class="dot" style="--c:#006455"></i>경비의 반격</span><span><i class="dot" style="--c:#98b8aa"></i>공격 뒤 최대 80틱</span><span><i class="dot" style="--c:#9260ad"></i>지원 지시 26틱</span></div></div>
+<canvas id="ribbon" role="img" aria-label="상대 늑대 체력이 40에서 0으로 내려오는 시간표"></canvas>
+<div class="player"><button id="prev" aria-label="이전 사건">이전</button><button id="play">재생</button><button id="next" aria-label="다음 사건">다음</button>
+<input type="range" min="1" id="scrub" aria-label="전투 시각"><output id="clock" for="scrub"></output>
+<select id="speed" aria-label="재생 속도"><option value=".5">0.5배</option><option value="1">1배</option><option value="2" selected>2배</option><option value="4">4배</option></select></div>
+</section>
+<div class="panes">
+<section class="card field">
+<div class="stagebar"><h2 id="mapTitle"></h2><button id="span" aria-pressed="false">전장 전체</button></div>
+<canvas id="map" role="img" aria-label="위에서 본 양쪽 플레이어와 늑대의 위치"></canvas>
+<div class="key"><span><i class="dot" style="--c:#fbf9ed"></i>경비</span><span><i class="dot" style="--c:#ffa354"></i>상대 늑대</span><span><i class="dot" style="--c:#8effdc"></i>우리 주인</span><span><i class="dot" style="--c:#ef6966"></i>상대 주인</span><span><i class="dot" style="--c:#d7b5ff"></i>지원 지시</span></div>
+<p id="mapLabel"></p>
+<small>격자 한 칸은 1블록입니다. 배경의 물은 전투 전 지형입니다. 개체는 선택 시점까지의 마지막 표본에 표시하므로 물린 순간의 거리와 다를 수 있습니다.</small>
+</section>
+<section class="card">
+<h2 id="callTitle"></h2><p id="callNote"></p>
+<div class="ev head"><span>틱</span><span>물기 순서</span><span>남은 HP</span><span>경과</span></div>
+<div id="events"></div>
+</section></div>
+<section class="card notes">
+<div class="row"><h2>두 사례를 읽는 법</h2><div><button id="csv">사건 CSV</button> <button id="share">장면 주소</button></div></div>
+<input hidden readonly id="copy" aria-label="선택한 시점의 주소">
+<p>상대 늑대가 문 시점을 기준으로 경과 시간을 셉니다. 80틱 이내에도 개별 늑대의 시야, 사거리, 물기 간격과 적대 조건을 다시 확인합니다. 경비 사이에 공격 시간이 겹치면 실제 피해가 들어간 사건만 남습니다.</p>
+<p>실험 전술은 체력이 32 HP 이하인 상대 늑대가 경비를 물었을 때 최대 두 마리에게 짧은 지원 지시를 보냅니다. 지시를 받은 경비에게 26틱 동안 보라색 테두리를 표시합니다. 지시를 받지 않은 경비도 원래 반격 요건을 충족하면 물 수 있습니다.</p>
+<p id="readout"></p><p>이 화면은 사망 사건을 골라 보여 줍니다. 같은 상황에서 다른 판단이 더 유리했는지는 별도 대조가 필요합니다. 두 무리 모두 같은 실험용 JAR을 사용했으며, 이 추가 지원 규칙은 3.90.1에 포함되지 않습니다.</p>
+<p><a id="original" hidden>같은 시작 조건의 3.90.0과 3.90.1 비교</a></p>
+</section>
+<div class="ref" id="ref"></div>
+</main>
+<script>
+'use strict';
+const D=/*CASES*/;
+const $=id=>document.getElementById(id),put=(id,v)=>{$(id).textContent=v};
+const names={forest:'숲',river:'강',ocean:'바다',swamp:'늪',plains:'평원',taiga:'타이가',birch_forest:'자작나무 숲',dark_forest:'어두운 숲',meadow:'초원',beach:'해변'};
+const stamp=n=>n+'틱',guard=n=>'경비 '+(n+1)+'번';
+let c,t=1,idx=-1,eventPick=-1,world=false,run=0,last=0,advance=0,chartX;
+const target=()=>c.slot-c.team+1;
+function cssSize(el){
+ const s=el.getBoundingClientRect(),ratio=Math.min(2,window.devicePixelRatio||1);
+ const w=Math.round(s.width),h=Math.round(s.height);
+ const cw=Math.round(w*ratio),ch=Math.round(h*ratio);
+ if(el.width!==cw||el.height!==ch){el.width=cw;el.height=ch}
+ const ctx=el.getContext('2d');
+ ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,w,h);
+ return [ctx,w,h];
+}
+function disk(g,x,y,r,col,outline,width=1){
+ g.beginPath();g.arc(x,y,r,0,Math.PI*2);
+ if(col){g.fillStyle=col;g.fill()}
+ if(outline){g.strokeStyle=outline;g.lineWidth=width;g.stroke()}
+}
+function stroke(g,x,y,u,v,col,width=1){
+ g.beginPath();g.moveTo(x,y);g.lineTo(u,v);g.strokeStyle=col;g.lineWidth=width;g.stroke()
+}
+function chart(){
+ const [g,w,h]=cssSize($('ribbon')),x0=27,right=w-19,scale=(right-x0)/c.end;
+ const x=k=>x0+scale*k,y=hp=>h-25-(h-46)*hp/40;
+ chartX=px=>Math.max(1,Math.min(c.end,Math.round((px-x0)/scale)));
+ g.font='11px Consolas, monospace';g.textAlign='right';g.textBaseline='middle';
+ for(let hp of [0,20,40]){
+  stroke(g,x0,y(hp),right,y(hp),'#d2dace');g.fillStyle='#4a6358';g.fillText(hp,x0-7,y(hp));
+ }
+ for(const b of c.issue){
+  g.fillStyle='rgba(35,124,87,.12)';
+  g.fillRect(x(b.t),y(40),scale*Math.min(80,c.dead[c.slot]-b.t),y(0)-y(40));
+  if(b.assigned.length){g.fillStyle='#9260ad';g.fillRect(x(b.t),y(40)-3,26*scale,3)}
+ }
+ g.textAlign='center';
+ for(let k=0;k<=c.end;k+=w<510?150:75){if(k!==0&&(c.end-k)*scale<28)continue;
+  g.fillStyle='#596f65';g.fillText(k,x(k),h-10);
+ }
+ g.fillText(c.end,right,h-10);
+ let value=40,p=1;
+ for(let e of c.attacks){
+  stroke(g,x(p),y(value),x(e.t),y(value),'#006455',2);
+  if(!e.out)stroke(g,x(e.t),y(value),x(e.t),y(e.hp),'#006455',2);
+  p=e.t;value=e.hp;
+ }
+ for(let e of c.attacks){
+  if(e.out){
+   stroke(g,x(e.t),y(40)-8,x(e.t),y(0),'#b64d21',1.3);
+   disk(g,x(e.t),y(40)-9,4.2,'#b64d21','#fffef9')
+  }else disk(g,x(e.t),y(e.hp),w<510?2.7:4.1,'#006455','#fffef9');
+ }
+ stroke(g,x(t),7,x(t),y(0)+4,'#152e2b',1.8);
+ if(idx>=0&&c.attacks[idx].t===t)disk(g,x(t),y(c.attacks[idx].hp),6,null,'#152e2b',1.8);
+}
+function mapFrame(){
+ const [g,w,h]=cssSize($('map'));
+ const snap=new Map(),tag=c.attacks[idx],targetPath=c.history[c.slot];
+ const moment=Math.min(t,c.dead[c.slot]);
+ for(let [s,path]of Object.entries(c.history)){
+  let point=path.findLast(r=>r[0]<=moment);
+  if(!point||c.dead[s]&&c.dead[s]<moment)continue;
+  snap.set(+s,point);
+ }
+ const primary=snap.get(c.slot)||targetPath.at(-1);
+ const views=world?[...snap.values()]:[primary];
+ const ext=axis=>{const a=views.map(p=>p[axis]);return [Math.min(...a),Math.max(...a)]};
+ const [minX,maxX]=ext(1),[minZ,maxZ]=ext(2);
+ const cx=(minX+maxX)/2,cz=(minZ+maxZ)/2;
+ const scale=Math.min(w/Math.max(17,maxX-minX+4),h/Math.max(14,maxZ-minZ+4));
+ const x=v=>w/2+(v-cx)*scale,z=v=>h/2+(v-cz)*scale;
+ g.fillStyle='#314944';g.fillRect(0,0,w,h);
+ const colors=['#475753','#736e4b','#58635e','#5c4e3e','#3c5b46','#47654b'];
+ for(let i=0;i<c.grid.length;i++){
+  let X=c.ox+i%77,Z=c.oz+Math.floor(i/77),a=x(X),b=z(Z);
+  if(a>w||b>h||a+scale<0||b+scale<0)continue;
+  let [height,col,dep]=c.grid[i];g.fillStyle=dep>0?'#2a6277':colors[col];g.fillRect(a,b,scale-.6,scale-.6);
+  let dy=Math.max(-5,Math.min(5,height-primary[6]+1));
+  if(dy){g.fillStyle=dy<0?'rgba(13,24,24,'+(-dy*.06)+')':'rgba(231,236,191,'+(dy*.035)+')';g.fillRect(a,b,scale-.55,scale-.55)}
+ }
+ const tinted=c.issue.findLast(r=>r.t<=moment&&moment-r.t<26)?.assigned||[];
+ const trace=(id,col)=>{
+  let prev=null;
+  for(let r of c.history[id]){
+   if(r[0]<moment-35||r[0]>moment)continue;
+   if(prev&&Math.hypot(prev[1]-r[1],prev[2]-r[2])<3)stroke(g,x(prev[1]),z(prev[2]),x(r[1]),z(r[2]),col,2.3);
+   prev=r;
+  }
+ };
+ trace(c.slot,'#ffcc86aa');
+ const marked=tag&&moment-tag.t<9&&t<=moment;
+ if(marked&&snap.has(tag.other)){
+  trace(tag.other,'#ffffecaa');
+  const a=snap.get(tag.other);
+  stroke(g,x(a[1]),z(a[2]),x(primary[1]),z(primary[2]),tag.out?'#ffb881':'#ecffb9',2.4)
+ }
+ const rad=Math.max(5,Math.min(10,.34*scale)),lastGuard=marked?tag.other:-4;
+ const draw=(id,p)=>{
+  const xx=x(p[1]),zz=z(p[2]),main=id===c.slot,person=id<0,now=main||id===lastGuard;
+  const hue=id===-2?'#8effdc':id===-1?'#ef6966':id<c.team?'#fbf9ed':'#ffa354';
+  const r=rad+(main||person?2.7:0);
+  if(tinted.includes(id))disk(g,xx,zz,r+5.8,null,'#d7b5ff',2.5);
+  if(p[4])disk(g,xx,zz,r+2.2,null,'#60c9ff',2.6);
+  if(now)disk(g,xx,zz,r+3.5,null,main?'#ffa354':'#fffef4',2.1);
+  if(person){
+   g.fillStyle='#142a2c';g.fillRect(xx-r-1,zz-r-1,2*r+2,2*r+2);g.fillStyle=hue;g.fillRect(xx-r,zz-r,2*r,2*r)
+  }else disk(g,xx,zz,r,hue,'#192e2c',1.35);
+  let name=id===-2?'우':id===-1?'적':String(id<c.team?id+1:id-c.team+1);
+  g.font='bold '+Math.max(8,Math.min(12,r*1.33))+'px sans-serif';g.textBaseline='middle';g.textAlign='center';
+  g.fillStyle='#162b2a';g.fillText(name,xx,zz+.5);
+  if(main&&t>=c.dead[id]){
+   for(let i of [-1,1])stroke(g,xx-r,zz+r*i,xx+r,zz-r*i,'#4d2522',2.2)
+  }
+ };
+ const layer=id=>id===c.slot?4:id===lastGuard?3:id<0?2:tinted.includes(id)?1:0;
+ for(const [id,p]of [...snap].sort((a,b)=>layer(a[0])-layer(b[0])))draw(id,p);
+ const head=t>=c.dead[c.slot]?'마지막 위치 · '+stamp(primary[0]):stamp(primary[0])+' 위치';
+ put('mapTitle',c.label+' · '+head);
+ const end=t>=c.dead[c.slot]?'사망 직전 위치로 멈췄습니다. ':'';
+ put('mapLabel',end+'파란 테두리는 물에 닿은 늑대입니다. '+(tinted.length?tinted.map(guard).join(', ')+'에게 지원 지시가 내려진 구간입니다.':'이때 표시할 지원 지시는 없습니다.'));
+}
+function draw(){
+ idx=c.attacks[eventPick]?.t===t?eventPick:c.attacks.findLastIndex(r=>r.t<=t);
+ const e=c.attacks[idx];
+ const health=e?e.hp:40;
+ put('hp','상대 늑대 '+target()+'번  ·  '+health+' / 40 HP');
+ put('clock',stamp(t)+' / '+stamp(c.end));$('scrub').value=t;
+ $('prev').disabled=t<=1;$('next').disabled=t>=c.end;
+ let title='첫 물기 전',note='양쪽 모두 최대 12마리입니다. 위쪽 시간표를 누르거나 아래 기록을 고르세요.';
+ if(e){
+  if(e.out){
+   title=stamp(e.t)+' · 상대가 '+guard(e.other)+'을 물었습니다';
+   note=e.assigned.length?'지원 지시를 받은 경비는 '+e.assigned.map(i=>(i+1)+'번').join(', ')+'입니다.':'이때 상대의 체력은 '+e.hp+' HP입니다. 지원 지시는 없었습니다.';
+  }else{
+   title=stamp(e.t)+' · '+guard(e.other)+'이 반격했습니다';
+   note='상대가 마지막으로 문 지 '+e.spent+'틱 뒤, '+e.loss+' HP 피해. '+(e.marked?'직전 지원 지시를 받은 경비가 26틱 안에 물었습니다.':'직전 26틱 지원 지시로 분류되지 않은 반격입니다.');
+  }
+  if(t>=c.dead[c.slot]){title=stamp(c.dead[c.slot])+' · 상대 늑대 사망';note='마지막 물기는 '+guard(e.other)+'. 상대가 마지막으로 문 뒤 '+e.spent+'틱이 지나서입니다. 전투 종료까지 '+(c.end-t)+'틱 남았습니다.'}
+  if(t===c.end)note='전투 종료. '+$('result').textContent+' · 경비 '+c.guardDeaths+'마리 사망. 우리 주인은 '+(c.handler?'사망했습니다.':'살아남았습니다.');
+ }
+ if(e&&e.t===t){
+  const tied=c.attacks.filter(b=>b.t===t);
+  if(tied.length>1)note='같은 틱의 '+(tied.indexOf(e)+1)+'번째 사건. '+note
+ }
+ put('callTitle',title);put('callNote',note);
+ [...$('events').children].forEach((b,i)=>b.setAttribute('aria-current',i===idx?'true':'false'));
+ chart();mapFrame()
+}
+function stop(){
+ cancelAnimationFrame(run);run=0;put('play','재생')
+}
+function seek(k,order=-1){stop();eventPick=order;t=Math.min(c.end,Math.max(1,Math.round(k)));draw()}
+function frame(ms){
+ advance+=Math.min(120,ms-last)*.02*Number($('speed').value);last=ms;
+ if(advance>=1){t=Math.min(c.end,t+Math.floor(advance));advance%=1;draw()}
+ if(t>=c.end)stop();else run=requestAnimationFrame(frame)
+}
+function change(item,at){
+ c=item;stop();world=false;$('span').setAttribute('aria-pressed',world);put('span','전장 전체');
+ for(let b of $('tabs').querySelectorAll('button'))b.setAttribute('aria-pressed',b.value===c.label);
+ put('setting',(names[c.biome]||c.biome)+' · '+(c.style==='kite'?'회수 후 다시 붓기':'물 한 번 놓기')+' · '+stamp(c.end)+' 전투');
+ put('focus','상대 늑대 '+target()+'번');put('how',c.count+'마리 · 10회');put('cost',c.guardDeaths+' / '+c.team+'마리');put('result',c.won?'상대 주인 처치':'시간 제한');
+ $('events').replaceChildren();
+ for(let e of c.attacks){
+  const b=document.createElement('button');
+  b.className='ev'+(e.out?' outgoing':'');
+  b.innerHTML='<span class="tick">'+e.t+'</span><b>'+(e.out?'상대 → 경비 '+(e.other+1):'경비 '+(e.other+1)+' → 상대')+'</b><span>'+e.hp+'</span><span>'+(e.out?'기준':e.spent+'틱')+'</span>';
+  b.onclick=()=>seek(e.t,c.attacks.indexOf(e));$('events').append(b)
+ }
+ const sig=c.issue.filter(v=>v.assigned.length).length;
+ put('readout','상대 늑대가 경비를 문 횟수는 '+c.issue.length+'회이고, 그중 '+sig+'회에 지원 지시가 내려졌습니다. 경비가 돌려 문 열 번 중 '+c.matched+'번은 마지막 지시를 받은 개체가 26틱 안에 물었습니다. 그 지시 덕분에 물었는지는 이 기록만으로 판단할 수 없습니다.');
+ put('ref','3.90.1 기반 press 실험 · 시드와 지점 '+c.place+' · JAR SHA-256 '+D.sha);
+ $('copy').hidden=true;$('scrub').max=c.end;
+ if(D.links){
+  $('original').hidden=false;
+  $('original').href='TrailFang-3.90.1-teams-fresh.html#'+new URLSearchParams({mode:c.style,site:c.place,n:c.team,enemyN:c.enemy,scope:'both',t:c.issue[1].t,log:1,filterhit:'cross'});
+ }
+ seek(at||c.issue[1].t)
+}
+$('play').onclick=()=>{if(run){stop();return}if(t>=c.end)seek(1);advance=0;put('play','정지');last=performance.now();run=requestAnimationFrame(frame)};
+$('scrub').oninput=()=>seek(+$('scrub').value);
+$('prev').onclick=()=>{const i=c.attacks[idx]?.t===t?idx-1:idx;seek(c.attacks[i]?.t||1,i)};
+$('next').onclick=()=>seek(c.attacks[idx+1]?.t||c.end,idx+1);
+$('span').onclick=()=>{world=!world;$('span').setAttribute('aria-pressed',world);put('span',world?'근접 보기':'전장 전체');mapFrame()};
+$('ribbon').onclick=e=>seek(chartX(e.clientX-e.currentTarget.getBoundingClientRect().left));
+$('share').onclick=()=>{
+ stop();
+ const url=location.href.split('#')[0]+'#'+new URLSearchParams({site:c.label,t,event:idx});
+ history.replaceState(null,'',url);$('copy').hidden=false;$('copy').value=url;$('copy').select()
+};
+$('csv').onclick=()=>{
+ const lines=[['site','tick','source_team','source_no','recipient_team','recipient_no','damage_hp','rival_hp_after','last_rival_bite','elapsed','assigned_guards','same_order_26t']];
+ for(let e of c.attacks){
+  const a=['escort',target()],b=['guard',e.other+1];
+  lines.push([c.label,e.t,...(e.out?a:b),...(e.out?b:a),e.loss,e.hp,e.react,e.spent,e.assigned.map(g=>g+1).join('|'),+e.marked]);
+ }
+ const blob=new Blob([lines.map(r=>r.join(',')).join('\r\n')+'\r\n'],{type:'text/csv'});
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='TrailFang-press-'+c.label+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+};
+for(let entry of D.clips){
+ let b=document.createElement('button');b.value=entry.label;b.textContent=entry.label+'  ·  '+entry.team+' 대 '+entry.enemy;
+ b.onclick=()=>change(entry);$('tabs').insertBefore(b,$('setting'))
+}
+function restore(){
+ let p=new URLSearchParams(location.hash.slice(1)),item=D.clips.find(x=>x.label===p.get('site'))||D.clips[0];
+ change(item,/^\d{1,5}$/.test(p.get('t'))?+p.get('t'):null);
+ if(/^\d{1,2}$/.test(p.get('event')))seek(t,+p.get('event'));
+}
+addEventListener('resize',draw);addEventListener('hashchange',restore);
+restore();document.body.dataset.ready='yes';
+</script>
+</body></html>

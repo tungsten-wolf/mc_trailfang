@@ -25,8 +25,8 @@ import org.bukkit.persistence.PersistentDataType;
 /**
  * Wild guards that would all be killed run, hide and come back when there are enough of them.
  *
- * <p>They leave their posts only when the fight cannot be won and has already cost blood, and never while their
- * owner is near. In hiding they make no sound, bite nobody they ran from and move on when they are found. They
+ * <p>After a confirmed attack a losing group can leave before the first death. An owner in
+ * immediate danger still comes first. Hidden wolves keep quiet and move if found. They
  * hunt and breed there like any other camp of {@link Wild}, until they could face that player. Then every wolf
  * returns to its own post, and is that player's enemy again. A post is not left empty for ever: after a while
  * they return as they are.
@@ -60,6 +60,7 @@ final class Exile {
     /** Health of the pack from which nobody waits for the first death. */
     private static final double BLED = 0.6, FIT = 0.9;
     private static final int FALLEN = 1200;
+    private static final int STRONGEST = 160;
     /** Milliseconds, so that a restart does not begin the time again. */
     static final long LONGEST = 60 * 60_000L, ALONE = 20 * 60_000L;
     private static final double HOUSEHOLD = 32, OWNER = 48, SEEN = 24, FOUND = 10;
@@ -69,6 +70,9 @@ final class Exile {
     private static final class Band {
         Location spot;
         long picked = -1000;
+        UUID droveAway;
+        long brokeOff;
+        double price;
         int waited;
         final Set<Roster.Region> held = new HashSet<>();
     }
@@ -82,6 +86,8 @@ final class Exile {
     private final NamespacedKey key;
     private final Map<UUID, Band> bands = new HashMap<>();
     private final List<Fall> falls = new ArrayList<>();
+    private record Enemy(UUID owner, UUID player) {}
+    private final Map<Enemy, Long> raids = new HashMap<>();
     private final Map<UUID, Blow> blows = new HashMap<>();
     /** Wolves on a long way, and until when their chunk is kept loaded. */
     private final Map<Companion, Long> walkers = new WeakHashMap<>();
@@ -129,7 +135,8 @@ final class Exile {
     private void forgetAll(Companion c) {
         Row row = c.exile;
         this.set(c, null);
-        for (UUID foe : row.foes) c.makeHostile(foe);
+        if (!Truce.active(c))
+            for (UUID foe : row.foes) c.makeHostile(foe);
     }
 
     List<Companion> band(UUID id) {
@@ -149,10 +156,21 @@ final class Exile {
 
     /** Raw damage, because the next wolf that it hits may wear something else. */
     void struck(Player foe, double raw, boolean arrow) {
-        this.blows.merge(foe.getUniqueId(), new Blow(raw, arrow, this.app.time), (a, b) -> new Blow(Math.max(a.raw, b.raw), a.raw > b.raw ? a.arrow : b.arrow, b.time));
+        // A weak follow-up cannot renew a hard hit indefinitely.
+        this.blows.merge(foe.getUniqueId(), new Blow(raw, arrow, this.app.time),
+                (a, b) -> a.raw > b.raw && b.time - a.time <= STRONGEST ? a : b);
     }
 
     // -------------------------------------------------------------- who is too strong
+
+    /** Only a confirmed hostile blow can change dispatch or trigger an early withdrawal.
+     * A sighting or a warning is not a reason for an expedition. */
+    void raided(UUID owner, UUID foe, long now) { this.raids.put(new Enemy(owner, foe), now); }
+
+    boolean raider(UUID owner, UUID foe, long now) {
+        Long at = this.raids.get(new Enemy(owner, foe));
+        return at != null && now - at <= FALLEN;
+    }
 
     private boolean ownerNear(Companion c) {
         Player o = c.owner();
@@ -179,7 +197,14 @@ final class Exile {
             List<Companion> all = this.household(c, c.sitHome);
             seen.addAll(all);
             List<Companion> grown = all.stream().filter(m -> m.wolf.isAdult()).toList();
-            if (grown.isEmpty() || grown.stream().anyMatch(this::ownerNear)) continue;
+            if (grown.isEmpty() || !Reputation.guard(c, p) || Truce.active(c)) continue;
+            // Do not abandon an owner in direct danger.
+            if (grown.stream().anyMatch(this::ownerNear)) {
+                Player owner = c.owner();
+                if (owner == null || owner.getWorld() != p.getWorld()
+                        || p.getLocation().distanceSquared(owner.getLocation()) <= 12 * 12)
+                    continue;
+            }
             double health = 0, full = 0;
             for (Companion m : grown) {
                 health += m.wolf.getHealth() + m.wolf.getAbsorptionAmount();
@@ -187,13 +212,30 @@ final class Exile {
             }
             // The hardest blow seen lately counts, whatever it holds now.
             Blow last = this.blows.get(p.getUniqueId());
-            Might.Blow held = Might.held(p), hit = last == null ? null : new Might.Blow(last.raw, last.arrow);
-            if (Might.odds(grown.stream().map(Might::body).toList(), Might.Foe.of(p, p.getHealth() + p.getAbsorptionAmount()), held, hit) <= HOPELESS) continue;
+            Might.Blow held = Might.held(p),
+                       hit = last == null || now - last.time > STRONGEST ? null
+                                                                         : new Might.Blow(last.raw, last.arrow);
+            double odds = Might.odds(grown.stream().map(Might::body).toList(),
+                    Might.Foe.of(p, p.getHealth() + p.getAbsorptionAmount()), held, hit);
+            odds *= GuardStrength.opposition(c, p);
+            boolean chased = now - this.raids.getOrDefault(new Enemy(c.ownerId, p.getUniqueId()), -1000L) <= 55;
+            boolean losing = chased && odds > .33
+                    && Pack.role(p, c.ownerId)
+                               .siege.toll.beingPickedOff(health, p.getHealth() + p.getAbsorptionAmount(), now);
+            if (!losing && odds <= (chased ? 1.25 : HOPELESS)) continue;
             boolean fallen = this.falls.stream().anyMatch(f -> f.owner.equals(c.ownerId) && f.at.getWorld() == c.sitHome.getWorld() && f.at.distance(c.sitHome) <= HOUSEHOLD * 2);
-            if (!fallen && health > full * BLED) continue;
+            if (!fallen && health > full * BLED && !chased) continue;
             int need = Might.need(grown.stream().map(m -> Might.body(m).healed(m.maxHP())).toList(), Might.newborn(grown.getFirst()),
                 Might.Foe.of(p, Might.stat(p, Attribute.MAX_HEALTH)), held, hit, EVEN, this.app.cfg.wildPack);
             this.flee(all, p, need, now);
+            if (c.exile != null && losing) {
+                Band group = this.bands.get(c.exile.band);
+                if (group != null && group.picked == now) {
+                    group.droveAway = p.getUniqueId();
+                    group.price = odds;
+                    group.brokeOff = now;
+                }
+            }
         }
     }
 
@@ -244,6 +286,28 @@ final class Exile {
     /** Every tick, for a wolf that runs. */
     void run(Companion c, long now) {
         Errand e = c.errand;
+        if (c.exile != null && now - e.since < WALK) {
+            Player chase = this.pursuer(c);
+            if (chase != null) {
+                if (!PursuitPolicy.ranged(chase, c) && c.wolf.hasLineOfSight(chase)) e.seen(now);
+                e.carry(c, now);
+                return;
+            }
+        }
+        // A pursuer has given up. Stay within sight for a short time, well beyond a sword.
+        // An injured wolf or one facing a bow continues on to the actual refuge.
+        if (c.exile != null && now - e.since < 330 && c.wolf.getHealth() >= .61 * c.maxHP() && c.wolf.isOnGround()
+                && c.wolf.getFireTicks() <= 0 && !c.wolf.isInWater()) {
+            Player foe = this.near(c, 36);
+            if (foe != null && !PursuitPolicy.ranged(foe, c)
+                    && (c.wolf.hasLineOfSight(foe)
+                            || e.listening(now) && c.wolf.getLocation().distanceSquared(foe.getLocation()) >= 81)
+                    && Landing.safeStep(c.wolf.getLocation()) && !NarrowLane.unsafe(c, c.wolf.getLocation())) {
+                if (c.wolf.hasLineOfSight(foe)) e.seen(now);
+                e.watch(now);
+                return;
+            }
+        }
         double gap = c.wolf.getLocation().distance(e.place);
         if (gap < 0.8) {
             this.app.wild.finish(c);
@@ -316,7 +380,8 @@ final class Exile {
         }
         if (now % 20 != 0) return;
         this.falls.removeIf(f -> now - f.time > FALLEN);
-        this.blows.values().removeIf(b -> now - b.time > FALLEN);
+        this.blows.values().removeIf(b -> now - b.time > STRONGEST);
+        this.raids.values().removeIf(t -> now - t > FALLEN);
         if (this.app.cfg.wildPack > 0) this.threats(now);
         Map<UUID, List<Companion>> all = new LinkedHashMap<>();
         for (Companion c : List.copyOf(this.app.pets.values())) {
@@ -333,7 +398,7 @@ final class Exile {
         all.forEach((id, wolves) -> {
             Band band = this.bands.computeIfAbsent(id, k -> new Band());
             this.watch(band, wolves, now);
-            if (now % 100 == 0) this.progress(band, wolves);
+            if (now % 100 == 0 && wolves.stream().allMatch(m -> m.exile != null)) this.progress(band, wolves);
         });
         this.escort(now);
     }
@@ -341,14 +406,96 @@ final class Exile {
     /** An enemy this close to a wolf in hiding, or null. */
     Player near(Companion c, double range) {
         if (c.exile == null) return null;
+        Player nearest = null;
+        Location here = c.wolf.getLocation();
+        double limit = range * range;
         for (UUID id : c.exile.foes) {
             Player p = Bukkit.getPlayer(id);
-            if (p != null && Reputation.actor(p) && p.getWorld() == c.wolf.getWorld() && p.getLocation().distanceSquared(c.wolf.getLocation()) <= range * range) return p;
+            if (p == null || p.getWorld() != here.getWorld() || !Reputation.actor(p)) continue;
+            double gap = p.getLocation().distanceSquared(here);
+            if (gap > limit || c.wolf.isAlliedTo(p) || TrustList.trusted(app, c.ownerId, id)) continue;
+            Player owner = c.owner();
+            if (owner == null ? PackRelations.onTeam(c.ownerId, p) : owner.isAlliedTo(p) || !owner.canSee(p))
+                continue;
+            nearest = p;
+            limit = gap;
         }
-        return null;
+        return nearest;
+    }
+
+    Player pursuer(Companion c) {
+        Player p = this.near(c, 13);
+        if (p != null && c.errand != null && c.errand.place != null && c.wolf.getHealth() >= .64 * c.maxHP()
+                && !PursuitPolicy.ranged(p, c) && c.wolf.getLocation().distanceSquared(p.getLocation()) > 9.5 * 9.5)
+            return null;
+        return p != null
+                        && (c.wolf.hasLineOfSight(p)
+                                || !p.isSneaking() && p.getLocation().distanceSquared(c.wolf.getLocation()) < 25)
+                ? p
+                : null;
+    }
+
+    // Seeing the same enemy injured or stripped of armour can bring an early end to hiding.
+    private boolean rematch(List<Companion> wolves, long now) {
+        if (wolves.stream().anyMatch(c -> Truce.active(c) || now < c.recallUntil)) return false;
+        for (Companion scout : wolves) {
+            if (!scout.wolf.isAdult() || scout.wolf.getHealth() < .55 * scout.maxHP()) continue;
+            Player p = this.near(scout, 32);
+            if (p == null || !p.getWorld().getPVP() || !CombatRules.pvpAllowed(p.getWorld())
+                    || !scout.wolf.hasLineOfSight(p) || !this.raider(scout.ownerId, p.getUniqueId(), now))
+                continue;
+            var grown = wolves.stream().filter(m -> m.wolf.isAdult()).toList();
+            var able = grown.stream()
+                               .filter(m
+                                       -> m.wolf.isValid() && !m.wolf.isDead() && m.wolf.hasAI() && m.wolf.isAware()
+                                               && m.ownerId.equals(m.wolf.getOwnerUniqueId())
+                                               && m.exile.foes.contains(p.getUniqueId()) && !m.wolf.isAlliedTo(p)
+                                               && m.wolf.getWorld() == p.getWorld()
+                                               && m.wolf.getHealth() >= .55 * m.maxHP()
+                                               && m.wolf.getLocation().distanceSquared(p.getLocation()) <= 32 * 32
+                                               && !m.wolf.isLeashed() && !m.wolf.isInsideVehicle() && !m.restricted
+                                               && !m.paused && !m.retreating && m.escape == null
+                                               && m.wolf.getFireTicks() <= 0 && !m.wolf.isInLava()
+                                               && m.wolf.hasLineOfSight(p))
+                               .toList();
+            if (able.isEmpty()) continue;
+            var ready = able.stream().map(Might::body).toList();
+            Blow last = this.blows.get(p.getUniqueId());
+            var hit = last == null || now - last.time > STRONGEST ? null : new Might.Blow(last.raw, last.arrow);
+            double cost =
+                    Might.odds(ready, Might.Foe.of(p, p.getHealth() + p.getAbsorptionAmount()), Might.held(p), hit);
+            cost *= GuardStrength.opposition(scout, p);
+            if (!scout.exile.post.world().equals(p.getWorld().getUID())) continue;
+            Location post = scout.exile.post.in(p.getWorld());
+            if (!Double.isFinite(cost)
+                    || cost * GuardStrength.equipment(p) * GuardStrength.risk(p, scout, post) > .73)
+                return false;
+            var band = this.bands.get(scout.exile.band);
+            if (band == null || grown.stream().anyMatch(m -> m.wolf.getWorld() != p.getWorld())) continue;
+            // The first contact was already cheaper on paper than in the
+            // exchange. Do not walk straight back into an unchanged fight.
+            if (p.getUniqueId().equals(band.droveAway) && now - band.brokeOff < 480 && cost > band.price * .80)
+                continue;
+            // Only the adults counted in the decision come out. Injured,
+            // distant or restrained packmates keep their shelter. Their
+            // growth goal must not replace sentries which are still alive.
+            this.home(band, able);
+            int left = (int) able.stream().filter(m -> m.exile == null).count();
+            if (left == 0) return false;
+            for (Companion m : wolves) {
+                Row row = m.exile;
+                if (row == null) continue;
+                int need = Math.max(row.need - left, Math.min(row.need, wolves.size() - left));
+                if (need != row.need) this.set(m, new Row(row.band, need, row.since, row.extra, row.post, row.foes));
+            }
+            this.app.combat.request(scout.ownerId);
+            return true;
+        }
+        return false;
     }
 
     private void watch(Band band, List<Companion> wolves, long now) {
+        if (now - band.picked >= 60 && this.rematch(wolves, now)) return;
         if (now - band.picked < AGAIN) return;
         for (Companion c : wolves) {
             Player p = this.near(c, SEEN);
@@ -423,6 +570,7 @@ final class Exile {
             this.app.wild.sit(c.wolf, false);
             if (c.wolf.isSitting()) continue;
             c.setSitHome(seat);
+            if (c.errand != null) this.app.wild.finish(c);
             this.forgetAll(c);
             this.walkers.put(c, this.app.time + WALK);
         }
@@ -458,5 +606,8 @@ final class Exile {
         for (Band b : this.bands.values()) this.chunks.release(b);
         this.walkers.clear();
         this.bands.clear();
+        this.raids.clear();
+        this.blows.clear();
+        this.falls.clear();
     }
 }

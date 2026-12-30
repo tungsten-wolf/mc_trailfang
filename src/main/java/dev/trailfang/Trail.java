@@ -164,6 +164,9 @@ final class Trail implements Listener {
         if(e.getFinalDamage()<=0)return;
         Companion c=app.pets.get(e.getEntity().getUniqueId());
         if(c==null || c.wolf!=e.getEntity())return;
+        if (e.getDamageSource().getDamageType()==org.bukkit.damage.DamageType.HOT_FLOOR
+                && c.wolf.getTarget() instanceof org.bukkit.entity.Player p && c.grudge.foes.contains(p.getUniqueId()))
+            Pack.role(p,c.ownerId).line.paid(c,p);
         if (c.goal!=null) c.goal.crossing.damaged(e);
         if (c.trek!=null && (e.getCause()==EntityDamageEvent.DamageCause.FIRE || e.getCause()==EntityDamageEvent.DamageCause.LAVA))
             c.trek.struck(c.wolf.getLocation(),app.time);

@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>물 수 있는 순간 · TrailFang 경비 전투 분석</title>
+<style>
+:root{--ink:#1b342e;--faint:#516864;--light:#f3f6f3;--paper:#fff;--edge:#dce6e1;--red:#ae4136;--green:#14705d;--blue:#326ca8;--gold:#ac731f;color-scheme:light}
+*{box-sizing:border-box}body{margin:0;background:var(--light);color:var(--ink);font:16px/1.65 "Malgun Gothic","Apple SD Gothic Neo",sans-serif;word-break:keep-all;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+header{background:#133c33;color:white;padding:35px 0 53px;border-top:6px solid #d7a84a}main,header>div{width:min(1140px,94vw);margin:auto}main{margin-top:-31px;padding-bottom:60px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(26px,4vw,43px);line-height:1.35;letter-spacing:-.045em;margin:7px 0 9px}h2{font-size:clamp(20px,2.5vw,25px);letter-spacing:-.03em;line-height:1.4;margin-bottom:8px}
+h3{font-size:18px}header p{color:#d5e7e0;max-width:820px}.kicker{font:bold 12px/1.5 Consolas,monospace;letter-spacing:1.4px;color:#efc976}.section{color:var(--green);font-weight:700;font-size:14px;margin-bottom:5px}
+.box{background:white;padding:24px 28px;border:1px solid var(--edge);border-radius:15px;margin-bottom:17px;box-shadow:0 3px 15px #122f2105;min-width:0}.panel{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px}
+label{display:block;font-size:14px;font-weight:700;color:var(--faint)}select,button{font:inherit;border-radius:7px;background:#f5f8f5;color:#163c32;border:1px solid #bbcdc3;padding:9px;min-height:42px;cursor:pointer}select{display:block;width:100%;font-size:16px;margin-top:4px}
+input[type=range]{width:100%;accent-color:var(--green);min-height:28px;cursor:pointer}select:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #4084ad;outline-offset:2px}
+.note{color:var(--faint);font-size:14px}.call{margin-top:15px;padding:14px 18px;border-left:4px solid #25836d;background:#eff7f2;border-radius:3px 9px 9px 3px}.call b{color:#125f51}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:18px}.half{background:#f5f8f6;border:1px solid var(--edge);padding:16px;border-radius:11px;min-width:0}
+.cols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin-top:16px}.card{border-top:2px solid #cbdbd4;padding:10px 0}.card b{font-size:clamp(21px,2.5vw,30px);display:block;white-space:nowrap;color:var(--green);letter-spacing:-.04em}.card span{color:#566861;font-weight:400}
+.bar{display:flex;height:19px;border-radius:5px;overflow:hidden;margin:10px 0 8px}.key{display:inline-flex;align-items:center;gap:6px;font-size:14px;margin:3px 12px 2px 0}.chip{display:inline-block;height:11px;width:11px;border-radius:2px;flex:none}
+table{border-collapse:collapse;font-size:14px;width:100%;margin:11px auto 5px;text-align:right}th,td{padding:8px 5px;border-bottom:1px solid var(--edge)}th:first-child,td:first-child{text-align:left}th{color:var(--faint);font-weight:600}td:last-child{font-weight:700}tr:last-child td{border-bottom:none}
+.more{display:flex;align-items:end;justify-content:space-between;gap:18px;flex-wrap:wrap;margin-bottom:12px}.more label{min-width: min(225px,100%)}
+canvas{display:block;max-width:100%;width:100%;height:122px;cursor:crosshair;touch-action:pan-y} .track{position:relative;margin-top:12px} .track b{font-size:14px}.buttons{display:flex;align-items:center;justify-content:space-between;gap:8px}.buttons button{padding:5px 13px}.tab{display:flex;gap:9px;flex-wrap:wrap}.tab button{font-size:14px}.tab button[aria-pressed=true]{background:#145d50;color:white}.frame{font-size:14px;line-height:1.65;min-height:53px}
+code{font-size:12px;word-break:break-all}details{margin:14px 0;font-size:14px;color:var(--faint)}summary{font-weight:bold;color:var(--ink);cursor:pointer;margin-bottom:7px}details p{margin-bottom:8px}
+@media(max-width:770px){.box{padding:18px 14px}.panel,.cols{grid-template-columns:1fr 1fr;gap:8px}.grid{grid-template-columns:1fr;gap:10px}.half{padding:12px}body{font-size:15px}th,td{padding:7px 2px}table{font-size:13px}header{padding-top:22px}.note,.key,.frame{font-size:13px}.card{padding:3px 0}.card b{font-size:21px}label{min-width:0}.buttons button{font-size:14px}.frame{min-height:62px}.more{gap:9px}.more label{width:100%}}
+</style></head><body>
+<header><div><div class="kicker">TRAILFANG　 /　 FIELD REPORT　 3.90.1</div>
+<h1>왜 여러 마리가 붙어도 바로 못 물까?</h1>
+<p>야생 지형에서 검만 닿는 시간, 늑대도 닿지만 상대가 직전 타격으로 보호받는 시간, 실제로 피해가 들어간 순간을 분리했습니다.</p></div></header>
+<main>
+<div class="box panel">
+<label>경비 늑대<select id="n"><option value="6">6마리</option><option value="12">12마리</option></select></label>
+<label>상대 행동<select id="mode"><option value="pour">물 한 번 놓기</option><option value="dry">물 사용 안 함</option></select></label>
+<label>상대 갑옷<select id="coat"><option value="netherite">네더라이트</option><option value="iron">철</option></select></label>
+<label>상대 조준<select id="slow"><option value="0">즉시 전환</option><option value="1">4틱마다 재선택</option></select></label>
+</div>
+<section class="box"><div class="section">01　야생 15곳 · 같은 자리와 시작 조건</div>
+<h2>전투가 끝날 때까지 생긴 차이</h2>
+<p class="note">왼쪽은 3.90.0, 오른쪽은 3.90.1입니다. 주인은 철 갑옷을 입고 움직이며 피합니다. 늑대는 장비를 입지 않았습니다. 검과 물을 든 상대는 주인에게 달려들었다가, 늑대와 거리를 벌리며 반격합니다.</p>
+<div class="cols" id="cards"></div><div id="insight" class="call"></div>
+<p class="note" style="margin-top:12px">주인과 늑대가 한 마리 이상 살아남으면 방어로 셉니다. 시간 제한까지 버틴 판도 포함합니다. 상대 처치에서 지형에 의한 마지막 피해는 제외합니다. 매번 싸운 길이가 다르므로 총횟수와 시간당 비율을 함께 봐 주세요.</p>
+</section>
+<section class="box"><div class="section">02　거리와 시간</div>
+<h2>공격 기회가 사라지는 구간</h2>
+<p class="note">한 틱에 늑대 여러 마리가 닿아도 기회는 한 틱으로 셉니다. 플레이어가 움직이고 공격한 직후의 관측이며, 늑대가 행동할 때까지 위치가 바뀔 수 있습니다.</p>
+<div id="key" style="margin-top:11px"></div><div class="grid" id="compare"></div><div class="call" id="bottleneck"></div>
+<details><summary>판정 기준과 해석의 한계</summary>
+<p>접촉은 시야가 열리고 두 개체 위치의 3차원 거리가 물기 범위 이내인 경우입니다. 이 시험에서는 약 1.9블록입니다. 검 사거리는 서버가 판정한 대상의 충돌 상자와 시야를 사용했습니다. 실제 클릭 방향과 검의 공격 대기 시간은 따로 남겼습니다. 검만 닿는 틱 전체에 검을 휘두를 수 있다는 의미는 아닙니다.</p>
+<p>늑대가 한 마리라도 닿으면 상대의 피격 보호를 먼저 확인합니다. 보호가 끝났으면 해당 상대를 노리는 늑대와 물기 대기를 확인합니다. 보호 중에는 더 강한 공격의 초과 피해가 들어갈 수 있습니다. 물기 피해량은 실제 피해 이벤트입니다.</p>
+<p>기본 조준은 매 공격에 즉시 표적을 고릅니다. 제한 조준은 첫 타격 뒤 4틱마다 표적을 고르고 한 틱에 수평·수직 각각 최대 26도 회전합니다. 사람의 반응 속도를 실측한 값은 아닙니다. 두 조건 모두 실제 서버 판정으로 공격합니다.</p>
+</details>
+</section>
+<section class="box"><div class="more"><div><div class="section">03　판별 기록</div><h2>물기 사이에 무슨 일이 있었나</h2></div>
+<label>야생 지점<select id="site"></select></label></div>
+<div class="note">색 띠는 매 틱 관측한 거리와 대기 상태입니다. 아래 세 줄은 실제 피해 시점입니다. 첫 주인 피격은 교전을 시작시키는 공통 조건이라 뺐습니다. 그래프를 누르거나 아래 슬라이더로 확인하세요.</div>
+<div id="charts"></div><input id="tick" min="1" max="640" value="1" type="range" aria-label="관측 틱">
+<div class="buttons"><button id="before">이전 피해</button><b id="cursor">1 틱</b><button id="next">다음 피해</button></div>
+</section>
+<section class="box">
+<div class="more"><div><div class="section">04　별도 실험 · 야생 31곳 · 20 TPS 설정</div><h2>주인이 반격하거나 늑대에게 갑옷을 입히면</h2></div>
+<div class="tab"><button id="old" aria-pressed="false">3.90.0</button><button id="fresh" aria-pressed="true">3.90.1</button></div></div>
+<p class="note" id="cond"></p><div id="support"></div><div id="gear" class="call"></div>
+<details><summary>주인과 장비를 어떻게 통제했나</summary>
+<p>모든 주인은 철검과 철 갑옷을 갖고 같은 규칙으로 이동합니다. 반격 조건에서는 9틱부터 검이 96% 이상 충전되고 시선이 상대에게 닿을 때만 공격합니다. 첫 충돌 대상이 늑대이거나 도중에 블록이 있으면 치지 않습니다. 늑대 갑옷은 매 판 새 아르마딜로 인갑 갑옷입니다.</p>
+<p>주인이 검을 휘두르면 상대의 넉백과 다음 행동도 바뀝니다. 같은 자리에서 시작해도 궤적은 달라집니다. 이 표는 주인의 반격과 장비를 바꾼 별도 실험입니다. 플러그인 차이는 같은 조건끼리 비교해 주세요.</p>
+</details></section>
+<div class="box note"><b>관측 범위</b><p>실제 Paper 서버에 생성한 지형과 서버 플레이어 봇으로 시험했습니다. 단순화된 행동 규칙을 사용하므로 실제 유저의 승률을 예측할 수는 없습니다. 한 전투는 최대 640틱입니다. 1~3절은 조정에 쓴 월드에서 78 TPS로 가속해 틱별로 조사한 480판입니다. 4절은 2개 월드 992판입니다. 별도의 새 월드 검증 결과는 야생 비교 보고서에 있습니다.</p>
+<details><summary>시험 JAR의 SHA-256</summary><div id="hash"></div></details></div></main>
+<script>
+const R=/*REPORT*/;
+const biomes={river:'강',plains:'평원',swamp:'늪',meadow:'초원',stony_shore:'돌 해안',forest:'숲',taiga:'타이가',windswept_hills:'바람이 세찬 언덕',savanna:'사바나',badlands:'악지',jungle:'정글',dark_forest:'어두운 숲',old_growth_spruce_taiga:'거대 가문비나무 타이가',old_growth_birch_forest:'거대 자작나무 숲',cherry_grove:'벚나무 숲',windswept_gravelly_hills:'바람이 세찬 자갈 언덕'};
+const $=k=>document.getElementById(k), fmt=x=>Number(x).toLocaleString('ko-KR'), ids=Object.keys(R.sites).sort(), ver=['3.90.0','3.90.1'];
+const types=['safe','unreachable','waiting','unassigned','cool','ready'], phase=['서로 범위 밖','검만 닿음','상대 피격 보호','다른 표적·미지정','물기 대기','물기 가능'], color=['#d4dfda','#bf5144','#d7a03f','#7e6d91','#5495c6','#16846b'];
+const percent=(x,n)=>n?(100*x/n).toFixed(1)+'%':'—', total=(obj,key)=>Object.values(obj).reduce((s,x)=>s+(x.row[key]||0),0);
+function sum(obj){let out={};for(let r of Object.values(obj))for(let [key,x]of Object.entries(r.row))out[key]=(out[key]||0)+x;return new Proxy(out,{get:(o,k)=>o[k]||0});}
+function table(names,records){return '<table><thead><tr>'+names.map(k=>'<th scope="col">'+k+'</th>').join('')+'</tr></thead><tbody>'+records.map(r=>'<tr>'+r.map((v,i)=>i===0?'<td>'+v+'</td>':'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table>';}
+let ctrl=1,sets,stats,detail,events,batch=0;
+function repaint(){
+ const key=['n','coat','slow','mode'].map(x=>$(x).value).join('-');
+ sets=R.data.map(v=>v.data[key]);stats=sets.map(sum);
+ const [a,b]=stats;
+ $('cards').innerHTML=[['held','방어한 판'],['ownerDead','주인 사망 판'],['deaths','늑대 사망 마릿수'],['won','상대 처치 판']].map(([k,s])=>'<div class="card"><p class="note">'+s+'</p><b><span>'+a[k]+' → </span>'+b[k]+'</b></div>').join('');
+ const pair=(k,unit='')=>fmt(a[k])+' → '+fmt(b[k])+unit;
+ const perBite=(x)=>x.bites?(x.biteDamage/x.bites/1000).toFixed(3).replace(/0+$/,'').replace(/\.$/,''):'—';
+ $('insight').innerHTML='<b>물기는 '+pair('bites','회')+'였습니다.</b> 실제 물기 한 번당 평균 피해는 '+perBite(a)+' → '+perBite(b)+' HP입니다. '+
+ '두 버전에서 전멸한 판은 '+pair('wipe','판')+', 주인 추가 피격은 '+pair('ownerHits','회')+'입니다. '+($('mode').value==='pour'?'상대가 물을 실제로 놓은 횟수는 '+pair('pour','회')+'입니다.':'자연적으로 생성된 강과 물웅덩이는 그대로 있습니다.');
+ $('compare').innerHTML=stats.map((x,i)=>'<div class="half"><h3>'+ver[i]+'　<span class="note">'+fmt(x.observed)+'틱 관측</span></h3><div class="bar">'+
+ types.map((k,j)=>'<i style="background:'+color[j]+';width:'+(x[k]*100/x.observed)+'%" title="'+phase[j]+' '+fmt(x[k])+'틱"></i>').join('')+'</div>'+
+ table(['접촉 상황','틱','전체 비중'],types.map((k,j)=>[phase[j],fmt(x[k]),percent(x[k],x.observed)]))+
+ table(['세부 기록','측정값'],[['늑대가 닿은 시간',fmt(x.contact)+'틱'],['여러 마리 동시 접촉',fmt(x.overlap)+'틱'],['검만 닿고 물에 느려진 시간',fmt(x.pinnedGap)+'틱'],['다음 물기까지 60틱 초과',x.gapOver60+' / '+x.intervals+'회'],['100틱당 물기',(100*x.bites/x.observed).toFixed(2)+'회'],['100틱당 늑대 피격',(100*x.dogHits/x.observed).toFixed(2)+'회']])+'</div>').join('');
+ $('bottleneck').innerHTML='<b>검만 닿을 때</b> 수평거리부터 물기 범위보다 먼 경우가 '+percent(a.flatGap,a.unreachable)+' → '+percent(b.flatGap,b.unreachable)+'입니다. <b>늑대가 닿았을 때</b> 상대에게 피격 보호가 남은 비율은 '+percent(a.waiting,a.contact)+' → '+percent(b.waiting,b.contact)+'입니다. 물에서 느려진 시간은 검만 닿는 동안 그 범위 안에서 수평 이동이 0.1블록 미만인 젖은 늑대가 관측된 틱입니다.';
+ support();
+ choose();
+}
+function support(){
+ const n=$('n').value,m=$('mode').value;
+ const items=[['watch',0],['watch',1],['fight',0],['fight',1]].map(([w,k])=>R.data[ctrl].controls[[n,m,w,k].join('-')]);
+ const [a,b,c,d]=items;
+ $('old').setAttribute('aria-pressed',ctrl===0);
+ $('fresh').setAttribute('aria-pressed',ctrl===1);
+ $('cond').textContent=ver[ctrl]+'　·　경비 '+n+'마리　·　'+(m==='pour'?'물 한 번 놓기':'물 사용 안 함')+'　·　상대는 네더라이트 갑옷과 즉시 조준으로 고정했습니다. 행마다 31판입니다.';
+ $('support').innerHTML=table(['주인','늑대','주인 사망','늑대 사망','상대 사망','방어'],items.map((r,i)=>[i>=2?'반격':'회피',i%2?'갑옷':'맨몸',r.ownerDead+'판',r.deaths+'마리',r.enemyDead+'판',r.held+'판']));
+ $('gear').textContent='맨몸 늑대와 함께 주인이 반격하자 상대 사망은 '+a.enemyDead+'판에서 '+c.enemyDead+'판, 주인 사망은 '+a.ownerDead+'판에서 '+c.ownerDead+'판이 됐습니다. 주인이 회피만 할 때 늑대에게 갑옷을 입히면 늑대 사망은 '+a.deaths+'마리에서 '+b.deaths+'마리였습니다. 이 표의 상대 사망은 지형 피해까지 포함합니다.';
+}
+async function decode(str){
+ const bytes=Uint8Array.from(atob(str),c=>c.charCodeAt(0));
+ return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+}
+async function choose(){
+ const id=++batch,site=$('site').value;
+ const rows=await Promise.all(sets.map(v=>decode(v[site].detail)));
+ if(id!==batch)return;
+ detail=rows;
+ events=Array.from(new Set(rows.flatMap(([s,h])=>h.map(v=>v[0])))).sort((a,b)=>a-b);
+ $('tick').value=events.find(t=>t>=30)||1;
+ draw();
+}
+const left=76,right=11;
+function draw(){
+ if(!detail)return;
+ const tick=+$('tick').value;
+ $('cursor').textContent=tick+'틱 · '+(tick/20).toFixed(2)+'초';
+ $('before').disabled=!events.some(v=>v<tick);
+ $('next').disabled=!events.some(v=>v>tick);
+ for(let i=0;i<2;i++){
+  const [frames,hits]=detail[i],cv=$('plot'+i),ctx=cv.getContext('2d'),row=sets[i][$('site').value].row;
+  const width=cv.clientWidth,h=cv.clientHeight,dpr=window.devicePixelRatio||1;
+  cv.width=width*dpr;cv.height=h*dpr;ctx.scale(dpr,dpr);
+  const scale=(width-left-right)/640,x=t=>left+(t-1)*scale;
+  ctx.font='12px Malgun Gothic,sans-serif';ctx.fillStyle='#4a605a';
+  ['거리 상태','늑대 물기','늑대 피격','주인 피격'].forEach((l,j)=>ctx.fillText(l,0,19+j*23));
+  ctx.fillStyle='#e9efec';for(let j=0;j<4;j++)ctx.fillRect(left,6+j*23,640*scale,17);
+  ctx.fillStyle='#f7f8f7';ctx.fillRect(x(row.tick+1),5,(640-row.tick)*scale,88);
+  let start=0;
+  for(let k=1;k<=frames.length;k++)if(k===frames.length||frames[k][0]!==frames[start][0]){
+   ctx.fillStyle=color[frames[start][0]];ctx.fillRect(x(start+1),6,(k-start)*scale+.3,17);start=k;
+  }
+  for(let [t,kind,hp,who]of hits){ctx.fillStyle=['#14705d','#ad3b30','#6c4396'][kind];ctx.fillRect(x(t)-1,29+23*kind,2.6,17)}
+  ctx.fillStyle='#1e382f';ctx.fillRect(x(tick),2,1.5,94);
+  ctx.fillStyle='#4a605a';
+  for(let t=0;t<=640;t+=160){ctx.textAlign=t===0?'left':t===640?'right':'center';ctx.fillText(t+'',left+scale*t,112);}
+  const f=frames[tick-1],at=hits.filter(r=>r[0]===tick).map(([t,k,v,slot])=>(k===0?'늑대 '+(slot+1)+' 물기':k===1?'늑대 '+(slot+1)+' 피격':'주인 피격')+' '+(v/1000)+' HP');
+  const phrase=f?phase[f[0]]+' · 상대와 가장 가까운 늑대 '+(f[5]/1000).toFixed(2)+'블록 · 물기 범위 '+f[1]+'마리 · 검 범위 '+f[2]+'마리 · 물속 '+f[3]+'/'+f[8]+'마리 · 보호 '+f[6]+'틱 남음':'종료 '+row.tick+'틱';
+  $('line'+i).textContent=phrase+(at.length?'　'+at.join(' / '):'');
+  $('stat'+i).textContent=ver[i]+'　'+row.tick+'틱 · 물기 '+row.bites+'회 · 늑대 사망 '+row.deaths+'마리 · '+(row.ownerDead?'주인 사망':row.enemyDead?'상대 사망':row.wipe?'전멸':'제한 시간 도달');
+ }
+}
+$('key').innerHTML=phase.map((label,j)=>'<span class="key"><i class="chip" style="background:'+color[j]+'"></i>'+label+'</span>').join('');
+$('hash').innerHTML=ver.map((v,i)=>v+'　<code>'+R.data[i].jar+'</code>').join('<br>');
+for(let i=0;i<2;i++){
+ $('charts').insertAdjacentHTML('beforeend','<div class="track"><b id="stat'+i+'"></b><canvas aria-label="'+ver[i]+' 공격 기회와 피격 기록" id="plot'+i+'"></canvas><div class="frame" id="line'+i+'"></div></div>');
+ $('plot'+i).addEventListener('pointerdown',function(e){$('tick').value=1+Math.round((e.offsetX-left)*640/(this.clientWidth-left-right));draw()});
+}
+for(let site of ids)$('site').add(new Option(site.toUpperCase()+' · '+(biomes[R.sites[site]]||R.sites[site]),site));
+$('site').value='s07';
+$('site').onchange=choose;
+for(let id of ['n','mode','coat','slow'])$(id).onchange=repaint;
+$('tick').oninput=draw;
+$('before').onclick=()=>{$('tick').value=events.filter(v=>v<+$('tick').value).at(-1)||1;draw()};
+$('next').onclick=()=>{$('tick').value=events.find(v=>v>+$('tick').value)||640;draw()};
+$('old').onclick=()=>{ctrl=0;support()};$('fresh').onclick=()=>{ctrl=1;support()};
+window.addEventListener('resize',draw);repaint();
+</script></body></html>

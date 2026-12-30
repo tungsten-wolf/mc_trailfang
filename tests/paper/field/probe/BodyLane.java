@@ -15,7 +15,7 @@ import org.bukkit.util.Vector;
  * attribute. After setup the probe gives no movement or damage inputs to the wolf.
  */
 class BodyLane extends FieldProbe.Lane {
-    private final String floor, foe, test;
+    final String floor, foe, test;
     private final boolean live, hunt;
     private final boolean junction, rim, basin;
     private final boolean moving;
@@ -24,7 +24,7 @@ class BodyLane extends FieldProbe.Lane {
     private final boolean glide;
     private final DeltaCut sample;
     private final int site;
-    private final double side, offset, speed;
+    final double side, offset, speed;
     Mob mob;
     private double width, height;
     private double minY=100, maxSide, startX, startZ, enemyX, enemyZ;
@@ -56,7 +56,7 @@ class BodyLane extends FieldProbe.Lane {
         if(glide && (!foe.equals("EMPTY") || !test.equals("CLEAR")))
             throw new IllegalArgumentException("Use a solo drift control");
         moving=floor.equals("CROSS") || floor.equals("CROSSWIDE") || floor.equals("CROSSLAVA");
-        basin=floor.equals("BASINTEE") || floor.equals("BASINRIM");
+        basin=floor.equals("BASINTEE") || floor.equals("BASINRIM") || floor.equals("STEM");
         rim=floor.equals("RIM") || floor.equals("PINCH") || floor.equals("BASINRIM");
         junction=floor.equals("TEE") || floor.equals("POOL") || rim || basin;
         hunt=test.equals("HUNT");
@@ -197,7 +197,7 @@ class BodyLane extends FieldProbe.Lane {
         wolf.setAware(false);
     }
 
-    private double start(){
+    double start(){
         if(slip)return 7.305;
         if(glide)return 6.5-.666*side;
         if (floor.equals("LEDGE")) return run%2==0 ? 6.875 : 7.125; // centre just inside or outside, paws still supported
@@ -205,6 +205,11 @@ class BodyLane extends FieldProbe.Lane {
     }
 
     boolean paired() { return sample != null || withdraw >= 0 || rail != null; }
+
+    Location approach() {
+        return slip ? at(run%2==0 ? 8.41 : 8.60,run%2==0 ? -.464 : -.234,.31)
+            : at(10.5,0,rim ? offset : -side*.31);
+    }
 
     private void release() {
         if(rail!=null)rail.verify(this);
@@ -243,8 +248,7 @@ class BodyLane extends FieldProbe.Lane {
             resistance.setBaseValue(1);
             app.getLogger().info("BODY_RESIST "+kind+" "+run+" "+resistance.getValue());
         }
-        Location source=slip ? at(run%2==0 ? 8.41 : 8.60,run%2==0 ? -.464 : -.234,.31)
-            : at(10.5,0,rim ? offset : -side*.31);
+        Location source=approach();
         mob=world.spawn(source,species,false,m->{
             if(m instanceof AbstractCubeMob cube)cube.setSize(4);
             if(m instanceof Hoglin hog) {

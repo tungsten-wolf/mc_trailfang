@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TrailFang · 무리전 실험 노트</title>
+<style>
+:root{color-scheme:light;--paper:#f3f2ed;--surface:#fffefa;--ink:#142e2a;--dim:#4b665e;--deep:#153e35;--jade:#08634e;--base:#87958f;--warn:#9b371d;--key:#dbf682;--line:#c5d1c9;
+font:16px/1.58 Pretendard,'Malgun Gothic',system-ui,sans-serif;color:var(--ink);background:var(--paper);font-variant-numeric:tabular-nums;word-break:keep-all;overflow-wrap:anywhere}
+*{box-sizing:border-box}body,h1,h2,h3,p,figure{margin:0}button{font:inherit;color:inherit;cursor:pointer}
+main,header>div,footer>div{width:min(1110px,92vw);margin:auto}header{background:var(--deep);color:white;padding:30px 0 36px}
+nav,.row,.barlabel,.item{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+nav{font-size:.9rem;color:#dfefe3;margin-bottom:26px}nav strong{letter-spacing:.07em}nav a{color:#fff}a{color:var(--jade);text-underline-offset:4px}
+h1{font-weight:800;line-height:1.18;font-size:clamp(29px,4.3vw,51px);letter-spacing:-.04em}
+header p{margin-top:14px;color:#e8f3e9;font-size:1rem}header em{font-style:normal;color:var(--key)}
+h2{font-size:clamp(1.22rem,2.2vw,1.62rem);letter-spacing:-.035em}h3{font-size:1.04rem}small,.muted{font-size:.88rem;color:var(--dim)}
+section{margin:26px 0}#scope,#links a,.box{border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+#scope{padding:clamp(14px,2.2vw,25px)}.kicker{display:flex;align-items:center;gap:9px;font-size:.81rem;font-weight:700;color:var(--jade);margin:0 0 5px}
+.pill{display:inline-flex;gap:4px;flex-wrap:wrap;align-items:center}.pill button{border-radius:7px;border:1px solid var(--line);padding:8px 14px;font-weight:600;font-size:.95rem;min-height:42px;background:transparent}
+button:hover,#links a:hover,.item:hover{background:#e2f0e6}button[aria-pressed=true]{background:var(--deep);color:white;border-color:var(--deep)}
+a:focus-visible,button:focus-visible{outline:3px solid #d16a22;outline-offset:2px}
+#scope .row+.row{border-top:1px solid var(--line);margin-top:15px;padding-top:15px}#detail{margin-top:14px}
+#status{background:#e7ede5;padding:14px 17px;border-radius:10px;border-left:5px solid var(--jade);font-size:.97rem;margin:16px 0}
+#status b{color:var(--deep)}.charts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.box{padding:clamp(14px,2.2vw,24px)}.chart b{font-size:1.14rem}.chart h3{margin-bottom:12px}
+.chart p{margin-top:12px}.rail{height:10px;background:#e8eae6;border-radius:2px;overflow:hidden;margin:4px 0 11px}
+.rail i{background:var(--base);height:100%;display:block}.rail i.after{background:var(--jade)}
+.barlabel{align-items:baseline;gap:4px;font-size:.87rem;color:var(--dim)}.barlabel b{color:var(--ink)}
+.meta{margin-top:9px}.parts{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+table{width:100%;border-collapse:collapse;font-size:.94rem;line-height:1.42}
+td,th{font-weight:500;text-align:right;padding:10px 4px;border-bottom:1px solid #dce3db;vertical-align:middle}
+th{font-size:.83rem;color:var(--dim)}td:last-child{font-weight:700}th:first-child,td:first-child{text-align:left}
+.negative{color:var(--warn)}.positive{color:var(--jade)}.box table{margin:8px 0 14px}.box p+p{margin-top:8px}
+.items{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:14px}.item{display:flex;flex-wrap:nowrap;padding:10px;border:1px solid var(--line);border-radius:7px;text-decoration:none;font-weight:650;font-size:.89rem}
+.item span{white-space:nowrap}.rule{height:1px;background:#b9c7bd;margin:30px 0 18px}
+#links{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(235px,100%),1fr));gap:10px;margin-top:12px}
+#links a{display:flex;flex-direction:column;gap:4px;padding:15px;text-decoration:none}
+#links strong{font-size:1rem}.tiny{font-size:.82rem;color:var(--dim)}
+footer{background:var(--deep);color:#e3ede8;font-size:.82rem;padding:23px 0;margin-top:32px}
+footer code{overflow-wrap:anywhere;color:var(--key)}details{font-size:.9rem;margin-top:14px}
+summary{font-weight:bold;color:var(--jade);cursor:pointer}details p{margin-top:8px}
+@media(max-width:850px){.charts,.parts{grid-template-columns:1fr}.chart{padding:15px 18px}.pill button{padding:8px 10px}.parts{gap:12px}.barlabel b{font-size:1.03rem}}
+@media(max-width:510px){.items{grid-template-columns:1fr}.pill button{font-size:.87rem;padding:7px 10px}table{font-size:.87rem}td,th{padding:8px 2px}header{padding-top:18px}nav{margin-bottom:19px}section{margin:18px 0}.row{gap:7px}}
+@media(max-width:665px){
+#role{display:grid;grid-template-columns:1fr 1fr;width:100%}
+#size{display:grid;grid-template-columns:.85fr repeat(4,1fr);width:100%}
+#size button{white-space:nowrap;font-size:clamp(11px,3.15vw,15px);padding:6px 2px}
+#scope .row+.row>div:first-child{display:flex;align-items:center;justify-content:space-between;width:100%}
+#scope h3{font-size:.96rem}#scope small{font-size:.78rem}
+header p{font-size:.86rem}#detail{font-size:.83rem}#scope .row+.row{margin-top:11px;padding-top:11px}
+}
+[hidden]{display:none!important}
+@media print{*{print-color-adjust:exact}section,.box{break-inside:avoid}#links,.items{display:none}}
+</style>
+<header><div>
+<nav><strong>TRAILFANG　/　3.90.1</strong><a id="all" href="#records">다른 실험 보기 ↓</a></nav>
+<h1>상대도 늑대 무리를<br>데려오면 <em>누가 살아남을까?</em></h1>
+<p>Paper 26.4 · 야생 월드 4개, 63곳 · 3.90.0과 3.90.1</p>
+</div></header>
+<main>
+<section id="scope" aria-label="조건 선택">
+<div class="row"><h2>경비 주인</h2><div id="role" class="pill" role="group" aria-label="주인과 경비 설정"></div></div>
+<div class="row"><div><h3>경비 수 × 상대 늑대 수</h3><small>한쪽당 최대 12마리</small></div><div class="pill" id="size" role="group" aria-label="마릿수"></div></div>
+<p id="detail" class="muted"></p>
+</section>
+<section aria-live="polite">
+<div class="row"><h2 id="caption"></h2><small id="sample"></small></div>
+<p id="status"></p>
+<div class="charts" id="charts"></div>
+<div class="parts">
+<div class="box"><h3>같은 시간까지의 경비 손실</h3><div id="cut"></div><p class="muted" id="cutnote"></p></div>
+<div class="box"><h3>누가 누구를 물었나</h3><div id="damage"></div><p class="muted" id="dogNote"></p></div>
+</div>
+<div id="jump" class="box" style="margin-top:14px"><h3>선택한 마릿수로 전투 보기</h3><p class="muted">실험별로 나누어 엽니다. 표에서 해당 판을 고르면 두 버전을 같은 틱에 볼 수 있습니다.</p><div id="clips" class="items"></div>
+<details><summary>통계와 시험 조건</summary>
+<p>주인과 적은 실제 서버 안에서 움직이고 조준하는 봇입니다. 상대가 늑대를 데려온 판만 실었습니다. 일반 월드에서 무리가 출발할 공간이 있는 지점을 사용했습니다. 자연 지형, 늑대 간 충돌과 장비 효과를 유지했습니다. 같은 판에서 두 무리 모두 같은 버전을 씁니다.</p>
+<p>한 쌍은 같은 월드와 장소, 장비, 물 사용 방식, 역할과 마릿수로 한 판씩 비교한 것입니다. 시간 제한까지 생존해도 상대를 처치한 것으로 세지 않습니다. 주인 사망이나 무리 전멸로 일찍 끝난 판의 이후 상황은 알 수 없습니다.</p>
+<p>95% 구간은 같은 장소의 조건을 한데 묶고 시드별 장소 수를 고정해 2,500회 재표집한 변화의 범위입니다. 실제 사람을 상대로 한 승률은 달라질 수 있습니다. 막대는 판수일 때 전체 쌍 수, 마릿수일 때 더 큰 관측값을 기준으로 그립니다.</p></details>
+</div>
+</section>
+<section><div class="rule"></div><div class="kicker">추가 비교 · 독립된 실험</div><h2>조금 다른 조건에선 어땠나</h2>
+<div class="parts">
+<div class="box"><h3>상대도 경비를 세우면?</h3><p class="muted">우리 주인은 철 장비, 상대는 네더라이트입니다. 상대가 먼저 검을 씁니다. 각 조건 248쌍의 주인 사망을 비교했습니다.</p><div id="duel"></div><p class="muted" id="aimed"></p><p class="muted">‘한 대씩’은 첫 검격의 순서를 그대로 두고 양쪽이 한 번씩만 친 뒤 피하는 조건입니다. <span id="keepFighting" hidden>‘첫 응수 후 지속’에서는 첫 교환 뒤에도 검을 씁니다.</span></p></div>
+<div class="box"><h3>첫 교환 뒤 물기를 몇 번 버틸까?</h3>
+<p class="muted">‘한 대씩’ 조건에서 두 버전 모두 실제로 들어간 피해를 썼습니다. 회복과 지형사를 빼고 물기만으로 쓰러뜨리는 데 필요한 횟수입니다.</p>
+<table><thead><tr><th>측정 항목</th><th>철 장비 주인</th><th>네더라이트 상대</th></tr></thead><tbody>
+<tr><td>첫 검격 뒤 체력</td><td>15.52</td><td>18.512</td></tr><tr><td>물기 1회 피해</td><td>1.92</td><td>0.928</td></tr>
+<tr><td>필요한 물기</td><td>9회</td><td>20회</td></tr></tbody></table>
+<p class="muted">두 무리 모두 같은 버전의 전술을 쓰므로, 먼저 공격할 기회가 늘면 비교적 가벼운 갑옷을 입은 주인이 더 빨리 쓰러질 수 있습니다.</p></div>
+<div class="box"><h3>철 장비가 같을 때 12 대 6</h3><p class="muted">양쪽 모두 경비입니다. 주인은 서로 한 대씩만 친 뒤 피합니다. 31곳에서 양쪽 마릿수와 선공을 바꾼 124쌍입니다.</p><div id="iron"></div><p class="muted" id="first"></p></div>
+<div class="box"><h3>혼자 온 상대와 물가 대련</h3><p class="muted">반복할 수 있도록 만든 별도 시험장입니다. 물을 쓰는 여러 전술과 마른 땅 조건을 합해 일반 경비 수마다 384쌍을 비교했습니다.</p><div id="water"></div><p class="muted">주인 사망 판수입니다. 세 마리에서 주인 사망이 늘어난 점에 주의하세요.</p></div>
+</div></section>
+<section id="records"><div class="rule"></div><h2>실험실과 관측 기록</h2><p class="muted">화면에 연결된 HTML 파일을 같은 폴더에 두세요. 별도의 서버나 인터넷 연결 없이 열립니다.</p><div id="links"></div></section>
+</main>
+<footer><div>TrailFang · Paper 26.4 / Java 25<br>설치용 JAR 검증값　<code id="sha"></code></div></footer>
+<script>
+const D=__DATA__;
+const $=id=>document.getElementById(id),N=n=>n.toLocaleString('ko-KR'),P=(n,k)=>(100*n/k).toFixed(1)+'%';
+const sign=(n,d=0)=>n>0?'+'+n.toFixed(d):n<0?'−'+(-n).toFixed(d):d?'0.0':'0';
+const diff=(a,b)=>b>a?N(b-a)+'마리 증가':b<a?N(a-b)+'마리 감소':'변화 없음';
+let role='active',size='all';
+const roles={active:'접속 · 함께 싸움',logout:'퇴장 · 전체',guard:'퇴장 · 일반',feral:'퇴장 · 야성'};
+const sizes={all:'전체', '6v6':'6 × 6','6v12':'6 × 12','12v6':'12 × 6','12v12':'12 × 12'};
+function choices(id,list){
+ for(const [key,label]of Object.entries(list)){
+  const b=document.createElement('button');b.textContent=label;b.dataset.id=key;
+  b.onclick=()=>{if(id==='role')role=key;else size=key;draw();history.replaceState(null,'','#role='+role+'&size='+size)};
+  $(id).append(b);
+ }
+}
+function table(rows,cap='측정값'){
+ return '<table><thead><tr><th scope="col">'+cap+'</th><th scope="col">3.90.0</th><th scope="col">3.90.1</th></tr></thead><tbody>'+
+ rows.map(([name,val,sign=0])=>{let [a,b]=Array.isArray(val)?val:[val.a,val.b],kind=(b-a)*sign;
+  return '<tr><td>'+name+'</td><td>'+N(a)+'</td><td class="'+(kind>0?'positive':kind<0?'negative':'')+'">'+N(b)+'</td></tr>'}).join('')+'</tbody></table>';
+}
+function chart(title,row,n,unit){
+ const bin=unit==='판',max=bin?n:Math.max(row.a,row.b,1);
+ const bar=(name,v,c='')=>'<div class="barlabel"><span>'+name+'</span><b>'+N(v)+unit+(bin?' · '+P(v,n):'')+'</b></div><div class="rail"><i class="'+c+'" style="width:'+(v/max*100)+'%"></i></div>';
+ const amt=bin?100:1,digits=bin?1:2,label=bin?'%p':'마리',what=bin?'비율 변화':'판당 변화';
+ const delta=v=>sign(v*amt,digits);
+ return '<article class="box chart"><h3>'+title+'</h3>'+bar('3.90.0',row.a)+bar('3.90.1',row.b,'after')+
+ '<p>'+what+'　<strong>'+delta((row.b-row.a)/n)+label+'</strong><br><small>95% 구간　'+delta(row.lo)+' ~ '+delta(row.hi)+label+'</small></p></article>';
+}
+function draw(){
+ const s=D.stats[role][size],live=role==='active';
+ for(let id of ['role','size'])for(let el of $(id).children)el.setAttribute('aria-pressed',el.dataset.id===(id==='role'?role:size));
+ $('detail').textContent=live?'철 장비의 주인과 네더라이트 장비의 상대가 움직이며 검을 씁니다. 상대 늑대는 주인을 따라다닙니다. 전체 1,264쌍 중 248쌍에서는 주인이 상대 늑대도 직접 노립니다.':'길들인 경비의 주인이 실제로 퇴장합니다. 상대가 먼저 경비를 때린 뒤 최장 880틱 동안 싸웁니다. 야성은 경비의 생존과 복귀를 우선하는 설정입니다.';
+ $('caption').textContent=roles[role]+'　/　'+sizes[size];
+ $('sample').textContent='장소 63곳 · '+N(s.n)+'쌍 · '+N(2*s.n)+'판';
+ let report=live?'3.90.0에서만 우리 주인이 죽은 경우는 <b>'+N(s.ownerDead.down)+'쌍</b>, 3.90.1에서만 죽은 경우는 <b>'+N(s.ownerDead.up)+'쌍</b>입니다.':
+ '3.90.0에서만 전멸한 경우는 <b>'+N(s.wipe.down)+'쌍</b>, 3.90.1에서만 전멸한 경우는 <b>'+N(s.wipe.up)+'쌍</b>입니다.';
+ if(!live&&s.unobserved.b)report+=' 종료 시 생사를 확인할 수 없던 경비 '+s.unobserved.b+'마리는 따로 뺐습니다.';
+ $('status').innerHTML=report;
+ $('charts').innerHTML=(live?chart('우리 주인 사망',s.ownerDead,s.n,'판'):chart('경비 전멸',s.wipe,s.n,'판'))+chart('상대 플레이어 처치',s.cleanWin,s.n,'판')+chart('확인한 경비 사망',s.deaths,s.n,'마리');
+ $('cut').innerHTML=table([['같은 시간까지 사망',s.lostBy,-1],['한 판이 끝난 뒤 사망',s.later,-1],['전체 사망',s.deaths,-1],
+  live?['전멸한 판',s.wipe,-1]:['생사 미확인',s.unobserved]],'피해');
+ $('cutnote').textContent='각 쌍에서 먼저 끝난 틱까지 세면 '+diff(s.lostBy.a,s.lostBy.b)+', 끝까지 세면 '+diff(s.deaths.a,s.deaths.b)+'입니다. 전투가 길어질수록 노출 시간도 늘어납니다.';
+ $('damage').innerHTML=table([['경비 → 상대 플레이어',s.bites],['경비 → 상대 늑대',s.guardWolfHits],['상대 늑대 → 경비',s.escortWolfHits],
+  live?['상대 늑대 → 우리 주인',s.hitsPet]:['복귀 후 다시 문 판',s.struckAgain],['서로 문 판',s.both]],'횟수');
+ $('dogNote').textContent='상대 늑대 사망은 '+N(s.escortDeaths.a)+' → '+N(s.escortDeaths.b)+'마리입니다. '+(live?'상대 늑대가 주인에게 마지막 피해를 준 판은 '+N(s.killedByPet.a)+' → '+N(s.killedByPet.b)+'판입니다.':'복귀 후 공격은 피신했던 개체가 상대 플레이어를 다시 물어야 인정합니다.');
+ let [n,m]=size==='all'?['all','all']:size.split('v');
+ let kinds=live?['team','sword']:role==='logout'?['post','wild']:[role==='guard'?'post':'wild'];
+ const contexts={team:'주인은 플레이어를 노림',sword:'주인도 적 늑대를 노림',post:'일반 경비',wild:'야성 경비'};
+ $('clips').replaceChildren();
+ if(D.links.atlas)for(let duty of kinds)for(let [phase,where]of [['first','A·B'],['fresh','C·D'],['limited','C·D 회전 제한']]){
+  if(duty==='sword'&&phase!=='first')continue;
+  let a=document.createElement('a');a.className='item';
+  a.href=D.links.atlas+'#'+new URLSearchParams({role:duty,phase,ours:n,pets:m,metric:live?'ownerDead':'deaths',slice:'all'});
+  a.innerHTML=contexts[duty]+'<span>'+where+' ↗</span>';$('clips').append(a);
+ }
+}
+const folders={
+ atlas:['전투별 비교','전투 조건과 마릿수로 판을 고르고 두 버전을 나란히 봅니다.'],
+ parity:['같은 철 장비','먼저 때린 쪽과 상대 늑대의 임무를 바꿉니다.'],
+ spar:['두 주인의 철검 대결','같은 장비와 조준 규칙으로 양쪽이 계속 싸웁니다.'],
+ armor:['늑대 갑옷','경비와 상대 호위의 피격, 내구도 소모와 파손을 대조합니다.'],
+ camps:['상대의 경비 여부','첫 공격 뒤 반격과 계속 싸우는 장면을 비교합니다.'],
+ exchanges:['누가 다음에 물었나','물린 늑대와 다른 동료의 다음 공격을 추적합니다.'],
+ retaliation:['상대 늑대의 마지막 피해','별도 지원 전술에서 상대 늑대가 죽은 두 사례를 봅니다.'],
+ diagnosis:['사거리와 빈틈','검에 노출된 시간과 물기 기회를 분리합니다.'],
+ pvp:['물과 마그마','매번 같은 지형에서 상대의 양동이와 왕복을 시험합니다.'],
+ contact:['다리와 현무암 삼각주','큰 몹과의 접촉부터 용암에 닿은 순간까지 따라갑니다.'],
+ bastion:['바스티온 기준선','3.90.0에서 피글린과 호글린이 계속 오는 상황을 봅니다.'],
+ d09:['D09의 고저 차','경비가 돌아설 때와 다시 붙는 순간을 비교합니다.'],
+ wilderness:['야생의 물가 대련','시드 A·B에서 주인의 이동과 물길을 봅니다.'],
+ 'wilderness-unseen':['새 지형의 상대','시드 C·D에서 물과 조준을 바꿉니다.'],
+ 'wilderness-limited':['새 지형의 회전 제한','상대의 시선 각도와 목표 갱신 속도를 제한합니다.']};
+for(let [name,[title,caption]]of Object.entries(folders))if(D.links[name]){
+ const a=document.createElement('a');a.href=D.links[name];a.innerHTML='<strong>'+title+' ↗</strong><small>'+caption+'</small>';$('links').append(a);
+}
+$('jump').hidden=!D.links.atlas;
+$('records').hidden=$('all').hidden=!$('links').childElementCount;
+$('keepFighting').hidden=!D.guards.engage;
+const duties={both:'일방 첫 타격만',duel:'한 대씩',posts:'자율 반격 지속',engage:'첫 응수 후 지속'};
+$('duel').innerHTML=table(Object.entries(duties).filter(([k])=>D.guards[k]).map(([k,label])=>[label,D.guards[k].ownerDead,-1]),'주인 사망');
+$('aimed').textContent='자율 반격에서는 상대 경비가 우리 주인을 표적으로 삼은 판도 '+D.guards.posts.aimed.join(' → ')+'판으로 줄었습니다. 한 대씩 친 경우 두 버전 모두 248판 전부에서 우리 주인을 노렸습니다.';
+const iron=D.iron.all;
+$('iron').innerHTML=table([['12마리 단독 승리',iron.left],['6마리 단독 승리',iron.right],['시간 초과',iron.time],['양쪽 사망',iron.mutual],['지형사',iron.terrainLeft]],'결과');
+$('first').textContent='3.90.1에서 12마리 쪽이 선공하면 '+D.iron.first.left[1]+'/62판, 후공이면 '+D.iron.second.left[1]+'/62판 이겼습니다.';
+$('water').innerHTML=table(['1','3','6','12'].map(k=>[k+'마리',D.arena[k].ownerKill,-1]),'주인 사망');
+$('sha').textContent=D.hashes.candidate;
+choices('role',roles);choices('size',sizes);
+function reset(){let p=new URLSearchParams(location.hash.slice(1));if(location.hash==='#records')return;
+ role=Object.hasOwn(roles,p.get('role'))?p.get('role'):'active';size=Object.hasOwn(sizes,p.get('size'))?p.get('size'):'all';draw()}
+window.addEventListener('hashchange',reset);draw();reset();document.body.dataset.loaded='1';
+</script>
+</html>

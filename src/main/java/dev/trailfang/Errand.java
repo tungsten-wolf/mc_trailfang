@@ -29,6 +29,19 @@ final class Errand {
     private double best = Double.MAX_VALUE;
     private long bestAt;
     private long nextPath;
+    private FlightPath escape;
+    private long watchUntil = -1;
+    private long contact = -200;
+    void seen(long now) { contact = now; }
+    boolean listening(long now) { return now - contact < 45; }
+    void watch(long now) {
+        watchUntil = now;
+        bestAt = now;
+        nextPath = now;
+    }
+    void carry(Companion c, long now) {
+        if (escape != null) escape.carry(c, now);
+    }
 
     Errand(Wild.Camp camp, Animals to, boolean hunt, long now) {
         this.camp = camp;
@@ -114,6 +127,20 @@ final class Errand {
             long now = c.app.time;
             Pathfinder nav = w.getPathfinder();
             Location from = w.getLocation(), at = e.place != null ? e.place : e.to.getLocation();
+            if (e.place != null && c.exile != null) {
+                if (e.watchUntil >= now) {
+                    if (nav.hasPath()) nav.stopPathfinding();
+                    return;
+                }
+                var pursuer = c.app.wild.exile.pursuer(c);
+                if (pursuer != null) {
+                    if (e.escape == null) e.escape = new FlightPath();
+                    if (e.escape.run(c, pursuer, from, at, nav, now)) {
+                        e.nextPath = now;
+                        return;
+                    }
+                }
+            }
             if (e.to != null) w.lookAt(e.to, 30, 30);
             if (e.hunt && Tactics.touches(w, e.to) && w.hasLineOfSight(e.to)) {
                 if (nav.hasPath()) nav.stopPathfinding();

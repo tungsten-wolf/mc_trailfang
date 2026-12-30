@@ -144,7 +144,7 @@ final class Combat {
                     && c.grudge.foes.contains(target.getUniqueId())
                     && target.isOnline()
                     && CombatRules.pvpAllowed(c.wolf.getWorld())
-                    && (p == null || p.canSee(target))
+                    && (p == null ? !PackRelations.onTeam(c.ownerId, target) : p.canSee(target))
                     && target.getGameMode() != GameMode.CREATIVE
                     && target.getGameMode() != GameMode.SPECTATOR
                     && c.sitHome.getWorld() == c.wolf.getWorld()) {

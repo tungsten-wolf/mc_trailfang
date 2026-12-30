@@ -39,6 +39,11 @@ def run(args):
         if not discover and not bare:
             shutil.copyfile(jar, root / "plugins/TrailFang.jar")
         overrides = []
+        wild = [s.endswith(("_WILD", "_NEAR")) and s.startswith("FLOOD_") for s in args.scenes.split(",")]
+        if any(wild):
+            if not all(wild):
+                raise ValueError("Wild guards and ordinary guards require separate servers")
+            overrides.append(("  wild:\n    enabled: false", "  wild:\n    enabled: true"))
         if contact_control == "brake":
             overrides.append(("edge-knockback: true", "edge-knockback: false"))
         if getattr(args, "ground_only", False):
@@ -74,7 +79,10 @@ def run(args):
             if limit is not None:
                 (out / "scan-limit.txt").write_text(str(limit) + "\n", encoding="ascii")
         (root / "config").mkdir()
-        (root / "config/paper-global.yml").write_text("update-checker:\n  enabled: false\n", encoding="ascii")
+        # Keep the bundled sampler out of disposable accelerated and timing
+        # runs. A sampler exception must never be mistaken for a valid trial.
+        (root / "config/paper-global.yml").write_text(
+            "update-checker:\n  enabled: false\nspark:\n  enabled: false\n", encoding="ascii")
         properties = PROPERTIES.replace("max-players=1", "max-players=200")
         if getattr(args, "survey_seed", None) is not None:
             properties = properties.replace("level-seed=78540\n", f"level-seed={args.survey_seed}\n")
@@ -150,6 +158,14 @@ def run(args):
             (out / "body-site.txt").write_text(str(args.body_site)+"\n", encoding="ascii")
         if getattr(args, "body_cover", False):
             options.append("-Dbody.cover=true")
+        if getattr(args, "body_team", None):
+            options.extend([f"-Dbody.team={args.body_team}", f"-Dteam.motion={args.team_motion or 'run'}"])
+            if args.team_ticks:
+                options.append(f"-Dteam.ticks={args.team_ticks}")
+            if args.team_armor:
+                options.append("-Dteam.armor=true")
+            if args.body_crops:
+                options.append("-Dbody.depth=full")
         if getattr(args, "body_pack", None):
             options.append(f"-Dbody.pack={args.body_pack}")
             (out / "body-pack.txt").write_text(args.body_pack+"\n", encoding="ascii")
@@ -185,7 +201,7 @@ def run(args):
                     options.append(f"-Dbody.deck={args.body_deck}")
                     (out / "body-deck.txt").write_text(args.body_deck+"\n", encoding="ascii")
             if (args.scenes.startswith(("BODY_NATURAL_", "BODY_LEDGE_")) or getattr(args, "body_withdraw", None) is not None
-                    or getattr(args, "body_pack", None) or getattr(args, "body_rail", None)):
+                    or getattr(args, "body_team", None) or getattr(args, "body_pack", None) or getattr(args, "body_rail", None)):
                 options.append(f"-Dtrial.sensor_seed={args.body_seed}")
         if getattr(args, "dry_owner", False):
             options.append("-Dheat.dryOwner=true")
@@ -206,6 +222,7 @@ def run(args):
             with path.open("wb") as stream:
                 subprocess.run(["java", "-Xms384m", "-Xmx2600m", "-XX:ActiveProcessorCount=3",
                                 *options, *flags, "-jar", "server.jar", "--nogui"], cwd=root, stdout=stream,
+                               creationflags=getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0),
                                stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, timeout=1200, check=True)
 
         if restart:
@@ -226,6 +243,13 @@ def run(args):
         if contact_control:
             (out / "body-control.txt").write_text(contact_control+"\n", encoding="ascii")
         launch(log)
+        for file in root.glob("flood-*.csv.gz"):
+            shutil.copyfile(file, out / file.name)
+        if getattr(args, "body_team", None):
+            for file in root.glob("team-*.csv.gz"):
+                shutil.copyfile(file, out / file.name)
+            if len(list(out.glob("team-*.csv.gz"))) != args.repeat*args.cycles*len(args.scenes.split(",")):
+                raise RuntimeError(f"Missing pack frames, see {log}")
         if args.scenes == "BODY_SURVEY":
             shutil.copyfile(root / "survey.gz", out / "survey.gz")
         if getattr(args, "entry", False):
@@ -323,6 +347,11 @@ if __name__ == "__main__":
     p.add_argument("--ground-only", action="store_true", help="Disable only gap jumps")
     p.add_argument("--avoid-weak", action="store_true", help="Disable deliberate contact with weak ground")
     p.add_argument("--path-limit", type=int, help="Override the path budget in the disposable server")
+    p.add_argument("--body-team", choices=("solo", "pack", "six", "twelve"),
+                   help="Fight with one or three wolves while the owner actively dodges")
+    p.add_argument("--team-motion", choices=("run", "walk", "late"), help="Owner input profile for --body-team")
+    p.add_argument("--team-ticks", type=int, choices=(300, 480), help="Fight for 15 or 24 seconds with --body-team")
+    p.add_argument("--team-armor", action="store_true", help="Equip the whole pack with fresh wolf armor")
     p.add_argument("--body-pack", choices=("solo", "pack"),
                    help="Compare one follower with three with normal contact between all entities")
     p.add_argument("--body-rail", choices="OPEN DECK SLAB CURB BARS FENCE WALL DOUBLE TRIPLE".split(),
@@ -433,6 +462,17 @@ if __name__ == "__main__":
     if opts.body_crops and (not opts.nether or not body_trials or opts.adventure or not opts.body_crops.is_file()
             or not all(k.startswith(("BODY_NATURAL_", "BODY_LEDGE_")) for k in opts.scenes.split(","))):
         p.error("--body-crops needs a readable sample and only natural terrain or ledge trials")
+    if opts.body_team:
+        allowed = {f"BODY_{floor}_{mob}_{mode}" for floor in ("BASINTEE", "BASINRIM", "STEM", "WIDE", "FLAT", "NATURAL")
+                   for mob in ("RAVAGER", "HOGLIN", "IRON", "SLIME", "MAGMA") for mode in ("FIGHT", "HUNT")}
+        scenes = opts.scenes.split(",")
+        if (not opts.nether or opts.adventure or opts.body_seed is None or opts.body_pack or opts.body_gear
+                or opts.body_withdraw is not None or opts.body_site is not None or opts.body_depth or opts.body_rail
+                or opts.body_control or opts.body_slip or opts.disabled or opts.observe or len(set(scenes)) != len(scenes)
+                or not all(k in allowed and k.startswith("BODY_NATURAL_") == bool(opts.body_crops) for k in scenes)):
+            p.error("--body-team needs seeded Nether combat, normal collision and full-depth crops for natural sites")
+    elif opts.team_ticks or opts.team_motion or opts.team_armor:
+        p.error("--team-ticks, --team-motion and --team-armor require --body-team")
     if opts.body_control and (not body_trials or not opts.nether or opts.adventure):
         p.error("--body-control requires BODY_ lanes in the isolated Nether")
     if opts.body_site is not None and (not body_trials or not opts.nether or opts.adventure or not opts.trace):
@@ -475,9 +515,9 @@ if __name__ == "__main__":
              and opts.scenes == "BODY_LEDGE_RAVAGER_PASS")
     if opts.body_slip and (not ledge or opts.body_seed is None):
         p.error("--body-slip needs a seeded, non-combat ravager pair on ledge 14")
-    if opts.body_seed is not None and (not (opts.body_cover or opts.body_pack) or not 0 <= opts.body_seed < 2**31
+    if opts.body_seed is not None and (not (opts.body_team or opts.body_cover or opts.body_pack) or not 0 <= opts.body_seed < 2**31
             or opts.actor_seed is not None or opts.body_control not in (None, "resist") or opts.repeat > 24
-            or (not opts.body_pack and not opts.body_rail and not natural and not ledge and opts.body_withdraw is None and not all(
+            or (not opts.body_team and not opts.body_pack and not opts.body_rail and not natural and not ledge and opts.body_withdraw is None and not all(
                 not k.startswith("BODY_NATURAL_") and ("_MAGMA_" in k or "_SLIME_" in k)
                 for k in opts.scenes.split(",")))):
         p.error("--body-seed needs --body-cover or --body-pack and up to 24 compatible lanes")

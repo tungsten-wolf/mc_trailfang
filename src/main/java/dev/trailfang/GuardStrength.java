@@ -70,11 +70,20 @@ final class GuardStrength {
         }
     }
 
+    // One visible dog is not necessarily an opponent. Only count escorts that
+    // actually fought the same sentries recently, on the same server.
+    static double opposition(Companion c, Player p) {
+        var byOwner = Pack.roles.get(p);
+        var role = byOwner == null ? null : byOwner.get(c.ownerId);
+        return role == null ? 1 : 1 + .22 * Math.min(6, role.siege.toll.escorts(c.app.time));
+    }
+
     static Opponent assess(Companion c, Player p, Location post, double strongest) {
         // During a long approach the opponent has time to heal or swap tools.
         double hp = Math.max(p.getHealth(), Might.stat(p, Attribute.MAX_HEALTH)) + p.getAbsorptionAmount();
         double raw = Math.max(2.5, Math.max(Might.held(p).raw(), strongest));
         if (PursuitPolicy.ranged(p, c)) raw = Math.max(raw, 8);
-        return new Opponent(Might.Foe.of(p, hp), new Might.Blow(raw, false), equipment(p) * risk(p, c, post));
+        return new Opponent(
+                Might.Foe.of(p, hp), new Might.Blow(raw, false), equipment(p) * risk(p, c, post) * opposition(c, p));
     }
 }

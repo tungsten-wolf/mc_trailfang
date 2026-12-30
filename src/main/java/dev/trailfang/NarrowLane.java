@@ -51,7 +51,7 @@ final class NarrowLane {
     }
 
     // 0 = an exit to the side, 1 = open drop or liquid, 2 = wall.
-    private static int side(Location q){
+    static int side(Location q){
         if(!Traversal.loaded(q))return 0;
         var feet=q.getBlock();
         var floor=feet.getRelative(BlockFace.DOWN);

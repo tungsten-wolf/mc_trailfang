@@ -173,6 +173,17 @@ final class Hazards implements Listener {
         return h != null && h.expires > now ? h.loc : null;
     }
 
+    // A player may chase the guards away from their post and stand in the
+    // same pool when they return. Keep just one place, always rechecked live.
+    private static final int RETURN = 400;
+    record Water(Location at, long tick) {}
+    Water recentWater(UUID player, long now) {
+        PlayerHazard h = this.playerHazards.get(player);
+        return h != null && h.type == Material.WATER_BUCKET && h.expires + RETURN > now
+                ? new Water(h.loc, h.expires - 200L)
+                : null;
+    }
+
     // A recent pour in this fight, not the mere presence of a bucket.
     boolean pouredNearby(UUID player, Location at, long now, int ticks) {
         PlayerHazard h = this.playerHazards.get(player);
@@ -322,7 +333,8 @@ final class Hazards implements Listener {
                 });
             }
 
-            this.playerHazards.values().removeIf(h -> h.expires <= now);
+            this.playerHazards.values().removeIf(
+                    h -> h.expires + (h.type == Material.WATER_BUCKET ? RETURN : 0) <= now);
             this.pours.values().removeIf(at -> now - at > POURER);
             this.playerShots.values().removeIf(end -> end <= now);
         }

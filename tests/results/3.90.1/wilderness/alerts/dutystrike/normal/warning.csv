@@ -1,0 +1,12 @@
+test,owner,coat,sittingBefore,orderBefore,postBefore,aim,cause,raw,applied,cancelled,sittingAfter,postAfter,foeAfter,locked,hostile,hp,wear
+armor,false,true,true,true,false,true,ENTITY_ATTACK,8000,5760,false,false,true,true,2,1,40000,6
+bare,false,false,true,true,false,true,ENTITY_ATTACK,8000,8000,false,false,true,true,2,1,32000,0
+light,false,true,true,true,false,true,ENTITY_ATTACK,6000,4080,false,false,true,false,0,0,40000,5
+hand,false,true,true,true,false,true,ENTITY_ATTACK,1000,580,false,false,true,false,0,0,40000,1
+turned,false,true,true,true,false,false,ENTITY_ATTACK,8000,5760,false,false,true,false,0,0,40000,6
+veto,false,true,true,true,false,true,ENTITY_ATTACK,8000,5760,true,true,false,false,0,0,40000,0
+ally,false,true,true,true,false,true,ENTITY_ATTACK,8000,5760,false,false,true,false,0,0,40000,6
+online,true,true,true,true,false,true,ENTITY_ATTACK,8000,5760,false,false,true,false,0,0,40000,6
+trust,false,true,true,true,false,true,ENTITY_ATTACK,8000,5760,false,false,true,false,0,0,40000,6
+sweep,false,true,true,true,false,false,ENTITY_SWEEP_ATTACK,1000,580,false,false,true,false,0,0,40000,1
+aid,false,true,true,true,false,true,ENTITY_ATTACK,8000,5760,false,false,true,false,0,0,40000,6

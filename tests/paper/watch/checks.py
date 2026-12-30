@@ -50,6 +50,15 @@ def run(paper, jar, out, extended=False, *, cases=None, jvm=()):
             shutil.copyfile(server, root / 'paper.jar')
             shutil.copyfile(paper / 'eula.txt', root / 'eula.txt')
             shutil.copyfile(jar, plugins / 'TrailFang.jar')
+            if name == 'PatrolProbe-wild':
+                (plugins / 'TrailFang').mkdir()
+                with zipfile.ZipFile(jar) as source:
+                    config = source.read('config.yml').decode('utf-8')
+                flag = "  wild:\n    enabled: false"
+                if config.count(flag) != 1:
+                    raise ValueError('Unexpected wild switch')
+                (plugins / 'TrailFang/config.yml').write_text(
+                    config.replace(flag, flag.replace('false', 'true')), encoding='utf-8')
             if name == 'SquadProbe-local':
                 (plugins / 'TrailFang').mkdir()
                 (plugins / 'TrailFang/config.yml').write_text(

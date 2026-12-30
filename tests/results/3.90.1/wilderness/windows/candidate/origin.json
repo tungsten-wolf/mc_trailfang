@@ -1,0 +1,86 @@
+{
+  "jar": "00bf182969ff5ec6831dca30bf3a2e630c27e24081989cb377036ff849386664",
+  "layout": "5b401e0eaf933f5d5b8fc3e80a11c289543a1f933d67c4e3615c08887c8721bc",
+  "groups": {
+    "2-6-std-pour-10": {
+      "lab-windows.csv.gz": "bdb86737a7c5fa20fcc9c9c6851dda71a5fc81f6c3d991ab0cc905c8f6ad5e32",
+      "lab-hits.csv.gz": "7b378b6297e939274bf1d6f87bce1025d83b80384a2ee04673a99a176b748a55",
+      "lab-results.csv": "bcd72a4d3e074810c5e6dca5d54efd5987cbfb7fe0c671cf40fc932dbf84e484"
+    },
+    "2-6-std-dry-10": {
+      "lab-windows.csv.gz": "0273d28fe99d78af6fc2e0af1a4c525c47e97e3108c767a7293fb2f2b37ef53e",
+      "lab-hits.csv.gz": "a3b8bd4ed3fdc09858d7e62b09f1255904e4a4634bd6993c970e10c9739c0e5d",
+      "lab-results.csv": "7cc9e2d7445527059b7e305cde45bbd3bb5a0893758a278aa14dcff6866276d1"
+    },
+    "2-6-slow-pour-10": {
+      "lab-windows.csv.gz": "aad40144af491c9b73988c146d80aa320d0ee9f52e505c157a179d431ad5e275",
+      "lab-hits.csv.gz": "cb1311b2602c902f757922ffabd2885c56c83d8d98ecba88c333a4acf92aa112",
+      "lab-results.csv": "d243f169c7fe5c4c77a89d9f50cfc466c2287a9761b3c037baae0e24fb576422"
+    },
+    "2-6-slow-dry-10": {
+      "lab-windows.csv.gz": "ead33614d557cfaf79453bdc7ef24f20afca2295ae47dfe18be138d9903af670",
+      "lab-hits.csv.gz": "440a60bce1f0f75d754a10bb82f3e1560dd3a6f09a22af56c271f6320edcc441",
+      "lab-results.csv": "aaedfc5b3002b8e9e65435b9b33f9fbe3b4268f994746c9c5d492dd56e9bfe0d"
+    },
+    "2-6-iron-pour-10": {
+      "lab-windows.csv.gz": "2fe72e14949832fc5428181287d7d9ef72721d7f74ad13042d7d626799e655b4",
+      "lab-hits.csv.gz": "a27e8188216f2fe76c0865304ab0ef4e39a738d5881de1f8e912a5a82c65802d",
+      "lab-results.csv": "5ed3498f48e46f3519ba6c5010a55392e3ff5a8e17c42cbb01599356c0a1372b"
+    },
+    "2-6-iron-dry-10": {
+      "lab-windows.csv.gz": "6d6e0f2d3c6b58b8f56260922417bff6258d65d59a0a4491b13c9e45d648a991",
+      "lab-hits.csv.gz": "76fbc7a58c17116789077a9cc3257b9b620d1eced6b96ff3542db1fafdde741a",
+      "lab-results.csv": "c70a0298888a15f47a07473820da6b73ca2069d4212227c1b7b2481877631e7a"
+    },
+    "2-6-ironslow-pour-10": {
+      "lab-windows.csv.gz": "95b2a202ce579da17b033eda794715c7262128fad885cd681d8457cb4fd4e028",
+      "lab-hits.csv.gz": "5072085bcf54d5fa990815af8dcbcd8169ed8b593bebcd5a126fa035e4b7db66",
+      "lab-results.csv": "b4dacc8aa5aecba2bed4b5ac98d0091d029ef321e55bd8514b69d45ad68555bd"
+    },
+    "2-6-ironslow-dry-10": {
+      "lab-windows.csv.gz": "f26d7ce9171b9928554dbafd7195f9f10754e07e4989004ff4e5cbd83df9f43b",
+      "lab-hits.csv.gz": "65b5f45d6abb834834bbaa5590e54457ed24770dcea4482e3988618e46d1462f",
+      "lab-results.csv": "fa156c0b223bb234a5dcf94e60d5cd7fb955ab5e7d5326f18de08aa5d7fd4d55"
+    },
+    "2-12-std-pour-10": {
+      "lab-windows.csv.gz": "809c396da04e29e92ed7679d386fa3ce56efa1510064c071ab2302503db91ab3",
+      "lab-hits.csv.gz": "3252730e14c4c75ca5073f2990d893d4be1bf06a4720e9ca0ed3a105e2a37fb6",
+      "lab-results.csv": "3441dd7f2dde7f6fb280c1f6adb066cd7794c8e9018cb815fb1ae5fb2695d0c4"
+    },
+    "2-12-std-dry-10": {
+      "lab-windows.csv.gz": "32d44e151e23588d3f56bb501de0948fe96db388e95ffc47cfcadb13a4bd3e87",
+      "lab-hits.csv.gz": "444a9537389b6e1914a532f43065dfed919a24d8eeea2d6d00b7366aeaecb040",
+      "lab-results.csv": "297dbc35a5fd02e3365a7ec9909e67b419342d50c4e6d4faf4e25c31d86a8fb8"
+    },
+    "2-12-slow-pour-10": {
+      "lab-windows.csv.gz": "747bb5734259153b0c1cbf87e14be6871397ac02e22b847b6591ba997751439d",
+      "lab-hits.csv.gz": "3bbb0654db772007cea61eb68032a728812798ca2013b850f91551f5a12e704b",
+      "lab-results.csv": "4e2f885445432d976025255e4cba38dbb18464cfced1a7fbece1c149a10e804b"
+    },
+    "2-12-slow-dry-10": {
+      "lab-windows.csv.gz": "9f553d1436faad0e676651aa3166a83ecfe86a661651c835b4e35b86e5cd2477",
+      "lab-hits.csv.gz": "06f506efa7d5ea46aebd4e5c8511ca4f80620664c0e5c926723bda9ae08e3a86",
+      "lab-results.csv": "a6f74d402d21c55be0a3ca4f7e1ed8a9aee8a89bbc770790a441afd6624fe9de"
+    },
+    "2-12-iron-pour-10": {
+      "lab-windows.csv.gz": "3da00fe592d8b33a65bb0d950f1dd32ecd37c77a61ef450faea8e7602e4f17b7",
+      "lab-hits.csv.gz": "05c20f9a9f2788671a6850ff07770fce8e9f6bc847ef1bbbcac3d02b52c5146a",
+      "lab-results.csv": "3c20a9b268868b888f1f4a5181b0a79d637cb7e48ac51aff5f041596181db3d1"
+    },
+    "2-12-iron-dry-10": {
+      "lab-windows.csv.gz": "a25b11b99940357b301a429055faa571e3e32f2c06ecfa8a002f8adae32119e2",
+      "lab-hits.csv.gz": "d7ebeeeb95dc2ab7860a2a2425ab3045bdc746062fe59ea362c15a6254991ea2",
+      "lab-results.csv": "d9a30423db153dbc3bbcb2cb51fe6cae9fd12666199b20656878171e76e90bef"
+    },
+    "2-12-ironslow-pour-10": {
+      "lab-windows.csv.gz": "e4d8b9213cf45cc116ce389889f9d09c8ef425a9adc54eb4d470c7cc57cd33e9",
+      "lab-hits.csv.gz": "4a35584617399d932fce8a328ea17adc92a8007d81beb3a78d3dc81268a66bf1",
+      "lab-results.csv": "52afd781dd74a23e211a945228268230101263495512fd1da362a30645f8f3be"
+    },
+    "2-12-ironslow-dry-10": {
+      "lab-windows.csv.gz": "ea29d95a5bf84c6ee1a79fac91fcc2b3e645cbac7bed87c9073578d8deb7af6b",
+      "lab-hits.csv.gz": "c513661baa2a7648dcc1cc0f66444644076b9104a383fae058253f216668fd21",
+      "lab-results.csv": "1a1f647c525f1370e1a1e5b389cf1098b58d32614a41324f9eff270a1f74e6b0"
+    }
+  }
+}

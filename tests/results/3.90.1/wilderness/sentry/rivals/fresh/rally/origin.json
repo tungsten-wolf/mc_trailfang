@@ -1,0 +1,165 @@
+{
+  "frameArchive": {
+    "csv": "ab8e5e5aece1cff8283e83dad6f96519de512bdbe293cb05fa01f93fde98868e",
+    "frames": 916918,
+    "origin": "85d800cb131a3d2d37b6b5ffd9037a49db387645e23789e5977b7dfde2f3f3c6",
+    "original": "c0ab3df47377496be4b2224bdcd5f58d4acce2817a86dcc6ffa95940c4d4357b",
+    "stored": "d614cab810ed79019e8043a36fdd3ff9a3b98b0c9fee662bc3fe2644d0925283"
+  },
+  "groups": {
+    "4-switch-12-12-1-12": {
+      "hits": "7a956a62acc31b601bd5c9f1fefef89ae7609f59a5c554b6f6c84ae461e39c1c",
+      "layout": "111e5425207e84cc8ab3a0ce3b9cfb4d0161a32c12ee8a1d3e20b950dde26eba",
+      "lifecycle": "06e8efb6abe00c9a52281c01f3248d90e3c6d3df586bef6ea00a5e03083aba84",
+      "n": 16,
+      "results": "5d6489b6c2b3e2878cf04937ccdacfc8ca537356320e7c0365d4c9eefdb9720d",
+      "tracks": "111ca7cd43546839b53a44c66d8c0f91d28d37267b38e41104e772e6ccc83273",
+      "water": "2dc73c52738df3079be9cd9a6965134f6bf4d5aba526bdcc4a9591d1d3b94fb3"
+    },
+    "4-switch-12-12-1-6": {
+      "hits": "15fc725529506ffc3d9bff3b678ee53aecf5480cd57a55b8eb9c211955780948",
+      "layout": "111e5425207e84cc8ab3a0ce3b9cfb4d0161a32c12ee8a1d3e20b950dde26eba",
+      "lifecycle": "8622c9b2c7dc4c53a0c9df20ac8c13db9f3148f3c0c12d2911f95243ea860bba",
+      "n": 16,
+      "results": "f3a8aec10944ba9c49849fedb33ba39533339023efc2fad3cb1f450fe1130b70",
+      "tracks": "7f35ce603f7235f7f8e6444d05ad87e3f8c66d6c732d3c9aa4c087df1414f276",
+      "water": "2dc73c52738df3079be9cd9a6965134f6bf4d5aba526bdcc4a9591d1d3b94fb3"
+    },
+    "4-switch-6-12-1-12": {
+      "hits": "dd2115b50f42e4327c05046dd970b8cd1805681fb56f238eefa736d4a77f86f0",
+      "layout": "111e5425207e84cc8ab3a0ce3b9cfb4d0161a32c12ee8a1d3e20b950dde26eba",
+      "lifecycle": "59237cf375ba99bec867def01940f5dc387f98d39412b8dc848ba56a3817e8c9",
+      "n": 16,
+      "results": "2ab11f27048a4c2288f612acbcb390ecb684c8a0ca907bd71a1fbb8ca6444d78",
+      "tracks": "01103feecd15467692a2b692c365830dfcf7f439a8deed84f43b43664ac25fe3",
+      "water": "2dc73c52738df3079be9cd9a6965134f6bf4d5aba526bdcc4a9591d1d3b94fb3"
+    },
+    "4-switch-6-12-1-6": {
+      "hits": "5bbdbfab46e2feb5c12e62f6239bdaf7e48a55f156bb79921734898b680c4aad",
+      "layout": "111e5425207e84cc8ab3a0ce3b9cfb4d0161a32c12ee8a1d3e20b950dde26eba",
+      "lifecycle": "1b66ffa2af8397ff4c25290eb8c6202721e15f39328682b785a01953df6f0567",
+      "n": 16,
+      "results": "e227b4c9af3f0a01a827a3d91567d88eb5f81df182b048f3ad2389e793dc247e",
+      "tracks": "e3701fe97179278e2d35fffe0b494ca84b2159cdb713cea59eedf2bd0667c51a",
+      "water": "2dc73c52738df3079be9cd9a6965134f6bf4d5aba526bdcc4a9591d1d3b94fb3"
+    },
+    "4-wild-12-12-1-12": {
+      "hits": "c2abd87622ce57a1268c3388d09e1cfdfbe20f9bb0c64a4b113a102d90274561",
+      "layout": "111e5425207e84cc8ab3a0ce3b9cfb4d0161a32c12ee8a1d3e20b950dde26eba",
+      "lifecycle": "4b1054bb60a9be7334b2b808459c6c3571f680abc6607b9c0bf3ba43cced7b82",
+      "n": 16,
+      "results": "ad178a46e2b08e39baa5d5bc812c6dc9b18fe86a03ac4c2b5033af83ca90823c",
+      "tracks": "5847d69ad47451026837c9ced18807007a4b5c9a0bf5919c9c1311d813d925c8",
+      "water": "2dc73c52738df3079be9cd9a6965134f6bf4d5aba526bdcc4a9591d1d3b94fb3"
+    },
+    "4-wild-12-12-1-6": {
+      "hits": "0a784bc6e81d1f0090012b4f9ab7cd9d59536ee2101d77089b467e0afbb0f12c",
+      "layout": "111e5425207e84cc8ab3a0ce3b9cfb4d0161a32c12ee8a1d3e20b950dde26eba",
+      "lifecycle": "18cbe636f1de652cc1b21eaf29417d17141ae6385489146b31dff3184e5a2a1f",
+      "n": 16,
+      "results": "ac07a9c1c3370090db018670313a23515cbf66ec1af3a0e44e57fa0522a05e50",
+      "tracks": "8572f6d817d4f5b4361b2b7fcc025053555388fb970e521dd56b9a6faf132a3b",
+      "water": "2dc73c52738df3079be9cd9a6965134f6bf4d5aba526bdcc4a9591d1d3b94fb3"
+    },
+    "4-wild-6-12-1-12": {
+      "hits": "ab44d441dee77eefdea8768e108601d8548cb3697e8b00d32ede1ce55543698b",
+      "layout": "111e5425207e84cc8ab3a0ce3b9cfb4d0161a32c12ee8a1d3e20b950dde26eba",
+      "lifecycle": "5257516bc0aede73f5342ee336de19ae0c8ee81d1cd16660270154eb0079f7a9",
+      "n": 16,
+      "results": "1e3e1653a33bfe0df6a9c34be0d4424aadea3e18f4bf61fa333d99abe4739e78",
+      "tracks": "60baca380dfbec27579a0727897073529dc20fc2954041993f45e28df9f4fa19",
+      "water": "2dc73c52738df3079be9cd9a6965134f6bf4d5aba526bdcc4a9591d1d3b94fb3"
+    },
+    "4-wild-6-12-1-6": {
+      "hits": "2cf292766a36ffc8f445760247753c0e7a0e3311123c84f13bc1165116ab305b",
+      "layout": "111e5425207e84cc8ab3a0ce3b9cfb4d0161a32c12ee8a1d3e20b950dde26eba",
+      "lifecycle": "077901cf675d42f8ed638bc1f863bae8f2c03acd7f9f303d98c020dd16de9775",
+      "n": 16,
+      "results": "9481bad612c0de62ba9de52b3889f907b6a0dd65c5ea4f6bbc432f9dc342b291",
+      "tracks": "f60bb391b5f0cf189563da74b6954e6f42dddfdff5294b741835b9d2d1e50d7d",
+      "water": "2dc73c52738df3079be9cd9a6965134f6bf4d5aba526bdcc4a9591d1d3b94fb3"
+    },
+    "5-switch-12-12-1-12": {
+      "hits": "9e2d674e5ad43e42540f9b6b510835751d579253a5675fea0fbe1917d3b444dc",
+      "layout": "a12ccf6dead2ec8da8636d544efc6082053df87af471e7bdf497b7e753ff3c7c",
+      "lifecycle": "6b6ae78c0f197183e90dce7a5ce1821e211e173c49ab3f9b4d1ecbd843dfbb79",
+      "n": 16,
+      "results": "eceb5d225b16e58adbc16be4d27811eb551718048e38cf63bc1da609707c491a",
+      "tracks": "60d5cfc41cb0a0c115d0fbae267652cabe151995c15399a9f79392d9da3a6699",
+      "water": "2dc73c52738df3079be9cd9a6965134f6bf4d5aba526bdcc4a9591d1d3b94fb3"
+    },
+    "5-switch-12-12-1-6": {
+      "hits": "0a0223898dfbeb02a47b0a9fbb5792c520995b834b50b297e1ccafab3a019552",
+      "layout": "a12ccf6dead2ec8da8636d544efc6082053df87af471e7bdf497b7e753ff3c7c",
+      "lifecycle": "011ac6cfddecab02c06de484899d0ed2606e968e7deb91a064d8eac8945b7e94",
+      "n": 16,
+      "results": "0c6cd7645a98f8207835c01552b4188ae9f4311c2149a5512ccc4d301db5ea6c",
+      "tracks": "53ee12e2fe8e1e7221b2c10a16db8ea10c61bb4ea9e8bd939011bb61e8607e8f",
+      "water": "2dc73c52738df3079be9cd9a6965134f6bf4d5aba526bdcc4a9591d1d3b94fb3"
+    },
+    "5-switch-6-12-1-12": {
+      "hits": "b46ab484f5c5a3a38cda9ea1029d63c9d255a900161c6b57f4acadd72aaf9f27",
+      "layout": "a12ccf6dead2ec8da8636d544efc6082053df87af471e7bdf497b7e753ff3c7c",
+      "lifecycle": "f192309d2208bf613ecca8522b40bfdfa0ec8a66324616559e361fe6b6f707be",
+      "n": 16,
+      "results": "75f4adc5277a0eb8d653bc6e44bbb08f3e8b281bac992fb89afd5810d4dcead7",
+      "tracks": "f34144e5802bb007adc2c42432e5ec6bc8e21433440ccecaac702d87dc709723",
+      "water": "2dc73c52738df3079be9cd9a6965134f6bf4d5aba526bdcc4a9591d1d3b94fb3"
+    },
+    "5-switch-6-12-1-6": {
+      "hits": "bbb66fd96e04720527a85ea74ab4214684bd904cdd95a19d4119d126028f88c4",
+      "layout": "a12ccf6dead2ec8da8636d544efc6082053df87af471e7bdf497b7e753ff3c7c",
+      "lifecycle": "76f54f52f957e7f67dd9e21da314247b4c7088da4fefe4258f52b8c33e55947a",
+      "n": 16,
+      "results": "c4f1bd12cc3b1c71141247a1cf864895b9761c3841df325147dd38073479a0a3",
+      "tracks": "8096dd8b40506ce9ba7be7bdeceb798f2da2f32eefd1a949f6607eeb9195a876",
+      "water": "2dc73c52738df3079be9cd9a6965134f6bf4d5aba526bdcc4a9591d1d3b94fb3"
+    },
+    "5-wild-12-12-1-12": {
+      "hits": "b92a9981d42ff6b11019bb25e83fcf3acead032d8737605c85d213cb32f789f0",
+      "layout": "a12ccf6dead2ec8da8636d544efc6082053df87af471e7bdf497b7e753ff3c7c",
+      "lifecycle": "632ba6e8faab843988ef2b719268a02e5e2a1db09bc26a8d67503ca6bd6e570e",
+      "n": 16,
+      "results": "91c4c5de45190bd989651972d24b457aedfcfc9028b3370aa8a66dd3387cc6c3",
+      "tracks": "5ec2ecc687ee4039c6c064eb7ae13eded0e96bc5953fe494b7ab33f35cdfc801",
+      "water": "2dc73c52738df3079be9cd9a6965134f6bf4d5aba526bdcc4a9591d1d3b94fb3"
+    },
+    "5-wild-12-12-1-6": {
+      "hits": "548caf1ebd4ea176655cdfbd98f524f6986ca1b540f21c45586e01d8da991816",
+      "layout": "a12ccf6dead2ec8da8636d544efc6082053df87af471e7bdf497b7e753ff3c7c",
+      "lifecycle": "01314bdea3f746903ae158a0da0b71159d6c2c02f47bb13dd468200b4302c053",
+      "n": 16,
+      "results": "91269140772efe2d6c475b42e91cbd3d4943e97391f9f970a3cf00ae003c0764",
+      "tracks": "95c3d28435be35a71202b2fb24293f7928029afa286d272f0f77f7add51b77f6",
+      "water": "2dc73c52738df3079be9cd9a6965134f6bf4d5aba526bdcc4a9591d1d3b94fb3"
+    },
+    "5-wild-6-12-1-12": {
+      "hits": "692eaccc5b406648a4a9da7ddac368b540a872c4f949dd7e82d6442dd2941286",
+      "layout": "a12ccf6dead2ec8da8636d544efc6082053df87af471e7bdf497b7e753ff3c7c",
+      "lifecycle": "9c41779a7ae6c6cbc5d498d5c62a4d85fe7cac87c0556c58ca128668de38fc40",
+      "n": 16,
+      "results": "c9099794ebb9c0204ea2c92d9677513f745337b4bad86766200a275049da9c43",
+      "tracks": "87463a0d61ff59bdf2f71ca6feecf1f16393a7fdd412a58e63479068fbd729ab",
+      "water": "2dc73c52738df3079be9cd9a6965134f6bf4d5aba526bdcc4a9591d1d3b94fb3"
+    },
+    "5-wild-6-12-1-6": {
+      "hits": "0212719c9bfcba7c7c8ff3cc160c61c3ae83420aa798a23ad58f9ca9681d441a",
+      "layout": "a12ccf6dead2ec8da8636d544efc6082053df87af471e7bdf497b7e753ff3c7c",
+      "lifecycle": "491ff7c80e5aa51e6da8bb41a206fbbdbd69dcdf238a793cac4c33c1f4c7781d",
+      "n": 16,
+      "results": "fb44c8c29e58bcccd76b032c7226fac200a574b647e29549a57a90b1da0808d4",
+      "tracks": "2b9af334161f24207a0aae8073a847a68c3471a7f634cb68d06f6a37e2c5f909",
+      "water": "2dc73c52738df3079be9cd9a6965134f6bf4d5aba526bdcc4a9591d1d3b94fb3"
+    }
+  },
+  "jar": "f40ac7491294d9bed4acfa021cf792dd50cfe119925ad1bfd9f99821a939c8a1",
+  "suite": "fresh",
+  "tables": {
+    "hits": "78b5b8c8a95a3dbbb6e78a40cc4e0f784d8b56cb8ad49b2b05ddf12088fb0814",
+    "lifecycle": "f1a1c86a4dca6b7e8de6b9eef6630d599c6307c8e179ca5bf2dc382381adba9b",
+    "results": "813e43de6a936571aa0337f0d6786377c498354f126b9e05a1846438ea8ac6b5",
+    "tracks": "d614cab810ed79019e8043a36fdd3ff9a3b98b0c9fee662bc3fe2644d0925283",
+    "water": "93b7a91c60b4abbbfe20e5ab9d7d2722f57cc0493c3d72f8b6420752298c10e4"
+  },
+  "tps": 20
+}
