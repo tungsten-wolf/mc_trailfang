@@ -1,0 +1,23 @@
+{
+  "arm": "both",
+  "files": {
+    "exits": "fb2de3c2bac836bb87f9accabf13a68831a654fe42cd118227fb5b952ab53fa5",
+    "field": "90079e0f8446fb6bddf225d4380786f8e32b8de9b687794f09fe7c296369d59d",
+    "map": "9526512b42b69fb8632aa5e93975b9d7564f40106223bcc63d3c0fdc653f568d",
+    "walk": "268799673d578910236cb2176d28763b4dcf3e410a19361ea4ecaa45b296d6e8"
+  },
+  "layout": "64d448d398ad632ae017538a14a9b74eac4ce5ab2ed87eca20c9fc53fa7a16dc",
+  "rate": 88,
+  "settle": 1200,
+  "sha256": "1d96177ffe250fecc0769d80aa910090bc239c827cf792ddb537cbbdab8ccb52",
+  "waves": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+  ]
+}

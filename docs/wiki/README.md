@@ -1,9 +1,9 @@
 # TrailFang 사용 안내
 
-**3.91.0 · Paper 26.4 · Java 25**
+**3.91.1 · Paper 26.4 · Java 25**
 길들인 늑대와 원정을 떠나고, 집에 경비를 두고, 여러 마리가 주인을 함께 지키도록 하는 서버 플러그인입니다. 평소처럼 빈손으로 한 마리를 앉히거나 일으키면서 시작할 수 있습니다.
 
-[설치용 JAR](https://raw.githubusercontent.com/tungsten-wolf/mc_trailfang/main/releases/TrailFang-3.91.0.jar) · [SHA-256](https://github.com/tungsten-wolf/mc_trailfang/blob/main/releases/TrailFang-3.91.0.jar.sha256) · [소스 코드](https://github.com/tungsten-wolf/mc_trailfang) · [3.90.1에서 달라진 점](업데이트.md)
+[설치용 JAR](https://raw.githubusercontent.com/tungsten-wolf/mc_trailfang/main/releases/TrailFang-3.91.1.jar) · [SHA-256](https://github.com/tungsten-wolf/mc_trailfang/blob/main/releases/TrailFang-3.91.1.jar.sha256) · [소스 코드](https://github.com/tungsten-wolf/mc_trailfang) · [최근 업데이트](업데이트.md)
 
 ## 처음이라면
 
@@ -29,6 +29,8 @@
 | 서버 운영 | [시작하기](시작하기.md) · [관리와 설정](관리와-설정.md) · [설정 사전](설정-사전.md) · [데이터와 호환성](데이터와-호환성.md) |
 | 별도 연습 도구 | [GuardLab 대련과 관측](대련과-관측.md) · [TrailSpar 연습 봇](연습-봇.md) |
 | 개발과 배포 | [빌드와 검증](빌드와-검증.md) · [버전별 변경과 배포 체크리스트](업데이트.md) |
+
+**3.91.1**에서는 가파른 [물가](이동과-구조.md)에서 나와 주인이 있는 높이까지 따라가고, 여러 사람이 동시에 [앉힌 늑대를 부르면](무리-조작.md) 한 마리씩 번갈아 처리합니다. [물가에서 두 버전의 경로 비교하기](https://github.com/tungsten-wolf/mc_trailfang/blob/main/tests/results/3.91.1/README.md)
 
 3.91.0에서는 [앉혀 둔 늑대를 원격으로 부를 수 있습니다](무리-조작.md). [물가와 절벽](이동과-구조.md)에서의 추종, [광물 갑옷의 피해 경감](갑옷과-마법.md), [시련 생성기 몹 추격](몬스터-호위.md)도 달라졌습니다. [3.90.1과 비교한 관측 결과](https://github.com/tungsten-wolf/mc_trailfang/blob/main/tests/results/3.91.0/README.md)에서 같은 지형의 두 경로를 재생할 수 있습니다.
 

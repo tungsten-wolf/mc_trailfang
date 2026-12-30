@@ -1,0 +1,15 @@
+{
+  "files": {
+    "ford": "05285f670cb1f50be3c9c325a191ff6fcb8397e2d5f0aef113ab860df44824ad",
+    "tracks": "d1bc3f3b6499ac5aa834e1c813d832ce7bd330a46980004a84d363eb40571c65"
+  },
+  "stamp": {
+    "count": 8,
+    "disabled": false,
+    "mode": "ford",
+    "offset": 0,
+    "rate": 20,
+    "sha256": "5695277f2ded947fea6afca6a5431a6d0c13ebeb124cc6b931e048cb2eb0f6f1"
+  },
+  "version": "3.91.0"
+}

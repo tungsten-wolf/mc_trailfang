@@ -1,0 +1,11 @@
+{
+  "disabled": false,
+  "files": {
+    "ravine.csv.gz": "68947f1c608148d89a824adec565ee369ef3f3ae06ed66dcf527ba57f3767058",
+    "tracks.csv.gz": "998da78ab6916b05d1fac42504171ff373e2fd8a1e2b4114310e487960757f10"
+  },
+  "first": 0,
+  "rate": 88,
+  "runs": 8,
+  "sha256": "1f241f479d4d9b8d4d33edd17df039a070272812580b66eb02723ea9e7918278"
+}

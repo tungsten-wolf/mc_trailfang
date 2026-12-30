@@ -28,6 +28,24 @@ final class RestartCheck implements TrailChecks.Scenario {
     final List<String> ids=new ArrayList<>();
     final Path catalogue=Path.of("archive-test.ids");
     int begin,peak,idle;
+    final int holdTicks=Integer.getInteger("checks.hold",0);
+    final Object holder=new Object();
+    // Consume the same bounded API as real patrols. Use two existing,
+    // distinct home chunks. No wolves are moved or kept loaded here.
+    void occupy()throws Exception{
+        Object service=field(field(app(),"wild"),"chunks");
+        for(int i=0;i<2;i++){
+            Object site=call(service,"region",team[i].bukkit.getLocation());
+            if(!(boolean)call(service,"hold",holder,site))throw new AssertionError("ticket unavailable");
+        }
+        if(tickets()!=2)throw new AssertionError("expected two shared tickets");
+    }
+    void release()throws Exception{
+        if(tickets()!=2||!moves.isEmpty())throw new AssertionError("did not respect occupied budget");
+        call(field(field(app(),"wild"),"chunks"),"release",holder);
+        if(tickets()!=0)throw new AssertionError("release");
+        lab.getLogger().info("CHECKS_FREED "+holdTicks);
+    }
     Object roster;
     record Seat(int group,int slot) {
         int index(){return group*SIZE+slot;}
@@ -127,6 +145,12 @@ final class RestartCheck implements TrailChecks.Scenario {
             int attempts=moves.getOrDefault(id,0);
             lab.table.println(s.group+","+s.slot+","+s.deep()+","+offered.contains(id)+","+attempts+","+arrivedHere+","
                 +(arrived.getOrDefault(id,begin)-begin)+","+owner+","+named+","+worn+","+standing+","+follows+","+peak+","+tickets);
+            if(holdTicks>0 && attempts==0){
+                // The old queue can expire before it ever requests this chunk.
+                // Keep that observation; a skipped order may not wake the wolf.
+                if(!offered.contains(id)||arrivedHere||standing||follows)throw new AssertionError("lost seat "+s);
+                continue;
+            }
             if(!offered.contains(id)||attempts!=1||!arrivedHere||!owner||!named||!worn||!standing||!follows)
                 throw new AssertionError("returned "+s+" "+offered.contains(id)+" "+attempts+" "+arrivedHere+
                     " "+owner+" "+named+" "+worn+" "+standing+" "+follows);
@@ -181,6 +205,7 @@ final class RestartCheck implements TrailChecks.Scenario {
             }
             if(offered.size()!=(disabled?0:pets.size()))throw new AssertionError("buttons "+offered.size());
             begin=t;
+            if(!disabled && holdTicks>0)occupy();
             for(int i=0;i<OWNERS;i++)command(i,"recall all");
             // A second command cannot replace or duplicate the original queue.
             command(0,"recall all");
@@ -191,6 +216,16 @@ final class RestartCheck implements TrailChecks.Scenario {
             untouched();
             if(peak!=0)throw new AssertionError("disabled but loaded");
             return true;
+        }
+        if(holdTicks>0 && t<begin+holdTicks)return false;
+        if(holdTicks>0 && t==begin+holdTicks){
+            if(holdTicks==660 && busy())throw new AssertionError("queue did not stop after ticket timeout");
+            release();
+            if(holdTicks==660){
+                for(int i=0;i<OWNERS;i++)command(i,"recall all");
+                if(!busy())throw new AssertionError("could not request the original seats again");
+                lab.getLogger().info("CHECKS_RETRIED "+holdTicks);
+            }
         }
         if(t>3500)throw new AssertionError("stalled "+moves.size());
         if(busy())return false;

@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 
 /**
  * Looks for a way through walls, floors, water and gaps at once. All costs are ticks, so walking round, climbing,
@@ -25,7 +26,11 @@ final class AtlasSearch {
         }
     }
     record Request(int x, int z, double y, int gx, int gz, double gy, boolean jump, boolean climb, boolean dive,
-                   int leapDrop, int limit, int leapDetour, boolean spreading) {
+                   int leapDrop, int limit, int leapDetour, boolean spreading, boolean bankRise) {
+        Request(int x, int z, double y, int gx, int gz, double gy, boolean jump, boolean climb, boolean dive,
+                int leapDrop, int limit, int leapDetour, boolean spreading) {
+            this(x,z,y,gx,gz,gy,jump,climb,dive,leapDrop,limit,leapDetour,spreading,false);
+        }
         Request(int x, int z, double y, int gx, int gz, double gy, boolean jump, boolean climb, boolean dive,
                 int leapDrop, int limit, int leapDetour) {
             this(x,z,y,gx,gz,gy,jump,climb,dive,leapDrop,limit,leapDetour,false);
@@ -77,6 +82,10 @@ final class AtlasSearch {
     }
 
     Result run() {
+        return run(null);
+    }
+
+    Result run(BooleanSupplier obsolete) {
         Mode first = this.start();
         if (first == null) return new Result(End.CLOSED, List.of(), 0, 0);
         int expanded = 0;
@@ -89,7 +98,11 @@ final class AtlasSearch {
                 return new Result(End.FOUND, path, path.getLast().ticks(), expanded);
             }
             if (++expanded > this.ask.limit) return new Result(End.LIMIT, List.of(), 0, expanded);
-            if ((expanded & 255) == 0 && Thread.currentThread().isInterrupted()) return new Result(End.LIMIT, List.of(), 0, expanded);
+            // The final reader may have stepped ashore or selected a
+            // different target while this search was using the worker.
+            if ((expanded & 15) == 0 && (Thread.currentThread().isInterrupted()
+                    || obsolete != null && obsolete.getAsBoolean()))
+                return new Result(End.LIMIT, List.of(), 0, expanded);
             switch (Mode.values()[this.mode[n]]) {
                 case GROUND -> this.ground(n);
                 case WATER -> this.water(n);
@@ -150,10 +163,13 @@ final class AtlasSearch {
             Pad lip=pads.get(i-1), end=pads.get(i);
             if (end.way()!=Way.LEAP) continue;
             int dx=(int)(end.x()-lip.x()),dz=(int)(end.z()-lip.z());
-            if (Math.abs(dx) == 1 && Math.abs(dz) == 1 && end.y == lip.y + 1) {
+            if (end.y == lip.y + 1 && (Math.abs(dx) * Math.abs(dz) == 1
+                    || ask.bankRise && Math.abs(dx) * Math.abs(dz) == 2)) {
                 // Reach the shelf first. This can be a hop out of water.
                 // Walk to the launch point, then off the landing lip.
-                Rim turn = bend(body, AtlasBody.floor(lip.x), (int)lip.y, AtlasBody.floor(lip.z), dx, dz);
+                Rim turn = Math.abs(dx) == 1 && Math.abs(dz) == 1
+                    ? bend(body, AtlasBody.floor(lip.x), (int)lip.y, AtlasBody.floor(lip.z), dx, dz)
+                    : rise(body, AtlasBody.floor(lip.x), (int)lip.y, AtlasBody.floor(lip.z), dx, dz);
                 if (turn != null) {
                     pads.add(i++, new Pad(turn.x, lip.y, turn.z, Mode.GROUND, Way.WALK, lip.ticks + 4, true));
                     pads.set(i, new Pad(turn.a, end.y, turn.b, Mode.GROUND, Way.LEAP, end.ticks - 3, true));
@@ -352,6 +368,18 @@ final class AtlasSearch {
             }
         }
         if (open != 0) this.edge[n] = true;
+        if (flat && ask.bankRise && ask.jump && ask.gy > y + 1.3) {
+            for (int i = 0; i < 4; i++) {
+                int u = DX[i], v = DZ[i];
+                if (!body.at(x + u, y - 1, z + v).water) continue;
+                for (int side = -1; side <= 1; side += 2) {
+                    int dx = 2 * u + side * v, dz = 2 * v + side * u;
+                    if (rise(body, x, y, z, dx, dz) == null) continue;
+                    double price = base + 24 + ask.leapDetour * WALK + heat(x + dx, y + 1, z + dz);
+                    visit(x + dx, z + dz, top + 16, Mode.GROUND, Way.LEAP, n, price);
+                }
+            }
+        }
         for (int i = 4; i < 8; i++) {
             // Walking across a corner needs support on both sides.
             // The water exit below is a jump with a separate takeoff.
@@ -466,6 +494,24 @@ final class AtlasSearch {
             || body.sweep(a, y + 1, b, x + dx + .5, y + 1, z + dz + .5) < 0
             || !body.arc(sx, y, sz, a, y + 1, b, AtlasBody.flight(1))) return null;
         return new Rim(sx, sz, a, b);
+    }
+
+    // The water may run one block farther along a projecting cliff.
+    // Only bend around solid stone onto a full block one step higher.
+    // A regular walk or single diagonal gets preference.
+    private static Rim rise(AtlasBody body, int x, int y, int z, int dx, int dz) {
+        int u = dx / 2, v = dz / 2, sideX = dx - 2 * u, sideZ = dz - 2 * v;
+        int a = x + dx, b = z + dz;
+        if (!body.at(x + u, y - 1, z + v).water || !body.at(x + 2*u, y - 1, z + 2*v).water
+                || !body.at(a - u, y + 1, b - v).cube || !body.plain(x, y, z)
+                || !body.plain(a, y + 1, b) || body.hotLip(x, y, z) || body.hotLip(a, y + 1, b)) return null;
+        double sx = x + .5 + .4*u - .36*sideX, sz = z + .5 + .4*v - .36*sideZ;
+        double tx = a + .5 + .3*u - .36*sideX, tz = b + .5 + .3*v - .36*sideZ;
+        if (!body.clearRisingTurn(sx, y, sz, tx, tz)
+                || body.sweep(x + .5, y, z + .5, sx, y, sz) < 0
+                || body.sweep(tx, y + 1, tz, a + .5, y + 1, b + .5) < 0
+                || body.burning(x, z, a, b, y) || body.hotDiagonal(sx, sz, tx, tz, y)) return null;
+        return new Rim(sx, sz, tx, tz);
     }
 
     static boolean bankTurn(AtlasBody body, int x, int y, int z) {

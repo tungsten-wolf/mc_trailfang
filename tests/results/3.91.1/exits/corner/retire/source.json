@@ -1,0 +1,23 @@
+{
+  "arm": "retire",
+  "files": {
+    "exits": "e2bc6a041dec36f2c6deb1b09c1f3860392f5cb70c18a9a4f3457af7d29264ff",
+    "field": "0b242f58d1d1f15432f7e1ed48cf5cae9445847adcb23553c3a2c7b27e7ad57d",
+    "map": "9526512b42b69fb8632aa5e93975b9d7564f40106223bcc63d3c0fdc653f568d",
+    "walk": "ab0319ad9241f5a5ade62c4eefefdddc5269df49deaa431e0200b76a77209805"
+  },
+  "layout": "64d448d398ad632ae017538a14a9b74eac4ce5ab2ed87eca20c9fc53fa7a16dc",
+  "rate": 88,
+  "settle": 1200,
+  "sha256": "1f241f479d4d9b8d4d33edd17df039a070272812580b66eb02723ea9e7918278",
+  "waves": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+  ]
+}

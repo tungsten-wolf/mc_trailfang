@@ -39,13 +39,15 @@ final class Trek {
     private long at = -100, movedAt, retry, launched, soughtAt = -100;
     private int bad, failures;
     private Location anchor;
-    private boolean flying, running;
+    private boolean flying, running, risingTurn;
     private int flight;
     private AirTurn turn;
 
     private Location aim, launch, alternate, impact;
     private long hitAt, strokeAt = -1;
     private long lastWet = -100, nearer, bankRetry;
+    private long dryStart;
+    private boolean bankAscent;
     private Pad lip;
     private double bestGap;
 
@@ -170,7 +172,7 @@ final class Trek {
     }
 
     void stop() {
-        if (this.job != null) this.job.dropped = true;
+        if (this.job != null) this.job.release();
         this.job = null;
         this.pads = null;
         this.lip = null;
@@ -225,7 +227,7 @@ final class Trek {
         }
         if (want != this.kind) {
             // In the air or on a ladder the old way is still the best one to land from.
-            if (this.pads != null && this.midway(c)) return this.drive(c, from, now);
+            if (this.pads != null && this.midway(c)) return this.drive(c, owner, from, now);
             this.stop();
             this.kind = want;
             this.retry = Math.min(this.retry, now);
@@ -234,7 +236,7 @@ final class Trek {
         double gap = from.distance(end);
         boolean level = Math.abs(end.getY() - from.getY()) < 1.3;
         boolean near = level && gap < (want == Kind.HUNT ? 3.2 : 2.9) && c.wolf.hasLineOfSight(to);
-        if (near && !this.midway(c)) {
+        if (near && !this.midway(c) && !this.clearBank(c, owner, from, end)) {
             this.stop();
             this.failures = 0;
             return false;
@@ -250,7 +252,32 @@ final class Trek {
         if (this.job == null && now >= this.soughtAt + 10 && moved > Math.max(1.5, this.left() / AtlasSearch.WALK * .2) && !this.midway(c))
             this.ask(c, from, end, now);
         if (moved > 12 && this.job == null && now > this.soughtAt + 30) return this.give(now, 5);
-        return this.drive(c, from, now);
+        return this.drive(c, owner, from, now);
+    }
+
+    // A bank route can already contain one final, ordinary block step.
+    // Dropping it as soon as the owner's eyes come into view stops the
+    // entire pack on the last single square of the staircase.
+    private boolean clearBank(Companion c, Player owner, Location from, Location end) {
+        if (!bankAscent || kind != Kind.FOLLOW || pads == null || next != pads.size() - 1
+                || c.called() || c.inCombat() || c.retreating || !c.app.cfg.enhancedFollowPathfinding
+                || !c.wolf.isOnGround() || c.wolf.isInWater() || owner.isInWater() || owner.isGliding()
+                || owner.isFlying() || owner.isInsideVehicle() || !owner.isOnGround()) return false;
+        Pad step = pads.get(next);
+        if (!lastStep(from, end, step)) return false;
+        Location spot = new Location(from.getWorld(), step.x(), step.y(), step.z());
+        return Traversal.loaded(spot) && Landing.platform(spot) && !Manners.poor(spot)
+            && !Landing.touchesSculk(spot) && !Heat.entering(from, spot, .4)
+            && c.motion.safePath(from, spot);
+    }
+
+    static boolean lastStep(Location from, Location end, Pad step) {
+        if (step.mode() != Mode.GROUND || step.way() != Way.HOP || step.onRim()) return false;
+        double rise = step.y() - from.getY();
+        if (rise <= .6 || rise > 1.001 || Math.abs(end.getY() - step.y()) > .0625) return false;
+        double away = square(end.getX() - step.x()) + square(end.getZ() - step.z());
+        return away >= .81 && away <= 3.24
+            && square(step.x() - from.getX()) + square(step.z() - from.getZ()) <= 1.69;
     }
 
     private boolean midway(Companion c) {
@@ -260,6 +287,21 @@ final class Trek {
 
     /** Whether the game's own way there is no use. */
     private boolean wanted(Companion c, Location from, Location end, double gap, long now) {
+        // A search started under a shelf can be closed even though the first
+        // dry block opens a turn. Its backoff would otherwise outlive the short
+        // regroup window. Credit each real change of footing at most once.
+        long until = c.rest.regroupUntil;
+        if (this.kind == Kind.FOLLOW && until > now && until != this.dryStart
+                && end.getY() - from.getY() > 1.5 && c.wolf.isOnGround() && !c.wolf.isInWater()
+                && !c.called() && !c.inCombat() && !c.retreating && c.app.cfg.jump) {
+            this.dryStart = until;
+            if (this.job != null && !this.job.ask.bankRise()) {
+                this.job.release();
+                this.job = null;
+            }
+            this.failures = 0;
+            this.retry = Math.min(this.retry, now);
+        }
         if (this.failures > 1 && this.asked != null && this.asked.getWorld() == end.getWorld() && this.asked.distanceSquared(end) > 36) {
             // Somewhere else now, so the answer may be another one.
             this.failures = 1;
@@ -311,13 +353,16 @@ final class Trek {
         this.soughtAt = now;
         this.job = c.app.atlas.ask(from.getWorld(), new AtlasSearch.Request(x, z, y, gx, gz, gy, cfg.jump, cfg.trekClimb,
             cfg.trekDive && c.wolf.getHealth() > 6, leapDrop(c), LIMIT, FollowPace.leapDetour(c, this.kind == Kind.HUNT),
-            c.app.hazards.advancingLava(from)), now);
+            c.app.hazards.advancingLava(from), this.kind == Kind.FOLLOW && now < c.rest.regroupUntil
+                && !c.inCombat() && !c.retreating && !c.called()), now);
         this.asked = end.clone();
     }
 
     private void collect(Companion c, Location from, long now) {
         if (this.job == null || this.job.result == null) return;
         AtlasSearch.Result found = this.job.result;
+        boolean fromBank = this.job.ask.bankRise();
+        this.job.release();
         this.job = null;
         if (found.end() != AtlasSearch.End.FOUND || found.pads().size() < 2) {
             if (this.pads == null) {
@@ -351,6 +396,7 @@ final class Trek {
             return;
         }
         this.pads = found.pads();
+        this.bankAscent = fromBank;
         this.next = Math.min(nearest, this.pads.size() - 1);
         if (this.next == 0 || this.next + 1 < this.pads.size() && least < .45 * .45) this.next++;
         this.goal = this.asked;
@@ -410,7 +456,7 @@ final class Trek {
             && rise > 1 && AtlasBody.flight(rise) == 0;
     }
 
-    private boolean drive(Companion c, Location from, long now) {
+    private boolean drive(Companion c, Player owner, Location from, long now) {
         if (this.next >= this.pads.size()) return this.give(now, 4);
         if (this.anchor.distanceSquared(from) > .3) {
             this.anchor = from;
@@ -448,7 +494,7 @@ final class Trek {
             case DROP -> this.drop(c, from, to, now);
             case CLIMB -> this.climb(c, from, last, to);
             default -> last.mode() == Mode.WATER || to.mode() == Mode.WATER || w.isInWater() && to.y()>from.getY()
-                ? this.swim(c, from, last, to)
+                ? this.swim(c, owner, from, last, to)
                 : this.stride(c, body, from, now) || this.walk(c, body, from, now);
         };
         if (!moved) return this.give(now, 2);
@@ -631,6 +677,7 @@ final class Trek {
         this.turn = null;
         this.flight = ticks;
         this.launched = now;
+        this.risingTurn = false;
         this.running = true;
         return true;
     }
@@ -701,13 +748,16 @@ final class Trek {
         Wolf w = c.wolf;
         double off = Math.hypot(last.x() - from.getX(), last.z() - from.getZ());
         if (!w.isOnGround()) return off < 1.5;
-        boolean corner = last.onRim() && to.onRim() && to.y() == last.y() + 1
-            && Math.abs(AtlasBody.floor(last.x()) - AtlasBody.floor(to.x())) == 1
-            && Math.abs(AtlasBody.floor(last.z()) - AtlasBody.floor(to.z())) == 1;
+        int span = last.onRim() && to.onRim() && to.y() == last.y() + 1
+            ? Math.abs(AtlasBody.floor(last.x()) - AtlasBody.floor(to.x()))
+              * Math.abs(AtlasBody.floor(last.z()) - AtlasBody.floor(to.z())) : 0;
+        boolean curved = span == 2;
+        boolean corner = span == 1 || curved;
         if (corner) {
             if (!c.app.cfg.jump || !this.stillThere(body, last)) return false;
             if (off > .09) return this.steer(c, last.x(), last.y(), last.z(), Math.clamp(off * 2, .35, .8));
-            if (!body.clearBankTurn(from.getX(), from.getY(), from.getZ(), to.x(), to.z()))
+            if (curved ? !body.clearRisingTurn(from.getX(), from.getY(), from.getZ(), to.x(), to.z())
+                    : !body.clearBankTurn(from.getX(), from.getY(), from.getZ(), to.x(), to.z()))
                 return off > .035 && this.steer(c, last.x(), last.y(), last.z(), .35);
         }
         if (off > .34) return this.steer(c, last.x(), last.y(), last.z(), Math.min(this.speed(c), .8));
@@ -721,12 +771,14 @@ final class Trek {
             // Vertical collision is resolved before the last horizontal
             // stride. Check the paw overlap from the actual launch position.
             if (!stillThere(body,last) || Math.abs(from.getY()-last.y())>.01) return false;
-            double x=to.x()-dx/ticks, z=to.z()-dz/ticks;
+            double u = (ticks - 1.0) / ticks;
+            double x = curved ? from.getX() + AtlasBody.bankStride(dx, dz, u) : to.x() - dx / ticks;
+            double z = curved ? from.getZ() + AtlasBody.bankStride(dz, dx, u) : to.z() - dz / ticks;
             double reach=.5+w.getWidth()*.5-.04;
             if (Math.abs(x-AtlasBody.floor(to.x())-.5)>reach || Math.abs(z-AtlasBody.floor(to.z())-.5)>reach)
                 return off>.1 && this.steer(c,last.x(),last.y(),last.z(),.6);
         }
-        boolean clear = body.arc(from.getX(), from.getY(), from.getZ(), to.x(), to.y(), to.z(), ticks);
+        boolean clear = curved || body.arc(from.getX(), from.getY(), from.getZ(), to.x(), to.y(), to.z(), ticks);
         boolean hot = body.burning(from.getBlockX(), from.getBlockZ(), AtlasBody.floor(to.x()), AtlasBody.floor(to.z()), from.getY());
         if (!clear || hot) {
             // The planner leaves five millimetres beside the shoulders.
@@ -759,7 +811,10 @@ final class Trek {
         // Another wolf stands there. It moves on in a moment.
         if (!from.getWorld().getNearbyLivingEntities(pad, .42, .65, e -> e != w).isEmpty()) return true;
         w.lookAt(pad.clone().add(0, .35, 0), 60, 35);
-        w.setVelocity(new Vector(dx / ticks, .42, dz / ticks));
+        this.risingTurn = curved;
+        w.setVelocity(curved
+            ? new Vector(AtlasBody.bankStride(dx, dz, 1.0 / ticks), .42, AtlasBody.bankStride(dz, dx, 1.0 / ticks))
+            : new Vector(dx / ticks, .42, dz / ticks));
         this.flying = true;
         this.launch = from;
         this.alternate = null;
@@ -826,6 +881,16 @@ final class Trek {
             }
             double x = this.alternate == null ? to.x() : this.alternate.getX();
             double z = this.alternate == null ? to.z() : this.alternate.getZ();
+            if (this.risingTurn && this.launch != null && this.turn == null && this.alternate == null && age < this.flight) {
+                double dx = x - this.launch.getX(), dz = z - this.launch.getZ();
+                double u = (age + 1.0) / this.flight;
+                double tx = this.launch.getX() + AtlasBody.bankStride(dx, dz, u);
+                double tz = this.launch.getZ() + AtlasBody.bankStride(dz, dx, u);
+                Vector desired = AirTurn.aim(tx - from.getX(), tz - from.getZ(), 1);
+                w.setVelocity(Motion.steerAir(velocity, desired, airControl(age)));
+                this.movedAt = this.at = now;
+                return true;
+            }
             Vector way = this.turn != null && age < this.turn.until() ? this.turn.heading()
                 : AirTurn.aim(x - from.getX(), z - from.getZ(), this.flight - age);
             w.setVelocity(Motion.steerAir(velocity, way, airControl(age)));
@@ -884,7 +949,7 @@ final class Trek {
         this.face(w, dx, dz, to.y() > last.y() ? -35 : 25);
     }
 
-    private boolean swim(Companion c, Location from, Pad last, Pad to) {
+    private boolean swim(Companion c, Player owner, Location from, Pad last, Pad to) {
         Wolf w = c.wolf;
         double dx = to.x() - from.getX(), dz = to.z() - from.getZ(), d = Math.hypot(dx, dz), dy = to.y() - from.getY();
         if (last.mode() == Mode.WATER && to.mode() == Mode.WATER && d < .35 && Math.abs(to.y() - last.y()) > .5) {
@@ -901,7 +966,17 @@ final class Trek {
             Vector v = w.getVelocity();
             w.setVelocity(v.setY(Math.max(v.getY(), Math.min(.34, .16 + .2 * Math.max(0, dy)))));
         }
-        return this.steer(c, to.x(), Math.max(to.y(), from.getY()), to.z(), this.speed(c));
+        // Match the vanilla path's follow order when taking over a surface swim.
+        // The distance-based land order already has a catch-up bonus. Multiplying
+        // it again would give a spurious speed burst on a long detour.
+        boolean together = this.kind == Kind.FOLLOW && last.mode() == Mode.WATER && to.mode() == Mode.WATER
+                && to.way() == Way.SWIM && Math.abs(last.y() - to.y()) < .5
+                && w.isInWater() && owner != null && owner.isInWater() && !owner.isInsideVehicle()
+                && Pace.following(c) && !c.inCombat();
+        double pace = together
+                ? Pace.selected(c.app.cfg, true, c.retreating || c.app.time < c.recallUntil, c.goal.followSpeed(), true)
+                : this.speed(c);
+        return this.steer(c, to.x(), Math.max(to.y(), from.getY()), to.z(), pace);
     }
 
     // A route may own the steering while a second body pushes across its edge.

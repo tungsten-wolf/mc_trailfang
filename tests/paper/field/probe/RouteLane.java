@@ -545,7 +545,33 @@ final class RouteLane extends FieldProbe.Lane {
         previousEdits = shots;
     }
 
+    // Optional per-lane approach trace. A teleport while still waiting
+    // for the first route must not be counted as a failed air turn.
+    private void approach(int t) {
+        try {
+            var plugin=org.bukkit.Bukkit.getPluginManager().getPlugin("TrailFang");
+            var pet=((java.util.Map<?,?>)field(plugin,"pets")).get(wolf.getUniqueId());
+            if (pet==null) return;
+            Object goal=field(pet,"goal"), trek=field(pet,"trek"), job=field(trek,"job");
+            var pads=(java.util.List<?>)field(trek,"pads");
+            int next=(int)field(trek,"next");
+            Object pad=pads==null || next>=pads.size()?null:pads.get(next);
+            long now=(long)field(plugin,"time");
+            app.getLogger().info("APPROACH "+String.join(",",kind,""+run,""+t,
+                    f(wolf.getX()),f(wolf.getY()-Y),f(wolf.getZ()-z-.5),""+wolf.isOnGround(),
+                    ""+wolf.getPathfinder().hasPath(),""+field(goal,"following"),
+                    ""+(now==(long)field(trek,"soughtAt")),""+(job!=null),""+field(trek,"bad"),
+                    ""+field(trek,"failures"),""+Math.max(0,(long)field(trek,"retry")-now),
+                    pad==null?"NONE":""+field(pad,"way"),""+field(trek,"flying"),
+                    ""+shots,""+ports));
+        } catch (ReflectiveOperationException ex) {
+            diagnose=false;
+        }
+    }
+    private boolean diagnose=Boolean.getBoolean("trace");
+
     @Override void sample(int t) {
+        if (diagnose && corner() && wolf.isValid()) approach(t);
         if (record) {
             if (shots != previousEdits) layout(t);
             Location p = owner.bukkit.getLocation();

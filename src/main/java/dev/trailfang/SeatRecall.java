@@ -17,8 +17,9 @@ import org.bukkit.entity.Wolf;
  * chunk at a time per owner, using the same bounded tickets as post recovery. */
 final class SeatRecall {
     private static final int TIMEOUT = 200;
+    private static final int TICKET_WAIT = 600;
     private final TrailFang app;
-    private final Map<UUID, Request> requests = new LinkedHashMap<>();
+    private final LinkedHashMap<UUID, Request> requests = new LinkedHashMap<>();
 
     SeatRecall(TrailFang app) {
         this.app = app;
@@ -32,6 +33,7 @@ final class SeatRecall {
         final ArrayDeque<Seat> seats = new ArrayDeque<>();
         int arrived;
         int total;
+        long queueLimit;
         long until;
 
         Request(Player p) {
@@ -146,7 +148,7 @@ final class SeatRecall {
             }
             Seat seat = job.seats.getFirst();
             Roster.Entry e = index.get(seat.id);
-            if (job.until == 0) job.until = app.time + TIMEOUT;
+            if (job.queueLimit == 0) job.queueLimit = app.time + TICKET_WAIT;
             Result result = Result.SKIP;
             try {
                 result = resolve(job, seat, e, p);
@@ -155,22 +157,33 @@ final class SeatRecall {
                     if (result == Result.ARRIVED) job.arrived++;
                     job.seats.removeFirst();
                     app.wild.chunks.release(job);
-                    job.until = 0;
-                    if (job.seats.isEmpty()) finish(job, p);
+                    job.queueLimit = job.until = 0;
+                    if (result == Result.BUSY && requests.get(job.owner) == job) {
+                        tell(p, "청크 불러오기 한도가 가득 찼습니다. 잠시 후 다시 불러 주세요.",
+                                "The chunk ticket limit is full. Try calling again later.", NamedTextColor.YELLOW);
+                        finish(job, p);
+                    } else if (job.seats.isEmpty()) finish(job, p);
+                    // Rotate only the original request. A listener may already
+                    // have cancelled or replaced it during the teleport.
+                    else if (requests.get(job.owner) == job) requests.putLast(job.owner, job);
                 }
             }
         }
     }
 
-    private enum Result { WAIT, ARRIVED, SKIP }
+    private enum Result { WAIT, ARRIVED, SKIP, BUSY }
 
     private Result resolve(Request job, Seat seat, Roster.Entry e, Player p) {
-        if (app.time >= job.until || e == null || !candidate(e) || !e.owner().equals(job.owner)
+        if ((job.until != 0 && app.time >= job.until) || e == null || !candidate(e) || !e.owner().equals(job.owner)
                 || !e.region().equals(seat.source)) return Result.SKIP;
         var source = Bukkit.getWorld(seat.source.world());
         if (source == null) return Result.SKIP;
         var chunks = app.wild.chunks;
-        if (!chunks.hold(job, seat.source) || !chunks.holds(seat.source)) return Result.WAIT;
+        // Waiting for another patrol's ticket is not a failed lookup.
+        // Give the wolf its own lookup budget only once a slot is reserved.
+        if (!chunks.hold(job, seat.source)) return app.time < job.queueLimit ? Result.WAIT : Result.BUSY;
+        if (job.until == 0) job.until = app.time + TIMEOUT;
+        if (!chunks.holds(seat.source)) return Result.WAIT;
         if (!(source.getEntity(seat.id) instanceof Wolf wolf) || !wolf.isValid()) return Result.WAIT;
         if (!job.owner.equals(wolf.getOwnerUniqueId()) || !seat.source.equals(WildChunks.region(wolf.getLocation())))
             return Result.SKIP;

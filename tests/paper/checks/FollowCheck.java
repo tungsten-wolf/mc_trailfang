@@ -31,6 +31,7 @@ final class FollowCheck implements TrailChecks.Scenario {
         "threegrip","threeslide","threelean","threein","fourgrip","fourslide","fourlean","fourin"};
     static final String[] SKID={"twolight","twoslow","twofast","twowide","threelight","threeslow","threefast","threewide","fourlight","fourslow","fourfast","fourwide","fivelight","fiveslow","fivefast","fivewide"};
     static final String[] CRESTS={"lipinclose","lipinmid","lipinopen","lipinfile","lipoutclose","lipoutmid","lipoutopen","lipoutfile","deepinclose","deepinmid","deepinopen","deepinfile","deepoutclose","deepoutmid","deepoutopen","deepoutfile"};
+    static final String[] FORDS={"beach","gate","slab","wetgate","archway","hill","jettywalk","risebridge","icewalk","hook","ridgehook","rush"};
     static final String[] COVES={"shoaleastnorth","shoaleastsouth","shoalwestnorth","shoalwestsouth","shoalnortheast","shoalnorthwest","shoalsoutheast","shoalsouthwest",
         "pooleastnorth","pooleastsouth","poolwestnorth","poolwestsouth","poolnortheast","poolnorthwest","poolsoutheast","poolsouthwest"};
     private static final int LANES=4, SPAN=260;
@@ -42,6 +43,60 @@ final class FollowCheck implements TrailChecks.Scenario {
     private final Map<UUID,Dog> known=new HashMap<>();
     private final PrintWriter trace;
     private PrintWriter routes;
+    private PrintWriter effort;
+    private final IdentityHashMap<Object,Observation> open = new IdentityHashMap<>();
+    private int serial;
+
+    // Jobs can have many readers. Sample each once per server tick. Do
+    // not retain references to chunk snapshots after a job has left Atlas.
+    private static final class Observation {
+        int number, first, held, abandoned = -1;
+        boolean active, unfinished;
+    }
+
+    private void workload(int t, boolean done) throws Exception {
+        Object atlas=field(app(),"atlas");
+        var running=(Collection<?>)field(atlas,"running");
+        var waiting=(Collection<?>)field(atlas,"waiting");
+        for(var jobs:List.of(waiting,running)) for(Object job:jobs) {
+            if(!open.containsKey(job)){
+                Observation r=new Observation();
+                r.number=++serial;
+                r.first=t;
+                open.put(job,r);
+            }
+        }
+        for(var it=open.entrySet().iterator();it.hasNext();) {
+            var entry=it.next();
+            Object job=entry.getKey();
+            Observation r=entry.getValue();
+            int readers=(int)field(job,"readers");
+            r.held=Math.max(r.held,readers);
+            boolean dropped=(boolean)field(job,"dropped");
+            boolean failed=(boolean)field(job,"failed");
+            Object found=field(job,"found");
+            boolean active=running.contains(job);
+            if(dropped && r.abandoned<0){
+                r.abandoned=t;
+                r.active=active;
+                r.unfinished=active&&found==null&&!failed;
+            }
+            if(!done&&(active||waiting.contains(job)))continue;
+            String state=found==null?"-":field(found,"end").toString();
+            int nodes=found==null?0:(int)field(found,"expanded");
+            effort.println(r.number+","+r.first+","+t+","+r.held+","+r.abandoned+","
+                +(r.active?1:0)+","+(r.unfinished?1:0)+","+field(job,"rounds")+","
+                +((boolean)field(field(job,"ask"),"bankRise")?1:0)+","+(failed?1:0)+","
+                +state+","+nodes+","+(active||waiting.contains(job)?1:0));
+            it.remove();
+        }
+        if(done) {
+            effort.close();
+            if(effort.checkError())throw new AssertionError("work log");
+            lab.getLogger().info("CHECKS_PLANS "+serial);
+        }
+    }
+
     private int group,started;
     private static final class Dog {
         final Wolf wolf;
@@ -85,7 +140,7 @@ final class FollowCheck implements TrailChecks.Scenario {
     private FollowCheck(TrailChecks lab,String mode)throws Exception{
         this.lab=lab;
         w=lab.world;
-        wet=mode.equals("cove")||mode.equals("post")||mode.equals("shore")||mode.equals("banks")||mode.equals("shoal");
+        wet=mode.equals("ford")||mode.equals("cape")||mode.equals("cove")||mode.equals("post")||mode.equals("shore")||mode.equals("banks")||mode.equals("shoal");
         list=switch(mode){
             case "rims" -> RIMS;
             case "climb" -> CLIMB;
@@ -93,16 +148,21 @@ final class FollowCheck implements TrailChecks.Scenario {
             case "shelf" -> SHELF;
             case "crest" -> CRESTS;
             case "skid" -> SKID;
-            case "cove" -> COVES;
+            case "ford" -> FORDS;
+            case "cove","cape" -> COVES;
             case "banks","shoal","post" -> BANKS;
             case "ravine" -> RAVINE;
             default -> wet?SHORE:RIDGE;
         };
         if(lab.mode.equals("survey")){trace=null;return;}
         lab.table.println("test,repeat,n,slot,exit,goal,lowest,port,fall,fallHits,wetTicks,again,dry,dead,endGap,endY,wetStart,over"+(lab.mode.equals("post")?",homeX,homeY,homeZ,returned,ordered,homeGap,seated":""));
-        if(lab.mode.equals("cove")&&Boolean.getBoolean("checks.routes")){
+        if((lab.mode.equals("cove")||lab.mode.equals("cape"))&&Boolean.getBoolean("checks.routes")){
             routes=new PrintWriter(Files.newBufferedWriter(Path.of("check-routes.csv")));
             routes.println("test,repeat,slot,tick,sought,age,rounds,found,failures,bad,delay,waiting,running,copies");
+        }
+        if(Boolean.getBoolean("checks.plans")){
+            effort=new PrintWriter(Files.newBufferedWriter(Path.of("check-plans.csv")));
+            effort.println("job,first,finish,peakReaders,dropped,active,pending,rounds,bank,failed,answer,nodes,incomplete");
         }
         trace=new PrintWriter(Files.newBufferedWriter(Path.of("check-tracks.csv")));
         trace.println("test,repeat,slot,tick,x,y,z,dx,dy,dz,px,py,pz,wet,land,path,follow,retreat,port,fall,trek,air,planned,wetRoute"+(lab.mode.equals("post")?",sitting":""));
@@ -132,7 +192,7 @@ final class FollowCheck implements TrailChecks.Scenario {
             this.z=48*i+8;
             this.rep=rep;
             name=list[index];
-            n=lab.mode.equals("shoal")?(rep%2==0?6:12):list==RIMS||list==CLIMB||list==PERCH||list==SHELF||list==CRESTS||list==SKID||list==COVES||lab.mode.equals("post")?new int[]{1,3,6,12}[rep%4]:name.equals("crowd")||name.equals("close")||rep%2==1?3:1;
+            n=lab.mode.equals("shoal")?(rep%2==0?6:12):list==RIMS||list==CLIMB||list==PERCH||list==SHELF||list==CRESTS||list==SKID||list==COVES||list==FORDS||lab.mode.equals("post")?new int[]{1,3,6,12}[rep%4]:name.equals("crowd")||name.equals("close")||rep%2==1?3:1;
             clear();
             if(list==RIMS)rims();
             else if(list==CLIMB)climb();
@@ -140,6 +200,8 @@ final class FollowCheck implements TrailChecks.Scenario {
             else if(list==SHELF)shelf();
             else if(list==CRESTS)crest();
             else if(list==SKID)skid();
+            else if(list==FORDS)ford();
+            else if(lab.mode.equals("cape"))cape();
             else if(list==COVES)cove();
             else if(list==BANKS)banks();
             else if(list==RAVINE)ravine();
@@ -185,6 +247,77 @@ final class FollowCheck implements TrailChecks.Scenario {
         Location loc(double x,double y,double side){return new Location(w,x+.5,y,z+.5+side);}
         record Move(Location feet,boolean ground){}
         final List<Move> steps=new ArrayList<>();
+        // One moving owner, a real pool and the end of a river walk in a
+        // single observation. No reset of the pack or the planner at landfall.
+        void ford(){
+            int dir=outer();
+            boolean gate=Set.of("gate","slab","wetgate","jettywalk","rush","hook").contains(name);
+            boolean turn=Set.of("hook","ridgehook").contains(name);
+            boolean narrow=Set.of("jettywalk","hook","risebridge","icewalk","ridgehook").contains(name);
+            boolean climb=Set.of("rush","risebridge","ridgehook","hill").contains(name);
+            int leave=gate?3*dir:0;
+            for(int y=65;y<70;y++)pad(-10,14,y,-7,7,Material.STONE);
+            for(int y=66;y<70;y++)pad(-9,13,y,-6,6,Material.WATER);
+            start=loc(-5,69.54,0);
+            if(gate)for(int y=70;y<=72;y++){
+                pad(14,14,y,-7,leave-1,Material.STONE);
+                pad(14,14,y,leave+1,7,Material.STONE);
+            }
+            if(name.equals("slab")||name.equals("wetgate")){
+                var slab=Material.STONE_SLAB.createBlockData();
+                ((org.bukkit.block.data.Waterlogged)slab).setWaterlogged(name.equals("wetgate"));
+                w.getBlockAt(14,69,z+leave).setBlockData(slab,false);
+            }
+            if(name.equals("archway")){
+                pad(14,16,72,-4,4,Material.STONE);
+                for(int y=70;y<72;y++)for(int side:new int[]{-2,2})pad(14,16,y,side,side,Material.STONE);
+            }
+            // Keep the shoreline sealed. Beyond x=17 a mistake on the
+            // narrow bridge has a real lower floor and can cost health.
+            int x=14,side=leave;
+            for(int j=0;j<=12;j++){
+                if(j>0){
+                    if(turn&&j>5)side+=dir;
+                    else x++;
+                }
+                int top=69+(climb?Math.min(3,j/3):0);
+                int half=j<=3?3:narrow&&j<11?0:turn?1:3;
+                if(j>0) {
+                    Material floor=name.equals("icewalk")?Material.PACKED_ICE:Material.STONE;
+                    if(turn && j>5)pad(x-half,x+half,top,side,side,floor);
+                    else pad(x,x,top,side-half,side+half,floor);
+                }
+                double y=j==0&&(name.equals("slab")||name.equals("wetgate"))?69.5:top+1;
+                path.add(loc(x,y,side));
+            }
+            // Swim at .20 blocks/tick, turn in the pool, climb on foot.
+            // The pilot is scripted. Every follower uses real game physics.
+            for(int j=0;j<=11;j++)path.add(0,loc(13-j,69.45,j<=2?leave:0));
+            for(int j=1;j<=Math.abs(leave);j++)path.add(8+j,loc(10,69.45,j*dir));
+            for(int j=0;j<7;j++)steps.add(new Move(path.getFirst(),false));
+            for(int j=1;j<path.size();j++){
+                Location a=path.get(j-1),b=path.get(j);
+                boolean swim=a.getX()<14;
+                double dy=b.getY()-a.getY();
+                if(dy<0||dy>1||Math.abs(Math.hypot(b.getX()-a.getX(),b.getZ()-a.getZ())-1)>.001)
+                    throw new AssertionError("pilot path "+name+" "+j);
+                int duration=dy>.6?9:swim&&dy>0?7:swim?5:name.equals("rush")?3:4;
+                for(int i=1;i<=duration;i++){
+                    double u=i/(double)duration,y=a.getY()+dy*u;
+                    if(dy>.6){
+                        u=Math.max(0,(i-3)/6.);
+                        y=a.getY()+new double[]{0,.42,.753,1.001,1.166,1.249,1.252,1.177,1.024,1}[i];
+                    }else if(dy>0){
+                        u=Math.max(0,(i-2)/(duration-2.0));
+                        y=a.getY()+dy*Math.min(1,i*.5);
+                    }
+                    steps.add(new Move(new Location(w,a.getX()+u*(b.getX()-a.getX()),y,
+                            a.getZ()+u*(b.getZ()-a.getZ())),!swim&&(dy<.6||i==duration)));
+                }
+            }
+            if(steps.size()>185)throw new AssertionError("long walk "+name);
+        }
+
         void climb(){
             // The two halves of the repeat set mirror the outside edge.
             int dir=rep%8<4?1:-1;
@@ -433,6 +566,22 @@ final class FollowCheck implements TrailChecks.Scenario {
             start=coveStart(0,0);
             path.add(covePoint(-7,72,0));
         }
+        // A deeper projecting corner. A wolf on the first square is
+        // inside the ordinary distance limit but four blocks below.
+        // Water lies at (1,0) and (2,0), the first stair at (2,1).
+        void cape(){
+            int floor=name.startsWith("pool")?65:68;
+            for(int u=-10;u<=10;u++)for(int v=-10;v<=10;v++){
+                Location at=covePoint(u,floor,v);
+                boolean water=u>=0&&u<=5&&v>=-7&&(v<0||v==0&&u>0||v==1&&u>2);
+                int last=water||u==0&&v==0?69:v==1&&u>=0&&u<=2?72-u:73;
+                for(int y=floor;y<=last;y++)w.getBlockAt(at.getBlockX(),y,at.getBlockZ())
+                    .setType(water&&y>floor?Material.WATER:Material.STONE,false);
+            }
+            start=coveStart(0,0);
+            if(rep%8>=4)for(int i=2;i>=-1;i--)path.add(covePoint(i,73-i,1));
+            path.add(covePoint(-2,74,1));
+        }
         void banks(){
             boolean ebb=name.equals("eddy")||name.equals("against")||name.equals("skew");
             int bottom=ebb?68:65;
@@ -637,7 +786,7 @@ final class FollowCheck implements TrailChecks.Scenario {
             for(int i=0;i<n;i++){
                 double variation=(rep%3-1)*.095;
                 Location at=start.clone().add(i==0?0:-.8,0,variation+(i==1?.83:i==2?-.83:0));
-                if(list==RIMS||list==CLIMB||lab.mode.equals("shoal")||lab.mode.equals("post"))
+                if(list==RIMS||list==CLIMB||list==FORDS||lab.mode.equals("shoal")||lab.mode.equals("post"))
                     at=start.clone().add(-.92*(i/3),0,variation+(i%3==0?0:i%3==1?.91:-.91));
                 if(list==PERCH)at=atLip(i);
                 if(list==SHELF||list==SKID)at=i==0?start.clone():loc(-1-(i-1)/3,70,-outer()*((i-1)%3));
@@ -672,13 +821,14 @@ final class FollowCheck implements TrailChecks.Scenario {
             double step=b.getY()-a.getY();
             double height=a.getY()+step*u;
             if(step>.61)height+=Math.sin(u*Math.PI)*.65;
-            if(list==CLIMB){
+            if(list==CLIMB||list==FORDS){
                 Move point=steps.get(Math.min(steps.size(),t)-1);
                 Location q=point.feet();
                 p.place(q.getX(),q.getY(),q.getZ(),point.ground());
                 d=t>=steps.size()?path.size()-1:0;
             }else p.place(a.getX()+u*(b.getX()-a.getX()),height,a.getZ()+u*(b.getZ()-a.getZ()),!name.equals("pool")&&(step==0||u==0));
-            p.bukkit.setSprinting(pace>.25&&(list!=PERCH||d<path.size()-1));
+            p.bukkit.setSprinting(pace>.25&&(list!=PERCH||d<path.size()-1)
+                    || list==FORDS && name.equals("rush") && p.bukkit.getX()>=14 && d<path.size()-1);
             p.tick();
             Location owner=p.bukkit.getLocation();
             for(int index=0;index<dogs.size();index++){
@@ -686,6 +836,7 @@ final class FollowCheck implements TrailChecks.Scenario {
                 Wolf dog=h.wolf;
                 if(dog.isDead())continue;
                 if(!dog.isValid())throw new AssertionError("Lost "+name);
+                if((list==FORDS || lab.mode.equals("cape")) && (!dog.isCollidable()||!dog.getCollidableExemptions().isEmpty()))throw new AssertionError("collision override");
                 if(t==2)h.seen=dog.getTicksLived();
                 if(t==10&&dog.getTicksLived()-h.seen!=8)
                     throw new AssertionError("Missing entity ticks "+name+" "+rep+" "+index);
@@ -762,6 +913,7 @@ final class FollowCheck implements TrailChecks.Scenario {
         }
     }
     public boolean play(int t)throws Exception{
+        if(effort!=null)workload(t,rooms.isEmpty() && LANES*group>=list.length*lab.count);
         if(rooms.isEmpty()){
             if(LANES*group>=list.length*lab.count){
                 if(routes!=null){routes.close();if(routes.checkError())throw new AssertionError("routes log");}
@@ -772,7 +924,11 @@ final class FollowCheck implements TrailChecks.Scenario {
             for(int i=0;i<LANES;i++)rooms.add(new Course(i,(LANES*group+i)%list.length,lab.offset+LANES*group/list.length));
             started=t;
         }
-        int run=t-started-32;
+        // A lane is reused for rotated terrain without block events.
+        // A second pass also outwaits the maximum age of cached slabs.
+        boolean warm=Boolean.getBoolean("checks.warm");
+        if(warm&&group==0&&t==started)lab.getLogger().info("CHECKS_WARM 220");
+        int run=t-started-(warm?220:32);
         if(run==0)for(Course c:rooms)c.begin();
         if(run>=1)for(Course c:rooms)c.advance(run);
         if(run>=(list==RIMS||list==CLIMB?345:SPAN)){

@@ -224,6 +224,33 @@ final class AtlasBody {
         return true;
     }
 
+    // A farther corner needs two blocks along the shore and one
+    // inwards. Lead with the longer stride, then turn in. This changes
+    // horizontal input only. Both the search and the live launch run
+    // the same nine vertical steps at ordinary jump height.
+    static double bankStride(double delta, double cross, double u) {
+        return delta * u * (1 + (Math.abs(delta) > Math.abs(cross) ? .55 : -.78) * (1 - u));
+    }
+
+    boolean clearRisingTurn(double x, double y, double z, double a, double b) {
+        int ticks = flight(1);
+        double v = .42, height = y, x0 = x, z0 = z;
+        for (int k = 1; k <= ticks; k++) {
+            double next = k == ticks ? y + 1 : height + v;
+            double x1 = x + bankStride(a - x, b - z, (double) k / ticks);
+            double z1 = z + bankStride(b - z, a - x, (double) k / ticks);
+            if (Math.hypot(x1 - x0, z1 - z0) > AtlasSearch.REACH
+                    || !dryAir(x0, z0, Math.min(height, next), Math.max(height, next) + TALL)
+                    || !dryAir(x0, z1, next, next + TALL) || !dryAir(x1, z0, next, next + TALL)
+                    || !dryAir(x1, z1, next, next + TALL)) return false;
+            x0 = x1;
+            z0 = z1;
+            height = next;
+            v = (v - .08) * .98;
+        }
+        return true;
+    }
+
     // A steering correction uses the air drag of a dry jump. Check both
     // direct contact and fluid that could reach it from a neighbour.
     boolean dryAir(double x, double z, double low, double high) {

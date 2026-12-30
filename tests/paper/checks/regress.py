@@ -47,7 +47,7 @@ def sha(file):
     return hashlib.sha256(file.read_bytes()).hexdigest()
 
 
-def run(paper, source, base, modes):
+def run(paper, source, base, modes, preload=False):
     base.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='tf-check-') as temp:
         jar = Path(temp) / 'TrailFang.jar'
@@ -73,6 +73,7 @@ def run(paper, source, base, modes):
                 else:
                     tool = PAPER / 'duel' / 'run.py'
                     args = ['--'+m, '--repeat', '3']
+                    if preload:args.append('--preload-arena')
                 subprocess.run([sys.executable,'-B',tool,paper,jar,out,*args],
                                check=True, creationflags=getattr(subprocess,'BELOW_NORMAL_PRIORITY_CLASS',0))
             file = out / ('tested.sha256' if m in ('pace','swim') else 'jar.sha256')
@@ -88,5 +89,6 @@ if __name__ == '__main__':
     p.add_argument('jar', type=Path)
     p.add_argument('out', type=Path)
     p.add_argument('modes', nargs='+', choices=ALL)
+    p.add_argument('--preload-arena', action='store_true', help='Prepare DuelChecks chunks asynchronously')
     o = p.parse_args()
-    run(o.paper.resolve(), o.jar.resolve(), o.out.resolve(), o.modes)
+    run(o.paper.resolve(), o.jar.resolve(), o.out.resolve(), o.modes, o.preload_arena)

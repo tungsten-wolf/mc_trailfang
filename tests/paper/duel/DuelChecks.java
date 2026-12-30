@@ -47,25 +47,47 @@ public class DuelChecks extends JavaPlugin implements Listener {
         Bukkit.getScheduler().runTaskLater(this, () -> {
             try {
                 world = Bukkit.getWorlds().getFirst();
-                fang = (JavaPlugin) getServer().getPluginManager().getPlugin("TrailFang");
-                owner = new Fake("TrialOwner", world, -8, FLOOR, .5);
-                enemy = new Fake("TrialEnemy", world, 8, FLOOR, .5);
-                for (int x = -2; x <= 1; x++) for (int z = -2; z <= 1; z++)
-                    world.addPluginChunkTicket(x, z, this);
-                world.setDifficulty(Difficulty.NORMAL);
-                world.setGameRule(org.bukkit.GameRules.SPAWN_MOBS, false);
-                for (String name : System.getProperty("scenes").split(","))
-                    for (int i = 0; i < Integer.getInteger("repeat"); i++) plans.add(name);
-                log("version " + (fang == null ? "standalone" : fang.getPluginMeta().getVersion()));
-                if (fang != null && Boolean.getBoolean("escort")) {
-                    Object cfg = field(fang, "cfg");
-                    try { log("release " + field(cfg, "wardShieldRelease") + " rush " + field(cfg, "wardRush")); }
-                    catch (NoSuchFieldException old) { log("no escort transitions"); }
+                if (!Boolean.getBoolean("preloadArena")) {
+                    startChecks();
+                    return;
                 }
-                Bukkit.getScheduler().runTaskTimer(this, this::tick, 30, 1);
-                if (!Boolean.getBoolean("realtime")) Bukkit.getServerTickManager().requestGameToSprint(500000);
+                // Prepare the same sixteen chunks before starting any scene.
+                // Never block the server thread while new light data is built.
+                var ready = new ArrayList<java.util.concurrent.CompletableFuture<Chunk>>();
+                for (int x = -2; x <= 1; x++) for (int z = -2; z <= 1; z++)
+                    ready.add(world.getChunkAtAsync(x, z, true));
+                java.util.concurrent.CompletableFuture.allOf(ready.toArray(java.util.concurrent.CompletableFuture[]::new))
+                    .whenComplete((unused, error) -> Bukkit.getScheduler().runTask(this, () -> {
+                        if (error != null) fail(error);
+                        else {
+                            log("prepared " + ready.size());
+                            startChecks();
+                        }
+                    }));
             } catch (Throwable e) { fail(e); }
         }, 40);
+    }
+
+    private void startChecks() {
+        try {
+            fang = (JavaPlugin) getServer().getPluginManager().getPlugin("TrailFang");
+            owner = new Fake("TrialOwner", world, -8, FLOOR, .5);
+            enemy = new Fake("TrialEnemy", world, 8, FLOOR, .5);
+            for (int x = -2; x <= 1; x++) for (int z = -2; z <= 1; z++)
+                world.addPluginChunkTicket(x, z, this);
+            world.setDifficulty(Difficulty.NORMAL);
+            world.setGameRule(org.bukkit.GameRules.SPAWN_MOBS, false);
+            for (String name : System.getProperty("scenes").split(","))
+                for (int i = 0; i < Integer.getInteger("repeat"); i++) plans.add(name);
+            log("version " + (fang == null ? "standalone" : fang.getPluginMeta().getVersion()));
+            if (fang != null && Boolean.getBoolean("escort")) {
+                Object cfg = field(fang, "cfg");
+                try { log("release " + field(cfg, "wardShieldRelease") + " rush " + field(cfg, "wardRush")); }
+                catch (NoSuchFieldException old) { log("no escort transitions"); }
+            }
+            Bukkit.getScheduler().runTaskTimer(this, this::tick, 30, 1);
+            if (!Boolean.getBoolean("realtime")) Bukkit.getServerTickManager().requestGameToSprint(500000);
+        } catch (Throwable e) { fail(e); }
     }
 
     // "far": bites from beyond the plugin's own reach, which must stay 0. "longer than vanilla": those the game itself would not have landed.

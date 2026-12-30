@@ -1,0 +1,18 @@
+{
+  "arm": "hold3",
+  "files": {
+    "cape": "0b688a920addbe37690b09292429ea0ff2ca0f0f5d6a240919be6d49b0ecd3c9",
+    "routes": "1cbe0bda1b0a1c5f796c21d9b6aa5853ba325191a6e2273ce049731eae65bd18",
+    "tracks": "2afad3f9c8298562f354ca42dc16534997740e038fde39ca4b89b5ab215426aa"
+  },
+  "mode": "warm",
+  "stamp": {
+    "count": 4,
+    "disabled": false,
+    "mode": "cape",
+    "offset": 0,
+    "rate": 88,
+    "sha256": "d89146144b1250f8e9886b44aba2f04af50f5ffad51f4b2a2084780b169d9495",
+    "warm": 220
+  }
+}

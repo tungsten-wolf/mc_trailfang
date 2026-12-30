@@ -283,6 +283,8 @@ def run(args):
             extra.append("-Dmortal=" + args.mortal)
         if getattr(args, "broad_floor", False):
             extra.append("-DbroadFloor=true")
+        if getattr(args, "swim_follow", False):
+            extra.append("-DswimFollow=true")
         if getattr(args, "bare", False):
             extra.append("-Dbare=true")
         if getattr(args, "cover", False):
@@ -367,6 +369,8 @@ def run(args):
             count = sum(int(line.split()[3]) for line in plan.splitlines() if line.strip())
             if args.plan == "visibility":
                 extra.append("-Dnodmg=true")
+        if getattr(args, "preload_arena", False):
+            extra.append("-DpreloadArena=true")
         with log.open("wb") as stream:
             subprocess.run(["java", "-Xms384m", "-Xmx1800m", "-XX:ActiveProcessorCount=3", "-DduelChecks=true",
                             "-Dscenes=" + args.scenes, "-Drepeat=" + str(args.repeat), *extra,
@@ -374,6 +378,8 @@ def run(args):
                            stdin=subprocess.DEVNULL, timeout=240+count*40, check=True)
         text = log.read_text(encoding="utf8", errors="replace")
         rows = [line.split(prefix, 1)[1].split(",") for line in text.splitlines() if prefix in line]
+        if getattr(args, "preload_arena", False) and "DUELCHECK prepared 16" not in text:
+            raise RuntimeError(f"Arena did not finish loading, see {log}")
         if (done not in text or "DUELCHECK failed" in text or "ERROR]" in text
                 or len(rows) != count or any(len(r) != len(header) for r in rows)):
             raise RuntimeError(f"Failed measurements, see {log}")
@@ -598,6 +604,7 @@ if __name__ == "__main__":
     extra.add_argument("--range", action="store_true", help="How far from the post or the owner an opponent is still pursued")
     parser.add_argument("--mesh", action="store_true", help="Turn on compatibility.hitbox-mesh for this run")
     parser.add_argument("--bonus", type=float, help="movement.combat-speed-bonus for this run")
+    parser.add_argument("--swim-follow", action="store_true", help="Only waterOwner with path steering samples (requires --pace)")
     parser.add_argument("--bare", action="store_true", help="Measure unarmored guards with --pace")
     parser.add_argument("--legacy", action="store_true", help="Use pre-3.50 default speeds with --pace")
     extra.add_argument("--rim", action="store_true")
@@ -620,6 +627,7 @@ if __name__ == "__main__":
     parser.add_argument("--bucket-follow", action="store_true",
                         help="Start the bucket pressure test with four standing wolves and a nearby owner")
     parser.add_argument("--plan", choices=["strict", "visibility", "switch"])
+    parser.add_argument("--preload-arena", action="store_true", help="Asynchronously prepare the initial 16 chunks before joining the trial players")
     parser.add_argument("--realtime", action="store_true")
     options = parser.parse_args()
     if (options.mob_time is not None or options.mob_formation or options.mob_seed is not None or options.mob_moves) and not options.mobs:
@@ -686,6 +694,8 @@ if __name__ == "__main__":
         options.rush = True
     if options.plan and (options.guard or options.trace or options.scenes != SCENES or options.repeat != 3):
         parser.error("--plan uses a fixed set of trials, only --realtime can be added")
+    if options.swim_follow and not options.pace:
+        parser.error("--swim-follow requires --pace")
     if options.bare and not options.pace:
         parser.error("--bare is for --pace only")
     if options.legacy and not options.pace:
@@ -701,7 +711,7 @@ if __name__ == "__main__":
     elif options.pace:
         if options.plan or options.scenes != SCENES:
             parser.error("--pace uses its own scenes")
-        options.scenes = PACE
+        options.scenes = "waterOwner" if options.swim_follow else PACE
         options.guard = True
     elif options.pack_check:
         if options.plan or options.scenes != SCENES:
@@ -783,4 +793,6 @@ if __name__ == "__main__":
         if not set(options.scenes.split(",")).issubset(scenes.split(",")):
             parser.error("Unknown scene for this suite")
         options.guard = not options.bucket_follow
+    if options.preload_arena and options.plan:
+        parser.error("--preload-arena requires DuelChecks")
     run(options)

@@ -138,7 +138,7 @@ final class TrackGoal extends WolfGoal {
                     }
                 }
 
-                if (FollowPace.needed(this.pet, owner, distance) || resumeSlope(owner, distance)
+                if (FollowPace.needed(this.pet, owner, distance) || resumeSlope(owner, distance) || upBank(owner, distance)
                         || Passage.crossing(this.pet, this.w.getLocation(), owner.getLocation())) {
                     return owner;
                 } else if (this.pet.fetch != null
@@ -219,6 +219,19 @@ final class TrackGoal extends WolfGoal {
         double near = Math.max(FollowPace.CLOSE, .70 * range);
         return age >= 0 && age <= 48 && gapSq >= near * near && now.getWorld() == stop.getWorld()
             && Math.abs(now.getY() - stop.getY()) >= 1.5 && OwnerIntent.horizontalSquared(stop, now) >= 9.0;
+    }
+
+    // A dry patch at the foot of a river wall can be nearer than five
+    // blocks to the owner and still leave the wolf one whole slope below.
+    // Extend only the walking goal. Do not shorten the recall distance.
+    private boolean upBank(Player owner, double gap) {
+        if (this.following || this.pet.rest.regroupUntil <= this.app.time || !this.app.cfg.enhancedFollowPathfinding
+                || gap < STOP * STOP || gap >= 25 || owner.getY() - this.w.getY() <= 1.5
+                || !this.w.isOnGround() || this.w.isInWater() || this.w.isInLava() || owner.isFlying() || owner.isGliding()
+                || owner.isInsideVehicle() || owner.isSneaking() || owner.isInWater() || owner.isInLava()
+                || this.pet.inCombat() || this.pet.retreating || this.pet.shoved.on(this.w, this.app.time)) return false;
+        Location here = owner.getLocation();
+        return EdgeStop.support(here, owner.getWidth() * .5 - 1e-6, here.getY()) >= here.getY() - .0625;
     }
 
     private boolean resumeSlope(Player owner, double gap) {

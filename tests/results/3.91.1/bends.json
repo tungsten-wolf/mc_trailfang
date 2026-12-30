@@ -1,0 +1,248 @@
+{
+  "Trek": {
+    "hold6": [
+      [
+        49,
+        1,
+        [
+          "    private long cornerWait = -1;"
+        ]
+      ],
+      [
+        178,
+        0,
+        [
+          "        this.cornerWait = -1;"
+        ]
+      ],
+      [
+        238,
+        1,
+        [
+          "        if (near && !this.midway(c)) {"
+        ]
+      ],
+      [
+        257,
+        25,
+        []
+      ],
+      [
+        363,
+        1,
+        []
+      ],
+      [
+        398,
+        1,
+        []
+      ],
+      [
+        810,
+        0,
+        [
+          "        // The first wolf has already committed but may not reach the",
+          "        // pad for another eight ticks. Leave a few strides between them.",
+          "        if (corner && kind == Kind.FOLLOW && !c.called() && !c.inCombat() && !c.retreating",
+          "                && turningAhead(c, from, pad, now)) {",
+          "            if (cornerWait < 0) cornerWait = now;",
+          "            if (now - cornerWait < 64) movedAt = now;",
+          "            return true;",
+          "        }"
+        ]
+      ],
+      [
+        812,
+        0,
+        [
+          "        cornerWait = -1;"
+        ]
+      ],
+      [
+        827,
+        0,
+        [
+          "    private static boolean turningAhead(Companion c, Location from, Location pad, long now) {",
+          "        for (LivingEntity e : from.getWorld().getNearbyLivingEntities(from, 2.5, 1.6,",
+          "                other -> other instanceof Wolf && other != c.wolf)) {",
+          "            Wolf w = (Wolf)e;",
+          "            if (!c.ownerId.equals(w.getOwnerUniqueId())) continue;",
+          "            Companion mate = c.app.pet(w);",
+          "            if (mate == null || !mate.trek.airborne()) continue;",
+          "            Trek t = mate.trek;",
+          "            if (t.next >= t.pads.size() || now - t.launched >= 6) continue;",
+          "            Pad ahead = t.pads.get(t.next);",
+          "            if (ahead.way() == Way.LEAP && Math.abs(ahead.y() - pad.getY()) < .45",
+          "                    && square(ahead.x() - pad.getX()) + square(ahead.z() - pad.getZ()) < .36) return true;",
+          "        }",
+          "        return false;",
+          "    }",
+          ""
+        ]
+      ]
+    ],
+    "hold3": [
+      [
+        49,
+        1,
+        [
+          "    private long cornerWait = -1;"
+        ]
+      ],
+      [
+        178,
+        0,
+        [
+          "        this.cornerWait = -1;"
+        ]
+      ],
+      [
+        238,
+        1,
+        [
+          "        if (near && !this.midway(c)) {"
+        ]
+      ],
+      [
+        257,
+        25,
+        []
+      ],
+      [
+        363,
+        1,
+        []
+      ],
+      [
+        398,
+        1,
+        []
+      ],
+      [
+        810,
+        0,
+        [
+          "        // The first wolf has already committed but may not reach the",
+          "        // pad for another eight ticks. Leave a few strides between them.",
+          "        if (corner && kind == Kind.FOLLOW && !c.called() && !c.inCombat() && !c.retreating",
+          "                && turningAhead(c, from, pad, now)) {",
+          "            if (cornerWait < 0) cornerWait = now;",
+          "            if (now - cornerWait < 64) movedAt = now;",
+          "            return true;",
+          "        }"
+        ]
+      ],
+      [
+        812,
+        0,
+        [
+          "        cornerWait = -1;"
+        ]
+      ],
+      [
+        827,
+        0,
+        [
+          "    private static boolean turningAhead(Companion c, Location from, Location pad, long now) {",
+          "        for (LivingEntity e : from.getWorld().getNearbyLivingEntities(from, 2.5, 1.6,",
+          "                other -> other instanceof Wolf && other != c.wolf)) {",
+          "            Wolf w = (Wolf)e;",
+          "            if (!c.ownerId.equals(w.getOwnerUniqueId())) continue;",
+          "            Companion mate = c.app.pet(w);",
+          "            if (mate == null || !mate.trek.airborne()) continue;",
+          "            Trek t = mate.trek;",
+          "            if (t.next >= t.pads.size() || now - t.launched >= 3) continue;",
+          "            Pad ahead = t.pads.get(t.next);",
+          "            if (ahead.way() == Way.LEAP && Math.abs(ahead.y() - pad.getY()) < .45",
+          "                    && square(ahead.x() - pad.getX()) + square(ahead.z() - pad.getZ()) < .36) return true;",
+          "        }",
+          "        return false;",
+          "    }",
+          ""
+        ]
+      ]
+    ],
+    "free recheck": [
+      [
+        49,
+        1,
+        []
+      ],
+      [
+        238,
+        1,
+        [
+          "        if (near && !this.midway(c)) {"
+        ]
+      ],
+      [
+        257,
+        25,
+        []
+      ],
+      [
+        363,
+        1,
+        []
+      ],
+      [
+        398,
+        1,
+        []
+      ]
+    ]
+  },
+  "Atlas": {
+    "hold6 hold3 free": [
+      [
+        214,
+        10,
+        []
+      ],
+      [
+        230,
+        1,
+        [
+          "            if (slab == null || this.now - slab.copied > FRESH) {"
+        ]
+      ],
+      [
+        268,
+        1,
+        [
+          "                AtlasSearch.Result found = new AtlasSearch(new AtlasBody(this.reader(job)), job.ask).run();"
+        ]
+      ]
+    ],
+    "recheck finish": [
+      [
+        268,
+        1,
+        [
+          "                AtlasSearch.Result found = new AtlasSearch(new AtlasBody(this.reader(job)), job.ask).run();"
+        ]
+      ]
+    ]
+  },
+  "AtlasSearch": {
+    "hold6 hold3 free recheck finish": [
+      [
+        6,
+        1,
+        []
+      ],
+      [
+        84,
+        4,
+        []
+      ],
+      [
+        100,
+        5,
+        [
+          "            if ((expanded & 255) == 0 && Thread.currentThread().isInterrupted()) return new Result(End.LIMIT, List.of(), 0, expanded);"
+        ]
+      ]
+    ]
+  }
+}

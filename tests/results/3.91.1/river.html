@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>TrailFang · 물가에서 주인 곁까지</title>
+<style>
+:root{--bg:#09171e;--panel:#10232c;--line:#28404b;--lite:#9db8c3;--text:#f3f6f3;--focus:#70e2c2;--old:#ffbb81;--owner:#fff4bd;--red:#ffa1b4}
+*{box-sizing:border-box}
+body{margin:0;color:var(--text);background:var(--bg);font:15px/1.55 system-ui,'Malgun Gothic',sans-serif;font-variant-numeric:tabular-nums;word-break:keep-all}
+body,button,select,input{accent-color:var(--focus)}
+main{max-width:1220px;margin:auto;padding:26px 30px 80px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(23px,3vw,34px);letter-spacing:-.045em;font-weight:750}
+h2{font-size:18px;letter-spacing:-.025em}
+h3{font-size:15px}
+small,.muted,p{color:var(--lite);font-size:13px}
+header,.row,nav,.legend,.buttons,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{justify-content:space-between;align-items:end;margin-bottom:18px}
+.kicker{display:flex;gap:9px;align-items:center;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--focus);font-weight:750}
+.kicker svg{width:26px;height:23px}
+.tag{font-size:12px;border:1px solid var(--line);color:#c0dbe4;padding:6px 10px;border-radius:7px}
+button,select{min-height:38px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;color:#e4eef1;background:#112933;border:1px solid #36505d;border-radius:8px;padding:7px 12px}
+button:hover,select:hover{border-color:var(--focus)}
+button:focus-visible,select:focus-visible,input:focus-visible,canvas:focus-visible,summary:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+button[aria-pressed=true],#play{background:var(--focus);color:#07271f;border-color:transparent}
+button:disabled{opacity:.4;cursor:default}
+select{max-width:100%;width:100%;min-width:0;text-overflow:ellipsis;padding-left:8px}
+nav{gap:6px}
+nav button{flex:0 1 auto}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:14px 0 8px}
+.kpis>div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 15px}
+.kpis b{display:flex;align-items:center;gap:.36em;line-height:1.34;font-size:clamp(18px,2vw,25px);font-weight:675;letter-spacing:-.012em;white-space:nowrap}
+.kpis i{font-style:normal;font-size:.68em;color:#7595a2}
+.old,.pair:first-child h3{color:var(--old)}
+.new,.pair:last-child h3{color:var(--focus)}
+#criterion{max-width:1020px}
+.slab{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:14px}
+.pickers{display:grid;grid-template-columns:1fr .85fr 1.38fr 2.2fr .95fr;gap:9px;align-items:end}
+label{display:grid;gap:4px;font-size:12px;color:#abc6ce;font-weight:550;min-width:0}
+.changes{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:12px 0}
+.changes>div:first-child{min-width:0}
+#location,#stamp{font-size:12px;color:var(--lite);overflow-wrap:anywhere}
+.buttons{gap:6px;flex-wrap:nowrap;flex:none}
+.buttons button{padding:4px 12px;font-size:18px;line-height:1.2}
+.pairs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.pair{min-width:0;background:#091922;border:1px solid #294653;border-radius:9px;overflow:hidden}
+.pair .row{padding:9px 11px;justify-content:space-between;gap:6px}
+.pair h3{font-size:17px}
+.result{font-size:12px;color:#d8e6ec}
+canvas{display:block;width:100%;height:clamp(224px,24vw,294px);background:#081922}
+canvas#height{height:124px;border-radius:7px;cursor:crosshair}
+.readout{padding:9px 11px;font-size:13px;min-height:76px;line-height:1.57}
+.readout>div{display:flex;justify-content:space-between;flex-wrap:wrap;gap:1px 8px}
+.readout>div span{color:#c6d8de}
+.readout .hint{font-size:12px;color:var(--lite)}
+.legend{margin:10px 0 8px;font-size:12px;color:#bfd0d6;gap:4px 16px}
+.legend span{display:flex;align-items:center;gap:5px}
+.icon{border-radius:50%;width:10px;height:10px;background:#b2bfc7}
+.icon.water{background:#216b92;border-radius:2px}
+.icon.pilot{background:var(--owner);transform:rotate(45deg);border-radius:0}
+.icon.pick{background:linear-gradient(90deg,var(--old) 50%,var(--focus) 50%);box-shadow:0 0 0 1px #d1fff4}
+.chartinfo{display:flex;justify-content:space-between;align-items:center;gap:7px;font-size:12px;color:#d5e7ec;margin:6px 0}
+.chartinfo button{min-height:30px;padding:4px 10px;font-size:12px;flex:none}
+.icon.port{background:none;color:var(--red);height:auto;font-style:normal;font-weight:bold;width:auto}
+.timeline{display:grid;grid-template-columns:77px auto 1fr minmax(88px,auto) 82px;align-items:center;gap:12px;margin-top:10px}
+#time{min-width:0;width:100%;margin:0;height:36px;cursor:pointer}
+#counter{font-size:13px;text-align:center;color:#b6cad1;white-space:nowrap}
+#tempo{font-size:13px}
+#milestones{margin-top:10px}
+.mlist{display:flex;align-items:center;gap:4px 6px;flex-wrap:wrap;margin-top:5px}
+.mlist strong{font-size:13px;min-width:66px}
+.mlist button{min-height:30px;font-size:12px;padding:3px 9px;background:#172e39;border-color:#34505b}
+.mlist button.warn{color:var(--red)}
+#status{color:var(--red);padding:12px;overflow-wrap:anywhere}
+[hidden]{display:none!important}
+details{margin-top:14px;border-top:1px solid var(--line);padding-top:13px}
+summary{cursor:pointer;font-size:14px;font-weight:600}
+details p{margin:7px 0 4px}
+footer{margin-top:12px;font-size:12px;color:var(--lite);justify-content:space-between}
+a{color:var(--focus)}
+@media(max-width:800px){
+ main{padding:17px 14px 60px}
+ .pickers{grid-template-columns:.9fr .8fr 1.35fr}
+ .pickers label:nth-child(4){grid-column:1 / span 2}
+ .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .kpis>div{padding:8px 12px}
+ .kpis b{font-size:21px}
+ .slab{padding:12px}
+ .timeline{grid-template-columns:67px auto 1fr 77px;gap:8px}
+ #time{grid-row:1;grid-column:1/-1}
+ .changes{margin:10px 0}
+}
+@media(max-width:580px){
+ main{padding:14px 10px 52px}
+ header{margin-bottom:13px}
+ .tag{padding:3px 6px}
+ nav{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+ nav button{padding:5px 6px;font-size:13px}
+ nav button:last-child:nth-child(odd){grid-column:1/-1}
+ .slab{padding:8px}
+ .pairs{gap:5px}
+ canvas{height:183px}
+ .stack .pairs{grid-template-columns:1fr}
+ .stack .pair canvas{height:190px}
+ .pair .row{padding:6px;gap:0;display:grid;align-content:center;min-height:54px}
+ .pair h3{font-size:15px}
+ .pair .result{font-size:11px;letter-spacing:-.05em}
+ .readout{font-size:12px;min-height:0;padding:6px}
+ .readout>div{display:grid;gap:0}
+ .readout .hint{font-size:11px;min-height:1.4em}
+ select{padding:5px;font-size:13px}
+ .pickers{gap:6px}
+ #location{font-size:11px}
+ #stamp{font-size:11px}
+ h2{font-size:15px}
+ .buttons button{padding:4px 9px}
+ .timeline{gap:6px;grid-template-columns:60px auto 1fr 65px}
+ #play{padding:4px 8px}
+ #counter{font-size:12px}
+ #height{height:96px!important}
+ .legend{gap:3px 9px}
+ .kpis b{font-size:19px}
+ .kpis small{font-size:12px}
+}
+@media(max-width:365px){.kpis>div{padding:7px}.timeline .buttons button{padding:3px 7px}select{font-size:12px}.pickers{grid-template-columns:1fr 1fr}.pickers label:nth-child(4){grid-area:3 / 1 / 4 / 3}.changes{gap:5px}.readout{font-size:11px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <div><div class="kicker"><svg viewBox="0 0 32 26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 22h29M2 16h11v-5h7V6h10M4 11h6M6 6h5"/></svg>TrailFang &nbsp; / &nbsp; 관측실</div>
+ <h1>물가에서 주인 곁까지</h1></div>
+ <div class="tag" id="versions"></div>
+</header>
+<nav aria-label="지형"></nav>
+<div class="kpis" id="kpis" aria-live="polite"></div>
+<p id="criterion"></p>
+<section class="slab">
+ <div class="pickers">
+  <label>목표 속도<select id="speed" aria-label="서버 목표 속도"></select></label>
+  <label>무리 규모<select id="size"><option value="0">전체</option><option value="1">1마리</option><option value="3">3마리</option><option value="6">6마리</option><option value="12">12마리</option></select></label>
+  <label>비교할 결과<select id="filter"></select></label>
+  <label>장소와 무리<select id="group"></select></label>
+  <label>선택한 늑대<select id="slot"></select></label>
+ </div>
+ <div class="changes">
+  <div><h2 id="title">관측 기록을 여는 중</h2><div id="location"></div></div>
+  <div class="buttons"><button id="prev" aria-label="이전 늑대">‹</button><button id="next" aria-label="다음 늑대">›</button></div>
+ </div>
+ <div id="status" role="alert" hidden></div>
+ <div id="playback">
+ <div class="pairs">
+  <article class="pair"><div class="row"><h3 id="oldLabel"></h3><span id="oldResult" class="result"></span></div>
+   <canvas id="left" aria-label="이전 버전의 위에서 본 위치"></canvas>
+   <div class="readout" id="oldRead"></div>
+  </article>
+  <article class="pair"><div class="row"><h3 id="newLabel"></h3><span id="newResult" class="result"></span></div>
+   <canvas id="right" aria-label="새 버전의 위에서 본 위치"></canvas>
+   <div class="readout" id="newRead"></div>
+  </article>
+ </div>
+ <div class="legend"><span><i class="icon pilot"></i>주인</span><span><i class="icon pick"></i>선택한 늑대</span><span><i class="icon"></i>동료</span><span><i class="icon water"></i>물</span><span><i class="icon port">×</i>순간이동</span></div>
+ <div class="chartinfo"><span>발 높이 Y · 아래 파란 줄은 물에 닿은 시간</span><button id="restart">처음부터 재생</button></div>
+ <canvas id="height" aria-label="주인과 두 늑대의 발 높이 Y, 클릭하면 해당 틱으로 이동합니다"></canvas>
+ <div class="timeline">
+  <button id="play">재생</button>
+  <div class="buttons"><button id="back" aria-label="1틱 뒤로">−</button><button id="forward" aria-label="1틱 앞으로">+</button></div>
+  <input type="range" id="time" aria-label="관측 틱" value="1" min="1" max="260">
+  <output id="counter" for="time"></output>
+  <select id="tempo" aria-label="재생 속도"><option value=".25">¼배</option><option value=".5">½배</option><option value="1" selected>1배</option><option value="2">2배</option><option value="4">4배</option></select>
+ </div>
+ <div id="milestones"></div>
+ </div>
+</section>
+<footer><span id="stamp"></span><span>재생 1배는 초당 20틱 · ← → 한 틱 이동 · Space 재생</span></footer>
+<details>
+ <summary>도착 기준과 지도 읽는 방법</summary>
+ <p>위 수치는 선택한 지형과 속도, 무리 규모에서 비교한 모든 늑대입니다. 결과 필터는 재생 목록에만 적용합니다. 여러 마리가 한 무리로 같은 장면에 등장하므로 마릿수를 각각 독립된 전투 횟수로 해석할 수 없습니다.</p>
+ <p>두 화면은 주인이 같은 위치를 지난 틱을 맞춰 보여줍니다. 주인은 정해진 길을 따라간 모의 플레이어이고, 늑대는 실제 서버에서 움직였습니다. 시험장을 다르게 돌거나 시드를 바꿔도 버전 간 같은 지형과 시작 번호의 늑대끼리 비교했습니다. 목표 속도는 서버 설정값입니다. 실제 처리 시간은 서버 부하에 따라 달라집니다.</p>
+ <p>지도는 위에서 내려다본 모습입니다. 오른쪽은 동쪽, 아래는 남쪽이며 같은 색의 땅은 높이가 비슷합니다. 야생은 시작 전 관측한 맨 위 한 층, 설계 코스는 코스 도면의 바닥을 사용합니다. 아치 천장과 아래층, 이동 중 바뀐 물의 모양과 충돌 상자는 생략했습니다. 그래프는 발의 실제 높이를 표시합니다. 순간이동 전후는 선으로 잇지 않았습니다.</p>
+ <p>주황색과 민트색은 두 버전에서 선택한 늑대입니다. 점이 겹쳤을 때는 같은 시각의 중심이 매우 가깝다는 뜻입니다. 건조한 발판 위에서 세 축의 좌표 차이가 모두 0.1블록 미만인 상태를 20틱 이상 유지하면 ‘오래 겹침’ 목록에 넣습니다.</p>
+ <p>전투 중의 넉백이나 양동이로 생긴 물길은 별도 대련에서 검사합니다. 이 기록은 평상시 주인 추종 비교입니다. 물속이나 도약 중에는 발판 도착으로 세지 않습니다. 안전 도착은 주인이 멈춘 뒤 마른 바닥에서 거리 6블록 미만에 들어오고, 관측이 끝날 때까지 순간이동·낙하 피해·사망이 없었던 경우입니다. 설계 코스에서는 Y65 아래로 내려간 경우도 제외합니다. 야생에서 3블록을 넘는 낙하는 별도 표시합니다.</p>
+</details>
+</main>
+<script id="data" type="application/json">__BUNDLE__</script>
+<script>
+'use strict';
+const $=s=>document.getElementById(s);
+const {versions,packs}=JSON.parse($('data').textContent);
+$('data').remove();
+const COLORS=['#ffbb81','#70e2c2','#fff4bd'];
+const KIND={bank:'야생 물가',ridge:'야생 절벽',capewarm:'돌출된 둑',cape:'둑 재배치',ford:'수영 후 추종',fordwarm:'수영 재검사'};
+const FILTERS=[
+ ['all','모두',()=>true],
+ ['gain','새로 성공',(a,b)=>!a.ok&&b.ok],
+ ['miss','새로 미달',(a,b)=>a.ok&&!b.ok],
+ ['both','둘 다 미달',(a,b)=>!a.ok&&!b.ok],
+ ['port','순간이동',(a,b)=>a.port||b.port],
+ ['back','재입수',(a,b)=>a.again||b.again],
+ ['hurt','낙하 피해',(a,b)=>a.fall||b.fall],
+ ['drop','아래로 이탈',(a,b)=>a.lost||b.lost],
+ ['stack','오래 겹침',(a,b)=>Math.max(a.tight,b.tight)>=20],
+ ['slow','늦게 성공',(a,b)=>a.ok&&b.ok&&b.target>a.target+20]
+];
+const flat=packs.flatMap((p,id)=>p.stats[0].map((a,i)=>({id,i,a,b:p.stats[1][i],p})));
+const isWild=k=>k==='bank'||k==='ridge', cape=k=>k.startsWith('cape'), ford=k=>k.startsWith('ford');
+const fmt=v=>v.toLocaleString('ko-KR');
+const opt=(el,cells,val)=>{el.replaceChildren(...cells.map(([v,t])=>new Option(t,v)));if(val!=null&&cells.some(c=>c[0]==val))el.value=val};
+const has=k=>packs.some(p=>p.kind===k);
+const state={kind:'',token:0,t:1,items:[],row:null,rec:null,loaded:-1,frames:null,running:false};
+const metric=(k)=>cape(k)?'셋째 단 이상':ford(k)?'안정 도착':'높이 차 ≤ 2';
+function setKind(k) {
+ state.kind=k;
+ for(const b of document.querySelectorAll('nav button')) b.setAttribute('aria-pressed',b.dataset.key===k);
+ const rates=[...new Set(packs.filter(p=>p.kind===k).map(p=>p.rate))].sort((a,b)=>a-b);
+ opt($('speed'),rates.map(v=>[v,v+'틱/초']),Number($('speed').value));
+ $('size').value='0';
+ populate('all');
+}
+function describe(list) {
+ const k=state.kind, a=Array.from(list,x=>x.a), b=Array.from(list,x=>x.b);
+ const metrics=[[metric(k),'ok'],['안전 도착','safe'],['순간이동','port'],['낙하 피해','fall']];
+ $('kpis').innerHTML=metrics.map(([s,f])=>{
+  const [n,m]=[a,b].map(rows=>rows.filter(v=>v[f]).length);
+  return '<div><small>'+s+' · 마리</small><b><span class="old">'+fmt(n)+'</span><i>→</i><span class="new">'+fmt(m)+'</span></b></div>';
+ }).join('');
+ const count=new Set(list.map(q=>q.id)).size;
+ let info=fmt(count)+'개 무리 · '+fmt(list.length)+'마리씩 비교. ';
+ if(cape(k)){
+  info+='첫 발판 Y70, 셋째 단 Y73, 주인 Y74입니다. 순간이동이나 낙하 피해 없이 안전하게 도착하고 Y73 이상을 직접 디뎌야 성공입니다. ';
+  info+=k==='cape'?'코스를 새로 지은 뒤 32틱을 기다렸습니다.':'코스를 새로 지은 뒤 220틱을 기다렸습니다.';
+ } else if(ford(k)){
+  info+='주인이 멈춘 후 6블록 안에 안전하게 도착하고, 마지막 8틱 이상 마른 땅을 디딘 경우를 안정 도착으로 셉니다.';
+ } else{
+  info+='주인이 멈춘 뒤 6블록 안에 안전하게 도착한 늑대 가운데, 발판 높이 차이까지 2블록 이내로 줄인 수를 비교합니다.';
+ }
+ $('criterion').textContent=info;
+}
+function populate(request=$('filter').value){
+ const chosen=Number($('size').value);
+ const list=flat.filter(r=>r.p.kind===state.kind&&r.p.rate===$('speed').value*1&&(!chosen||r.p.n===chosen));
+ describe(list);
+ const choices=FILTERS.map(([id,name,fn])=>[id,name,list.filter(r=>fn(r.a,r.b))]).filter(c=>c[2].length);
+ opt($('filter'),choices.map(([id,name,q])=>[id,name+' · '+fmt(q.length)]),request);
+ state.items=choices.find(c=>c[0]===$('filter').value)[2];
+ const groups=new Map(state.items.map(({p,id})=>[id,p.label+' · '+p.n+'마리']));
+ const spotlight=state.items.find(r=>r.p.kind==='bank'&&r.p.detail.includes('9840117')&&r.p.detail.includes('s12_')&&r.p.n===12&&r.b.ok&&!r.a.ok)
+   ||state.items.find(r=>r.p.n===6&&r.b.ok&&!r.a.ok)||state.items.find(r=>r.b.ok!==r.a.ok)||state.items[0];
+ opt($('group'),[...groups],spotlight.id);
+ restrict(spotlight.i);
+}
+function restrict(slot=undefined){
+ const list=state.items.filter(r=>r.id===$('group').value*1);
+ opt($('slot'),list.map(r=>[r.i,'#'+(r.i+1)+(r.a.ok===r.b.ok?'':r.b.ok?' ↑':' ↓')]),slot);
+ choose(list.find(r=>r.i===$('slot').value*1));
+}
+function stepMatch(d){
+ const i=state.items.indexOf(state.row);
+ const r=state.items[(i+state.items.length+d)%state.items.length];
+ $('group').value=r.id;restrict(r.i);
+}
+async function unpack(text){
+ const bytes=Uint8Array.from(atob(text),ch=>ch.charCodeAt(0));
+ const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+ return new Response(stream).json();
+}
+function markResult(r){
+ return r.fall?'낙하 피해':r.port?'순간이동':r.lost&&!r.safe?'경로 이탈':r.ok?'성공 · '+r.target+'틱':r.safe?'안전 도착 · 조건 미달':'도착 미달';
+}
+async function choose(row){
+ pause();
+ const token=++state.token;
+ state.row=row;state.frames=null;
+ const {p,id,i,a,b}=row;
+ $('prev').disabled=$('next').disabled=state.items.length<2;
+ $('status').hidden=true;$('playback').setAttribute('aria-busy','true');
+ $('title').textContent=p.label+' · '+p.n+'마리 중 #'+(i+1);
+ $('location').textContent=p.detail+' · 목록 '+fmt(state.items.indexOf(row)+1)+' / '+fmt(state.items.length);
+ $('stamp').textContent=KIND[state.kind]+'  /  '+p.rate+'틱/초 목표  /  '+p.ticks+'틱 관측';
+ $('oldResult').textContent=markResult(a);$('newResult').textContent=markResult(b);
+ $('time').max=p.ticks;
+ try{
+  const rec=state.loaded===id?state.rec:await unpack(p.blob);
+  if(token!==state.token)return;
+  state.rec=rec;state.loaded=id;
+  const tracks=rec.lines.map(x=>x[i]);
+  state.frames=[...tracks,rec.pilot];
+  const extent=[...state.frames[2],...rec.lines.flat(2)];
+  const bounds=j=>[Math.min(...extent.map(f=>f[j]))/1000, Math.max(...extent.map(f=>f[j]))/1000];
+  state.zone=[bounds(0),bounds(1),bounds(2)];
+  state.events=[a,b].map((r,j)=>points(r,tracks[j],state.kind));
+  renderEvents();
+  const focus=$('filter').value;
+  const eventName=({port:'순간이동',hurt:'낙하 피해',back:'재입수',stack:'겹침 시작'})[focus];
+  const jump=eventName?state.events[1].concat(state.events[0]).find(e=>e[0]===eventName):null;
+  let t=jump?jump[1]:b.ok?b.target:a.ok?a.target:b.port||b.dry||a.dry||1;
+  layout();setTime(t);
+ }catch(e){
+  if(token===state.token){$('status').hidden=false;$('status').textContent='기록을 열지 못했습니다. 최신 브라우저에서 파일을 열어 주세요. '+e.message;}
+ }finally{if(token===state.token)$('playback').setAttribute('aria-busy','false');}
+}
+function points(r,track,k){
+ const items=[];
+ const add=(text,t,alert=false)=>{if(t>0&&t<=track.length)items.push([text,t,alert])};
+ add(cape(k)?'첫 단':k==='ridge'?'마른 발판':'물 밖',r.dry);
+ if(r.again){
+  const at=track.findIndex((f,i)=>i>=r.dry && (f[3]&1) && r.dry);
+  add('재입수',at+1,true);
+ }
+ let edge=track.findIndex(f=>f[6]==='LEAP'&&!(f[3]&3));
+ add('첫 도약',edge+1);
+ if(r.ok)add(metric(k),r.target);
+ else if(r.safe)add('6블록 안',r.goal);
+ if(r.tight>=20)add('겹침 시작',r.since,true);
+ add('순간이동',r.port,true);add('낙하 피해',r.fall,true);
+ if(!items.length)add('관측 종료',track.length);
+ return items.sort((a,b)=>a[1]-b[1]);
+}
+function renderEvents(){
+ const root=$('milestones');root.replaceChildren();
+ state.events.forEach((set,j)=>{
+  const line=document.createElement('div');line.className='mlist';
+  const badge=document.createElement('strong');badge.textContent=versions[j];badge.className=j?'new':'old';line.append(badge);
+  for(const [text,t,alert]of set){
+   const b=document.createElement('button');b.textContent=text+' '+t+'틱';b.className=alert?'warn':'';
+   b.dataset.tick=t;b.onclick=()=>seek(t);line.append(b);
+  }
+  root.append(line);
+ });
+}
+const tags={WAIT:'대기',SEARCH:'탐색',WALK:'걷기',SWIM:'수영',DIVE:'잠수',LEAP:'도약',DROP:'내려가기',CLIMB:'등반',NONE:''};
+function showRead(j){
+ const f=state.frames[j][state.t-1],p=state.frames[2][state.t-1];
+ const r=j?state.row.b:state.row.a,bits=f[3],leg=f[6]||'';
+ const gap=Math.hypot(f[0]-p[0],f[1]-p[1],f[2]-p[2])/1000;
+ const same=state.rec.lines[j].filter(w=>{
+   const b=w[state.t-1];return (b[3]&3)===2&&[0,1,2].every(d=>Math.abs(f[d]-b[d])<100);
+ }).length;
+ const name=(bits&1)?'물속':(bits&2)?'땅 위':'공중';
+ const status=f[4]?'순간이동 이후':(bits&16)?'물가 경로':(tags[leg]??leg)||((bits&4)?'일반 경로':(bits&8)?'추종':(bits&32)?'휴식':'');
+ const queue=f.length>=11&&(f[7]>=0||f[8]!=='-')?('탐색 '+Math.max(0,f[7])+'틱'+(f[8]!=='-'?' · '+f[8]:'')):'';
+ const note=(bits&3)===2&&same>1?'같은 자리 '+same+'마리':queue||('총 물 접촉 '+r.wet+'틱'+(r.again?' · 재입수 '+r.again+'회':''));
+ const div=$(j?'newRead':'oldRead');
+ div.replaceChildren();
+ for(const line of [[name+(status?' · '+status:''),'주인까지 '+gap.toFixed(2)+'칸'],['높이 '+(f[1]/1000).toFixed(2),'높이 차 '+(Math.abs(f[1]-p[1])/1000).toFixed(2)]]){
+  const elem=document.createElement('div');elem.append(document.createTextNode(line[0]));
+  const span=document.createElement('span');span.textContent=line[1];elem.append(span);div.append(elem);
+ }
+ const hint=document.createElement('div');hint.className='hint';hint.textContent=note;div.append(hint);
+}
+function surface(canvas){
+ const w=canvas.clientWidth,h=canvas.clientHeight,d=Math.min(devicePixelRatio||1,2);
+ if(canvas.width!==Math.round(d*w)||canvas.height!==Math.round(d*h)){canvas.width=Math.round(d*w);canvas.height=Math.round(d*h)}
+ const ctx=canvas.getContext('2d');ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,w,h);ctx.lineJoin=ctx.lineCap='round';
+ return [ctx,w,h];
+}
+function dot(ctx,x,y,r,color,border='#08191f',stroke=1){
+ ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI);ctx.fill();
+ if(stroke){ctx.strokeStyle=border;ctx.lineWidth=stroke;ctx.stroke()}
+}
+function line(ctx,x,y,tx,ty,color,weight=1){
+ ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(tx,ty);ctx.strokeStyle=color;ctx.lineWidth=weight;ctx.stroke();
+}
+function trace(ctx,q,s,e,color,w,coords,owner=false){
+ ctx.beginPath();
+ for(let k=s;k<=e;k++){
+  const [x,y]=coords(q[k],k);
+  if(k===s||(!owner&&q[k-1][4]!==q[k][4]))ctx.moveTo(x,y);else ctx.lineTo(x,y);
+ }
+ ctx.strokeStyle=color;ctx.lineWidth=w;ctx.stroke();
+}
+function layout(){
+ if(!state.frames)return;
+ const [x,y,z]=state.zone;
+ const a=x[1]-x[0],b=z[1]-z[0];
+ document.querySelector('.slab').classList.toggle('stack',innerWidth<581&&a>19&&a>1.8*b);
+ state.backdrop=['left','right'].map(id=>{
+  const box=$(id), [ctx,w,h]=surface(box);
+  const image=document.createElement('canvas');image.width=box.width;image.height=box.height;
+  const c=image.getContext('2d');c.scale(image.width/w,image.height/h);
+  const unit=Math.min(w/Math.max(9,a+3),h/Math.max(8,b+3),43);
+  const X=v=>w/2+(v-(x[0]+x[1])/2)*unit;
+  const Z=v=>h/2+(v-(z[0]+z[1])/2)*unit;
+  const pos=v=>[X(v[0]/1000),Z(v[2]/1000)];
+  const form=cape(state.kind)||ford(state.kind);
+  c.fillStyle='#091a22';c.fillRect(0,0,w,h);
+  for(const [i,j,top,material] of state.rec.map){
+   const px=X(i),pz=Z(j);if(px>w||pz>h||px+unit<0||pz+unit<0)continue;
+   const wet=material==='WATER'||material==='WET_SLAB';
+   const l=Math.max(13,Math.min(44,17+(top-y[0])*4.1));
+   const color=wet?'#105278':/ICE/.test(material)?'#72a6bd':/LAVA|MAGMA|FIRE/.test(material)?'#993b1d':
+       'hsl('+(form?172:154)+' '+(form?16:21)+'% '+l+'%)';
+   c.fillStyle=color;c.fillRect(px+.2,pz+.2,unit-.45,unit-.45);
+   if(wet)line(c,px+unit*.2,pz+unit*.61,px+unit*.58,pz+unit*.61,'#82d4e046',.9);
+   else if(unit>=21&&top>=y[0]-.7&&top<y[1]+2){
+    c.font='10px system-ui';c.fillStyle='#d2e9eb75';c.textAlign='center';c.fillText(top,px+unit/2,pz+unit/2+3);
+   }
+  }
+  c.setLineDash([3,4]);
+  trace(c,state.rec.pilot,0,state.row.p.ticks-1,'#fff4bda6',1.35,pos,true);
+  c.setLineDash([]);
+  c.font='11px system-ui';c.textAlign='left';c.fillStyle='#091820dc';c.fillRect(5,h-26,unit+44,21);
+  c.fillStyle='#e5f3f5';c.fillText('1칸',19+unit,h-11);
+  line(c,11,h-15,11+unit,h-15,'#e5f3f5',1.7);
+  line(c,11,h-18,11,h-12,'#e5f3f5');line(c,11+unit,h-18,11+unit,h-12,'#e5f3f5');
+  return {ctx,w,h,pos,unit,image};
+ });
+}
+function map(j,k){
+ const {ctx,w,h,pos,unit,image}=state.backdrop[j];
+ ctx.drawImage(image,0,0,w,h);
+ const q=state.frames[j],color=COLORS[j],r=Math.max(3.6,Math.min(8,unit*.245));
+ const here=pos(q[k]),[px,py]=pos(state.rec.pilot[k]);
+ trace(ctx,q,0,k,color+'88',1.8,pos);
+ trace(ctx,q,Math.max(0,k-12),k,color,2.6,pos);
+ for(let i=1;i<=k;i++)if(q[i][4]!==q[i-1][4]){
+  for(const t of [i-1,i]){
+   const [x,y]=pos(q[t]);line(ctx,x-4,y-4,x+4,y+4,'#ff97ac',2.4);line(ctx,x-4,y+4,x+4,y-4,'#ff97ac',2.4);
+  }
+ }
+ for(let i=0;i<state.row.p.n;i++)if(i!==state.row.i){
+  const [x,y]=pos(state.rec.lines[j][i][k]);dot(ctx,x,y,Math.max(r*.72,2.5),'#cedae3c5','#0c1e27a9',1);
+ }
+ ctx.save();ctx.translate(px,py);ctx.rotate(Math.PI*.25);ctx.fillStyle=COLORS[2];ctx.strokeStyle='#413e27';ctx.lineWidth=1.4;
+ ctx.fillRect(-r,-r,2*r,2*r);ctx.strokeRect(-r,-r,2*r,2*r);ctx.restore();
+ dot(ctx,here[0],here[1],r+1,color,'#061920',2);
+ ctx.lineWidth=1;ctx.strokeStyle=color;ctx.beginPath();ctx.arc(...here,r+3.4,0,2*Math.PI);ctx.stroke();
+}
+function profile(k){
+ const [ctx,w,h]=surface($('height'));
+ const min=Math.floor(state.zone[1][0])-.3,max=Math.ceil(state.zone[1][1])+.3;
+ const end=state.row.p.ticks-1;
+ const X=t=>36+(w-48)*t/end,Y=y=>12+(h-25)*(max-y)/(max-min);
+ const pos=(v,k)=>[X(k),Y(v[1]/1000)];
+ ctx.font='11px system-ui';ctx.fillStyle='#accad2';ctx.textAlign='left';
+ for(let y=Math.ceil(min);y<=max;y+=Math.max(1,Math.ceil((max-min)/5))){
+   line(ctx,35,Y(y),w-12,Y(y),'#253f4b');
+   ctx.fillText(y,7,Y(y)+3.5);
+ }
+ for(const j of [2,0,1]){
+   ctx.setLineDash(j===2?[4,4]:j===0?[6,3]:[]);
+   trace(ctx,state.frames[j],0,end,COLORS[j],j===0?2.8:1.7,pos,j===2);
+   if(j!==2){
+     const a=state.frames[j];
+     for(let n=0;n<a.length;n++)if(a[n][3]&1){
+       ctx.fillStyle='#3a9ac8';ctx.fillRect(X(n),h-8+3*j,1+(w-48)/end,2);
+     }
+   }
+ }
+ ctx.setLineDash([]);line(ctx,X(k),5,X(k),h-4,'#d0e0e8af',1);
+ for(const j of [2,0,1])dot(ctx,...pos(state.frames[j][k],k),j===0?4.1:3.15,COLORS[j]);
+}
+function setTime(t){
+ if(!state.frames)return;
+ const end=state.row.p.ticks;
+ state.t=Math.max(1,Math.min(end,Math.round(t)));
+ $('time').value=state.t;$('counter').textContent=state.t+' / '+end+'틱';
+ for(let i=0;i<2;i++){map(i,state.t-1);showRead(i)}
+ profile(state.t-1);
+}
+function pause(){state.running=false;cancelAnimationFrame(state.anim);$('play').textContent='재생'}
+function seek(t){pause();setTime(t)}
+function play(){
+ if(!state.frames)return;
+ if(state.running){pause();return}
+ if(state.t===state.row.p.ticks)setTime(1);
+ $('play').textContent='정지';state.running=true;
+ let last=performance.now(),part=0;
+ function clock(t){
+  if(!state.running)return;
+  part+=Math.min(170,t-last)*Number($('tempo').value)*.02;last=t;
+  if(part>=1){setTime(state.t+Math.trunc(part));part%=1}
+  if(state.t===state.row.p.ticks){pause();return}
+  state.anim=requestAnimationFrame(clock);
+ }
+ state.anim=requestAnimationFrame(clock);
+}
+$('prev').onclick=()=>stepMatch(-1);$('next').onclick=()=>stepMatch(1);
+$('restart').onclick=()=>{seek(1);play()};$('play').onclick=play;$('time').oninput=e=>seek(+e.target.value);
+$('back').onclick=()=>seek(state.t-1);$('forward').onclick=()=>seek(state.t+1);
+$('speed').onchange=$('size').onchange=$('filter').onchange=()=>populate();
+$('group').onchange=()=>restrict();$('slot').onchange=()=>restrict(+$('slot').value);
+$('height').onclick=e=>seek(1+((e.offsetX-36)/(e.currentTarget.clientWidth-48))*(state.row.p.ticks-1));
+window.addEventListener('resize',()=>{if(state.frames){layout();setTime(state.t)}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+document.addEventListener('keydown',e=>{
+ if(e.target.closest('button,input,select,summary')||e.metaKey||e.altKey||e.ctrlKey)return;
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();seek(state.t+(e.key==='ArrowLeft'?-1:1))}
+ if(e.code==='Space'){e.preventDefault();play()}
+});
+$('versions').textContent=versions.join('  →  ');
+$('oldLabel').textContent=versions[0];$('newLabel').textContent=versions[1];
+for(const [k,text] of Object.entries(KIND))if(has(k)){
+ const b=document.createElement('button');b.textContent=text;b.dataset.key=k;b.onclick=()=>setKind(k);document.querySelector('nav').append(b);
+}
+setKind(has('bank')?'bank':packs[0].kind);
+</script>
+</body>
+</html>

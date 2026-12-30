@@ -1,0 +1,16 @@
+{
+  "files": {
+    "cape": "b9425833979c7eafd532fad6d90e720cd6aa85eae371010a33031bef36642905",
+    "routes": "60aecbc2a8ea734f40de8e0ffee39988df7b8d9a88b79d0a6c9134c8476f23d4",
+    "tracks": "31912be70d4456cc08b90b4c3e61de95d21162c2490774361a407a0bf6c2cddd"
+  },
+  "stamp": {
+    "count": 8,
+    "disabled": false,
+    "mode": "cape",
+    "offset": 0,
+    "rate": 20,
+    "sha256": "1f241f479d4d9b8d4d33edd17df039a070272812580b66eb02723ea9e7918278"
+  },
+  "version": "3.91.1"
+}

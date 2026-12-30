@@ -75,7 +75,8 @@ final class NaturalCheck implements TrailChecks.Scenario {
     // A swimmer can follow a stream beyond the box spanned by both
     // starts. Keep the banks on the map during a long detour.
     static final int BORDER=15;
-    final PrintWriter trace,cover,steering;
+    final PrintWriter trace,cover,steering,exits;
+    int recorded;
     int first,pass,time,waitStart,loaded,ready;
     NaturalCheck(TrailChecks lab)throws Exception{
         this.lab=lab;world=lab.world;
@@ -100,6 +101,10 @@ final class NaturalCheck implements TrailChecks.Scenario {
         cover=new PrintWriter(Files.newBufferedWriter(Path.of("check-map.csv")));
         cover.println("test,x,y,z,ground");
         steering=new PrintWriter(Files.newBufferedWriter(Path.of("check-steering.csv")));
+        if (Boolean.getBoolean("checks.exits")) {
+            exits = new PrintWriter(Files.newBufferedWriter(Path.of("check-exits.csv")));
+            exits.println("test,n,slot,tick,age,targetX,targetY,targetZ,active");
+        } else exits = null;
         steering.println("test,n,slot,tick,jumping,follow,rest,path,ix,nx,ny,nz,tx,ty,tz,vx,vy,vz,trek,air,wait,brake,nextStep,stepX,stepY,stepZ,launchX,launchY,launchZ");
     }
     @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
@@ -182,6 +187,16 @@ final class NaturalCheck implements TrailChecks.Scenario {
             long brake=-1;
             try{brake=now-((Number)field(goal,"braked")).longValue();}
             catch(NoSuchFieldException ignored){} // Released baseline.
+            if (exits != null) {
+                Object rest = field(c,"rest"), exit = field(rest,"exit");
+                Location chosen = (Location)field(exit,"pad");
+                long age = now - (long)field(exit,"last");
+                if (chosen != null && age >= 0 && age <= 1) {
+                    exits.println(route.name+","+n+","+a.slot+","+t+","+age+","+xyz(chosen)+","
+                        +(chosen == field(rest,"spot") ? 1 : 0));
+                    recorded++;
+                }
+            }
             Object trek=field(c,"trek");
             List<?> routePoints=(List<?>)field(trek,"pads");
             int j=(int)field(trek,"next");
@@ -252,6 +267,11 @@ final class NaturalCheck implements TrailChecks.Scenario {
     public boolean play(int t)throws Exception{
         if(wave.isEmpty()){
             if(first==roads.size()){
+                if (exits != null) {
+                    exits.close();
+                    if (exits.checkError()) throw new AssertionError("exit log");
+                    lab.getLogger().info("CHECKS_EXITS "+recorded);
+                }
                 trace.close();cover.close();steering.close();
                 if(trace.checkError()||cover.checkError()||steering.checkError())throw new AssertionError("I/O");
                 return true;

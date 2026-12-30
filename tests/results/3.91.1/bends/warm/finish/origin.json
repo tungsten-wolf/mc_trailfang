@@ -1,0 +1,19 @@
+{
+  "arm": "finish",
+  "files": {
+    "cape": "bdcbf3ea6c222b841e7cf1a83ea8bc4fcb15bcad5b14d506d66694c05c74f257",
+    "plans": "8b7185784f921cc5d62ef1d90064434f4459cc3099d3a975ebf9b23ce2996c54",
+    "routes": "d6a7366588d6f4ec9c046dc08f8f6739b624d7d1e78fe50e3e3bbd23eddf88c4",
+    "tracks": "ab1505abed3a6f3c1c7c8fa8b1fa258425ce05124852265cc10d616ea174201e"
+  },
+  "mode": "warm",
+  "stamp": {
+    "count": 4,
+    "disabled": false,
+    "mode": "cape",
+    "offset": 0,
+    "rate": 88,
+    "sha256": "e048b74c91e327f7eb0f913cf5e1451ae7b3f0a3c6712c2a453b0ca5c1fae122",
+    "warm": 220
+  }
+}

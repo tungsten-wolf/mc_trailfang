@@ -82,6 +82,18 @@ public final class PaceChecks extends DuelChecks {
             if (fixed) v.getMoveControl().setWantedPosition(27,FLOOR,.5,Double.parseDouble(scene.substring(5)));
             if (wild && w.getTarget()!=enemy.bukkit) w.setTarget(enemy.bukkit);
             if (transfer) log("transfer "+run+","+t+","+(w.getTarget()==enemy.bukkit)+","+w.isSitting());
+            if (Boolean.getBoolean("swimFollow")) {
+                Object c = pet(w);
+                Object trek = field(c,"trek"), goal = field(c,"goal");
+                var status = trek.getClass().getDeclaredMethod("status");
+                status.setAccessible(true);
+                var rest = field(c,"rest");
+                var route = field(goal,"route");
+                log("swimmer "+String.join(",", ""+run,""+t,""+w.isInWater(),""+owner.bukkit.isInWater(),
+                    ""+field(goal,"following"),""+field(goal,"running"),""+status.invoke(trek),
+                    ""+(field(trek,"job")!=null),""+(field(route,"route")!=null),
+                    ""+(field(rest,"spot")!=null),""+field(goal,"order")));
+            }
             var attr = w.getAttribute(Attribute.MOVEMENT_SPEED);
             var b = follow && (!transfer || t<36) ? owner.bukkit.getLocation() : enemy.bukkit.getLocation();
             log("pace "+String.join(",",scene,""+run,""+t,""+pack.indexOf(w),""+a.getX(),""+a.getY(),

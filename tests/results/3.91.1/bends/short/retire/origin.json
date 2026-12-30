@@ -1,0 +1,18 @@
+{
+  "arm": "retire",
+  "files": {
+    "cape": "75ddf2b602dd257a84f89e06ad8612e50a0f9e7214cc206a9c127c7d2bb32b4d",
+    "plans": "64c9779993f1a935afce651865ea78e6b82d8ac756f4b3e10e2e2eaf3acce3b8",
+    "routes": "f9e8a8040883625a9fa28eb8ef26d107f14cd0af886802f25411cc27b700c6d6",
+    "tracks": "cfce9b405d92468362f05bc8a63165e21441de894161eb5334650b7beee91d50"
+  },
+  "mode": "short",
+  "stamp": {
+    "count": 4,
+    "disabled": false,
+    "mode": "cape",
+    "offset": 0,
+    "rate": 88,
+    "sha256": "1f241f479d4d9b8d4d33edd17df039a070272812580b66eb02723ea9e7918278"
+  }
+}

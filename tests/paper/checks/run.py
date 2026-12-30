@@ -89,7 +89,7 @@ def test(cfg,mode):
 def server(cfg,work,dest,mode,saved=False):
     args=['java','-Xms280m','-Xmx2650m','-XX:ActiveProcessorCount=2','-Dchecks.mode='+mode,
           '-Dchecks.count='+str(cfg.count),'-Dchecks.offset='+str(cfg.offset),'-Dchecks.rate='+str(cfg.rate),
-          '-Dchecks.routes='+str(cfg.routes).lower(),'-Dchecks.span='+str(cfg.span),'-Dchecks.disabled='+str(cfg.disable).lower(),'-Dchecks.settle='+str(cfg.settle),'-jar','server.jar','--nogui']
+          '-Dchecks.exits='+str(cfg.exits).lower(),'-Dchecks.plans='+str(cfg.plans).lower(),'-Dchecks.warm='+str(cfg.warm),'-Dchecks.hold='+str(cfg.hold),'-Dchecks.routes='+str(cfg.routes).lower(),'-Dchecks.span='+str(cfg.span),'-Dchecks.disabled='+str(cfg.disable).lower(),'-Dchecks.settle='+str(cfg.settle),'-jar','server.jar','--nogui']
     log=dest/('server.log' if not saved else mode+'.log')
     with log.open('wb')as stream:
         process=subprocess.run(args,cwd=work,stdin=subprocess.DEVNULL,stdout=stream,stderr=subprocess.STDOUT,
@@ -103,6 +103,16 @@ def server(cfg,work,dest,mode,saved=False):
         raise RuntimeError('Chunks not ready')
     stamp = dict(mode=mode, disabled=cfg.disable, count=cfg.count, offset=cfg.offset,
                  rate=cfg.rate, sha256=digest(work/'plugins/TrailFang.jar'))
+    if cfg.exits:
+        assert 'CHECKS_EXITS ' in data and (work/'check-exits.csv').is_file()
+    if cfg.plans:
+        assert 'CHECKS_PLANS ' in data and (work/'check-plans.csv').is_file()
+    if cfg.warm:
+        assert 'CHECKS_WARM 220' in data
+        stamp['warm']=220
+    if mode=='restore' and cfg.hold:
+        assert 'CHECKS_FREED '+str(cfg.hold) in data
+        stamp['hold']=cfg.hold
     if mode=='field' and cfg.span!=320:stamp['span']=cfg.span
     if mode=='field' and cfg.settle!=240:stamp['settle']=cfg.settle
     (dest/(mode+'.json')).write_text(json.dumps(stamp,sort_keys=True)+'\n',encoding='ascii')
@@ -111,12 +121,16 @@ def server(cfg,work,dest,mode,saved=False):
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     for k in ('paper','jar','out'):parser.add_argument(k,type=Path)
-    parser.add_argument('modes',nargs='+',choices=['armor','trial','recall','shore','cliff','banks','ravine','rims','climb','perch','shelf','crest','cove','skid','shoal','post','survey','restart','field','impact','origin'])
+    parser.add_argument('modes',nargs='+',choices=['armor','trial','recall','shore','cliff','banks','ravine','rims','climb','perch','shelf','crest','cove','cape','ford','skid','shoal','post','survey','restart','field','impact','origin'])
     parser.add_argument('--count',type=int,default=1)
     parser.add_argument('--span',type=int,choices=(320,960),default=320)
     parser.add_argument('--offset',type=int,default=0)
     parser.add_argument('--rate',type=int,default=20)
-    parser.add_argument('--routes',action='store_true',help='Include the route planner queue for cove')
+    parser.add_argument('--exits',action='store_true',help='Record active WaterExit pads during field checks (3.91.0 and later)')
+    parser.add_argument('--plans',action='store_true',help='Also count cancelled planner jobs in cape trials')
+    parser.add_argument('--warm',action='store_true',help='Leave the assembled cape or ford untouched for 220 ticks before each round')
+    parser.add_argument('--routes',action='store_true',help='Include the route planner queue for cove or cape')
+    parser.add_argument('--hold',type=int,choices=(0,220,660),default=0,help='Occupy both chunk tickets after requesting the archived seats')
     parser.add_argument('--disable',action='store_true')
     parser.add_argument('--seed',type=Path,help='Previous JAR used to save the original roster for restart')
     parser.add_argument('--layout',type=Path,help='Route CSV from select_fields.py')
@@ -124,7 +138,11 @@ if __name__=='__main__':
                         help='Field only. Wait this many ticks for scheduled fluids before the map and first walk.')
     parser.add_argument('--world',type=Path,help='Surveyed test server folder with seed.txt and worlds/practice')
     c=parser.parse_args()
-    if c.routes and 'cove' not in c.modes:parser.error('--routes is for cove')
+    if c.exits and c.modes!=['field']:parser.error('--exits needs field')
+    if c.plans and (not c.routes or c.modes!=['cape']):parser.error('--plans needs cape with --routes')
+    if c.warm and not set(c.modes)<={'cape','ford'}:parser.error('--warm is for cape or ford only')
+    if c.hold and c.modes!=['restart']:parser.error('--hold is for restart only')
+    if c.routes and not {'cove','cape'}.intersection(c.modes):parser.error('--routes is for cove or cape')
     if 'field' in c.modes:
         if c.modes!=['field'] or not c.layout or not c.world or c.count!=1 or c.offset!=0:
             parser.error('Use field on its own with --layout and --world and default count and offset')

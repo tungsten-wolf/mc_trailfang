@@ -1,0 +1,11 @@
+{
+  "disabled": false,
+  "files": {
+    "rims.csv.gz": "8fc633b9599852bdddc448024aec9fbb315a785a0773f0c7a729c0dad0215c24",
+    "tracks.csv.gz": "4d3b9d36cc1d1e83011d169ec72fd1a06e65c0b34bdf091db074d2bf1b267d90"
+  },
+  "first": 0,
+  "rate": 88,
+  "runs": 8,
+  "sha256": "1f241f479d4d9b8d4d33edd17df039a070272812580b66eb02723ea9e7918278"
+}

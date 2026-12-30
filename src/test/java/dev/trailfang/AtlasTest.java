@@ -59,6 +59,7 @@ public final class AtlasTest {
     }
 
     public static void main(String[] args) {
+        retired();
         plain();
         steps();
         ladder();
@@ -69,13 +70,69 @@ public final class AtlasTest {
         followDetour();
         movingBank();
         shortSearch();
+        shareBank();
         airTurn();
         water();
         banks();
+        riverTurns();
         closed();
         flight();
         random();
         System.out.println("AtlasTest passed: " + checks + " checks");
+    }
+
+    private static void shareBank() {
+        var id = new java.util.UUID(1, 1);
+        Request bank = new Request(0,0,63,1,-1,67,true,false,false,2,24000,4,false,true);
+        Request noJump = new Request(0,0,63,1,-1,67,false,false,false,2,24000,4,false,true);
+        Request normal = new Request(0,0,63,1,-1,67,true,false,false,2,24000,4,false,false);
+        check(Atlas.stale(bank, 0, 0, 41), "the low shelf is near the new start");
+        check(Atlas.stale(bank, -1, -1, 41), "check across negative chunk boundaries");
+        check(!Atlas.stale(bank, 1, 0, 120), "do not replace a distant neighbour");
+        check(!Atlas.stale(bank, 0, -1, 40), "allow the pack to reuse recent copies");
+        check(!Atlas.stale(normal, 0, 0, 200), "normal requests still use the usual lifetime");
+        check(Atlas.stale(normal, 0, 0, 201), "normal expiry");
+        check(!Atlas.stale(noJump, 0, 0, 101), "no extra copies when jumps are off");
+        Request shifted = new Request(29,-13,63,31,-14,67,true,false,false,2,24000,4,false,true);
+        check(Atlas.stale(shifted, 2, -1, 42) && !Atlas.stale(shifted, 2, -2, 42),
+                "include an exact positive boundary, stop at the negative one");
+        Atlas.Job request = new Atlas.Job(id, null, bank, 42);
+        check(!request.attach(new java.util.UUID(1,2),bank,42),"no sharing across worlds");
+        check(!request.attach(id,noJump,42),"packmate may not jump");
+        check(!request.attach(id,normal,42),"dry request has different clearance");
+        check(!request.attach(id,bank,49),"no stale reader");
+        check(request.attach(id,bank,48),"one shore search for two readers");
+        request.release();
+        check(!request.dropped,"another wolf is still waiting");
+        request.release();
+        check(request.dropped && !request.attach(id,bank,48),"the last cancellation is final");
+        request = new Atlas.Job(id, null, normal, 42);
+        check(!request.attach(id,normal,42),"ordinary trips stay independent");
+        request = new Atlas.Job(id, null, bank, 42);
+        request.result = new Result(End.CLOSED, java.util.List.of(), 0, 0);
+        request.release();
+        check(!request.dropped && !request.attach(id,bank,43),"finished job is never reused");
+    }
+
+    // A reader may leave while another wolf still needs this exact route.
+    private static void retired() {
+        Ground walk = new Ground().fill(-5,70,-1,-1,-4,4,STONE);
+        var id = new java.util.UUID(1,1);
+        var q = new Request(0,0,0,64,0,0,true,false,false,2,24000,4,false,true);
+        var shared = new Atlas.Job(id,null,q,42);
+        check(shared.attach(id,q,43),"second reader added");
+        shared.release();
+        Result found = new AtlasSearch(new AtlasBody(walk),q).run(() -> shared.dropped);
+        check(found.end() == End.FOUND && found.expanded() > 32,"one reader still needs the answer");
+        var solo = new Atlas.Job(id,null,q,42);
+        int[] polls = {0};
+        Result retired = new AtlasSearch(new AtlasBody(walk),q).run(() -> {
+            if (++polls[0] == 2) solo.release();
+            return solo.dropped;
+        });
+        check(retired.end() == End.LIMIT && retired.expanded() == 32 && polls[0] == 2,
+                "stop an obsolete search while the worker is still expanding it");
+        check(retired.pads().isEmpty(),"do not hand out an incomplete path");
     }
 
     private static void plain() {
@@ -333,7 +390,62 @@ public final class AtlasTest {
         }
     }
 
+    private static void riverTurns() {
+        for (int dx : new int[]{-1,1}) for (int dz : new int[]{-1,1}) for (int axis : new int[]{0,1}) {
+            int u=dx*axis, v=dz*(1-axis), sx=dx-u, sz=dz-v;
+            int x=2*u+sx, z=2*v+sz;
+            Ground g=new Ground().fill(0,0,-1,-1,0,0,STONE)
+                .fill(u,u,-1,-1,v,v,AtlasCell.WATER).fill(2*u,2*u,-1,-1,2*v,2*v,AtlasCell.WATER)
+                .fill(sx,sx,-1,2,sz,sz,STONE)
+                .fill(dx,dx,-1,1,dz,dz,STONE).fill(x,x,-1,0,z,z,STONE);
+            AtlasBody body=new AtlasBody(g);
+            var up=new Request(0,0,0,sx,sz,3,true,false,false,2,1200,4,false,true);
+            var flat=new Request(0,0,0,sx,sz,3,true,false,false,2,1200,4);
+            var noLeap=new Request(0,0,0,sx,sz,3,false,false,false,2,1200,4,false,true);
+            Result r=new AtlasSearch(body,up).run();
+            check(r.end()==End.FOUND && uses(r,Way.LEAP),"one dry turn around the cliff " + r);
+            check(new AtlasSearch(body,flat).run().end()!=End.FOUND,"not requested outside a bank");
+            check(new AtlasSearch(body,noLeap).run().end()!=End.FOUND,"jumping is disabled");
+            int i=1;
+            while (r.pads().get(i).way()!=Way.LEAP)i++;
+            Pad start=r.pads().get(i-1), end=r.pads().get(i);
+            check(start.onRim() && end.onRim() && !r.pads().get(i+1).onRim(),"rise and walk to centre");
+            check(body.clearRisingTurn(start.x(),0,start.z(),end.x(),end.z()),"passing wall");
+            check(!body.clearBankTurn(start.x(),0,start.z(),end.x(),end.z()),"straight would hit wall");
+            double a=end.x()-start.x(), b=end.z()-start.z();
+            int ticks=AtlasBody.flight(1);
+            double ax=0,az=0,vx=0,vz=0;
+            for(int t=1;t<=ticks;t++){
+                double px=AtlasBody.bankStride(a,b,(double)t/ticks), pz=AtlasBody.bankStride(b,a,(double)t/ticks);
+                double wx=px-ax,wz=pz-az;
+                check(Math.hypot(wx,wz)<=AtlasSearch.REACH,"ordinary horizontal reach");
+                if(t>1)check(Math.hypot(wx-vx*.91,wz-vz*.91)<=Trek.airControl(t-1),"ordinary air input");
+                vx=wx;vz=wz;ax=px;az=pz;
+            }
+            check(Math.abs(ax-a)+Math.abs(az-b)<1e-8,"arc lands at target");
+            g.fill(u,u,1,1,v,v,STONE);
+            check(!body.clearRisingTurn(start.x(),0,start.z(),end.x(),end.z()),"low ceiling");
+            g.fill(u,u,1,1,v,v,AtlasCell.AIR).fill(2*u,2*u,0,0,2*v,2*v,AtlasCell.WATER);
+            g.fill(2*u,2*u,1,1,2*v,2*v,AtlasCell.WATER);
+            check(!body.clearRisingTurn(start.x(),0,start.z(),end.x(),end.z()),"new current");
+            g.fill(2*u,2*u,0,1,2*v,2*v,AtlasCell.AIR).fill(x,x,1,1,z,z,AtlasCell.FIRE);
+            check(new AtlasSearch(body,up).run().end()!=End.FOUND,"burning bank");
+            g.fill(x,x,1,1,z,z,AtlasCell.AIR).fill(u,u,-1,-1,v,v,AtlasCell.LAVA);
+            check(new AtlasSearch(body,up).run().end()!=End.FOUND,"no turn over lava");
+        }
+    }
+
     private static void banks() {
+        Location lip = new Location(null, .5, 73, .5), owner = new Location(null, 2.5, 74, .5);
+        Pad step = new Pad(1.5,74,.5,Mode.GROUND,Way.HOP,0,false);
+        check(Trek.lastStep(lip,owner,step),"finish a one-block step alongside the owner");
+        check(!Trek.lastStep(lip,owner.clone().subtract(1,0,0),step),"do not end on the owner");
+        check(!Trek.lastStep(lip,owner.clone().subtract(0,1,0),step),"never step above the owner");
+        check(!Trek.lastStep(lip.clone().subtract(0,.2,0),owner,step),"ordinary step only");
+        check(!Trek.lastStep(lip.clone().subtract(1,0,0),owner,step),"no extra parkour");
+        check(!Trek.lastStep(lip,owner,step.atRim(1.4,.5)),"no extra edge takeoff");
+        check(!Trek.lastStep(lip,owner,new Pad(1.5,74,.5,Mode.GROUND,Way.LEAP,0,false)),"no last leap");
+        check(!Trek.lastStep(lip,owner,new Pad(1.5,74,.5,Mode.WATER,Way.HOP,0,false)),"no reentry");
         for (int dx : new int[]{-1,1}) for (int dz : new int[]{-1,1}) for (int axis : new int[]{0,1}) {
             int wx = axis * dx, wz = (1 - axis) * dz;  // water side
             int x = dx - wx, z = dz - wz;             // high side

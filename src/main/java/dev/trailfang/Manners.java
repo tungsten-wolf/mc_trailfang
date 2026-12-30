@@ -116,7 +116,7 @@ final class Manners {
             }
             if (searched || now - stay.since < 20L || now < stay.next || at.getWorld() != center.getWorld()
                 || at.distanceSquared(center) > 64.0 || !WorkSpace.available(c, now) || c.wolf.getPathfinder().hasPath()
-                || !poor(at)) {
+                || !(poor(at) || crowded(c, at, pack))) {
                 continue;
             }
             searched = true; // at most one search per owner per tick
@@ -125,6 +125,20 @@ final class Manners {
             stay.until = now + 30L;
             if (stay.spot != null) walk(c, stay, center, now);
         }
+    }
+
+    // A group can end a long climb at exactly the same position.
+    // Leave one wolf in place. The rest may take a short ordinary walk,
+    // only if a free, dry spot exists. No jump or shove is needed.
+    private static boolean crowded(Companion c, Location at, List<Companion> pack) {
+        if (!c.app.cfg.enhancedFollowPathfinding || c.goal == null || c.goal.followingOwner()
+                || c.goal.busy() || c.trek.active() || c.shoved.on(c.wolf, c.app.time)) return false;
+        for (Companion other : pack) {
+            if (other.wolf.getEntityId() >= c.wolf.getEntityId() || !other.wolf.isOnGround()
+                    || other.wolf.getWorld() != at.getWorld() || !other.wolf.isValid()) continue;
+            if (other.wolf.getLocation().distanceSquared(at) < .0625) return true;
+        }
+        return false;
     }
 
     private static void walk(Companion c, Stay stay, Location center, long now) {

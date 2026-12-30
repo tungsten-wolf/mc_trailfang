@@ -80,11 +80,26 @@ final class Atlas {
         volatile boolean dropped, failed;
         volatile long nanos;
 
-        Job(World world, AtlasSearch.Request ask, long now) {
-            this.world = world.getUID();
+        // Only the server thread attaches or releases readers. The
+        // worker sees an immutable request and tests dropped as before.
+        private int readers = 1;
+
+        Job(UUID world, Location at, AtlasSearch.Request ask, long now) {
+            this.world = world;
             this.ask = ask;
-            this.any = new Location(world, ask.x(), ask.y(), ask.z());
+            this.any = at;
             this.asked = now;
+        }
+
+        boolean attach(UUID id, AtlasSearch.Request request, long now) {
+            if (!request.bankRise() || now < asked || now - asked > 6 || dropped || failed
+                    || result != null || !world.equals(id) || !ask.equals(request)) return false;
+            readers++;
+            return true;
+        }
+
+        void release() {
+            if (--readers == 0 && result == null) dropped = true;
         }
     }
 
@@ -118,8 +133,15 @@ final class Atlas {
 
     /** Null when too much is waiting already. */
     Job ask(World world, AtlasSearch.Request ask, long now) {
+        UUID id = world.getUID();
+        if (ask.bankRise()) {
+            // A pack can emerge onto the same single block. Each wolf
+            // still checks its actual launch, landing and live hazards.
+            for (Job j : this.running) if (j.attach(id, ask, now)) return j;
+            for (Job j : this.waiting) if (j.attach(id, ask, now)) return j;
+        }
         if (this.waiting.size() + this.running.size() >= MOST_WAITING) return null;
-        Job job = new Job(world, ask, now);
+        Job job = new Job(id, new Location(world, ask.x(), ask.y(), ask.z()), ask, now);
         area(job.wanted, ask, firstMargin(ask));
         this.waiting.add(job);
         this.pump();
@@ -190,13 +212,23 @@ final class Atlas {
         }
     }
 
+    // A newly exposed shelf may have changed while this wolf was still
+    // swimming. Re-read only old copies touching its first three steps.
+    // Keep the per-tick limit and the loaded-chunks-only check in gather.
+    static boolean stale(AtlasSearch.Request ask, int cx, int cz, long age) {
+        if (age > FRESH) return true;
+        if (age <= 40 || !ask.bankRise() || !ask.jump() || ask.gy() <= ask.y() + 1.3) return false;
+        return cx >= (ask.x() - 3 >> 4) && cx <= (ask.x() + 3 >> 4)
+            && cz >= (ask.z() - 3 >> 4) && cz <= (ask.z() + 3 >> 4);
+    }
+
     private boolean gather(World world, Job job) {
         Map<Long, Slab> known = this.worlds.computeIfAbsent(job.world, k -> new HashMap<>());
         for (Iterator<Long> it = job.wanted.iterator(); it.hasNext(); ) {
             long key = it.next();
             int cx = (int) (key >> 32), cz = (int) key;
             Slab slab = known.get(key);
-            if (slab == null || this.now - slab.copied > FRESH) {
+            if (slab == null || stale(job.ask, cx, cz, this.now - slab.copied)) {
                 if (!world.isChunkLoaded(cx, cz)) {
                     it.remove();
                     continue;
@@ -234,7 +266,7 @@ final class Atlas {
             }
             long began = System.nanoTime();
             try {
-                AtlasSearch.Result found = new AtlasSearch(new AtlasBody(this.reader(job)), job.ask).run();
+                AtlasSearch.Result found = new AtlasSearch(new AtlasBody(this.reader(job)), job.ask).run(() -> job.dropped);
                 job.nanos = System.nanoTime() - began;
                 job.found = found;
             } catch (RuntimeException | LinkageError ex) {

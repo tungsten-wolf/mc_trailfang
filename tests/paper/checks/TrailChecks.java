@@ -46,7 +46,7 @@ public final class TrailChecks extends JavaPlugin implements Listener {
                 case "place","origin" -> new OriginCheck(this);
                 case "recall" -> new RecallCheck(this);
                 case "archive", "disabled", "restore" -> new RestartCheck(this);
-                case "shore", "cliff", "banks", "ravine", "rims", "climb", "perch", "shelf", "crest", "cove","skid", "shoal", "post" -> new FollowCheck(this);
+                case "shore", "cliff", "banks", "ravine", "rims", "climb", "perch", "shelf", "crest", "cove","cape","ford","skid", "shoal", "post" -> new FollowCheck(this);
                 default -> throw new IllegalArgumentException(mode);
             };
             Bukkit.getPluginManager().registerEvents(scene,this);
@@ -60,7 +60,7 @@ public final class TrailChecks extends JavaPlugin implements Listener {
         if(prepared)return true;
         int last=switch(mode){
             case "armor","impact","trial" -> 0;
-            case "place","origin","survey","shore","banks","shoal","post","rims","climb","perch","shelf","crest","cove","skid","ravine","cliff" -> 10;
+            case "place","origin","survey","shore","banks","shoal","post","rims","climb","perch","shelf","crest","cove","cape","ford","skid","ravine","cliff" -> 10;
             default -> -2;
         };
         if(last>=0){
