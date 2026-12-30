@@ -508,6 +508,13 @@ public final class RefactoredSuiteTest {
             check(EdgeStop.support(new Location(w, 1.1, 65, 1.5), .10, 64.1) == 64, "wall shape missed");
             check(EdgeStop.support(new Location(w, 1.5, 67, 1.5), .29, 66.5) == Double.NEGATIVE_INFINITY,
                 "unsupported descent cannot stop midair");
+            grid.put("4,64,4", Material.END_ROD);
+            shapes.put("4,64,4", List.of(new BoundingBox(.375, 0, .375, .625, 1, .625)));
+            var thinTop = new Location(w, 4.5, 67, 4.5);
+            check(EdgeStop.support(thinTop, .30, 65) == 65 && EdgeStop.support(thinTop, .30, 65, true) < 65,
+                "the tip supports a real paw but is not a walking destination for a resting wolf");
+            check(EdgeStop.support(new Location(w, .5, 65, 1.5), .30, 64.4, true) == 64.5,
+                "a broad slab still accepts an ordinary step down");
             check(EdgeStop.rejected(9.25f, .25) == 9 && EdgeStop.rejected(.05f, .08) == 0,
                 "subtract only the rejected part of the current step");
             check(Trek.crossesAway(.98, 1.03, .4) && Trek.crossesAway(-1.98, -2.02, -.5),
@@ -781,6 +788,12 @@ public final class RefactoredSuiteTest {
         double part = Armor.SHELL_SHARE;
         checkClose(Armor.afterArmor(Armor.reducedDamage(9, 9, 0, 1 - part, false), 9, 0), Armor.afterArmor(9, 9, 0) * (1 - part), .01, "the shell takes its share");
         checkClose(Armor.reducedDamage(8, 9, 0, .5, true), 4, 1e-9, "also of a fall");
+        checkClose(Armor.mineralBase(10, 15, 0, true, true), 6, 1e-9, "iron softens a fall");
+        checkClose(Armor.mineralBase(10, 15, 0, false, true), 10, 1e-9, "ordinary blows handled by the game");
+        checkClose(Armor.mineralBase(10, 15, 0, true, false), 10, 1e-9, "drowning bypasses both coats");
+        checkClose(Armor.mineralBase(10, 0, 0, true, true), 10, 1e-9, "no protection from empty attributes");
+        check(Armor.mineralBase(10, 20, 3, true, true) < Armor.mineralBase(10, 18, 2, true, true),
+                "netherite is tougher than diamond");
         check(Armor.attack("turtle") == 0 && Armor.attack("iron") == 1, "turtle scute armor adds no damage");
         var blow = new Might.Blow(9, false);
         double iron = new Might.Body(40, 0, 0, 15, 0, 0, 0, 5).lasts(blow, null), shell = new Might.Body(40, 320, part, 9, 0, 0, 0, 4).lasts(blow, null), coat = new Might.Body(40, 64, 1, 0, 0, 0, 0, 4).lasts(blow, null);
@@ -1947,6 +1960,116 @@ public final class RefactoredSuiteTest {
         System.out.println("[PASS] testGuestsAreOnlyWarned");
     }
 
+    private static void testFootholdsAndSwimming() throws Exception {
+        check(EdgeStop.coast(0) == 0 && EdgeStop.coast(.5) < EdgeStop.coast(2)
+            && EdgeStop.coast(25) <= 5.5, "allow for carry to a lower landing, bounded at long drops");
+
+        var to = new AtlasSearch.Pad(1.5, 71, .5, AtlasSearch.Mode.GROUND, AtlasSearch.Way.HOP, 5, false);
+        var step = new AtlasSearch.Pad(1.5, 71, .5, AtlasSearch.Mode.GROUND, AtlasSearch.Way.WALK, 5, false);
+        var leap = new AtlasSearch.Pad(1.5, 71, .5, AtlasSearch.Mode.GROUND, AtlasSearch.Way.LEAP, 5, false);
+        var wet = proxy(Wolf.class, (m, a) -> m.equals("isInWater") ? true : null);
+        var shore = new Location(null, .2, 69.55, .5);
+        check(EdgeStop.takeoffFloor(91, false) == 88 && EdgeStop.takeoffFloor(91, true) > 89.25
+                && EdgeStop.takeoffFloor(91, true) < 90, "a jump at a three-block drop needs room to land");
+        check(Trek.missedStep(69, to) && Trek.missedStep(69.5, step)
+                && !Trek.missedStep(70, to) && !Trek.missedStep(69.75, to)
+                && !Trek.missedStep(71, step) && !Trek.missedStep(72, to)
+                && !Trek.missedStep(69, leap), "recheck the rise from the floor after losing a step");
+        var test = Trek.class.getDeclaredMethod("blockedLip", Wolf.class, Location.class, AtlasSearch.Pad.class, long.class);
+        test.setAccessible(true);
+        var modes = Trek.class.getDeclaredField("kind").getType().getEnumConstants();
+        var trek = new Trek();
+        setField(trek, "kind", java.util.Arrays.stream(modes).filter(k -> "FOLLOW".equals(k.toString())).findFirst().orElseThrow());
+        for (long i = 1; i <= 22; ++i) {
+            check(!(boolean)test.invoke(trek, wet, shore.clone().add(0, i%2 * .7, 0), to, i),
+                    "allow the first swim strokes before retrying a bank");
+        }
+        check((boolean)test.invoke(trek, wet, shore, to, 23L) && trek.retryBank(52) && !trek.retryBank(53),
+                "vertical bobbing alone is not progress and the retry expires");
+        check(!(boolean)test.invoke(trek, wet, shore, step, 24L)
+                && !(boolean)test.invoke(trek, wet, shore, step, 40L)
+                && !(boolean)test.invoke(trek, wet, shore.clone().add(.25, 0, 0), step, 48L)
+                && !(boolean)test.invoke(trek, wet, shore, leap, 49L),
+                "restart on a new step or horizontal progress and leave real leaps alone");
+
+        var under = new AtlasSearch.Pad(1.5, 69.25, .5, AtlasSearch.Mode.WATER, AtlasSearch.Way.SWIM, 5, false);
+        var deep = proxy(Wolf.class, (m,a) -> true);
+        var column = shore.clone().add(1.2, 0, 0);
+        check(!(boolean)test.invoke(trek, wet, shore, under, 51L)
+                && !(boolean)test.invoke(trek, wet, shore, under, 64L)
+                && !(boolean)test.invoke(trek, wet, column, under, 73L)
+                && !(boolean)test.invoke(trek, deep, shore, under, 74L)
+                && (boolean)test.invoke(trek, wet, shore, under, 75L),
+                "abandon a blocked lateral approach, not a bubble column or an actual dive");
+
+        check(Exile.watchRange(.90, true, Material.DIAMOND_SWORD) == 6.75
+            && Exile.watchRange(.74, true, Material.DIAMOND_SWORD) == 9.5
+            && Exile.watchRange(.90, false, Material.DIAMOND_SWORD) == 9.5
+            && Exile.watchRange(1, true, Material.MACE) == 9.5
+            && Exile.watchRange(1, true, Material.WOODEN_SPEAR) == 9.5
+            && Exile.watchRange(1, true, Material.NETHERITE_SPEAR) == 9.5,
+            "a healthy guard on solid ground watches melee without giving up spear and mace distance");
+        var exit = new WaterExit();
+        check(WaterExit.exitCost(3, 16, false) > WaterExit.exitCost(7, 25, true)
+                && WaterExit.exitCost(1, 16, false) < WaterExit.exitCost(14, 16, true)
+                && !Double.isFinite(WaterExit.exitCost(2, 36, false)),
+                "prefer room beyond the bank without excluding a lone dry block");
+
+        // No path or destination, and no Bukkit server available for a
+        // speculative owner lookup. A nearby slope is not a reason to jump.
+        Companion idle = OBJENESIS.newInstance(Companion.class);
+        var noPath = proxy(Pathfinder.class, (m, a) -> null);
+        setField(idle, "wolf", proxy(Wolf.class, (m, a) -> m.equals("getPathfinder") ? noPath : null));
+        TrackGoal order = OBJENESIS.newInstance(TrackGoal.class);
+        setField(order, "route", new RoutePilot());
+        setField(idle, "goal", order);
+        check(Step.aim(idle, shore) == null, "no jump toward a visible owner before following");
+        World slopeWorld = proxy(World.class, (m, a) -> null);
+        shore.setWorld(slopeWorld);
+        var upSlope = shore.clone().add(3, 2, 0);
+        check(TrackGoal.nextSlope(shore, upSlope, 48, 36, 8)
+                && TrackGoal.nextSlope(upSlope, shore, 1, 36, 8)
+                && !TrackGoal.nextSlope(new Location(null, .2, 69.55, .5), upSlope, 8, 36, 8)
+                && !TrackGoal.nextSlope(shore, upSlope, 49, 36, 8)
+                && !TrackGoal.nextSlope(shore, upSlope, 30, 25, 8)
+                && !TrackGoal.nextSlope(shore, upSlope, 30, 36, 12)
+                && !TrackGoal.nextSlope(shore, shore.clone().add(7, 1, 0), 30, 36, 8)
+                && !TrackGoal.nextSlope(shore, shore.clone().add(0, 5, 0), 30, 36, 8),
+                "resume a short chase through a slope without crowding a stationary owner");
+        var bob = shore.clone().add(.1, 1, .1);
+        check(!TrackGoal.advanced(shore, bob, false) && TrackGoal.advanced(shore, bob, true)
+                && TrackGoal.advanced(shore, upSlope, false),
+                "one unsupported bounce does not reset the path timer");
+        check(Station.stranded(70, 71, 68) && Station.stranded(71, 70, 68),
+                "avoid wandering down to a shelf beneath both the owner and the path");
+        check(!Station.stranded(70, 71, 69) && !Station.stranded(71, 68, 68)
+                && !Station.stranded(68, 71, 68) && !Station.stranded(70, 70, 68.75),
+                "still step down ordinary stairs and follow the owner downhill");
+        check(Step.approaching(shore, upSlope, new org.bukkit.util.Vector(.1, 0, 0))
+                && !Step.approaching(shore, upSlope, new org.bukkit.util.Vector(.02, .4, 0))
+                && !Step.approaching(shore, upSlope, new org.bukkit.util.Vector(0, 0, .25))
+                && !Step.approaching(shore, upSlope, new org.bukkit.util.Vector(-.25, 0, 0)),
+                "only help with a pathless step when already moving forward");
+
+        var escapeStep = shore.clone().add(1, 1, 0);
+        setField(idle, "escape", escapeStep);
+        check(Step.aim(idle, shore) == escapeStep, "emergency steps keep their actual target");
+        setField(exit, "pad", shore);
+        setField(exit, "started", 1L);
+        setField(exit, "last", 20L);
+        setField(exit, "passed", 6L);
+        check(exit.advancing(shore, 20) && !exit.advancing(shore.clone(), 20) && !exit.advancing(shore, 21),
+                "only the current route and a recent waypoint can delay ordinary recall");
+        setField(exit, "last", 21L);
+        check(!exit.advancing(shore, 21), "a stalled route cannot delay ordinary recall");
+        setField(exit, "passed", 112L);
+        setField(exit, "last", 112L);
+        check(!exit.advancing(shore, 112), "long excursions never suppress recall indefinitely");
+        exit.reset();
+        check(!exit.owns(shore, 112), "abandoning the route releases the shore location");
+        System.out.println("[PASS] testFootholdsAndSwimming");
+    }
+
     private static void testTravelAndRosterRows() throws Exception {
         check(Roster.canLoadFor(true, false, false, false), "Wolves in unloaded chunks may follow, also when the owner rides");
         check(!Roster.canLoadFor(true, true, false, false) && !Roster.canLoadFor(true, false, true, false)
@@ -1963,6 +2086,15 @@ public final class RefactoredSuiteTest {
         var plain = new Roster.Entry(new UUID(60, 3), region, false);
         var guard = new Roster.Entry(plain.owner(),region,false,-2,"경비 늑대",true);
         check(Roster.Entry.decode(guard.encode(id)).getValue().equals(guard), "a distant guard survives restart");
+        check(SeatRecall.candidate(plain) && !SeatRecall.candidate(guard)
+                && !SeatRecall.candidate(new Roster.Entry(plain.owner(), region, true)),
+                "explicit call only considers seated or waiting records");
+        UUID callId = UUID.fromString("0a9999b0-7255-4fcc-902d-1eea9d39433d");
+        check(SeatRecall.matches("0A9999B0", callId) && SeatRecall.matches(callId.toString(), callId)
+                && !SeatRecall.matches("0a9999b", callId) && !SeatRecall.matches("0a9999b0-", callId),
+                "manual calls require eight hex digits or a complete id");
+        check(CombatRules.trialRange(32) == 48 && CombatRules.trialRange(17) == 26,
+                "trial chase tracks the configured ordinary distance");
         check(!Roster.Entry.decode(plain.encode(id)).getValue().away(), "an older sitting wolf is not a departed guard");
         try {
             Roster.Entry.decode(guard.encode(id).replace(" false ", " true "));
@@ -2642,6 +2774,7 @@ public final class RefactoredSuiteTest {
         testGuestsAreOnlyWarned();
         testHornTruce();
         testTravelAndRosterRows();
+        testFootholdsAndSwimming();
         testLowHealthWhineAndArrowDodgeModes();
         testOwnerHealthTailInCombat();
         testVoiceModesQuietHurtAndEnhancedFollow();

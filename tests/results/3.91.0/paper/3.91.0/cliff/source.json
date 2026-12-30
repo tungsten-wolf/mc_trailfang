@@ -1,0 +1,11 @@
+{
+  "disabled": false,
+  "files": {
+    "cliff.csv.gz": "06f3a1f041929057db6e8421cfbfe38f1478b1701ebd0fc22974b044ca3d46df",
+    "tracks.csv.gz": "5b5ab4c8f4f11291d71d78ef140a56e91c239bf616b59d055ed78e2246424cd2"
+  },
+  "first": 0,
+  "rate": 88,
+  "runs": 8,
+  "sha256": "5695277f2ded947fea6afca6a5431a6d0c13ebeb124cc6b931e048cb2eb0f6f1"
+}

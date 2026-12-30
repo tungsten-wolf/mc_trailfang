@@ -1,0 +1,22 @@
+{
+  "layout": "0711f51722592697787858ea7955b8319afb0c1fa6a246ad3bd142025722033e",
+  "rate": 70,
+  "seed": 61724083,
+  "settle": 240,
+  "sha256": "5695277f2ded947fea6afca6a5431a6d0c13ebeb124cc6b931e048cb2eb0f6f1",
+  "tables": {
+    "field": "06dd04d238619fb1e8006bdd1055f1e0b9bcc66c0660bf448ebc6c77300562d6",
+    "map": "6ec85e0582c10700749e44f63852c116c55a8d0f40cc4aa255c89a476c70d8c5",
+    "walk": "fb57d877b7f80c14162001e1838ac19632dee07495a0632cb58b58da984484bb"
+  },
+  "version": "3.91.0",
+  "waves": [
+    3,
+    2,
+    2,
+    4,
+    4,
+    1,
+    3
+  ]
+}

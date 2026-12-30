@@ -1,0 +1,13 @@
+probe,check,passed,result
+HornProbe,hurt,1,"bites 11 before, 0 in 5 s, 57 in the next 25 s, the last wolf came within 1.0, at [115, 115, 126, 138, 139, 150, 156, 161, 172, 174, 183, 192]"
+HornProbe,hurt,1,"bites 14 before, 0 in 5 s, 41 in the next 25 s, the last wolf came within 0.8, at [142, 146, 158, 172, 184, 194, 212, 216, 230, 236, 248, 254]"
+HornProbe,hurt,1,"bites 13 before, 0 in 5 s, 45 in the next 25 s, the last wolf came within 0.9, at [107, 124, 134, 137, 152, 155, 170, 188, 195, 206, 213, 224]"
+HornProbe,hurt,1,"bites 10 before, 0 in 5 s, 39 in the next 25 s, the last wolf came within 1.0, at [170, 180, 192, 198, 209, 210, 220, 228, 231, 244, 246, 255]"
+HornProbe,hurt,1,"bites 10 before, 0 in 5 s, 47 in the next 25 s, the last wolf came within 1.4, at [115, 125, 137, 143, 157, 161, 175, 179, 193, 197, 211, 215]"
+HornProbe,hurt,1,"bites 8 before, 0 in 5 s, 49 in the next 25 s, the last wolf came within 1.0, at [133, 145, 154, 163, 172, 181, 190, 191, 201, 208, 211, 223]"
+HornProbe,hurt,1,"bites 10 before, 0 in 5 s, 18 in the next 25 s, the last wolf came within 1.9, at [332, 343, 356, 430, 449, 460, 471, 482, 493, 504, 515, 526]"
+HornProbe,hurt,1,"bites 7 before, 0 in 5 s, 54 in the next 25 s, the last wolf came within 1.1, at [119, 130, 139, 148, 159, 166, 177, 184, 195, 202, 213, 218]"
+HornProbe,hurt,1,"bites 10 before, 0 in 5 s, 44 in the next 25 s, the last wolf came within 1.2, at [144, 154, 164, 174, 182, 192, 200, 210, 218, 228, 236, 246]"
+HornProbe,hurt,0,"bites 10 before, 0 in 5 s, 47 in the next 25 s, the last wolf came within 7.1, at [162, 173, 183, 186, 195, 200, 210, 213, 223, 228, 235, 245]"
+HornProbe,hurt,1,"bites 10 before, 0 in 5 s, 37 in the next 25 s, the last wolf came within 1.0, at [169, 169, 183, 194, 201, 212, 217, 227, 230, 245, 248, 255]"
+HornProbe,hurt,1,"bites 9 before, 0 in 5 s, 44 in the next 25 s, the last wolf came within 0.9, at [169, 169, 187, 195, 205, 213, 216, 227, 231, 238, 249, 251]"

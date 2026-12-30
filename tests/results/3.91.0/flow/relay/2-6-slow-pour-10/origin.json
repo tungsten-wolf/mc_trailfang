@@ -1,0 +1,18 @@
+{
+  "arm": "relay",
+  "config": [
+    6,
+    "netherite",
+    1,
+    "pour"
+  ],
+  "files": {
+    "lab-hits.csv.gz": "606ea132db0eea151b09d1db913acc4ce6583d18bd4bedae54e471057da7d17f",
+    "lab-results.csv": "54d4e153baaf278af9074f6ec804c5c39e68eda6a7bf85a09d9d0d4e2767184e",
+    "lab-windows.csv.gz": "ad6f68890f4ee8aead16863eb879a270a264fb42f309718ba45dc5c3ace9dc9e"
+  },
+  "jar": "d37950d548e7c657437fa7a08435996e98809ca03de0b22b4a691a22d5fa20fc",
+  "layout": "5b401e0eaf933f5d5b8fc3e80a11c289543a1f933d67c4e3615c08887c8721bc",
+  "name": "2-6-slow-pour-10",
+  "rate": 78
+}

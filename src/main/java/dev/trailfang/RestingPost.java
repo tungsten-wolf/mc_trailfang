@@ -28,6 +28,15 @@ final class RestingPost {
     private double gap;
     private Location before;
 
+    // Post orders are recorded before the swim. Reaching the tolerance
+    // radius, then sliding against a neighbour, is not a new order.
+    void returned(Location home, long now) {
+        if (pushed >= 0 || destination != null || order != null) return;
+        seat = home.clone();
+        // Let the tail of the pack finish crossing before trying again.
+        retry = Math.max(retry, now + 30);
+    }
+
     void discard(){
         seat=destination=order=null;avoid=null;
         retry=until=refresh=unsafeUntil=0;sidestep=false;

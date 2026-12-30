@@ -1,0 +1,16 @@
+probe,check,passed,result
+TeamProbe,middle click on red raises red,1,stands stands sits sits
+TeamProbe,and seats red,1,sits sits sits sits
+TeamProbe,middle click on blue raises blue,1,sits sits stands sits
+TeamProbe,sneaking middle click raises both teams,1,stands stands stands sits
+TeamProbe,and seats both,1,sits sits sits sits
+TeamProbe,right click raises one wolf,1,sits stands sits sits
+TeamProbe,and seats it,1,sits sits sits sits
+TeamProbe,food goes to the red team in range,1,6 left
+TeamProbe,repairs go to the red team in range,1,6 left
+TeamProbe,the blue armor stays damaged,1,
+TeamProbe,a horn with blue dye calls blue,1,- - called
+TeamProbe,a horn alone calls everybody,1,called called called
+TeamProbe,a hit raises a seated wolf,1,
+TeamProbe,it is back in its place although its owner is near,1,
+TeamProbe,/tf wolves names the teams,1,

@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
@@ -30,8 +31,8 @@ import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 
 final class DummyCommand implements BasicCommand {
-    private static final List<String> PLAYER_SUBS = List.of("wolves", "trust", "transfer");
-    private static final List<String> ADMIN_SUBS = List.of("wolves", "trust", "transfer", "status", "reload", "diagnostics", "cleanup", "dummy");
+    private static final List<String> PLAYER_SUBS = List.of("wolves", "recall", "trust", "transfer");
+    private static final List<String> ADMIN_SUBS = List.of("wolves", "recall", "trust", "transfer", "status", "reload", "diagnostics", "cleanup", "dummy");
     private static final List<String> TRUST_SUBS = List.of("add", "remove", "list");
     private static final List<String> CLEANUP_MODES = List.of("all", "attributes", "standing");
     private static final List<String> SUBS = List.of("spawn", "wolf", "armor", "sit", "stand", "hostile", "wary", "clear");
@@ -50,7 +51,7 @@ final class DummyCommand implements BasicCommand {
 
     @Override
     public boolean canUse(CommandSender sender) {
-        // Regular players can use /tf wolves, /tf trust, /tf transfer; admin subcommands check isAdmin(sender).
+        // Regular players can use /tf wolves, /tf recall, /tf trust, /tf transfer; admin subcommands check isAdmin(sender).
         return true;
     }
 
@@ -126,6 +127,14 @@ final class DummyCommand implements BasicCommand {
         String root = args[0].toLowerCase(Locale.ROOT);
         switch (root) {
             case "wolves", "list", "locate" -> executeWolves(sender, args.length > 1 && "detail".equalsIgnoreCase(args[1]));
+            case "recall" -> {
+                if (args.length == 1) executeWolves(sender, false);
+                else if (!(sender instanceof Player p)) {
+                    sender.sendMessage(Component.text(LocaleText.msg("플레이어만 사용할 수 있습니다.", "Players only."), NamedTextColor.RED));
+                } else if (args.length != 2) {
+                    p.sendMessage(Component.text(LocaleText.msg("/tf recall <번호|all|cancel>", "/tf recall <id|all|cancel>"), NamedTextColor.YELLOW));
+                } else this.app.roster.seats.start(p, args[1]);
+            }
             case "trust" -> executeTrust(sender, args);
             case "untrust" -> {
                 if (args.length < 2) {
@@ -168,7 +177,7 @@ final class DummyCommand implements BasicCommand {
     }
 
     // -------------------------------------------------------------------------
-    // Player QoL Commands: /tf wolves, /tf trust, /tf transfer
+    // Player QoL Commands: /tf wolves, /tf recall, /tf trust, /tf transfer
     // -------------------------------------------------------------------------
     private static String wolfDisplayName(Wolf w, int index) {
         try {
@@ -315,9 +324,16 @@ final class DummyCommand implements BasicCommand {
             String state = entry.follows()
                 ? LocaleText.msg("언로드·서있음", "Unloaded·Standing")
                 : LocaleText.msg("언로드·앉음/대기", "Unloaded·Sitting");
-            player.sendMessage(Component.text(
+            Component line = Component.text(
                 name + " [" + state + "] " + worldName + " (~" + approxX + ", " + approxY + ", ~" + approxZ + ")",
-                NamedTextColor.GRAY));
+                NamedTextColor.GRAY);
+            if (SeatRecall.candidate(entry) && this.app.cfg.wildChunks > 0 && Bukkit.getEntity(e.getKey()) == null) {
+                String code = SeatRecall.code(e.getKey());
+                line = line.append(Component.text(LocaleText.msg(" [부르기 " + code + "]", " [Call " + code + "]"), NamedTextColor.GREEN)
+                    .hoverEvent(Component.text(LocaleText.msg("앉아 있으면 주인 곁으로 불러 일으킵니다.", "Call this sitting wolf and let it follow.")))
+                    .clickEvent(ClickEvent.runCommand("/tf recall " + e.getKey())));
+            }
+            player.sendMessage(line);
         }
         this.reportGuards(player);
     }
@@ -931,14 +947,14 @@ final class DummyCommand implements BasicCommand {
         if (isAdmin(sender)) {
             sender.sendMessage(Component.text(
                 LocaleText.msg(
-                    "사용법: /tf <wolves | trust <add|remove|list> [플레이어] | transfer <플레이어> | status | reload | diagnostics | cleanup <attributes|standing|all> | dummy ...>",
-                    "Usage: /tf <wolves | trust <add|remove|list> [player] | transfer <player> | status | reload | diagnostics | cleanup <attributes|standing|all> | dummy ...>"
+                    "사용법: /tf <wolves | recall <번호|all|cancel> | trust <add|remove|list> [플레이어] | transfer <플레이어> | status | reload | diagnostics | cleanup <attributes|standing|all> | dummy ...>",
+                    "Usage: /tf <wolves | recall <id|all|cancel> | trust <add|remove|list> [player] | transfer <player> | status | reload | diagnostics | cleanup <attributes|standing|all> | dummy ...>"
                 ), NamedTextColor.YELLOW));
         } else {
             sender.sendMessage(Component.text(
                 LocaleText.msg(
-                    "사용법: /tf <wolves | trust <add|remove|list> [플레이어] | transfer <플레이어>>",
-                    "Usage: /tf <wolves | trust <add|remove|list> [player] | transfer <player>>"
+                    "사용법: /tf <wolves | recall <번호|all|cancel> | trust <add|remove|list> [플레이어] | transfer <플레이어>>",
+                    "Usage: /tf <wolves | recall <id|all|cancel> | trust <add|remove|list> [player] | transfer <player>>"
                 ), NamedTextColor.YELLOW));
         }
     }
@@ -964,6 +980,9 @@ final class DummyCommand implements BasicCommand {
         String root = args[0].toLowerCase(Locale.ROOT);
         if (args.length == 2 && ("wolves".equals(root) || "list".equals(root) || "locate".equals(root))) {
             return prefix(List.of("detail"), args[1]);
+        }
+        if (args.length == 2 && "recall".equals(root) && sender instanceof Player p) {
+            return prefix(this.app.roster.seats.choices(p), args[1]);
         }
         if ("trust".equals(root)) {
             if (args.length == 2) {

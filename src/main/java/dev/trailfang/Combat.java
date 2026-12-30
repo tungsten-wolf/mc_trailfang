@@ -195,7 +195,7 @@ final class Combat {
                     return Campaign.permit(false, c, p, e);
                 }
 
-                if (urgent && e instanceof Mob) {
+                if (urgent && e instanceof Mob && !CombatRules.trial(e)) {
                     return Campaign.permit(true, c, p, e);
                 }
 
@@ -234,6 +234,7 @@ final class Combat {
                 boolean marked = this.app.time < state.markUntil && t.getUniqueId().equals(state.mark);
                 boolean recentHit = state.attackers.contains(t.getUniqueId());
                 if (!state.overwhelmed
+                    && !CombatRules.trial(mob)
                     && !c.urgent
                     && !recentHit
                     && !CombatRules.ranged(mob)

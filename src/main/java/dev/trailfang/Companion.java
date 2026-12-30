@@ -135,6 +135,7 @@ final class Companion {
     boolean refuging;
     final Refuge refuge = new Refuge();
     boolean transferring;
+    private Location seatDestination;
     boolean alreadyRescuedFromFire;
     final RecallClock clock = new RecallClock();
     final Pursuit pursuit = new Pursuit();
@@ -501,6 +502,8 @@ final class Companion {
         }
 
         Location post = this.sitHome;
+        boolean afterSwim = post != null && this.rest != null && this.rest.exit.landedNearPost(this.app.time)
+                && post.getWorld() == this.wolf.getWorld() && this.wolf.getLocation().distanceSquared(post) <= .7225;
         this.clearSitHome();
         this.wolf.getPathfinder().stopPathfinding();
         this.sitIdle();
@@ -520,6 +523,7 @@ final class Companion {
                 return;
             }
 
+            if (afterSwim && this.wolf.isSitting()) Pack.state(this).seat.returned(post, this.app.time);
             AiTimer.later(this.app, () -> {
                 if (this.wolf.isValid()) {
                     this.app.roster.note(this.wolf);
@@ -914,6 +918,7 @@ final class Companion {
                             if (this.errand == null && this.escape == null && now >= this.sitAlertUntil && now >= this.unsteadyUntil) {
                                 boolean homeSafe = Landing.platform(this.sitHome) && !this.hazardAt(this.sitHome);
                                 if (homeSafe) {
+                                    if (this.rest.exit.arrive(this, now)) return;
                                     if (this.wolf.getLocation().distanceSquared(this.sitHome) <= 0.7224999999999999) {
                                         if (Pack.state(this).seat.settle(this, now)) return;
                                         this.reSitAtHome();
@@ -955,6 +960,8 @@ final class Companion {
                     .stepHeight(roaming && (this.escape != null || this.kite != null || this.retreating || now < this.runUntil || this.pressure.fleeing(now)));
                 if (this.sitHome == null) {
                     this.rest.tick(this, p, now);
+                } else if (roaming && now >= this.unsteadyUntil) {
+                    this.rest.exit.toPost(this, now);
                 }
 
                 if (!roaming) this.trek.stop();
@@ -1069,6 +1076,7 @@ final class Companion {
 
             double d2 = this.wolf.getLocation().distanceSquared(p.getLocation());
             if (!busy && !this.rest.deepOwner && this.escape == null && this.needsFollow(p, d2)) {
+                if (this.rest.exit.advancing(this.rest.spot, this.app.time)) return RecallClock.Cause.NONE;
                 if (d2 < 48 * 48 && this.trek.promising(this.app.time)) {
                     // It is on its way over a ladder or a gap, however far round that leads.
                     this.clock.clear();
@@ -1151,7 +1159,8 @@ final class Companion {
             double wolfToTargetSq = this.wolf.getLocation().distanceSquared(target.getLocation());
             double targetToOwnerSq = target.getLocation().distanceSquared(p.getLocation());
             boolean critical = Urgency.critical(p, this.app.cfg.critical);
-            boolean markedOrUrgent = this.urgent || target instanceof Player || this.app.combat.isMarked(p, target) || this.app.combat.ordered(this, p);
+            boolean markedOrUrgent = this.urgent || target instanceof Player || CombatRules.trial(target)
+                    || this.app.combat.isMarked(p, target) || this.app.combat.ordered(this, p);
             double hit = CombatRules.estimatedHit(this);
             AttributeInstance maxAttr = target.getAttribute(Attribute.MAX_HEALTH);
             double tMax = maxAttr == null ? 20.0 : Math.max(1.0, maxAttr.getValue());
@@ -1225,6 +1234,45 @@ final class Companion {
 
     boolean onUrgentMission() {
         return this.urgent && this.focus != null && this.app.time < this.focusUntil && this.canFight() && this.wolf.getTarget() != null;
+    }
+
+    // An explicit, one-shot permission for the selected sitting wolf and
+    // this safe destination only. Other seated teleports stay blocked.
+    boolean callingSeat(Location to) {
+        return transferring && seatDestination != null && to != null
+                && to.getWorld() == seatDestination.getWorld() && to.distanceSquared(seatDestination) < 1.0E-8;
+    }
+
+    boolean callFromSeat(Player p) {
+        Wolf w = this.wolf;
+        if (!ownedBy(p) || !w.isValid() || w.isDead() || !w.hasAI() || !w.isAware()
+                || !w.isSitting() || !PlatformBridge.orderedToSit(w)
+                || w.isInsideVehicle() || w.isLeashed() || !w.getPassengers().isEmpty()
+                || paused || returningHome || transferring || emergencyRescue || exile != null || errand != null
+                || sitHome != null || patrol != null || w.getTarget() != null || inCombat()) return false;
+        Location spot = Landing.near(this, p, app.hazards, false, true);
+        if (spot == null) return false;
+        UUID id = w.getUniqueId();
+        transferring = true;
+        seatDestination = spot.clone();
+        try {
+            if (!Landing.transfer(w, spot, false)) return false;
+        } finally {
+            seatDestination = null;
+            transferring = false;
+        }
+        // Paper can replace the entity wrapper on a dimension change. A
+        // cancelled move must leave the original order and post untouched.
+        if (!(Bukkit.getEntity(id) instanceof Wolf moved) || moved.getWorld() != spot.getWorld()
+                || moved.getLocation().distanceSquared(spot) > .04 || !p.getUniqueId().equals(moved.getOwnerUniqueId())) return false;
+        Companion match = app.track(moved);
+        if (match == null || !match.ownedBy(p)) return false;
+        Pack.state(match).seat.discard();
+        match.clearSitHome();
+        match.settle(20);
+        moved.setSitting(false);
+        app.roster.note(moved);
+        return true;
     }
 
     boolean recall(Player p) {

@@ -1,0 +1,11 @@
+{
+  "disabled": false,
+  "files": {
+    "crest.csv.gz": "f280a804e0bf7f3e38451d88d6a6f69574ee43de5eeddc7f1d588168c117c41a",
+    "tracks.csv.gz": "cdb6538e5fcf39d70802dfbdd8763735970b173cbb68ace7e88f568b2bb9b947"
+  },
+  "first": 0,
+  "rate": 88,
+  "runs": 8,
+  "sha256": "5695277f2ded947fea6afca6a5431a6d0c13ebeb124cc6b931e048cb2eb0f6f1"
+}

@@ -45,6 +45,9 @@ final class Trek {
 
     private Location aim, launch, alternate, impact;
     private long hitAt, strokeAt = -1;
+    private long lastWet = -100, nearer, bankRetry;
+    private Pad lip;
+    private double bestGap;
 
     /** True in a tick in which this moves the wolf. Everything else that would steer it waits. */
     boolean leads(long now) {
@@ -170,6 +173,7 @@ final class Trek {
         if (this.job != null) this.job.dropped = true;
         this.job = null;
         this.pads = null;
+        this.lip = null;
         this.flying = false;
         this.aim = null;
         this.launch = this.alternate = this.impact = null;
@@ -367,6 +371,45 @@ final class Trek {
         return v * v;
     }
 
+    boolean retryBank(long now) {
+        return now < bankRetry;
+    }
+
+    // A swim stroke can cover more than half a block vertically and
+    // land back in the same water. Keep the ordinary 3-D test for
+    // climbing, diving, waterfalls and real changes of waypoint.
+    private boolean blockedLip(Wolf wolf, Location from, Pad next, long now) {
+        if (kind != Kind.FOLLOW || !wolf.isInWater()) return false;
+        double gap = Math.hypot(next.x() - from.getX(), next.z() - from.getZ());
+        if (gap > 1.65) return false;
+        boolean bank = next.mode() == Mode.GROUND && (next.way() == Way.WALK || next.way() == Way.HOP)
+            && next.y() > from.getY();
+        // A submerged pad just under a jetty can look open to a swimmer
+        // already underneath it. A wolf stuck on the outside bobs against
+        // the rim instead. Don't time out a real dive or a vertical column.
+        boolean rim = next.mode() == Mode.WATER && next.way() == Way.SWIM
+            && gap >= .6 && !wolf.isUnderWater() && Math.abs(next.y() - from.getY()) <= 1.5;
+        if (!bank && !rim) return false;
+        if (lip != next || now - lastWet > 18 || gap < bestGap - .16) {
+            lip = next;
+            nearer = now;
+            bestGap = gap;
+        }
+        lastWet = now;
+        if (now - nearer < STUCK) return false;
+        bankRetry = now + 30;
+        return true;
+    }
+
+    // Another wolf may push us down a step while the route is active.
+    // A jump from the lower floor cannot clear a two-block wall. Measure
+    // the actual rise on contact, not the rise between planned waypoints.
+    static boolean missedStep(double y, Pad to) {
+        double rise = to.y() - y;
+        return to.mode() == Mode.GROUND && (to.way() == Way.HOP || to.way() == Way.WALK)
+            && rise > 1 && AtlasBody.flight(rise) == 0;
+    }
+
     private boolean drive(Companion c, Location from, long now) {
         if (this.next >= this.pads.size()) return this.give(now, 4);
         if (this.anchor.distanceSquared(from) > .3) {
@@ -386,6 +429,9 @@ final class Trek {
         this.advance(c, body, from);
         if (this.next >= this.pads.size()) return this.give(now, 4);
         Pad to = this.pads.get(this.next), last = this.pads.get(this.next - 1);
+        if (kind == Kind.FOLLOW && last.mode() == Mode.GROUND && w.isOnGround() && !w.isInWater()
+                && missedStep(from.getY(), to)) return this.give(now, 2);
+        if (blockedLip(w, from, to, now)) return this.give(now, 34);
         // A new waypoint needs a fresh check, even just after another one.
         if (!this.stillThere(body, to)) {
             return this.invalid(c, from, AtlasBody.floor(to.x()), AtlasBody.floor(to.z()), now);
@@ -655,6 +701,15 @@ final class Trek {
         Wolf w = c.wolf;
         double off = Math.hypot(last.x() - from.getX(), last.z() - from.getZ());
         if (!w.isOnGround()) return off < 1.5;
+        boolean corner = last.onRim() && to.onRim() && to.y() == last.y() + 1
+            && Math.abs(AtlasBody.floor(last.x()) - AtlasBody.floor(to.x())) == 1
+            && Math.abs(AtlasBody.floor(last.z()) - AtlasBody.floor(to.z())) == 1;
+        if (corner) {
+            if (!c.app.cfg.jump || !this.stillThere(body, last)) return false;
+            if (off > .09) return this.steer(c, last.x(), last.y(), last.z(), Math.clamp(off * 2, .35, .8));
+            if (!body.clearBankTurn(from.getX(), from.getY(), from.getZ(), to.x(), to.z()))
+                return off > .035 && this.steer(c, last.x(), last.y(), last.z(), .35);
+        }
         if (off > .34) return this.steer(c, last.x(), last.y(), last.z(), Math.min(this.speed(c), .8));
         if (from.getY()-to.y()>leapDrop(c)+.01) return false;
         double dx = to.x() - from.getX(), dz = to.z() - from.getZ();
@@ -671,8 +726,20 @@ final class Trek {
             if (Math.abs(x-AtlasBody.floor(to.x())-.5)>reach || Math.abs(z-AtlasBody.floor(to.z())-.5)>reach)
                 return off>.1 && this.steer(c,last.x(),last.y(),last.z(),.6);
         }
-        if (!body.arc(from.getX(), from.getY(), from.getZ(), to.x(), to.y(), to.z(), ticks)
-                || body.burning(from.getBlockX(), from.getBlockZ(), AtlasBody.floor(to.x()), AtlasBody.floor(to.z()), from.getY())) {
+        boolean clear = body.arc(from.getX(), from.getY(), from.getZ(), to.x(), to.y(), to.z(), ticks);
+        boolean hot = body.burning(from.getBlockX(), from.getBlockZ(), AtlasBody.floor(to.x()), AtlasBody.floor(to.z()), from.getY());
+        if (!clear || hot) {
+            // The planner leaves five millimetres beside the shoulders.
+            // A bump against a wall on a single landing can use all that
+            // clearance. Walk to the checked centre and try the arc again.
+            // Never launch from a rejected position or enlarge the jump.
+            if (!hot && kind == Kind.FOLLOW && last.mode() == Mode.GROUND && !last.onRim()
+                    && off >= .035 && Math.abs(last.y() - from.getY()) < .01
+                    && from.getBlockX() == AtlasBody.floor(last.x()) && from.getBlockZ() == AtlasBody.floor(last.z())
+                    && !body.free(from.getX(), from.getZ(), from.getY(), from.getY() + AtlasBody.TALL)
+                    && body.plain(from.getBlockX(), from.getBlockY(), from.getBlockZ())
+                    && body.arc(last.x(), last.y(), last.z(), to.x(), to.y(), to.z(), ticks)
+                    && this.steer(c, last.x(), last.y(), last.z(), .45)) return true;
             c.app.atlas.forget(from.getWorld(), from.getBlockX() >> 4, from.getBlockZ() >> 4);
             return false;
         }

@@ -15,6 +15,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.HeightMap;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
@@ -301,7 +302,8 @@ final class Exile {
             Player foe = this.near(c, 36);
             if (foe != null && !PursuitPolicy.ranged(foe, c)
                     && (c.wolf.hasLineOfSight(foe)
-                            || e.listening(now) && c.wolf.getLocation().distanceSquared(foe.getLocation()) >= 81)
+                            || e.listening(now) && c.wolf.getLocation().distanceSquared(foe.getLocation())
+                                >= square(watchRange(c, foe) - .5))
                     && Landing.safeStep(c.wolf.getLocation()) && !NarrowLane.unsafe(c, c.wolf.getLocation())) {
                 if (c.wolf.hasLineOfSight(foe)) e.seen(now);
                 e.watch(now);
@@ -423,10 +425,25 @@ final class Exile {
         return nearest;
     }
 
+    private static double square(double value) { return value * value; }
+
+    // Only shorten the retreat on good footing against a melee fighter.
+    // A spear or mace can still be a threat with space between the two.
+    static double watchRange(double health, boolean stable, Material weapon) {
+        return health >= .75 && stable && weapon != Material.MACE && !weapon.name().endsWith("_SPEAR")
+                ? 6.75 : 9.5;
+    }
+
+    private static double watchRange(Companion c, Player p) {
+        Wolf w = c.wolf;
+        boolean stable = w.isOnGround() && !w.isInWater() && !w.isInLava() && w.getFireTicks() <= 0;
+        return watchRange(w.getHealth() / c.maxHP(), stable, p.getInventory().getItemInMainHand().getType());
+    }
+
     Player pursuer(Companion c) {
         Player p = this.near(c, 13);
         if (p != null && c.errand != null && c.errand.place != null && c.wolf.getHealth() >= .64 * c.maxHP()
-                && !PursuitPolicy.ranged(p, c) && c.wolf.getLocation().distanceSquared(p.getLocation()) > 9.5 * 9.5)
+                && !PursuitPolicy.ranged(p, c) && c.wolf.getLocation().distanceSquared(p.getLocation()) > square(watchRange(c, p)))
             return null;
         return p != null
                         && (c.wolf.hasLineOfSight(p)
@@ -445,7 +462,7 @@ final class Exile {
                     || !scout.wolf.hasLineOfSight(p) || !this.raider(scout.ownerId, p.getUniqueId(), now))
                 continue;
             var grown = wolves.stream().filter(m -> m.wolf.isAdult()).toList();
-            var able = grown.stream()
+            var present = grown.stream()
                                .filter(m
                                        -> m.wolf.isValid() && !m.wolf.isDead() && m.wolf.hasAI() && m.wolf.isAware()
                                                && m.ownerId.equals(m.wolf.getOwnerUniqueId())
@@ -455,9 +472,9 @@ final class Exile {
                                                && m.wolf.getLocation().distanceSquared(p.getLocation()) <= 32 * 32
                                                && !m.wolf.isLeashed() && !m.wolf.isInsideVehicle() && !m.restricted
                                                && !m.paused && !m.retreating && m.escape == null
-                                               && m.wolf.getFireTicks() <= 0 && !m.wolf.isInLava()
-                                               && m.wolf.hasLineOfSight(p))
+                                               && m.wolf.getFireTicks() <= 0 && !m.wolf.isInLava())
                                .toList();
+            var able = present.stream().filter(m -> m.wolf.hasLineOfSight(p)).toList();
             if (able.isEmpty()) continue;
             var ready = able.stream().map(Might::body).toList();
             Blow last = this.blows.get(p.getUniqueId());
@@ -476,11 +493,25 @@ final class Exile {
             // exchange. Do not walk straight back into an unchanged fight.
             if (p.getUniqueId().equals(band.droveAway) && now - band.brokeOff < 480 && cost > band.price * .80)
                 continue;
-            // Only the adults counted in the decision come out. Injured,
-            // distant or restrained packmates keep their shelter. Their
-            // growth goal must not replace sentries which are still alive.
-            this.home(band, able);
-            int left = (int) able.stream().filter(m -> m.exile == null).count();
+            // Visible fighters alone must pass the test. Healthy members
+            // that see this scout can follow it home. They still need to
+            // acquire their own target. Do not relay around a second corner.
+            List<Companion> group = able;
+            if (present.size() > able.size() && able.contains(scout) && !PursuitPolicy.ranged(p, scout)) {
+                group = new ArrayList<>(able);
+                Location signal = scout.wolf.getLocation();
+                Set<Companion> visible = new HashSet<>(able);
+                for (Companion m : present) {
+                    if (visible.contains(m) || !m.ownerId.equals(scout.ownerId)
+                            || m.wolf.getHealth() < .65 * m.maxHP()
+                            || m.wolf.isInWater() || !m.wolf.isOnGround() || m.motion.airborne()
+                            || m.wolf.getLocation().distanceSquared(signal) > 12 * 12
+                            || !m.wolf.hasLineOfSight(scout.wolf) || this.near(m, 32) != p) continue;
+                    group.add(m);
+                }
+            }
+            this.home(band, group);
+            int left = (int) group.stream().filter(m -> m.exile == null).count();
             if (left == 0) return false;
             for (Companion m : wolves) {
                 Row row = m.exile;

@@ -1,0 +1,683 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>TrailFang 3.91.0 · 늑대 관측실</title>
+<style>
+:root{--ink:#122c30;--sub:#526b6c;--dim:#708681;--line:#cfdbd5;--wash:#edf3f0;--card:#fff;--accent:#006b5d;--alt:#a74c28;--a:#ffb270;--b:#54e6be}
+*{box-sizing:border-box}html{scrollbar-gutter:stable}body{background:#f4f6f3;color:var(--ink);margin:0;font:15px/1.55 system-ui,"Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}h1,h2,h3,p{margin:0}h1{font-size:clamp(24px,3vw,33px);letter-spacing:-.045em}h2{font-size:21px;letter-spacing:-.04em}h3{font-size:16px}a{color:var(--accent)}code,kbd,.num{font-family:Consolas,monospace}code{background:#e8efeb;border-radius:4px;padding:2px 5px;font-size:.92em}
+button,select,input{font:inherit;accent-color:var(--accent);max-width:100%}button,select{background:#fff;border:1px solid #b6c9c1;color:inherit;border-radius:8px;min-height:38px;padding:6px 12px;cursor:pointer;font-weight:650;font-size:14px;transition:background .13s}button:hover,select:hover{background:var(--wash)}button:disabled{opacity:.46;cursor:default}button:focus-visible,select:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid #3287e4;outline-offset:2px}button.solid,button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:white}
+.wrap{width:min(1224px,calc(100% - 52px));margin:auto}
+header{padding:25px 0 14px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:13px}
+.mark{flex:none;background:var(--ink);width:47px;height:47px;border-radius:14px;display:grid;place-items:center}
+.eyebrow{font-size:11px;font-weight:800;letter-spacing:.15em;text-transform:uppercase;color:var(--accent)}
+.ver{font-weight:750;font-size:13px;background:#ebf0ec;border-radius:20px;padding:7px 12px;color:var(--sub)}nav{display:flex;gap:5px;border-bottom:1px solid var(--line);overflow:auto;margin-bottom:18px}
+nav button{white-space:nowrap;padding:9px 13px;border:0;border-radius:0;color:var(--sub);background:none;border-bottom:3px solid transparent}
+nav button[aria-current=page]{color:var(--accent);border-color:var(--accent)}
+[hidden]{display:none!important}.bar,.row,.selects,.events{display:flex;align-items:center;flex-wrap:wrap;gap:9px}.row{justify-content:space-between}button[aria-pressed=true]{border-color:#146b5b;background:#116355;color:white}
+#scope{margin-block:7px;font-size:13px;letter-spacing:0}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:15px}
+#headlines{margin-top:10px}.card,.box{background:white;border:1px solid var(--line);border-radius:14px}.card{padding:15px 18px}.card>span,.card small,.sub,.fine{color:var(--sub)}.card>span{font-weight:650;font-size:13px}.card strong{font-size:clamp(19px,2.3vw,30px);letter-spacing:-.045em;line-height:1.45;display:block}.card strong .v{font-weight:800;color:var(--accent)}.card small{display:block;font-size:12px}.box{margin:14px 0;padding:20px}.sectionIntro{max-width:880px;margin:6px 0 16px}.sub,.fine{font-size:13px}.sub{margin:6px 0}.filters{display:grid;grid-template-columns:1.05fr 1fr 1.15fr 1.1fr .9fr;gap:10px;margin:13px 0 6px}
+label{font-size:13px;color:var(--sub);font-weight:650}label select{display:block;width:100%;font-size:14px;min-width:0;color:var(--ink);margin-top:3px;padding:7px 6px}
+.pickers{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin:12px 0}.pickers button{font-size:12px;padding:4px 10px;min-height:30px;border-radius:18px}
+.compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.board{overflow:hidden;background:#122c31;color:#f2faf8;border-radius:12px;min-width:0;position:relative}
+.board-head{display:flex;align-items:center;justify-content:space-between;padding:11px 15px 0;gap:8px}.board-head b{color:var(--a);letter-spacing:.04em}.board:last-of-type .board-head b{color:var(--b)}.board-head span{font-size:13px;font-weight:600}.board canvas{display:block;width:100%;height:clamp(230px,24vw,310px)}
+.brief{display:grid;grid-template-columns:1.2fr 1.1fr 1fr 1fr;gap:8px;padding:10px 14px 12px;border-top:1px solid #2d484c;background:#18373c}
+.route-state{padding:0 14px 11px;color:#bddcda;background:#18373c;font-size:12px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.brief span{font-size:11px;color:#b3c9c6}.brief b{display:block;font-size:14px}.legend{display:flex;gap:13px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--sub);padding:6px 0 9px}
+.legend span{display:inline-flex;align-items:center;gap:5px}.dot{height:11px;width:11px;display:inline-block;border-radius:6px}.square{border-radius:2px}.owner{transform:rotate(45deg);border-radius:1px}
+#control{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:12px 0 5px}
+#scrub{flex:1 1 200px;margin:0 8px;min-width:95px;cursor:pointer}#tick{font-weight:700;font-size:14px;min-width:96px;display:inline-block}#height{width:100%;height:106px;display:block;cursor:crosshair;background:#f4f7f6;border-radius:9px}.events{min-height:34px;margin:9px 0 0}.events button{font-size:12px;color:var(--accent);min-height:30px;padding:4px 9px}.events button:first-child{color:var(--alt)}.events button[data-v="0"]{color:var(--alt)}.events button[data-v="1"]{color:var(--accent)}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:15px}.cols p,details p{margin:9px 0 0}.overflow{width:100%;overflow:auto;margin-top:12px;scrollbar-color:#8aa9a2 #f0f4f3}.overflow:focus-visible{outline:2px solid var(--accent)}.summary-head{margin-top:1.5em}.seats{padding:15px;margin-top:16px;background:#edf5f2;border-radius:10px}.seats p{margin:5px 0 0}.timings{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:8px;margin:12px 0 0}.timings>span{background:white;padding:9px 11px;border-radius:7px}.timings b{display:block;color:var(--accent);font-size:16px}table{border-collapse:collapse;width:100%;white-space:nowrap;font-size:14px;text-align:right}td,th{padding:9px 11px;border-bottom:1px solid #e1e8e4}th{font-size:12px;color:var(--sub);background:#ebf0ed}tbody tr:hover,tbody .chosen{background:#f1f7f4}td:first-child,th:first-child{text-align:left;position:sticky;left:0;background:white}th:first-child{background:#ebf0ed}td:first-child{font-weight:650}td.good,.good{font-weight:700;color:var(--accent)}td.alert,.alert{font-weight:700;color:#a3401c}.chips{display:inline-flex;gap:5px}.tag{display:inline-block;border-radius:5px;font-size:12px;padding:3px 7px;background:#e4f4ee;color:#006556;font-weight:700}
+.fill{width:100%;height:9px;background:#eaece9;display:flex;min-width:115px;border-radius:6px;overflow:hidden}.fill i{height:9px;background:var(--accent)}
+.v{color:var(--accent);font-weight:700}.short{font-size:12px;color:var(--sub);font-weight:500}details{border-top:1px solid var(--line);padding-top:14px;margin-top:15px}summary{cursor:pointer;font-weight:700}footer{border-top:1px solid var(--line);color:var(--sub);padding:18px 0 38px;margin-top:22px;font-size:13px}footer details{border:none;padding:0}footer code{font-size:12px}#problem{color:#9b300d;background:#fff5e2;padding:13px;border-radius:8px}#round{min-height:22px}
+.mobile-examples{display:none}
+@media(max-width:920px){.filters{grid-template-columns:repeat(3,minmax(0,1fr))}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.cols{grid-template-columns:1fr}.brief{gap:5px;padding:9px}.brief b{font-size:13px}}
+@media(max-width:700px){.wrap{width:calc(100% - 24px)}.ver{display:none}header{padding-top:17px}.mark{height:42px;width:42px}.box{padding:13px;margin:12px 0}.card{padding:10px 12px}.card small{font-size:11px}.card strong{font-size:clamp(16px,5.15vw,23px);white-space:nowrap}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.cards{gap:7px}.filters{grid-template-columns:1fr 1fr;gap:7px}.filters label:nth-child(3){grid-column:span 2}.compare{grid-template-columns:1fr;gap:7px}.board canvas{height:190px}.board-head{padding:8px 9px 0}.brief{padding:7px 9px}.brief span{display:block}.board-head span{font-size:12px}nav{gap:0}nav button{font-size:13px;padding:8px 9px}.bar button{padding:5px 9px}.pickers{gap:5px}.legend{gap:7px}#scrub{order:5;flex-basis:100%}#control{position:sticky;bottom:2px;background:white;border-radius:10px;z-index:3;padding:7px 2px;gap:6px}#control select,#control button{font-size:13px;padding:4px 8px;min-height:34px}#tick{font-size:12px;min-width:80px}.events{gap:5px}.eyebrow{font-size:10px}h2{font-size:18px}}
+@media(max-width:820px){.overflow::before{content:"표를 좌우로 밀어 보세요   ↔";position:sticky;left:0;display:block;padding:2px 0 7px;font-size:12px;color:var(--sub)}td:first-child,th:first-child{max-width:42vw;white-space:normal;box-shadow:1px 0 #d3ddd7}td,th{padding:8px 9px}#control{box-shadow:0 -4px 14px #173c3a12}.seats{padding:11px}.timings{grid-template-columns:1fr 1fr}}
+@media(max-width:700px){
+  .mobile-examples{display:flex;gap:9px;align-items:center;margin:10px 0 0}
+  .mobile-examples select{flex:1;margin:0}
+  #examples{display:none}
+  .player{position:relative}
+  #control{box-shadow:0 2px 16px #18373418}
+  #scope{margin:0}
+  #scope+.bar{display:grid;grid-template-columns:repeat(4,1fr);width:100%;gap:6px}
+  #scope+.bar button{font-size:13px;padding:5px}
+  nav button{flex:1}
+}
+@media(max-width:400px){
+  nav,#scope+.bar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #control{display:grid;grid-template-columns:auto auto auto 1fr auto;gap:4px}
+  #control button,#control select{padding:4px}
+  #scrub{width:calc(100% - 12px);grid-column:1/-1;margin:2px 6px}
+  #tick{min-width:0;text-align:center}
+}
+@media(max-width:360px){.card{padding:9px 6px}.card>span{font-size:12px}.card strong{font-size:4.75vw}.timings b{font-size:14px}}
+</style>
+<div class="wrap">
+<header><div class="brand"><div class="mark" aria-hidden="true"><svg width="32" height="32" viewBox="0 0 32 32"><path d="M3 4 11 9 16 8 21 9 29 4 27 16 29 19 21 23 18 28 14 28 11 23 3 19 5 16Z" fill="#effcf8"/><path d="m3 4 8 5 5-1 5 1 8-5-2 12-6-4-5 7-5-7-6 4Z" fill="#73ceb3"/><path d="m8 15 5 2-2 2Zm16 0-5 2 2 2ZM13 22h6l-3 3Z" fill="#16383b"/></svg></div><div><div class="eyebrow">TrailFang &nbsp; / &nbsp; Paper 26.4</div><h1>늑대 관측실</h1></div></div><div class="ver">3.90.1 &nbsp; → &nbsp; 3.91.0</div></header>
+<nav aria-label="관측 항목">
+<button data-tab="trip" aria-current="page">추종 경로</button><button data-tab="armor">갑옷 피해</button><button data-tab="trial">시련 생성기</button><button data-tab="seat">앉은 늑대 호출</button></nav>
+<noscript>이 보고서를 사용하려면 자바스크립트를 켜 주세요.</noscript>
+<div id="problem" role="alert" hidden></div>
+<main>
+<section id="trip">
+<div class="row"><div id="scope" class="eyebrow"></div><div class="bar"><button id="labOnly">설계 코스</button><button id="fieldOnly">야생 지형</button><button id="repeatOnly">야생 재시험</button><button id="postOnly">경비 복귀</button></div></div>
+<div class="cards" id="headlines"></div>
+<div class="box">
+<div class="row"><h2>같은 출발점에서 본 두 경로</h2><div class="bar"><button id="prev" aria-label="이전 장면">‹</button><span id="which" class="fine"></span><button id="next" aria-label="다음 장면">›</button></div></div>
+<div class="pickers" id="examples"><span class="fine">바로 보기</span></div>
+<label class="mobile-examples">바로 보기<select id="quick"><option value="">장면 선택…</option></select></label>
+<div class="filters">
+<label>코스<select id="mode"></select></label>
+<label>결과<select id="filter"></select></label>
+<label>지형<select id="scene"></select></label>
+<label>배치와 무리 크기<select id="run"></select></label>
+<label>강조할 늑대<select id="slot"></select></label>
+</div>
+<div class="row"><span id="round" class="sub" aria-live="polite"></span><div class="bar"><label><input type="checkbox" id="pack" checked> 무리 전체</label><button id="bookmark">주소에 장면 저장</button></div></div>
+<div class="legend"><span><i class="dot owner" style="background:#9e7c11"></i>주인</span><span><i class="dot" style="background:#e49d63"></i>3.90.1</span><span><i class="dot" style="background:#0f997e"></i>3.91.0</span><span><i class="dot square" style="background:#778984"></i>발판</span><span><i class="dot square" style="background:#3275a0"></i>물</span><span><i class="dot square" style="background:#886a92"></i>울타리·얇은 장애물</span><span id="postKey" hidden><i class="dot square" style="border:2px solid #a44982"></i>경비 자리</span><span>격자 한 칸 = 1블록</span></div>
+<div class="player">
+<div class="compare">
+<div class="board"><div class="board-head"><b>3.90.1</b><span id="label0"></span></div><canvas id="view0" aria-label="3.90.1 평면 경로"></canvas><div class="brief" id="brief0"></div><div class="route-state" id="route0"></div></div>
+<div class="board"><div class="board-head"><b>3.91.0</b><span id="label1"></span></div><canvas id="view1" aria-label="3.91.0 평면 경로"></canvas><div class="brief" id="brief1"></div><div class="route-state" id="route1"></div></div>
+</div>
+<div id="control"><button id="play" class="solid">재생</button><button id="back" aria-label="한 틱 뒤로">−1</button><button id="forward" aria-label="한 틱 앞으로">+1</button><input type="range" id="scrub" aria-label="서버 틱" min="1" max="260" value="1"><span id="tick" class="num"></span><select id="speed" aria-label="재생 속도"><option value=".25">¼배속</option><option value=".5">½배속</option><option value="1" selected>1배속</option><option value="2">2배속</option><option value="4">4배속</option></select></div>
+</div>
+<div class="row sub"><b>발의 높이 Y</b><span>차트에서 원하는 틱으로 이동할 수 있습니다.</span></div>
+<canvas id="height" aria-label="두 버전의 높이 변화"></canvas>
+<div id="events" class="events"></div>
+<div id="outcomes" class="overflow"></div>
+<details><summary>경로와 성공 기준 읽기</summary>
+<p>‘주소에 장면 저장’을 누르면 주소 끝에 코스, 배치, 늑대 번호와 현재 틱이 붙습니다. 같은 파일에서 이 주소를 다시 열 수 있습니다. 좌우 방향키로 한 틱씩, 스페이스로 재생과 정지를 전환합니다. 높이 차트 아래 파란 선은 물 접촉 구간입니다.</p>
+<p>주인은 정해진 경로를 이동하는 서버 플레이어입니다. 위에서 내려다본 두 화면은 같은 축을 씁니다. 점선은 주인, 실선은 선택한 늑대가 지나온 길입니다. 순간이동한 구간은 긋지 않습니다. 물에 닿은 틱과 낙하 피해는 서버 이벤트와 개체 상태에서 가져왔습니다.</p>
+<p>야생에서 ‘같은 높이 근처’는 안전 도착할 때와 같은 조건에 높이 차이 2칸 이하를 추가합니다. 물에서 나왔더라도 강변 아래에 머문 경우를 확인하기 위한 기준입니다. ‘최소 높이 차이’는 주인이 멈춘 뒤 6칸 안의 마른 땅을 딛고 있을 때만 잽니다.</p>
+<p>두 지도 아래에는 해당 틱의 추종 여부, Paper가 추적 중인 길, 장거리 탐색기 Trek의 현재 구간을 표시합니다. 야생에서 첫 틱은 이 항목을 기록하지 않습니다. ‘두 경로 없음’은 순간이동 전, 물 밖 지면에서 주인을 따라가는 중 두 기록 모두 비어 있던 36틱 이상 구간입니다. 다른 방향 조절이 작동할 수 있습니다. 이때도 움직인 거리와 시작점에서 떨어진 거리를 같이 보세요.</p>
+<p>제자리 점프는 마른 지면에서 뛰어오른 뒤 반경 0.2칸 안에서 24틱 이내에 다시 뛰는 동작을 3회 이상 연속 관찰한 경우입니다. 한 마리의 기록에는 가장 긴 연속 횟수, 요약에는 해당 늑대 수를 표시합니다.</p>
+<p>경비 복귀에서는 주인과 경비 자리가 다릅니다. 물에서 출발한 경비 늑대가 자기 자리에서 0.85칸 이내의 마른 지면에 처음 앉았을 때 복귀했다고 봅니다. 다른 코스에서는 주인과의 거리를 사용합니다.</p>
+<p>턱 앞에서 주인이 멈춘 시험의 첫 늑대는 이미 6칸 안에 있습니다. <b>중심 안착</b>은 추락 피해나 순간이동 없이 몸의 중심이 길 안쪽에 오고 발이 바닥에 닿은 첫 순간입니다. 20·40·260틱의 ‘지지’도 같은 기준입니다. 턱을 오르는 점프 중에는 표시되지 않습니다. ‘발판 끝과 몸 중심’은 높이를 빼고 길 가장자리에서 옆으로 잰 거리입니다.</p>
+<p>도착은 주인이 최종 지점에 도달한 뒤 늑대가 마른 지면에서 주인과 3차원 거리 6칸 안에 처음 들어간 시점입니다. 관측 중 순간이동, 낙하 피해 또는 사망이 한 번이라도 있으면 안전 도착에서 뺍니다. 설계 코스에서는 골짜기 바닥으로 떨어진 경우(Y 65 미만)도 뺍니다. 탈출은 마른 땅에 연속 8틱 이상 서 있었던 첫 구간입니다. 다시 물에 들어갈 수 있어 마지막 상태를 따로 표시합니다.</p>
+<p>출발 조건과 무리 내 순번을 맞췄습니다. 개체끼리 밀거나 인공지능이 달라지면 같은 판 번호에서도 결과가 달라질 수 있습니다. 설계 코스의 발판과 물은 동일한 코스를 따로 구성한 뒤 32틱 시점에 위에서 본 그림입니다. 수류가 변하거나 천장 밑으로 들어갈 때 실제 위치의 물 접촉과 높이는 아래 수치를 참고하세요.</p>
+<p>야생 재시험은 예비 실험에서 어려움이 있었던 곳을 골라 다시 달려 본 기록입니다. 같은 장소를 반복한 경우와 오래 관찰한 경우를 분리했습니다. 재입수 뒤 다시 마른 땅에 8틱 연속 서면 첫 틱에 ‘다시 탈출’을 표시합니다. 그 전에 다시 젖은 경우는 같은 구간으로 이어집니다.</p>
+<p>야생은 시드별로 지형만 보고 고른 물가와 굽은 길입니다. 관측 전의 지표면을 진한 색에서 밝은 색 순으로 낮은 곳부터 칠했습니다. 수풀 아래와 동굴 등은 보이지 않습니다. 보호 장치가 없는 원래 지형이므로 추락은 실제 낙하 피해를 기준으로 셉니다. 3칸 초과 하강에는 물에 들어가 피해 없이 착지한 경우도 포함될 수 있습니다.</p>
+</details>
+</div>
+<div class="box"><h2>코스별 비교</h2><p class="sub" id="coverage"></p><div id="matrix" class="overflow"></div><details open><summary id="subset"></summary><div class="overflow" id="summary"></div></details></div>
+</section>
+<section id="armor" hidden></section>
+<section id="trial" hidden></section>
+<section id="seat" hidden></section>
+</main>
+<footer><div>TrailFang 3.91.0 · 격리 Paper 서버의 측정값을 담은 오프라인 보고서입니다. 운영 서버 설치에는 JAR만 사용하세요.</div><details><summary>검사한 파일의 SHA-256</summary><div id="hashes"></div></details></footer>
+</div>
+<script>
+"use strict";
+const D=/*PAPER_MEASUREMENTS*/;
+
+
+const $=id=>document.getElementById(id), html=(id,v)=>{$(id).innerHTML=v}, txt=(id,v)=>{$(id).textContent=v};
+const fmt=(x,p=0)=>Number(x).toLocaleString('ko-KR',{maximumFractionDigits:p,minimumFractionDigits:p});
+const num=x=>Number((x/1000).toFixed(3)).toString(), sum=(a,f)=>a.reduce((n,x)=>n+f(x),0);
+const arrow=(x,y,p=0)=>fmt(x,p)+' → <span class="v">'+fmt(y,p)+'</span>';
+const card=(name,value,detail)=>'<div class="card"><span>'+name+'</span><strong>'+value+'</strong><small>'+detail+'</small></div>';
+const table=(titles,rows)=>'<table><thead><tr>'+titles.map(t=>'<th scope="col">'+t+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(a=>'<td>'+a+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+function options(id,list,value){
+  const el=$(id);el.replaceChildren();
+  for(const [v,label] of list)el.add(new Option(label,v));
+  if(list.some(([v])=>String(v)===String(value)))el.value=value;
+  el.disabled=list.length<2;
+}
+function problem(message){$('problem').hidden=false;txt('problem',message)}
+window.addEventListener('error',e=>problem('화면 표시 중 오류가 발생했습니다. '+e.message));
+const oldName=D.releases[0],newName=D.releases[1],swimming=['banks','cove','shoal','shore','bank','post','swamp','stroll'];
+const isWild=m=>m==='bank'||m==='ridge';
+$('fieldOnly').hidden=!D.modes.bank;
+$('fieldOnly').onclick=()=>{
+  const c=D.cases.find(c=>c.m==='bank'&&c.n===12&&c.stats.some(filters.gain[1]))||D.cases.find(c=>c.m==='bank');
+  if(c)jump(c,Math.max(0,c.stats.findIndex(filters.gain[1])));
+};
+$('labOnly').onclick=()=>jump(first);
+$('repeatOnly').hidden=!D.modes.swamp;
+$('repeatOnly').onclick=()=>{
+  const c=D.cases.find(c=>c.m==='swamp'&&c.n===12&&c.stats.some(filters.wet[1]))||D.cases.find(c=>c.m==='swamp');
+  if(c)jump(c,Math.max(0,c.stats.findIndex(filters.wet[1])),'beforeWet');
+};
+$('postOnly').hidden=!D.modes.post;
+$('postOnly').onclick=()=>{
+  const c=D.cases.find(c=>c.m==='post'&&c.n===12&&c.stats.some(filters.gain[1]))||D.cases.find(c=>c.m==='post');
+  if(c)jump(c,Math.max(0,c.stats.findIndex(filters.gain[1])));
+};
+let whichTab='trip';
+for(const btn of document.querySelectorAll('[data-tab]'))btn.onclick=()=>{
+  pause();whichTab=btn.dataset.tab;
+  for(const b of document.querySelectorAll('[data-tab]')){
+    if(b===btn)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');
+    $(b.dataset.tab).hidden=b!==btn;
+  }
+  if(whichTab==='trip')paint();
+};
+html('hashes',D.releases.map((v,i)=>'<p>'+v+'　<code>'+D.digest[i]+'</code></p>').join(''));
+const safe=a=>!!a.goal&&!a.port&&!a.fall&&!a.dead&&!a.over;
+const waterExit=a=>!!a.exit&&!a.port&&!a.fall&&!a.dead&&!a.over;
+const filters={
+  all:['모두',()=>true],
+  gain:['새로 도착',([a,b])=>!safe(a)&&safe(b)],
+  miss:['새로 미도착',([a,b])=>safe(a)&&!safe(b)],
+  late:['새 버전 미도착',([,b])=>!safe(b)],
+  trip:['이전 버전 추락',([a])=>!!(a.fall||a.over)],
+  left:['새 버전 추락',([,b])=>!!(b.fall||b.over)],
+  moved:['복귀한 뒤 자리 이탈',([a,b])=>!!(a.vacated||b.vacated)],
+  warp:['순간이동 기록',([a,b])=>!!(a.port||b.port)],
+  wet:['탈출 뒤 재입수',([a,b])=>!!(a.again||b.again)],
+  endWet:['마지막 틱에 물속',([a,b])=>!!(a.endWet||b.endWet)],
+  below:['안전 도착했지만 높이 차이 3칸 이상',([,b])=>safe(b)&&b.bestY>=3000],
+  segment:['추종 중 두 경로 없음 36틱 이상',([a,b])=>!!(a.segment||b.segment)],
+  hop:['제자리 점프 3회 이상',([a,b])=>a.still>=3||b.still>=3],
+  loop:['새 버전 8회 이상',([,b])=>b.still>=8],
+  stuck:['8틱 연속 탈출 실패',([a,b])=>!!((a.wetStart&&!a.exit)||(b.wetStart&&!b.exit))]
+};
+let state={item:null,slots:[],can:[],rounds:[],i:0,w:0,at:0,end:0,tr:null,map:null};
+let requests=0,playing=false,job=0,layers=[],heightImg=null;
+function changing(mode){
+  const a=Object.entries(D.modes).map(([k,s])=>[k,s.title]);
+  options('mode',a,mode);
+  pickFilter();
+}
+function pickFilter(wish='all'){
+  const pool=D.cases.filter(c=>c.m===$('mode').value);
+  const opts=[];
+  for(const [k,[s,fn]] of Object.entries(filters)){
+    const n=sum(pool,r=>r.stats.filter(fn).length);
+    if(n)opts.push([k,s+' · '+n]);
+  }
+  options('filter',opts,wish);
+}
+function pickScene(wish){
+  const mode=$('mode').value,fn=filters[$('filter').value][1];
+  const rows=D.cases.filter(c=>c.m===mode&&c.stats.some(fn));
+  const tests=[...new Map(rows.map(x=>[x.s,x.t])).entries()];
+  options('scene',tests,wish);
+  state.can=rows;
+  head(isWild(mode),mode==='post',D.modes[mode].repeat?mode:null);byMap(mode);
+}
+function pickRound(wish){
+  state.rounds=state.can.filter(c=>c.s===$('scene').value);
+  options('run',state.rounds.map(c=>[c.r,'배치 '+(c.r+1)+' · '+c.n+'마리']),wish);
+}
+function pickDog(wish){
+  state.item=state.rounds.find(c=>c.r===+$('run').value);
+  let r=state.item, fn=filters[$('filter').value][1];
+  state.i=state.can.indexOf(r);
+  state.slots=r.stats.map((s,i)=>[s,i]).filter(([s])=>fn(s));
+  options('slot',state.slots.map(([s,i])=>[i,'늑대 '+(i+1)]),wish);
+  txt('which',(state.i+1)+' / '+state.can.length+'장면');
+}
+function shift(dir){
+  let c=state.can[(state.i+dir+state.can.length)%state.can.length];
+  $('scene').value=c.s;pickRound(c.r);pickDog();loadScene();
+}
+function jump(c,w,at){
+  if(!c)return;
+  changing(c.m);pickScene(c.s);pickRound(c.r);pickDog(w);loadScene(at);
+}
+$('mode').onchange=()=>{pickFilter();pickScene();pickRound();pickDog();loadScene()};
+$('filter').onchange=()=>{pickScene();pickRound();pickDog();loadScene()};
+$('scene').onchange=()=>{pickRound();pickDog();loadScene()};
+$('run').onchange=()=>{pickDog();loadScene()};
+$('slot').onchange=()=>{pause();choose(state.at+1)};
+$('pack').onchange=()=>{if(state.tr){prepare();paint()}};
+$('prev').onclick=()=>shift(-1);$('next').onclick=()=>shift(1);
+function shortcut(label,mode,name,predicate,at){
+  let c=D.cases.find(c=>(!mode||mode===c.m)&&(!name||name===c.s)&&c.stats.some(predicate));
+  if(!c)return;
+  const i=c.stats.findIndex(predicate);
+  let b=document.createElement('button');
+  b.textContent=label;b.onclick=()=>jump(c,i,at);$('examples').append(b);
+  $('quick').add(new Option(label,String($('quick').length)));
+}
+$('quick').onchange=()=>{
+  const option=$('quick').selectedIndex;
+  if(option>0)$('examples').querySelectorAll('button')[option-1].click();
+  $('quick').selectedIndex=0;
+};
+async function decode(s){
+  if(typeof DecompressionStream==='undefined')throw Error('최신 Chrome, Edge, Safari 또는 Firefox로 열어 주세요.');
+  const bytes=Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+  const res=new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')));
+  return JSON.parse(await res.text());
+}
+function pause(){playing=false;cancelAnimationFrame(job);txt('play','재생')}
+function enable(on){for(const k of ['slot','play','back','forward','scrub','speed','pack'])$(k).disabled=!on||k==='slot'&&state.slots.length<2}
+async function loadScene(at){
+  const token=++requests;
+  pause();enable(false);state.tr=null;const c=state.item;
+  txt('round','기록을 불러오는 중입니다.');
+  try{
+    const [tr,map]=await Promise.all([decode(c.tr),decode(D.maps[c.g])]);
+    if(token!==requests)return;
+    state.tr=tr;state.map=map.sort((a,b)=>a[4]-b[4]||Number(a[0]!=='WATER')-Number(b[0]!=='WATER'));
+    state.end=tr[0][0].length;
+    $('scrub').max=state.end;enable(true);
+    choose(at);
+  }catch(e){if(token===requests)problem(e.message)}
+}
+function choose(at){
+  if(!state.tr)return;
+  state.w=+$('slot').value;const c=state.item;
+  txt('round',c.t+' · '+(c.seed?'시드 '+c.seed+' · '+c.biome+' · '+(c.h==='water'?'깊은 물 '+c.depth+'/12곳':'길 옆 최대 단차 '+c.cliff+'칸'):c.m+'/'+c.s+' · 배치 '+(c.r+1))+' · 늑대 '+(state.w+1)+'/'+c.n+(c.same?'':' · 주인 좌표 차이 있음'));
+  const pair=c.stats[state.w],isWet=c.h==='water',post=c.m==='post',cove=c.m==='cove',lip=pair[0].firstCentre!==undefined;
+  let focused=at;
+  if(at==='corner'){
+    focused=Math.max(1,(pair[1].dryLip||pair[1].dryDiagonal||40)-6);
+  }else if(at==='waterAgain'||at==='beforeWet'){
+    const v=at==='beforeWet'?0:1;
+    const q=state.tr[v][state.w+1];
+    const k=q.findIndex((p,j)=>j&&j+1>pair[v].exit&&(p[6]&1)&&!(q[j-1][6]&1));
+    focused=k>0?Math.max(1,k-11):null;
+  }else if(at==='segment'){
+    focused=(pair[1].segment||pair[0].segment)[0];
+  }else if(at==='jump'){
+    focused=Math.max(1,(pair[1].hopTick||pair[0].hopTick||1)-6);
+  }else if(typeof at==='string'){
+    const frame=state.tr[0][state.w+1].findIndex(x=>x[8]||x[7]||(!c.seed&&x[1]<65000));
+    focused=frame>0?Math.max(1,frame-15):null;
+  }
+  if(!focused)focused=isWet?Math.round((pair[1].exit||pair[1].goal||80)*.85):Math.max(1,(pair[1].goal||110)-24);
+  state.at=Math.min(state.end,Math.max(1,focused))-1;
+  const out=pair.map((a,v)=>[D.releases[v],c.s==='pool'?'대조군':safe(a)?'<span class="good">도착</span>':'<span class="alert">미달</span>',
+      a.goal||'–',...(c.seed?[a.bestY==null?'–':num(a.bestY),a.near2||'–']:[]),...(cove?[a.dryLip||'–',a.dryDiagonal||'–',a.dryTop||'–']:[]),...(lip?[a.firstCentre||'–', ...[20,40,260].map(t=>a['centre'+t]?'지지':'–')]:[]),...(isWet?[a.exit||'–',a.wetTicks,a.again,(state.tr[v][state.w+1].at(-1)[6]&1)?'물속':a.dry>=8?'육지 8틱 이상':'기타']:[num(a.lowest),c.seed?(a.drop?'있음':'없음'):a.over]),
+      num(a.fall),a.port,num(post?a.homeGap:a.endGap),a.still>=3?a.still+'회':'–',...(post?[a.settledAtHome?'제자리':a.arrived?'이탈':'미복귀']:[])]);
+  html('outcomes',table(['버전',post?'자력 복귀':'안전 도착',post?'첫 착석 틱':'첫 도착 틱',...(c.seed?['최소 높이 차이','높이 차이 2칸 이내 첫 틱']:[]),...(cove?['낮은 턱','대각선 발판','위쪽 땅']:[]),...(lip?['첫 중심 안착 틱','20틱','40틱','260틱']:[]),...(isWet?['첫 탈출 틱','물 접촉 틱','재입수 횟수','마지막 상태']:['최저 Y',c.seed?'3칸 초과 하강':'Y 65 미만 틱']),'낙하 피해','순간이동',post?'마지막 자리 거리':'마지막 거리','제자리 점프',...(post?['착석 상태']:[])],out));
+  const e=$('events');e.replaceChildren();
+  function event(t,v,name){
+    if(!t)return;
+    const b=document.createElement('button');b.dataset.v=v;
+    b.textContent=D.releases[v]+' · '+name+' '+t+'틱';b.onclick=()=>seek(t-1);
+    e.append(b);
+  }
+  pair.forEach((a,v)=>{
+    const points=state.tr[v][state.w+1];
+    if(isWet)event(a.exit,v,'탈출');
+    if(a.goal)event(a.goal,v,post?'첫 착석':'도착');
+    if(c.seed&&a.near2>0&&a.near2!==a.goal)event(a.near2,v,'같은 높이 근처');
+    if(cove){
+      event(a.dryLip,v,'낮은 턱');
+      event(a.dryDiagonal,v,'대각선 발판');
+      event(a.dryTop,v,'위쪽 땅');
+    }
+    if(a.segment){
+      const [start,length,distance,net]=a.segment;
+      event(start,v,'두 경로 없음 '+length+'틱 · 이동 '+fmt(distance/1000,1)+'칸 · 직선 '+fmt(net/1000,1)+'칸 · 시작');
+    }
+    if(a.firstCentre)event(a.firstCentre,v,'중심 안착');
+    if(a.hopTick)event(a.hopTick,v,'제자리 '+a.still+'회 시작');
+    for(let k=0;k<points.length;k++){
+      const q=points[k],last=points[k-1];
+      if(q[8]>(last?.[8]||0))event(k+1,v,'낙하 피해');
+      if(q[7]>(last?.[7]||0))event(k+1,v,'순간이동');
+      if(isWet&&a.again&&a.exit&&k+1>a.exit&&(q[6]&1)&&!(last[6]&1))event(k+1,v,'재입수');
+    }
+    if(isWet&&a.dips)for(const [,end] of a.dips)event(end,v,'다시 탈출');
+  });
+  if(!e.children.length)e.textContent='이 구간에서 도착 또는 피해 이벤트가 없었습니다.';
+  prepare();paint();
+}
+function seek(i){pause();state.at=Math.max(0,Math.min(i,state.end-1));paint()}
+$('play').onclick=()=>{
+  if(playing){pause();return}
+  if(!state.tr)return;
+  if(state.at>=state.end-1)state.at=0;
+  playing=true;txt('play','정지');
+  let last=performance.now(),f=0;
+  const loop=now=>{
+    if(!playing)return;
+    f+=(now-last)*Number($('speed').value)/50;last=now;
+    if(f>=1){state.at=Math.min(state.end-1,state.at+Math.floor(f));f%=1;paint()}
+    if(state.at===state.end-1){pause();return}job=requestAnimationFrame(loop);
+  };
+  job=requestAnimationFrame(loop);
+};
+$('back').onclick=()=>seek(state.at-1);$('forward').onclick=()=>seek(state.at+1);
+$('scrub').oninput=()=>seek($('scrub').value-1);
+$('height').onclick=e=>{if(state.tr)seek(Math.round((e.offsetX-42)/($('height').clientWidth-57)*(state.end-1)))};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+
+
+const accent=['#ffb270','#54e6be'],dark=['#ab4e17','#00755f'];
+function bitmap(canvas){
+  const w=canvas.clientWidth,h=canvas.clientHeight;
+  const d=Math.min(devicePixelRatio||1,3);
+  const image=document.createElement('canvas');
+  canvas.width=image.width=Math.round(w*d);
+  canvas.height=image.height=Math.round(h*d);
+  const ctx=image.getContext('2d');ctx.scale(d,d);
+  return {w,h,image,ctx,d};
+}
+function dot(ctx,x,y,r,fill,line,width=1){
+  ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill();
+  if(line){ctx.strokeStyle=line;ctx.lineWidth=width;ctx.stroke()}
+}
+function path(ctx,points,colour,width=1.6){
+  ctx.beginPath();ctx.lineJoin='round';ctx.lineCap='round';ctx.strokeStyle=colour;ctx.lineWidth=width;
+  for(const p of points){if(p[2])ctx.moveTo(p[0],p[1]);else ctx.lineTo(p[0],p[1])}
+  ctx.stroke()
+}
+function prepare(){
+  if(whichTab!=='trip'||!state.tr||!$('view0').clientWidth)return;
+  const tracks=state.tr,wolfIndex=state.w+1;
+  let x0=1e8,z0=1e8,x1=-1e8,z1=-1e8,y0=1e8,y1=-1e8;
+  const full=$('pack').checked;
+  for(const side of tracks)for(let k=0;k<side.length;k++){
+    if(!full&&k!==0&&k!==wolfIndex)continue;
+    for(const p of side[k]){
+      x0=Math.min(x0,p[0]);z0=Math.min(z0,p[2]);x1=Math.max(x1,p[0]);z1=Math.max(z1,p[2]);
+      if(k===wolfIndex){y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])}
+    }
+  }
+  if(state.item.m==='post'){
+    const a=state.item.stats[state.w][0];
+    x0=Math.min(x0,a.homeX);x1=Math.max(x1,a.homeX);z0=Math.min(z0,a.homeZ);z1=Math.max(z1,a.homeZ);
+  }
+  const centreX=(x0+x1)*.5,centreZ=(z0+z1)*.5;
+  layers=tracks.map((side,i)=>{
+    const b=bitmap($('view'+i)),{ctx,w,h}=b;
+    const size=Math.min(w/Math.max(10500,x1-x0+3800),h/Math.max(7400,z1-z0+3400));
+    const x=value=>w*.5+(value-centreX)*size,z=value=>h*.5+(value-centreZ)*size;
+    ctx.fillStyle='#10272d';ctx.fillRect(0,0,w,h);
+    const paints={WATER:'#235e84',OAK_TRAPDOOR:'#ba8bc9',END_ROD:'#d2a9d0',IRON_BARS:'#e0b5e8',OAK_FENCE:'#a786bd',BLUE_ICE:'#5796ae',WHITE_CARPET:'#93aca4',STONE_SLAB:'#5a746e',STONE_STAIRS:'#5b8071'};
+    for(const [kind,l,r,lo,hi,t,a] of state.map){
+      if(x(r)<0||x(l)>w||z(a)<0||z(t)>h)continue;
+      const c=Math.min(99,Math.max(22,63+(hi-(state.item.seed?side[0][0][1]:70000))*.009));
+      ctx.fillStyle=paints[kind]||('rgb('+c+','+(c+24)+','+(c+23)+')');
+      ctx.fillRect(x(l),z(t),Math.max(.9,x(r)-x(l)+.25),Math.max(.9,z(a)-z(t)+.25));
+    }
+    const u=size*1000;
+    ctx.strokeStyle='rgba(183,231,215,.12)';ctx.lineWidth=.8;ctx.beginPath();
+    for(let q=x(0)%u;q<w;q+=u){ctx.moveTo(q,0);ctx.lineTo(q,h)}
+    for(let q=z(0)%u;q<h;q+=u){ctx.moveTo(0,q);ctx.lineTo(w,q)}
+    ctx.stroke();
+    ctx.font='11px system-ui';ctx.fillStyle='#dbe9dd';ctx.fillText('X →',10,18);ctx.fillText('Z ↓',10,33);
+    return {...b,x,z,u};
+  });
+  const b=bitmap($('height')),{ctx,w,h}=b;
+  const lo=Math.floor(y0/1000)*1000-220,hi=Math.ceil(y1/1000)*1000+220;
+  const x=t=>42+t*(w-57)/(state.end-1),y=v=>h-14-(v-lo)*(h-28)/(hi-lo);
+  ctx.fillStyle='#f2f6f4';ctx.fillRect(0,0,w,h);
+  ctx.font='11px system-ui';ctx.textAlign='right';
+  for(let v=Math.ceil(lo/1000)*1000;v<hi;v+=Math.max(1,Math.ceil((hi-lo)/4300))*1000){
+    ctx.fillStyle='#4b6867';ctx.fillText('Y '+v/1000,35,y(v)+3);
+    path(ctx,[[42,y(v)],[w-15,y(v)]],'#d0dcd7',1)
+  }
+  tracks.forEach((tr,i)=>{
+    const q=tr[wolfIndex];
+    ctx.setLineDash(i?[4,3]:[]);
+    path(ctx,q.map((v,k)=>[x(k),y(v[1]),!k||q[k-1][7]!==v[7]]),dark[i],i?2:2.6);
+    ctx.setLineDash([]);
+    q.forEach((v,k)=>{
+      if(v[8]>(q[k-1]?.[8]||0))dot(ctx,x(k),y(v[1]),4,'#b83d30','#fff',1);
+      if(v[6]&1){ctx.fillStyle=i?'#29618b':'#86bde5';ctx.fillRect(x(k),h-(i?5:10),Math.ceil(x(1)-x(0)),3)}
+    });
+  });
+  heightImg={...b,x,y};
+}
+function screen(canvas,b){
+  const ctx=canvas.getContext('2d');
+  ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(b.image,0,0);ctx.setTransform(b.d,0,0,b.d,0,0);
+  return ctx;
+}
+function paint(){
+  if(!state.tr||whichTab!=='trip')return;
+  if(!layers.length||layers[0].w!==$('view0').clientWidth)prepare();
+  const now=state.at,k=state.w+1;
+  $('scrub').value=now+1;
+  txt('tick',(now+1)+' / '+state.end+'틱');
+  for(let i=0;i<2;i++){
+    const b=layers[i],{x,z,u}=b,ctx=screen($('view'+i),b);
+    const side=state.tr[i],p=side[0][now],entry=side[k],a=entry[now],r=Math.min(7,Math.max(4,u*.22));
+    const trail=j=>side[j].slice(0,now+1).map((p,t)=>[x(p[0]),z(p[2]),t===0||j&&p[7]!==side[j][t-1][7]]);
+    ctx.setLineDash([3,4]);path(ctx,trail(0),'#f9df7f',1.8);ctx.setLineDash([]);
+    path(ctx,trail(k),accent[i],2.2);
+    if($('pack').checked)for(let j=1;j<side.length;j++){
+      if(j===k)continue;
+      let a=side[j][now];dot(ctx,x(a[0]),z(a[2]),r*.73,'#b8cece','#263b43',1.1);
+    }
+    const post=state.item.m==='post'?state.item.stats[state.w][i]:null;
+    if(post){
+      const left=x(post.homeX),top=z(post.homeZ),size=Math.max(18,u);
+      ctx.save();ctx.fillStyle='#fa9bd950';ctx.strokeStyle='#ffb3df';ctx.lineWidth=2;
+      ctx.fillRect(left-size/2,top-size/2,size,size);
+      ctx.strokeRect(left-size/2,top-size/2,size,size);ctx.restore();
+    }
+    ctx.save();ctx.translate(x(p[0]),z(p[2]));ctx.rotate(Math.PI/4);
+    ctx.fillStyle='#ffe07e';ctx.fillRect(-5,-5,10,10);ctx.strokeStyle='#41341d';ctx.lineWidth=1;ctx.strokeRect(-5,-5,10,10);ctx.restore();
+    if(a[6]&1)dot(ctx,x(a[0]),z(a[2]),r+4,'#50aef246','#83d7ff',1.4);
+    dot(ctx,x(a[0]),z(a[2]),r,accent[i],'#fff',1.4);
+    const s=a[8]>(entry[now-1]?.[8]||0)?'낙하 피해 '+num(a[8]):a[6]&256?'앉음':a[7]>(entry[now-1]?.[7]||0)?'순간이동 '+a[7]+'회':a[6]&32?'물가로 이동':a[6]&1?'물속':!(a[6]&2)?'공중':a[6]&8?'주인 추종':a[6]&4?'이동 중':'지면';
+    txt('label'+i,s);
+    const task=a[6]&256?'앉음':a[6]&32?'물가로 이동':a[6]&512?'발판 목표':a[6]&8?'추종 중':a[6]&16?'후퇴 중':'추종 꺼짐';
+    const leg=!a[9]||a[9]==='NONE'||a[9]==='-'?'없음':a[9];
+    txt('route'+i,state.item.seed&&a[9]===null?'경로 상태 미기록':
+        task+' · Paper 경로 '+(a[6]&4?'있음':'없음')+' · Trek '+leg);
+    const dest=post?[post.homeX,post.homeY,post.homeZ]:p;
+    const gap=Math.hypot(...dest.map((v,index)=>v-a[index]))/1000;
+    const score=[[post?'자리 거리':'주인 거리',gap.toFixed(2)+'칸'],['높이 Y',(a[1]/1000).toFixed(2)],['물 접촉',entry.slice(0,now+1).filter(pt=>pt[6]&1).length+'틱'],['낙하 피해',num(a[8])]];
+    if(state.item.stats[state.w][i].firstCentre!==undefined){
+      const distance=500-(a[2]-500)*(state.item.r%8<4?1:-1);
+      score[2]=['발판 끝과 몸 중심',(distance<0?'밖 ':'안 ')+Math.abs(distance/1000).toFixed(3)+'칸'];
+    }
+    html('brief'+i,score.map(([l,val])=>'<div><span>'+l+'</span><b>'+val+'</b></div>').join(''));
+  }
+  const h=heightImg,c=screen($('height'),h),line=h.x(now);
+  path(c,[[line,4],[line,h.h-4]],'#365155',1);
+  state.tr.forEach((tr,i)=>dot(c,line,h.y(tr[k][now][1]),i?3:4.5,dark[i],'#fff',.95));
+}
+window.addEventListener('resize',()=>{if(whichTab==='trip'&&state.tr){prepare();paint()}});
+let selectedScope;
+function head(field=false,post=false,again=null){
+  const id=again||(post?'post':field?'field':'lab');
+  if(selectedScope===id)return;
+  selectedScope=id;
+  $('fieldOnly').setAttribute('aria-pressed',field);
+  $('labOnly').setAttribute('aria-pressed',!field&&!post&&!again);
+  $('repeatOnly').setAttribute('aria-pressed',!!again);
+  $('postOnly').setAttribute('aria-pressed',post);
+  $('postKey').hidden=!post;
+  if(again){
+    const t=D.modes[again],water=swimming.includes(again);
+    const value=(k,scale=1,digits=0)=>arrow(t.goals[0][k]/scale,t.goals[1][k]/scale,digits);
+    const n=t.goals[0].n,land=again==='stroll'?'8개 물가 각 1회':'같은 지형 8회';
+    txt('scope','재시험 · '+t.title+' · '+t.span+'틱 관측');
+    html('headlines',card('안전 도착',value('reached'),fmt(n)+'마리 · '+land)+
+      (water?card('평균 물 접촉',value('wet',n,1),'틱 · 관측 '+t.span+'틱'):
+             card('제자리 점프',value('hopping'),'3회 이상 연속 뛴 늑대'))+
+      card('순간이동',value('port'),'한 번이라도 이동한 늑대')+
+      (water?card('재입수',value('reentered'),'탈출 후 다시 젖은 늑대'):
+             card('낙하 피해',value('fall'),'체력이 줄어든 늑대')));
+    const rows=Object.values(D.modes).filter(m=>m.repeat);
+    txt('coverage','위 숫자는 선택한 코스만 집계했습니다. 표의 네 코스는 예비 시험에서 어려웠던 장소입니다. 야생 전체 성적에 합산하지 않았습니다. 각각 1·3·6·12마리 무리를 8번 관찰했습니다. 목표 초당 '+t.rate+'틱, 재생 1배속은 초당 20틱입니다.');
+    html('matrix',matrix(rows));return;
+  }
+  if(post){
+    const t=D.modes.post;
+    const value=(k,unit=0)=>arrow(t.goals[0][k],t.goals[1][k],unit);
+    txt('scope','경비 자리로 복귀 · 260틱 관측');
+    html('headlines',card('자력 복귀',value('reached'),fmt(t.goals[0].n)+'건 · 자기 자리에 첫 착석')+
+      card('평균 물 접촉',arrow(...t.goals.map(a=>a.wet/a.n),1),'틱 · 16개 물가')+
+      card('순간이동',value('warped'),'한 번이라도 이동한 늑대')+
+      card('자력 복귀 후 자리 유지',value('returnedOnFoot'),'마지막 틱에 자리에서 0.85칸 이내'));
+    txt('coverage','주인은 안쪽에 머뭅니다. 각 늑대에게 분홍색 사각형으로 표시한 복귀 지점을 지정한 뒤 물에서 출발시켰습니다. 0.85칸 안의 마른 땅에 처음 앉은 틱을 복귀로 기록했습니다. 자력 복귀에서 순간이동과 추락을 제외합니다. 목표 초당 '+t.rate+'틱, '+fmt(t.frames)+'틱 기록입니다.');
+    html('matrix',matrix([t]));return;
+  }
+  txt('scope',field?'야생 지형 · 320틱 관측':'설계 코스 · 물가와 좁은 길');
+  const rows=Object.entries(D.modes).filter(([m,r])=>!r.repeat&&m!=='post'&&isWild(m)===field);
+  const count=(wet,v,k)=>sum(rows.filter(([m])=>swimming.includes(m)===wet),([m,r])=>r.goals[v][k]);
+  const n=count(true,0,'n'),m=count(false,0,'n');
+  const delays=[0,1].map(v=>count(true,v,'wet')/n);
+  html('headlines',card('물가에서 안전 도착',arrow(count(true,0,'reached'),count(true,1,'reached')),fmt(n)+(field?'건 · 1·3·6·12마리':'건 · 주인도 물속인 경우 제외'))+
+    card('평균 물 접촉',arrow(...delays,1),field?'틱 · 관측 320틱':'틱 · 관측 260틱')+
+    card(field?'굽은 길에서 낙하 피해':'지상 코스에서 낙하 피해',arrow(count(false,0,'fall'),count(false,1,'fall')),
+      field?fmt(m)+'건 · 도착 뒤 포함':'마리 · Y 65 미만은 '+fmt(count(false,0,'lost'))+' → '+fmt(count(false,1,'lost'))+'마리')+
+    card('지상 코스에서 안전 도착',arrow(count(false,0,'reached'),count(false,1,'reached')),fmt(m)+'건 · 순간이동 없이'));
+  const total=sum(rows,([m,r])=>r.frames),aligned=sum(rows,([m,r])=>r.aligned);
+  txt('coverage',fmt(sum(rows,([m,r])=>r.count))+'개 배치 쌍에서 늑대 '+fmt(total)+'틱을 확인했습니다. 두 버전의 주인 좌표가 0.001칸 단위로 일치한 배치는 '+fmt(aligned)+'쌍입니다. '+(field?'야생의 추락은 낙하 피해가 발생한 늑대 수입니다. ':'주인도 물 안에 있던 대조군은 합산에서 뺐습니다. ')+'목표 틱 속도는 '+rows[0][1].rate+'이고 재생 1배속은 초당 20틱입니다.');
+  html('matrix',matrix(rows.map(([k,r])=>r)));
+}
+function matrix(rows){
+  const fixed=rows.every(r=>!r.span);
+  return table(['코스','늑대 수','안전 도착','새 도착','새 미달','순간이동','낙하 피해 마릿수',...(fixed?['Y 65 미만']:[]),'제자리 점프','공통 도착 평균 틱'],rows.map(r=>{
+    const [a,b]=r.goals;
+    return [r.title,fmt(a.n),arrow(a.reached,b.reached),fmt(r.gained),r.missed?'<span class="alert">'+r.missed+'</span>':'0',
+      arrow(a.port,b.port),arrow(a.fall,b.fall),...(fixed?[arrow(a.lost,b.lost)]:[]),arrow(a.hopping,b.hopping),r.paired?arrow(...r.arrivalTicks,1):'–']
+  }))
+}
+function byMap(mode){
+  const r=D.modes[mode],water=swimming.includes(mode),field=isWild(mode)||r.repeat;
+  txt('subset',r.title+' · 지형별 기록');
+  const rows=Object.entries(r.detail).map(([key,d])=>{
+    const [a,b]=d.goals;
+    return [d.title,a.n, key==='pool'?'대조군':arrow(a.reached,b.reached),...(field?[arrow(a.near2,b.near2)]:[]),...(water?
+      [arrow(a.exited,b.exited),arrow(a.wet/a.n,b.wet/b.n,1),arrow(a.reentered,b.reentered)]:
+      [arrow(a.fall,b.fall),arrow(a.hp,b.hp,1),...(field?[]:[arrow(a.lost,b.lost)])]),
+      arrow(a.port,b.port),arrow(a.dead,b.dead),arrow(a.hopping,b.hopping)]
+  });
+  html('summary',table(['지형','늑대 수','안전 도착',...(field?['같은 높이 근처']:[]),...(water?['자력 탈출','평균 물 접촉 틱','재입수한 늑대']:['낙하 피해 마릿수','낙하 피해 합계',...(field?[]:['Y 65 미만'])]),'순간이동','사망','제자리 점프'],rows));
+}
+
+
+function armor(){
+  const ko='화살|침대·정박기 폭발|선인장|모닥불|개체 밀집|드래곤 숨결|익사|건조|엔더 진주|폭발|낙하|떨어지는 모루|떨어지는 블록|떨어지는 종유석|화염구|폭죽|비행 중 충돌|동사|일반 피해|강제 처치|마그마 블록|불에 닿음|벽에 끼임|간접 마법|용암|번개|철퇴 강타|마법|몹 근접 공격|비적대 몹 공격|몹 투사체|잔불·연소|공허|세계 경계 밖|플레이어 공격|플레이어 폭발|음파 공격|창|침|석순|굶주림|벌침|뜨거운 황 큐브|달콤한 열매 덤불|가시|던진 물체|삼지창|발사자 없는 화염구|돌풍구|위더|위더 해골'.split('|');
+  const names=['맨몸','아르마딜로 인갑','거북 인갑','가죽','구리','금','사슬','철','다이아몬드','네더라이트','철 + 보호 IV','철 + 가벼운 착지 IV'];
+  const keys=Object.keys(D.kits).sort();
+  const labels=Object.fromEntries(keys.map((k,i)=>[k,ko[i]]));
+  const priority=keys.filter(k=>D.kits[k].extra);
+  html('armor','<div class="box"><div class="eyebrow">Equipment</div><h2>같은 피해를 입었을 때 줄어든 체력</h2>'+
+    '<p class="sectionIntro">피해량 10을 입력하고 실제 체력 손실과 갑옷 마모를 쟀습니다. 한 칸의 하트는 체력 2입니다. 일부 피해는 게임 규칙에 따라 입력과 실제 손실이 다릅니다.</p>'+
+    '<div class="row"><label>피해 유형<select id="damage"></select></label><div id="eventTag"></div></div>'+
+    '<div class="pickers" id="extra"></div><div class="overflow" id="damageTable"></div>'+
+    '<details open><summary>방어 방식</summary><p>일반 방어력을 통과하지만 늑대 갑옷이 막는 '+priority.length+'종에 한해 광물 갑옷의 방어력과 강도를 한 번 적용합니다. 다른 유형은 기존 규칙을 따릅니다. 실제 서버의 피해 유형 태그가 달라지면 적용 범위도 달라집니다.</p>'+
+    '<p class="sub">마지막 열은 3.91.0에서 광물 갑옷 기능을 껐을 때의 체력 손실입니다. 마모는 새 갑옷 한 벌이 이번 타격에 잃은 내구도입니다. 마법과 익사를 비롯해 바닐라 늑대 갑옷도 통과하는 유형에는 이 추가 보정이 없습니다.</p></details></div>');
+  options('damage',keys.map(k=>[k,labels[k]+' · '+k]),'fall');
+  const render=()=>{
+    const k=$('damage').value,r=D.kits[k];
+    html('eventTag','<span class="tag">'+(r.extra?'추가 경감':'기존 판정')+'</span>　<code>'+r.event+'</code>');
+    for(const b of $('extra').children)if(b.tagName==='BUTTON')b.setAttribute('aria-pressed',String(b.dataset.key===k));
+    const row=D.kitOrder.map((id,j)=>{
+      const [a,b,off]=r.table[id];
+      const wear=x=>id==='none'?'–':x[1]===-1?'파손':x[1];
+      const delta=a[0]-b[0];
+      return [names[j],num(a[0]),'<strong>'+num(b[0])+'</strong>','<div class="fill" title="입력 10 대비 실제 손실"><i style="width:'+Math.min(100,b[0]/100)+'%"></i></div>',delta?'<span class="good">'+num(delta)+'</span>':'–',wear(a)+' → '+wear(b),num(off[0])];
+    });
+    html('damageTable',table(['장비','이전 손실','현재 손실','체력 손실 / 10','아낀 체력','마모량','기능을 끈 경우'],row));
+  };
+  html('extra','<span class="fine">추가 경감 '+priority.length+'종</span>');
+  for(const k of priority){
+    const b=document.createElement('button');b.textContent=labels[k];b.dataset.key=k;
+    b.onclick=()=>{$('damage').value=k;render()};$('extra').append(b);
+  }
+  $('damage').onchange=render;render();
+  if(D.actual){
+    const matches=D.kitOrder.map((k,i)=>[names[i],...Object.values(D.actual.impact).map(a=>a[k].map(num).join(' → '))]);
+    $('armor').insertAdjacentHTML('beforeend','<div class="box"><h2>실제 낙하와 열기</h2><p class="sectionIntro">발판을 치워 낙하시키거나 불과 마그마 블록에 노출했습니다. 첫 타격 직후의 실제 체력 손실입니다. 시험마다 피해량이 다르므로 맨몸과 같은 열에서 비교하세요.</p><div class="overflow" id="impactTable">'+table(['장비','일반 낙하','석순 위 착지','연소','마그마 블록'],matches)+'</div></div>');
+  }
+}
+function trial(){
+  const tests={
+    live:'실제 시련 생성기에서 나온 거미',day:'낮의 중립 거미 · 19칸',other:'다른 플레이어를 노리는 거미',
+    breeze:'브리즈',skeleton:'스켈레톤',ordinary:'일반 소환 거미',regular:'일반 생성기 거미',
+    wall:'벽 너머 거미',pet:'다른 주인의 길들인 늑대',named:'이름 붙은 거미',
+    start31:'처음 발견 · 31칸',start40:'처음 발견 · 40칸',flee:'발견 뒤 42칸으로 이동',beyond:'발견 뒤 52칸으로 이동',
+    ordinary28:'일반 생성기 좀비 · 28칸',trial28:'시련 좀비 · 28칸',ordinary42:'일반 생성기 좀비 · 42칸',
+    trial42:'시련 좀비 · 42칸',trial48:'시련 좀비 · 48칸',trial49:'시련 좀비 · 49칸'
+  };
+  const rows=Object.entries(tests).map(([k,name])=>{
+    const [a,b]=D.trial[k];
+    const locked=r=>+r.lock?'표적':'–';
+    return [name,locked(a)+' → '+locked(b),arrow(a.hit,b.hit),+a.passed||+b.passed?arrow(a.hitsAfter,b.hitsAfter):'–',
+      arrow(a.beyond32,b.beyond32),num(b.peak),+b.ports];
+  });
+  html('trial','<div class="box"><div class="eyebrow">Trial spawner</div><h2>발견과 추격을 구분해 확인했습니다</h2>'+
+    '<p class="sectionIntro">기본 설정에서 새 표적 탐색 범위는 32칸입니다. 이미 추격 중인 시련 몹은 주인으로부터 최대 48칸까지 쫓습니다. 거리 한도는 일반 몹 설정의 1.5배를 올림한 값입니다.</p>'+
+    '<div class="cols"><div><h3>어떤 몹을 골랐나</h3><p>첫 행은 실제 시련 생성기에서 나온 거미입니다. 다른 행은 서버에 생성 이유를 지정해 비교했습니다. 시야, 다른 주인의 반려동물, 이름표 등은 기존 보호 규칙이 우선합니다.</p></div>'+
+    '<div><h3>얼마나 멀리 쫓았나</h3><p>좀비가 먼저 접근한 뒤 처음 물렸을 때 테스트 몹을 정해진 거리로 옮겼습니다. 표적 거리와 늑대의 도달 거리는 다릅니다. 이동 뒤 물기는 몹을 옮긴 다음 늑대가 실제 피해를 입힌 횟수입니다.</p></div></div>'+
+    '<div class="overflow">'+table(['조건','표적 선택','물기','이동 뒤 물기','32칸 밖 추격 틱','현재 늑대 최대 거리','현재 순간이동'],rows)+'</div>'+
+    '<p class="sub">화살표 앞은 3.90.1, 뒤는 3.91.0입니다. 각 조건은 버전당 한 판입니다. 제어된 위치의 몹은 이동 AI를 끄고 늑대는 직접 움직입니다. 공략 성공률을 추정하는 실험은 아닙니다.</p></div>');
+  if(D.actual){
+    const entry=Object.values(D.actual.source).map((xs,i)=>[['일반 시련 생성기','불길한 시련 생성기','일반 생성 원인 지정'][i],...xs.map(x=>x?x+'틱':'물지 않음')]);
+    $('trial').insertAdjacentHTML('beforeend','<div class="box"><h2>서버를 껐다 켜도 같은 몹을 알아볼까</h2><p class="sectionIntro">두 종류의 실제 시련 생성기에서 거미를 꺼낸 뒤 생성기를 제거하고 월드를 저장했습니다. 재시작 후 한낮에 같은 거미를 처음 물 때까지의 시간입니다. 대조군에는 일반 생성기의 생성 원인을 지정했습니다.</p><div class="overflow" id="originTable">'+table(['거미가 나온 곳',oldName,newName],entry)+'</div></div>');
+  }
+}
+function recall(){
+  const tests={LOCAL:'이미 불러온 늑대',OTHER:'다른 플레이어 소유',CANCEL:'명령 취소',NOGROUND:'안전한 착지점 없음',SINGLE:'한 마리 지정',NETHER:'네더에서 호출',GROUP:'전체 호출 ①',SECOND:'전체 호출 ②',CHANGED:'불러오는 도중 소유권 이전',VETO:'다른 플러그인이 이동 취소',QUIT:'주인 퇴장',INACTIVE:'AI 비활성'};
+  const yes=r=>r==='true'?'확인':'–';
+  const rows=D.recall.map(r=>[tests[r.test],+r.button?'있음':'없음',+r.attempt,+r.arrived?'<span class="good">합류</span>':'이동 안 함',+r.arrived?yes(r.sameOwner):'–',+r.arrived?yes(r.gear):'–',+r.arrived?yes(r.recorded):'–',r.tickets]);
+  const a=D.archive;
+  const recovered='<div class="seats"><h3>3.90.1에서 앉혀 둔 늑대 '+a.n+'마리 모두 합류</h3>'+
+    '<p>오버월드와 네더에 각각 '+a.nether+'마리를 남기고 서버를 껐습니다. 3.91.0에서 청크 한도 0일 때는 원격 이동이 없었습니다. 한도 2로 다시 시작해 주인 '+a.owners+'명이 동시에 전체 호출을 했습니다.</p>'+
+    '<p>늑대마다 원래 개체 번호, 주인, 이름, 갑옷과 마모량이 일치했습니다. 한 마리당 한 번씩 이동했고 마지막 호출 후 남은 청크 티켓은 0개였습니다.</p>'+
+    '<div class="timings">'+a.groups.map((g,i)=>'<span>주인 '+(i+1)+' · '+g.length+'마리<b>'+Math.min(...g)+' – '+Math.max(...g)+'틱</b></span>').join('')+'</div>'+
+    '<p class="sub">각 주인의 첫 도착과 마지막 도착까지 걸린 서버 틱입니다. 같은 서버에서 한 차례 진행한 동시 호출입니다.</p></div>';
+  html('seat','<div class="box"><div class="eyebrow">Recall</div><h2>앉혀 둔 늑대를 부르는 방법</h2>'+
+    '<p class="sectionIntro"><code>/tf wolves</code>를 입력하고 언로드된 늑대 옆의 <strong>부르기</strong>를 누르세요. 주인 곁에 안전한 자리가 있으면 원래 늑대가 이동해 일어납니다.</p>'+
+    '<div class="cols"><div><h3>한 마리 또는 전체</h3><p>목록에 나온 8자리 번호로 <code>/tf recall 번호</code>를 입력해도 됩니다. <code>/tf recall all</code>은 호출 가능한 늑대를 한 마리씩 확인하고 <code>/tf recall cancel</code>은 남은 호출을 중지합니다.</p></div>'+
+    '<div><h3>호출을 건너뛰는 경우</h3><p>기록된 원본 청크에서 소유자와 실제 앉기 명령을 다시 확인합니다. 탑승, 목줄, 원정 중인 경비, 현재 전투 중인 늑대 등은 이동시키지 않습니다. 기존 개체를 찾지 못해도 새 늑대를 만들지 않습니다.</p></div></div>'+
+    recovered+'<h3 class="summary-head">개별 호출과 예외 처리</h3><div class="overflow">'+table(['조건','호출 버튼','이동 시도','결과','주인 유지','장비 유지','기록 갱신','남은 티켓'],rows)+'</div>'+
+    '<p class="sub">기록에 버튼이 보여도 청크를 읽은 뒤 상태가 다르면 건너뜁니다. 청크 티켓은 호출을 처리하는 동안만 원래 위치를 읽는 데 사용합니다.</p></div>');
+}
+head();armor();trial();recall();
+for(const el of document.querySelectorAll('.overflow')){
+  el.tabIndex=0;
+  el.setAttribute('role','region');
+  el.setAttribute('aria-label','가로로 스크롤할 수 있는 결과 표');
+}
+shortcut('야생 물가','bank',null,filters.gain[1]);
+shortcut('강변 아래에서 멈춤','bank','9840117_s12',filters.below[1],114);
+shortcut('도착 뒤 왕복','stroll',null,([a,b])=>!!(b.port&&b.segment&&b.goal),'segment');
+shortcut('늪지 재입수','swamp',null,([a,b])=>a.again&&!b.again,'beforeWet');
+shortcut('초원의 추락 지점','pocket',null,filters.trip[1],'event');
+shortcut('물가 960틱','stroll',null,([a,b])=>a.endWet||b.endWet,895);
+shortcut('야생 절벽','ridge',null,([a,b])=>!!(a.fall||b.fall),'event');
+shortcut('야생의 새 미달','ridge',null,filters.miss[1]);
+shortcut('벽 모퉁이 돌아 오르기','cove',null,([a,b])=>!a.dryTop&&b.dryTop&&safe(b),'corner');
+shortcut('물에 잠긴 반블록','shoal','shelves',filters.gain[1]);
+shortcut('빙판 모서리','rims','rimice',filters.trip[1],'event');
+shortcut('발끝만 걸친 늑대','perch','waittoe',([a,b])=>a.fall>0&&b.firstCentre>0,1);
+shortcut('착지 직후 추락','skid','fourfast',([a,b])=>a.fall>0&&b.fall===0,1);
+shortcut('고갯마루 12마리','crest','deepoutclose',(_,i,pack)=>pack.length===12,1);
+shortcut('계단 옆 착지','shelf','twoslide',()=>true,1);
+shortcut('도착 뒤의 추락','rims',null,([a])=>!!(a.goal&&a.over),'event');
+shortcut('철창 건너기','rims','wire',filters.gain[1]);
+shortcut('다시 물에 들어간 경우','shoal',null,([,b])=>b.again>0,'waterAgain');
+shortcut('제자리에서 계속 뛴 경우',null,null,([a,b])=>a.still>=8||b.still>=8,'jump');
+shortcut('남은 미도착',null,null,([a,b])=>!!a.goal&&!safe(b)&&!b.over);
+shortcut('주인도 물속','shore','pool',()=>true);
+const first=D.cases.find(c=>c.m==='shoal'&&c.s==='shelves'&&c.n===6&&c.stats.some(filters.gain[1]))||D.cases[0];
+function restore(){
+  const [page,m,name,rep,slot,tick]=location.hash.slice(1).split('/');
+  if(page!=='trip')return false;
+  const c=D.cases.find(c=>c.m===m&&c.s===name&&String(c.r)===rep);
+  if(!c||!Number.isInteger(+slot)||+slot<0||+slot>=c.n||!Number.isInteger(+tick)||+tick<1||+tick>(D.modes[m].span||345))return false;
+  document.querySelector('[data-tab="trip"]').click();jump(c,+slot,+tick);return true;
+}
+$('bookmark').onclick=()=>{
+  if(!state.tr)return;
+  pause();const c=state.item;
+  const addr=['trip',c.m,c.s,c.r,state.w,state.at+1].join('/');
+  try{history.replaceState(null,'','#'+addr)}catch{location.hash=addr}
+  txt('bookmark','주소에 저장됨');
+  setTimeout(()=>txt('bookmark','주소에 장면 저장'),1600);
+};
+window.addEventListener('hashchange',restore);
+document.addEventListener('keydown',e=>{
+  if(whichTab!=='trip'||!state.tr||e.ctrlKey||e.altKey||e.metaKey||e.target.closest('input,button,select,summary,a'))return;
+  if(e.key==='ArrowRight')seek(state.at+1);
+  else if(e.key==='ArrowLeft')seek(state.at-1);
+  else if(e.code==='Space')$('play').click();else return;
+  e.preventDefault();
+});
+if(!restore())jump(first,Math.max(0,first.stats.findIndex(filters.gain[1])),42);
+</script>
+</html>

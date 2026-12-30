@@ -1,0 +1,12 @@
+{
+  "rates": {
+    "impact": 20,
+    "origin": 20,
+    "place": 20
+  },
+  "sha256": "00bf182969ff5ec6831dca30bf3a2e630c27e24081989cb377036ff849386664",
+  "tables": {
+    "impact": "060190817c1e7d3e0f8daa5393724bc2cdf64a7345b2b509692928b528d1602f",
+    "origin": "7ec3472e70181aad9184aa74c9073e91e4b5f9078d23f2fead72765d22694a9c"
+  }
+}

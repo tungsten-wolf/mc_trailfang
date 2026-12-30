@@ -73,6 +73,7 @@ final class FollowPace {
         if (needed(sq, true, start)) {
             return true;
         }
+        if (sq >= 25 && c.rest != null && c.app.time < c.rest.regroupUntil) return true;
         if (sq>=3.6*3.6 && nearFlow(c,owner,c.wolf.getLocation())) return true;
         return needed(sq, false, start) && !c.wolf.hasLineOfSight(owner);
     }

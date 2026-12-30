@@ -1,0 +1,119 @@
+{
+  "version": "3.90.1",
+  "attempts": [
+    [
+      [
+        "ok",
+        "BARE",
+        "pushed 1.89, sideways 0.00, then moved 0.00, 1.89 from the old seat, y 101.0, seated"
+      ],
+      [
+        "ok",
+        "RESISTANT",
+        "pushed 1.89, sideways 0.00, then moved 0.00, 1.89 from the old seat, y 101.0, seated"
+      ],
+      [
+        "ok",
+        "TWICE",
+        "pushed 3.78, sideways 0.00, then moved 0.00, 3.78 from the old seat, y 101.0, seated"
+      ],
+      [
+        "ok",
+        "SNEAKING",
+        "pushed 1.99, sideways 0.00, then moved 0.00, 1.99 from the old seat, y 101.0, seated"
+      ],
+      [
+        "ok",
+        "LEDGE",
+        "pushed 2.14, sideways 0.00, then moved 0.00, 2.14 from the old seat, y 99.0, seated"
+      ],
+      [
+        "ok",
+        "WALL",
+        "pushed 0.20, sideways 0.00, then moved 0.00, 0.20 from the old seat, y 101.0, seated"
+      ],
+      [
+        "ok",
+        "DIAGONAL",
+        "pushed 1.62, sideways 0.97, then moved 0.00, 1.89 from the old seat, y 101.0, seated"
+      ],
+      [
+        "ok",
+        "BUILDING",
+        "pushed 0.00, sideways 1.18, then moved 0.00, 1.18 from the old seat, y 101.0, seated"
+      ],
+      [
+        "ok",
+        "SHOVED",
+        "pushed 0.18, sideways 0.05, then moved 0.00, 0.19 from the old seat, y 101.0, seated"
+      ],
+      [
+        "ok",
+        "MAGMA",
+        "pushed -1.18, sideways 0.00, then moved 0.00, 1.18 from the old seat, y 101.0, seated"
+      ],
+      [
+        "FAIL",
+        "STANDING",
+        "pushed -0.06, sideways 0.84, then moved 1.41, 2.01 from the old seat, y 101.0, standing"
+      ]
+    ],
+    [
+      [
+        "ok",
+        "BARE",
+        "pushed 1.89, sideways 0.00, then moved 0.00, 1.89 from the old seat, y 101.0, seated"
+      ],
+      [
+        "ok",
+        "RESISTANT",
+        "pushed 1.89, sideways 0.00, then moved 0.00, 1.89 from the old seat, y 101.0, seated"
+      ],
+      [
+        "ok",
+        "TWICE",
+        "pushed 3.78, sideways 0.00, then moved 0.00, 3.78 from the old seat, y 101.0, seated"
+      ],
+      [
+        "ok",
+        "SNEAKING",
+        "pushed 1.99, sideways 0.00, then moved 0.00, 1.99 from the old seat, y 101.0, seated"
+      ],
+      [
+        "ok",
+        "LEDGE",
+        "pushed 2.14, sideways 0.00, then moved 0.00, 2.14 from the old seat, y 99.0, seated"
+      ],
+      [
+        "ok",
+        "WALL",
+        "pushed 0.20, sideways 0.00, then moved 0.00, 0.20 from the old seat, y 101.0, seated"
+      ],
+      [
+        "ok",
+        "DIAGONAL",
+        "pushed 1.62, sideways 0.97, then moved 0.00, 1.89 from the old seat, y 101.0, seated"
+      ],
+      [
+        "ok",
+        "BUILDING",
+        "pushed 0.00, sideways 1.18, then moved 0.00, 1.18 from the old seat, y 101.0, seated"
+      ],
+      [
+        "ok",
+        "SHOVED",
+        "pushed 0.18, sideways 0.05, then moved 0.00, 0.19 from the old seat, y 101.0, seated"
+      ],
+      [
+        "ok",
+        "MAGMA",
+        "pushed -0.92, sideways 0.12, then moved 0.00, 0.93 from the old seat, y 101.0, seated"
+      ],
+      [
+        "ok",
+        "STANDING",
+        "pushed 1.10, sideways 0.76, then moved 4.69, 4.29 from the old seat, y 101.0, standing"
+      ]
+    ]
+  ]
+}

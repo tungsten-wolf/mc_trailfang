@@ -1,0 +1,11 @@
+{
+  "disabled": false,
+  "files": {
+    "perch.csv.gz": "c8d5fc20ee98fdb14febbfb1e7900fca7b65a30187036999e4c9ec9dd51dec13",
+    "tracks.csv.gz": "72747e92b37393f6c2882a058041db3624f9002f4e4f23b09a280fa6a72dbb88"
+  },
+  "first": 0,
+  "rate": 88,
+  "runs": 8,
+  "sha256": "5695277f2ded947fea6afca6a5431a6d0c13ebeb124cc6b931e048cb2eb0f6f1"
+}

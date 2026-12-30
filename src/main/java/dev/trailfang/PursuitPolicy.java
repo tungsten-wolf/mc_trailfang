@@ -81,7 +81,10 @@ final class PursuitPolicy {
         if(Lure.stays(c,p))return Math.min(Lure.STAY,reach);
         return range(shots().active(p.getUniqueId(),c.ownerId));
     }
-    static int allowed(int normal,LivingEntity e,Companion c){return e instanceof Player?limit(c,e):normal;}
+    static int allowed(int normal,LivingEntity e,Companion c){
+        if(e instanceof Player)return limit(c,e);
+        return CombatRules.trial(e)?CombatRules.trialRange(normal):normal;
+    }
     static double group(Player p,List<Companion> group){
         int max=0;
         for(Companion c:group)if(c.sitHome==null)return limit(c,p);else max=Math.max(max,limit(c,p));

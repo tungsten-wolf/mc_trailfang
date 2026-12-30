@@ -33,6 +33,7 @@ import org.bukkit.plugin.java.JavaPlugin;
  */
 public final class HornProbe extends JavaPlugin implements Listener {
     private static final int Y = 101, HORN = 160, END = HORN + 700;
+    private static final boolean REPORT_HURT = Boolean.getBoolean("reportHurt");
     private final List<Fight> fights = new ArrayList<>();
     private World world;
     private int tick;
@@ -52,6 +53,7 @@ public final class HornProbe extends JavaPlugin implements Listener {
         final List<Location> seats = new ArrayList<>();
         final List<int[]> bites = new ArrayList<>(); // tick after the horn, wolf
         final double[] near = {999, 999, 999}; // how close each wolf came to the owner in the five seconds after the horn
+        final List<String> places = new ArrayList<>();
         final StringBuilder path = new StringBuilder(); // how far each wolf is from the owner, every second after the horn
 
         Fight(int n, String name) throws Exception {
@@ -110,7 +112,25 @@ public final class HornProbe extends JavaPlugin implements Listener {
                 this.path.append(' ').append(t / 20).append(':');
                 for (Wolf w : this.wolves) this.path.append(Math.round(w.getLocation().distance(this.owner.bukkit.getLocation()))).append('/');
             }
+            if (REPORT_HURT && this.name.equals("hurt") && t >= 0 && t <= 200 && t % 5 == 0) {
+                StringBuilder spot = new StringBuilder();
+                for (Wolf w : this.wolves) {
+                    this.location(spot, w);
+                    spot.append(',').append(w.getPathfinder().hasPath() ? 1 : 0)
+                        .append(',').append(w.getTarget() != null ? 1 : 0);
+                }
+                this.location(spot, this.owner.bukkit);
+                for (LivingEntity foe : this.foes) this.location(spot, foe);
+                this.places.add(t + spot.toString());
+            }
             if (t > 0 && t <= 100) for (int i = 0; i < 3; i++) this.near[i] = Math.min(this.near[i], this.wolves.get(i).getLocation().distance(this.owner.bukkit.getLocation()));
+        }
+
+        private void location(StringBuilder out, LivingEntity e) {
+            Location at = e.getLocation();
+            out.append(',').append(Math.round(1000 * (at.getX() - this.x - .5)))
+                    .append(',').append(Math.round(1000 * (at.getY() - Y)))
+                    .append(',').append(Math.round(1000 * (at.getZ() + 13.5)));
         }
 
         /** Bites from one tick to another. {@code blue}: 1 only the blue wolf, 0 only the red ones, -1 all. */
@@ -119,6 +139,7 @@ public final class HornProbe extends JavaPlugin implements Listener {
         }
 
         void report() {
+            for (String row : this.places) HornProbe.this.getLogger().info("PROBE hurt_path " + row);
             int before = this.bites(-HORN, 0, -1), leaving = this.bites(1, 99, -1), quiet = this.bites(99, 600, -1);
             double far = this.name.equals("dye") ? this.near[2] : Math.max(this.near[0], Math.max(this.near[1], this.near[2]));
             String all = this.name + ": bites " + before + " before, " + leaving + " in 5 s, " + quiet + " in the next 25 s, the last wolf came within " + String.format("%.1f", far)

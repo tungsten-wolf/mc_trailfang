@@ -1,0 +1,11 @@
+{
+  "disabled": false,
+  "files": {
+    "cove.csv.gz": "5cbdbcded51ae807e1589b5826d7177240b06e088e73b8f8d5e20cd622e16460",
+    "tracks.csv.gz": "b7cae26d5b7a04bca161cdad2431fdd1ac781b4e450b65fa807e9cbc2e6a91d3"
+  },
+  "first": 0,
+  "rate": 20,
+  "runs": 8,
+  "sha256": "5695277f2ded947fea6afca6a5431a6d0c13ebeb124cc6b931e048cb2eb0f6f1"
+}

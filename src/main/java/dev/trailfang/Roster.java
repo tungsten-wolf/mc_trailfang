@@ -35,9 +35,11 @@ import org.bukkit.entity.Wolf;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.event.world.EntitiesUnloadEvent;
@@ -47,6 +49,7 @@ final class Roster implements Listener {
     private final Path file;
     private final TrailFang app;
     private final PostRecall posts;
+    final SeatRecall seats;
     private final Map<UUID, Roster.Entry> index = new LinkedHashMap<>();
     private final Map<UUID, Set<UUID>> byOwner = new HashMap<>();
     private final Map<UUID, Integer> missing = new HashMap<>();
@@ -71,6 +74,7 @@ final class Roster implements Listener {
     Roster(TrailFang app) {
         this.app = app;
         this.posts = new PostRecall(app);
+        this.seats = new SeatRecall(app);
         this.file = app.getDataFolder().toPath().resolve("wolves.txt");
         if (Files.exists(this.file)) {
             try {
@@ -281,8 +285,19 @@ final class Roster implements Listener {
         }
     }
 
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void died(PlayerDeathEvent event) {
+        this.seats.stop(event.getEntity().getUniqueId());
+    }
+
+    @EventHandler
+    public void quit(PlayerQuitEvent event) {
+        this.seats.stop(event.getPlayer().getUniqueId());
+    }
+
     @EventHandler
     public void changed(PlayerChangedWorldEvent event) {
+        this.seats.stop(event.getPlayer().getUniqueId());
         this.seek(event.getPlayer(), true);
     }
 
@@ -393,6 +408,7 @@ final class Roster implements Listener {
     }
 
     void tick() {
+        this.seats.tick(this.index);
         this.posts.tick(this.index);
         if (this.saveFailed) {
             this.saveFailed = false;
@@ -512,6 +528,7 @@ final class Roster implements Listener {
     }
 
     void close() {
+        this.seats.close();
         for (Companion c : this.app.pets.values()) {
             if (c.wolf.isValid()) {
                 this.note(c.wolf);

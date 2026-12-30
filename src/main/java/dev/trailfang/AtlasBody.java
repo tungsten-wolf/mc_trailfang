@@ -204,6 +204,26 @@ final class AtlasBody {
         return true;
     }
 
+    // The short rising turn at a river corner passes very close to
+    // the wall. In addition to arc(), test both orders of horizontal
+    // collision resolution after each vertical step. Require dry air
+    // throughout: a new current would change the flight time.
+    boolean clearBankTurn(double x, double y, double z, double a, double b) {
+        int ticks = flight(1);
+        double v = .42, height = y, x0 = x, z0 = z;
+        if (!dryAir(x, z, y, y + TALL)) return false;
+        for (int k = 1; k <= ticks; k++) {
+            height = k == ticks ? y + 1 : height + v;
+            double x1 = x + (a - x) * k / ticks, z1 = z + (b - z) * k / ticks;
+            if (!dryAir(x0, z1, height, height + TALL) || !dryAir(x1, z0, height, height + TALL)
+                || !dryAir(x1, z1, height, height + TALL)) return false;
+            x0 = x1;
+            z0 = z1;
+            v = (v - .08) * .98;
+        }
+        return true;
+    }
+
     // A steering correction uses the air drag of a dry jump. Check both
     // direct contact and fluid that could reach it from a neighbour.
     boolean dryAir(double x, double z, double low, double high) {

@@ -40,7 +40,8 @@ final class Step {
     static void prevent(TrailFang app, EntityTeleportEvent event) {
         if (event.getEntity() instanceof Wolf wolf) {
             Companion pet = app.pet(wolf);
-            if (pet != null && !pet.refuging && guard(pet) && event.getTo() != null && nearOwner(pet, event.getTo())) {
+            if (pet != null && !pet.refuging && guard(pet) && event.getTo() != null
+                    && nearOwner(pet, event.getTo()) && !pet.callingSeat(event.getTo())) {
                 event.setCancelled(true);
             }
         }
@@ -142,12 +143,29 @@ final class Step {
         } else if (pet.wolf.getTarget() != null) {
             return null;
         } else if (pet.sitHome != null) {
+            // When the last swimmer is crowded onto a ramp the next
+            // step may not be known yet. A jump without a path keeps
+            // restarting from the same place and delays the first walk.
+            if (pet.rest != null && pet.rest.exit.landedNearPost(pet.app.time)) return null;
             return pet.app.time >= pet.sitAlertUntil ? pet.sitHome : null;
         }
 
         if (pet.goal != null && pet.goal.route.active()) return pet.goal.route.stepAim(pet.app.time);
+        // A visible owner can be five to eight blocks away without
+        // issuing any move order. Jumping towards them while at rest
+        // repeats forever on a slope and never provides forward input.
+        if (pet.goal == null || !pet.goal.followingOwner()) return null;
+        // No next path node. Only help a wolf already moving toward
+        // its owner. A blocked wolf has to try a different route first.
         Player owner = pet.owner();
-        return owner != null && from.distanceSquared(owner.getLocation()) > 25.0 ? owner.getLocation() : null;
+        if (owner == null) return null;
+        Location dest = owner.getLocation();
+        return from.distanceSquared(dest) > 25.0 && approaching(from, dest, pet.wolf.getVelocity()) ? dest : null;
+    }
+
+    static boolean approaching(Location at, Location end, Vector v) {
+        double dx = end.getX() - at.getX(), dz = end.getZ() - at.getZ();
+        return v.getX() * dx + v.getZ() * dz > .025 * Math.hypot(dx, dz);
     }
 
     static void hop(Companion pet) {
@@ -168,6 +186,12 @@ final class Step {
                 return;
             }
             Location from = wolf.getLocation();
+            if (pet.goal != null && pet.app.cfg.enhancedFollowPathfinding
+                    && !pet.inCombat() && !pet.retreating && wolf.getTarget() == null
+                    && (pet.goal.followingOwner() ? EdgeStop.perched(pet, from) : EdgeStop.steady(pet, from))) {
+                pet.motion.applyStepModifier(false);
+                return;
+            }
             Location target = aim(pet, from);
             double distance = Math.sqrt(horizontal(from, target));
             if (distance < 0.15) {

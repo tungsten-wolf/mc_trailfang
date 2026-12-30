@@ -21,11 +21,14 @@ final class TrackGoal extends WolfGoal {
     private final Wolf w;
     private final TrailFang app;
     private Location anchor;
+    private Location lastStop;
+    private long stoppedAt;
     private Location previous;
     private UUID destination;
     private long movedAt;
     private long nextPath;
     private double order = 1.0;
+    long braked = -100;
     private long plannedAt;
     private int side;
     private int detourAttempt;
@@ -135,7 +138,7 @@ final class TrackGoal extends WolfGoal {
                     }
                 }
 
-                if (FollowPace.needed(this.pet, owner, distance)
+                if (FollowPace.needed(this.pet, owner, distance) || resumeSlope(owner, distance)
                         || Passage.crossing(this.pet, this.w.getLocation(), owner.getLocation())) {
                     return owner;
                 } else if (this.pet.fetch != null
@@ -154,7 +157,7 @@ final class TrackGoal extends WolfGoal {
                     return Rules.follow(this.following, distance, 3.0) ? owner : null;
                 }
 
-                return this.following && distance >= STOP * STOP ? owner : null;
+                return this.following && (distance >= STOP * STOP || finishingStep(owner, distance)) ? owner : null;
             }
 
             return owner;
@@ -170,6 +173,18 @@ final class TrackGoal extends WolfGoal {
 
             return Landing.platform(this.pet.sitHome) && !this.pet.hazardAt(this.pet.sitHome) ? this.w : null;
         }
+    }
+
+    // A leap up a bank briefly brings the ears close to the owner.
+    // Stopping the path at its apex leaves the wolf unable to steer
+    // through contact with the rest of the pack on the way down.
+    private boolean finishingStep(Player owner, double distance) {
+        return distance >= 2.25 && !this.w.isOnGround() && !this.w.isInWater() && !this.w.isInLava()
+            && this.app.cfg.enhancedFollowPathfinding && this.w.getFallDistance() < .6f
+            && this.w.getY() <= owner.getY() + .5 && !owner.isInWater()
+            && !this.pet.inCombat() && !this.pet.shoved.on(this.w, this.app.time)
+            && !this.pet.diving.active && !this.pet.motion.airborne()
+            && this.w.getPathfinder().hasPath() && !owner.isGliding() && !owner.isFlying();
     }
 
     @Override
@@ -197,8 +212,41 @@ final class TrackGoal extends WolfGoal {
         this.pet.pursuit.reset();
     }
 
+    // The two may briefly come together in the dip of a trail.
+    // Rejoin a continuing run up or down the next slope. A stationary
+    // owner or wolves idling on the level keep their usual spacing.
+    static boolean nextSlope(Location stop, Location now, long age, double gapSq, double range) {
+        double near = Math.max(FollowPace.CLOSE, .70 * range);
+        return age >= 0 && age <= 48 && gapSq >= near * near && now.getWorld() == stop.getWorld()
+            && Math.abs(now.getY() - stop.getY()) >= 1.5 && OwnerIntent.horizontalSquared(stop, now) >= 9.0;
+    }
+
+    private boolean resumeSlope(Player owner, double gap) {
+        if (this.lastStop == null) return false;
+        long age = this.app.time - this.stoppedAt;
+        if (age > 48) {
+            this.lastStop = null;
+            return false;
+        }
+        if (this.following || gap < 25 || !this.app.cfg.enhancedFollowPathfinding || owner.isFlying() || owner.isGliding()
+                || owner.isInsideVehicle() || owner.isSneaking() || owner.isInWater() || owner.isInLava()
+                || this.pet.inCombat() || this.pet.retreating || this.pet.shoved.on(this.w, this.app.time)) return false;
+        Location here = owner.getLocation();
+        return nextSlope(this.lastStop, here, age, gap, this.app.cfg.followDistance)
+            && EdgeStop.support(here, owner.getWidth() * .5 - 1e-6, here.getY()) >= here.getY() - .0625;
+    }
+
     @Override
     void end() {
+        this.lastStop = null;
+        if (this.following && this.running && this.app.cfg.enhancedFollowPathfinding
+                && !this.w.isInWater() && !this.pet.inCombat() && !this.pet.retreating) {
+            Player owner = this.pet.owner();
+            if (owner != null && this.w.getLocation().distanceSquared(owner.getLocation()) <= 9.0) {
+                this.lastStop = owner.getLocation();
+                this.stoppedAt = this.app.time;
+            }
+        }
         this.w.getPathfinder().stopPathfinding();
         this.reset();
     }
@@ -455,7 +503,11 @@ final class TrackGoal extends WolfGoal {
                             }
                         }
 
-                        if (this.anchor == null || this.anchor.getWorld() != this.w.getWorld() || this.anchor.distanceSquared(from) > 0.5625) {
+                        // A jump can be taller than the progress threshold.
+                        // Wait for the landing before counting vertical gain.
+                        boolean onFoot = enhancedWalk(own, homing, now);
+                        if (this.anchor == null || this.anchor.getWorld() != this.w.getWorld()
+                                || advanced(this.anchor, from, !onFoot || this.w.isOnGround() || this.w.isInWater())) {
                             this.movedAt = now;
                             this.anchor = from;
                         }
@@ -472,6 +524,22 @@ final class TrackGoal extends WolfGoal {
 
                         Pathfinder nav = this.w.getPathfinder();
                         boolean enhancedFollow = this.app.cfg != null && this.app.cfg.initialized && this.app.cfg.enhancedFollowPathfinding;
+                        // A packmate can leave just one paw on an entry
+                        // without actually triggering a rejected move.
+                        if (enhancedFollow && own && this.following && !nowStealth && tunnel == null
+                                && (now - this.braked <= 7L || EdgeStop.bankEdge(this.pet, from)
+                                    || now - this.movedAt >= 8L && !nav.hasPath()
+                                    && (now + this.w.getEntityId()) % 6 < 2)
+                                && EdgeStop.regain(this.pet, from, end)) {
+                            this.previous = null;
+                            this.nextPath = now;
+                            return;
+                        }
+                        if (resting && this.pet.rest.exit.owns(end, now) || homing && this.pet.rest.exit.returning(end, now)) {
+                            this.previous = null;
+                            this.nextPath = this.movedAt = now;
+                            return;
+                        }
                         if (enhancedFollow && this.following && this.w.isInWater() && !this.pet.diving.active && !this.pet.rest.deepOwner) {
                             Location nextWaterStep = nav.hasPath() ? PathNodes.next(this.pet, nav.getCurrentPath()) : null;
                             Surf.lift(this.pet, from, nextWaterStep != null ? nextWaterStep : end);
@@ -747,6 +815,15 @@ final class TrackGoal extends WolfGoal {
                 }
             }
         }
+    }
+
+    private boolean enhancedWalk(boolean own, boolean homing, long now) {
+        return (own && this.following || homing && this.pet.rest.exit.landedNearPost(now))
+            && !this.pet.retreating && !this.pet.inCombat() && this.app.cfg.enhancedFollowPathfinding;
+    }
+
+    static boolean advanced(Location anchor, Location here, boolean vertical) {
+        return (vertical ? anchor.distanceSquared(here) : OwnerIntent.horizontalSquared(anchor, here)) > .5625;
     }
 
     static boolean parkour(long stall, boolean walkable, boolean excluded, boolean travelling) {

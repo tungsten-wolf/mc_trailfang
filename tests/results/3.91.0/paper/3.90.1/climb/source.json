@@ -1,0 +1,11 @@
+{
+  "disabled": false,
+  "files": {
+    "climb.csv.gz": "152889a282b24d31d4a921a544a7e0079f70690e9af0e1e60e508b85fd7cce59",
+    "tracks.csv.gz": "897973579c0c2b43c35544655650b824ce4c18473f655ad6bb8f9f89cc9dc836"
+  },
+  "first": 0,
+  "rate": 88,
+  "runs": 8,
+  "sha256": "00bf182969ff5ec6831dca30bf3a2e630c27e24081989cb377036ff849386664"
+}

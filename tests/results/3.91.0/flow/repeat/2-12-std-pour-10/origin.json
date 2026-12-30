@@ -1,0 +1,18 @@
+{
+  "arm": "repeat",
+  "config": [
+    12,
+    "netherite",
+    0,
+    "pour"
+  ],
+  "files": {
+    "lab-hits.csv.gz": "c865adb3aa07123dc3131a0a95267d06001ffb10548d7e110d77b79828e1e7a4",
+    "lab-results.csv": "6edb2e0131369df39ab15b1c1980af1aaddfd0adbbd3b1e6a3bd0d404bf12a30",
+    "lab-windows.csv.gz": "b495fddc9d644060559212db5b6cc3f9f99162dd6f2e9ba8a15446670c2b1885"
+  },
+  "jar": "5695277f2ded947fea6afca6a5431a6d0c13ebeb124cc6b931e048cb2eb0f6f1",
+  "layout": "5b401e0eaf933f5d5b8fc3e80a11c289543a1f933d67c4e3615c08887c8721bc",
+  "name": "2-12-std-pour-10",
+  "rate": 78
+}

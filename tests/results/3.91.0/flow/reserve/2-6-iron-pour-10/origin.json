@@ -1,0 +1,18 @@
+{
+  "arm": "reserve",
+  "config": [
+    6,
+    "iron",
+    0,
+    "pour"
+  ],
+  "files": {
+    "lab-hits.csv.gz": "212c49cad2f6e19afd65d714cf72aa20497618cdb353e31d6d680e392239bebd",
+    "lab-results.csv": "05e14535562e28165a7cf15bb68c09227f2f29b42be9f12ae6a21bdbc99975b9",
+    "lab-windows.csv.gz": "838a8e7742d96dc37cb81d20b36cf210ccb97518ff9dd02d98e8479c616a7e21"
+  },
+  "jar": "d001019d8d0d767e0f499c9e625db19874d8a26eb10bda062f0309265ff41f2c",
+  "layout": "5b401e0eaf933f5d5b8fc3e80a11c289543a1f933d67c4e3615c08887c8721bc",
+  "name": "2-6-iron-pour-10",
+  "rate": 78
+}

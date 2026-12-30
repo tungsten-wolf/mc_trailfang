@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>TrailFang · 주인 없는 경비 무리 관측실</title>
+<style>
+*{box-sizing:border-box}
+:root{--bg:#f2f5f1;--ink:#112f2d;--sub:#516b69;--muted:#79918d;--line:#d4dfd9;--mint:#007461;--dark:#123931;--pale:#e6f2eb;--red:#a03826;--blue:#245891}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,"Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+main{width:min(1220px,calc(100% - 60px));margin:24px auto 44px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(24px,3vw,33px);letter-spacing:-.045em}h2{font-size:19px;letter-spacing:-.04em}h3{font-size:15px}
+small,p,summary{color:var(--sub)}small,summary{font-size:13px}
+button,select,input{font:inherit;max-width:100%;min-width:0;accent-color:var(--mint)}
+button,select{background:white;border:1px solid #b8c9c2;border-radius:8px;min-height:38px;cursor:pointer;font-size:14px;font-weight:640;padding:6px 11px;color:var(--ink)}
+button:hover,select:hover{background:var(--pale)}
+button:disabled{cursor:default;opacity:.46}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible,canvas:focus-visible{outline:3px solid #3c78d1;outline-offset:2px}
+button.solid{background:var(--mint);color:white;border-color:var(--mint)}
+.flex{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.split{justify-content:space-between}.grow{flex:1}.muted{color:var(--sub)}
+.label{color:var(--mint);font-size:12px;text-transform:uppercase;font-weight:760;letter-spacing:.14em}
+.header{padding:2px 0 17px;display:flex;align-items:flex-end;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.version{font:700 13px/1.5 Consolas,monospace;color:var(--sub);background:#e5ece5;padding:5px 10px;border-radius:7px}
+.panel,article,details{background:white;border:1px solid var(--line);border-radius:15px;min-width:0}
+.panel{padding:16px 20px}.filters{display:grid;grid-template-columns:1.2fr 1.2fr 1fr 1fr;gap:14px}
+label.pick{display:grid;gap:5px;font-size:13px;font-weight:650;color:var(--sub)}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:17px 0 12px;padding:14px 0 12px;border-block:1px solid var(--line)}
+.card{padding:0 20px;border-left:1px solid var(--line)}.card:first-child{border:0;padding-left:0}.card:last-child{padding-right:0}
+.card strong{display:flex;align-items:center;gap:9px;font-size:clamp(19px,2.15vw,29px);letter-spacing:-.04em;line-height:1.42}
+.card b,.card em{font:inherit;font-style:normal}.card b{color:var(--mint)}.card i{font-size:.68em;color:var(--muted);font-weight:510}
+.card span{font-size:13px;font-weight:650;color:var(--sub)}#foot{font-size:13px}
+#meaning{margin-top:4px;font-size:14px}.notice{margin-top:5px;border-left:3px solid var(--mint);padding-left:10px}
+.controls{padding:17px 0 10px}.pickgame{margin:10px 0 8px;display:grid;gap:8px;grid-template-columns:1fr 1.6fr auto auto}
+#scrub{width:100%;margin:0;height:30px;cursor:pointer}#phase{font-size:13px;color:var(--sub);margin-left:4px}
+#tick{min-width:100px;font:700 15px/1.4 Consolas,monospace}
+#play{min-width:84px}.key{display:flex;align-items:center;gap:15px;flex-wrap:wrap;color:var(--sub);font-size:13px}
+.key i{display:inline-block;width:11px;height:11px;vertical-align:0;margin-right:5px;}
+.a{background:#00ab91;border-radius:50%}.g{background:#9872c8;transform:rotate(45deg)}.b{background:#d95e35}.d{background:#5195bd;border-radius:3px}
+.panes{display:grid;grid-template-columns:1fr 1fr;gap:14px}article{overflow:hidden}
+.bar{padding:10px 15px}.bar strong{font-size:17px}.bar b{font-size:14px}.green{color:var(--mint)}
+canvas{display:block;width:100%;height:auto;background:#203b35;cursor:crosshair;touch-action:manipulation}
+.note{font-size:13px;min-height:47px;color:var(--sub);padding:6px 13px;background:#f7f9f5;border-bottom:1px solid var(--line)}
+.stats{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;text-align:center;padding:10px 4px;color:var(--sub);font-size:12px}.stats b{font-size:17px;display:block;color:var(--ink)}
+.note b{color:var(--ink)}.entries{padding:0 13px 12px;font-size:13px;line-height:1.62}.entries div{min-height:21px}.entries span{display:inline-block;min-width:43px;color:var(--sub);font-family:Consolas,monospace}
+#fine{font-size:13px;margin:10px 1px}.time{display:grid;grid-template-columns:auto auto 1fr auto;align-items:center;gap:11px;padding-top:5px}
+details{padding:13px 17px;margin-top:12px}summary{cursor:pointer;font-weight:700;color:var(--ink);font-size:15px}details p{font-size:14px;margin:9px 0}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:6px 5px;border-bottom:1px solid var(--line);text-align:right}th:first-child,td:first-child{text-align:left}
+#error{background:#ffebe4;color:#8c2f1a;padding:10px;border-radius:6px;margin-bottom:12px}#signature{font:12px/1.7 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--sub)}
+[hidden]{display:none!important}
+@media(max-width:850px){main{width:calc(100% - 28px);margin-top:14px}.card{padding:0 10px}.card small{font-size:12px}.panel{padding:12px}.panes{gap:8px}.bar{padding:8px 10px}.bar b{font-size:13px}.key{gap:9px}.filters{gap:6px}select{padding:6px}.stats{grid-template-columns:repeat(2,1fr);row-gap:6px}}
+@media(max-width:720px){.cards,.filters{grid-template-columns:1fr 1fr}.cards{row-gap:12px;margin-top:12px}.card:nth-child(odd){padding-left:0;border:0}.card{padding:0 7px}.card strong{font-size:23px}.header{gap:6px;padding-bottom:11px}.header p{font-size:14px}.pickgame{grid-template-columns:1fr auto auto}.pickgame select:first-child{grid-column:1/-1}.time{grid-template-columns:auto 1fr auto;gap:6px}.time input{grid-column:1/-1;grid-row:2}.panes{grid-template-columns:1fr}.stats{grid-template-columns:repeat(4,1fr)}.controls{padding:14px 0 9px}.key{font-size:12px}.entries div{min-height:auto}.note{min-height:0}.version{font-size:12px}button{padding:6px 9px}table{font-size:12px}th,td{padding:6px 2px}#meaning{font-size:13px}}
+</style>
+<main>
+<header class="header">
+<div><div class="label">TrailFang &nbsp; / &nbsp; 야생 무리전</div>
+<h1>주인이 떠난 뒤, 다시 모이는 늑대들</h1>
+<p>야성 경비 늑대와 호위 무리를 거느린 플레이어가 같은 지형에서 싸운 기록입니다.</p></div>
+<div class="version" id="version"></div>
+</header>
+<p id="error" role="alert" hidden></p>
+<section class="panel" aria-label="조건별 결과">
+<div class="filters">
+<label class="pick">지형과 상대 조준<select id="suite"></select></label>
+<label class="pick">상대 장비<select id="gear"></select></label>
+<label class="pick">경비 늑대<select id="size"><option value="0">6마리와 12마리</option><option value="6">6마리</option><option value="12">12마리</option></select></label>
+<label class="pick">상대 호위 늑대<select id="escort"><option value="0">6마리와 12마리</option><option value="6">6마리</option><option value="12">12마리</option></select></label>
+</div>
+<div class="cards" id="cards"></div>
+<p class="notice" id="foot"></p>
+<p id="meaning"></p>
+</section>
+<section class="controls">
+<div class="flex split"><div class="flex"><h2>같은 전투 조건으로 비교</h2><small id="count"></small></div>
+<div class="key"><span><i class="a"></i>경비</span><span><i class="g"></i>상대 호위</span><span><i class="b"></i>상대 플레이어</span><span><i class="d"></i>물</span></div></div>
+<div class="pickgame">
+<select id="result" aria-label="다시 볼 결과">
+<option value="all">모든 결과</option><option value="won">새로 승리</option><option value="lost">기존 승리 상실</option><option value="hurt">경비 사망 증가</option><option value="saved">경비 사망 감소</option><option value="joined">260틱 이후 새로 물기</option><option value="none">두 버전 모두 승리 실패</option></select>
+<select id="game" aria-label="전투 선택"></select><button id="prev">이전</button><button id="next">다음</button></div>
+<div id="context" class="flex split"><small id="site"></small><div class="flex"><label><input type="checkbox" id="focus" checked> 상대 중심 확대</label><label><input type="checkbox" id="lines" checked> 이동 자취</label><label><input type="checkbox" id="target"> 표적선</label><label><input type="checkbox" id="numbers"> 번호</label></div></div>
+<div class="time">
+<button class="solid" id="play">재생</button>
+<select id="speed" aria-label="재생 속도"><option value=".5">0.5배</option><option value="1">1배</option><option selected value="2">2배</option><option value="4">4배</option><option value="8">8배</option></select>
+<input type="range" min="1" max="880" value="1" id="scrub" aria-label="전투 틱">
+<output for="scrub" id="tick"></output>
+</div>
+<div class="flex split"><div class="flex"><button data-tick="1">처음</button><button data-tick="260">260틱</button><button data-tick="370">370틱</button><button data-tick="0">끝</button><span id="phase"></span></div><small id="match"></small></div>
+</section>
+<section id="panes" class="panes"></section>
+<p id="fine">확대를 끄면 무리 전체의 이동 범위가 보입니다. 어두운 바탕은 지형을 기록하지 않은 곳입니다. 지도의 기호를 누르면 해당 개체의 위치와 체력, 목표를 확인할 수 있습니다. 점선은 실제 표적 기록입니다. 시야와 충돌은 위에서 본 위치만으로 판단하기 어렵습니다.</p>
+<details>
+<summary>같은 조건에서 승패와 손실이 바뀐 판 보기</summary>
+<table><thead><tr><th>지표</th><th id="left"></th><th id="right"></th><th>증가한 판</th><th>감소한 판</th></tr></thead><tbody id="compare"></tbody></table>
+<p>위 집계는 선택한 지형·조준, 장비, 양쪽 무리 크기에만 따릅니다. 다시 볼 결과를 골라도 집계는 바뀌지 않습니다. 공통 시간은 각 쌍 중 먼저 끝난 쪽의 마지막 틱까지입니다.</p>
+</details>
+<details><summary>실험 방법과 판정 기준</summary>
+<p id="scope"></p>
+<p>경비 주인이 실제로 로그아웃한 상태에서 상대가 먼저 한 마리를 공격합니다. 반대쪽에는 서서 호위하는 늑대가 있습니다. 같은 편 늑대끼리 물지 않았는지, 적 늑대의 반격에 앞서 해당 개체가 상대 팀을 공격했는지를 검증했습니다. 각 판은 최대 880틱입니다.</p>
+<p>장비 교체 조건에서는 상대가 260틱에 강화 장비를 벗고 나무 검으로 바꾸며 370틱 전까지 물러납니다. 이 조건만으로 장비와 후퇴 중 어느 한 요인의 효과를 분리할 수 없습니다. 장비 유지 조건에서는 상대가 계속 무장합니다. 조준 제한은 회전과 공격 타이밍을 제한한 실험용 봇이며 실제 사람을 상대로 한 승률로 해석할 수 없습니다.</p>
+<p>승리는 늑대가 상대 플레이어를 물었고 환경사 없이 플레이어가 사망한 판입니다. 집계에서 기록이 끊긴 늑대는 사망에 넣지 않습니다. 좌표는 시작 틱과 이후 4틱마다, 피해는 발생한 틱에 기록했습니다. 각 기호는 가장 최근 관측 위치입니다. 먼저 끝난 판은 종료 시점에서 멈추며, 화면 아래 요약은 종료 시점의 결과입니다.</p>
+<p>지도는 실험 전에 관측한 표면입니다. 지하 공간과 이후 변한 블록은 표시되지 않습니다. 지형별 결과를 묶어 2,500회 다시 뽑은 구간은 이 지형들에 대한 결과의 민감도를 나타냅니다.</p>
+<div id="signature"></div>
+</details>
+</main>
+<script>
+'use strict';
+const D=/*PAIRS*/;
+const $=id=>document.getElementById(id);
+const title={first:'기존 지형',fresh:'새 지형',limited:'새 지형 · 조준 제한'};
+const outcome=s=>s.cleanWin?'경비 승리':s.outcome==='PACK'?'경비 전멸':s.outcome==='FOE'?'상대 환경사':'시간 종료';
+const short=s=>s.cleanWin?'승':s.outcome==='PACK'?'패':s.outcome==='FOE'?'환경':'종료';
+const gate={all:()=>true,won:(a,b)=>!a.cleanWin&&b.cleanWin,lost:(a,b)=>a.cleanWin&&!b.cleanWin,hurt:(a,b)=>b.deaths>a.deaths,saved:(a,b)=>b.deaths<a.deaths,joined:(a,b)=>!a.hitAfter&&b.hitAfter,none:(a,b)=>!a.cleanWin&&!b.cleanWin};
+const state={pool:[],games:[],game:null,rounds:null,grid:null,seq:0,time:1,actor:null,play:false};
+function option(select,v,t){select.add(new Option(t,v))}
+function error(e){$('error').hidden=false;$('error').textContent='기록을 불러올 수 없습니다. 최신 Chrome 또는 Edge에서 열어 주세요. '+e;console.error(e)}
+async function unzip(txt){
+ const bytes=Uint8Array.from(atob(txt),x=>x.charCodeAt(0));
+ const text=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+ return JSON.parse(text);
+}
+const fmt=x=>x.toLocaleString('ko-KR');
+function counts(key){
+ let a=0,b=0,up=0,down=0;
+ for(const {stats:[l,r]} of state.pool){
+   const x=l[key],y=r[key];a+=x;b+=y;up+=x<y;down+=x>y;
+ }
+ return [a,b,up,down]
+}
+function cell(tag,word){const e=document.createElement(tag);e.textContent=word;return e}
+function update(){
+ const suite=$('suite').value,gear=$('gear').value,n=+$('size').value,m=+$('escort').value;
+ state.pool=D.games.filter(x=>x.suite===suite&&x.gear===gear&&(!n||x.n===n)&&(!m||x.m===m));
+ const all=state.pool.length;
+ const many=new Set(state.pool.map(s=>s.site)).size;
+ $('cards').replaceChildren();
+ const info=[['cleanWin','경비 승리','판'],['deaths','경비 사망','마리'],['hitAfter','260틱 이후 상대 물기','판'],['escortDeaths','상대 호위 사망','마리']];
+ for(const [key,caption,unit] of info){
+  const [a,b,up,down]=counts(key),box=document.createElement('div');
+  box.className='card';
+  const head=cell('strong','');
+  head.append(cell('em',fmt(a)),cell('i','→'),cell('b',fmt(b)));
+  const msg=key==='cleanWin'||key==='hitAfter'?'전체 '+all+'판 중':'증가 '+up+'판 · 감소 '+down+'판';
+  box.append(cell('span',caption+' ('+unit+')'),head,cell('small',msg));$('cards').append(box);
+ }
+ const [x,y,gain,lost]=counts('cleanWin'),[c,d]=counts('lostBy'),[a,b]=counts('unobserved');
+ const difference=100*(y-x)/all;
+ const it=D.groups.find(v=>v.suite===suite&&v.gear===gear&&v.n===n&&v.m===m);
+ const interval=it?' · 지형별 재표집 95% 구간 '+(100*it.delta[1]).toFixed(1)+' ~ '+(100*it.delta[2]).toFixed(1)+'%p':'';
+ $('foot').textContent=many+'곳, '+all+'쌍에서 새로 이긴 판 '+gain+'건, 기존 승리를 잃은 판 '+lost+'건 · 승률 차이 '+(difference>0?'+':'')+difference.toFixed(1)+'%p'+interval;
+ $('meaning').textContent='두 판을 같은 시점에 끊으면 경비 사망은 '+c+' → '+d+'마리입니다. '+(a||b?'관측이 끊긴 경비 '+a+' → '+b+'마리는 사망에서 뺐습니다. ':'')+(gear==='switch'?'상대는 260틱에 장비를 벗고 잠시 물러납니다.':'상대는 끝까지 무장합니다. 260틱은 시간 비교용입니다.');
+ $('compare').replaceChildren();
+ for(const [k,v]of [...info,['lostBy','공통 시간 경비 사망'],['unobserved','경비 관측 중단'],['bites','플레이어 물기'],['guardPlayerHits','플레이어에게 피격'],['escortWolfHits','호위에게 피격'],['guardWolfHits','경비의 반격'],['returned','은신 후 복귀']]){
+  const row=document.createElement('tr');row.append(cell('td',v),...counts(k).map(n=>cell('td',fmt(n))));$('compare').append(row)
+ }
+ const sel=$('result');
+ for(const o of sel.options)o.disabled=!state.pool.some(x=>gate[o.value](...x.stats));
+ if(sel.selectedOptions[0].disabled)sel.value='all';
+ populate()
+}
+function populate(){
+ const last=state.game?.id,which=$('game');
+ state.games=state.pool.filter(x=>gate[$('result').value](...x.stats));
+ which.replaceChildren();
+ for(const a of state.games){
+  const [l,r]=a.stats,s=D.sites[a.site];
+  option(which,a.id,s.biome+' · '+s.area+' · '+a.n+' 대 '+a.m+' · '+short(l)+' → '+short(r)+' · '+s.seed);
+ }
+ if(state.games.some(a=>a.id===last))which.value=''+last;
+ else if($('result').value==='all'){
+   const preferred=state.games.find(({stats:[a,b]})=>a.cleanWin!==b.cleanWin)||state.games.find(({stats:[a,b]})=>a.deaths!==b.deaths);
+   if(preferred)which.value=preferred.id;
+ }
+ $('count').textContent=state.games.length+'쌍';
+ choose()
+}
+function loadGear(){
+ const choice=$('gear'),s=$('suite').value,keep=choice.value;
+ choice.replaceChildren();
+ if(D.games.some(x=>x.suite===s&&x.gear==='switch'))option(choice,'switch','260틱에 벗기');
+ if(D.games.some(x=>x.suite===s&&x.gear==='wild'))option(choice,'wild','끝까지 유지');
+ if(keep==='wild'&&choice.options.length>1)choice.value=keep;
+ update()
+}
+function unit(slot){const n=state.game.n;return slot===-1?'플레이어':slot<0?'없음':slot<n?'경비 '+(slot+1):'호위 '+(slot-n+1)}
+function setup(raw,i){
+ const tracks=Array.from({length:state.game.n+state.game.m+1},()=>[]),hits=[];
+ for(const r of raw){
+   if(r.length===10)tracks[r[1]+1].push(r);
+   else if(r.length===8)hits.push(r);
+   else throw Error('frame');
+ }
+ if(tracks.some(t=>!t.length))throw Error('actor');
+ const score=state.game.stats[i];
+ if(hits.filter(r=>r[2]===-1&&r[1]>=0).length!==score.bites)throw Error('bite count');
+ return {tracks,hits,score,points:[]}
+}
+const phase=(gear,t)=>gear==='wild'?'장비 유지':t<260?'중무장':t<370?'장비 교체 후 후퇴':'나무 검으로 교전';
+function choose(){
+ stop();
+ const id=+$('game').value,g=state.game=D.games[id],index=$('game').selectedIndex;
+ const site=D.sites[g.site],seq=++state.seq;
+ state.actor=null;state.rounds=null;$('play').disabled=true;$('scrub').disabled=true;
+ $('error').hidden=true;$('prev').disabled=!index;$('next').disabled=index+1===state.games.length;
+ $('match').textContent=(index+1)+' / '+state.games.length+' · '+g.n+' 대 '+g.m;
+ $('site').textContent=site.biome+' · 시드 '+site.seed+' · '+site.area+' · 시작 위치 '+site.xyz.join(', ');
+ $('scrub').max=Math.max(...g.stats.map(s=>s.tick));
+ for(const b of document.querySelectorAll('[data-tick]'))b.disabled=+b.dataset.tick>+$('scrub').max;
+ $('tick').textContent='읽는 중';$('phase').textContent='';
+ for(const p of document.querySelectorAll('article'))p.style.opacity='.52';
+ return Promise.all([unzip(site.grid),...traces[id].map(unzip)]).then(([grid,a,b])=>{
+  if(seq!==state.seq)return;
+  state.grid=grid;
+  state.rounds=[setup(a,0),setup(b,1)];
+  plan(site,grid,state.rounds);
+  state.rounds.forEach((r,i)=>{
+    const s=r.score;
+    $('out'+i).textContent=outcome(s)+' · '+s.tick+'틱';
+    $('stats'+i).replaceChildren();
+    for(const [v,key]of [['경비 사망',s.deaths+' / '+g.n],['상대 호위 사망',s.escortDeaths+' / '+g.m],['상대 물기',s.bites+'회'],['260틱 이후',s.bitesAfter+'회']]){
+     const el=cell('div',v);el.append(cell('b',key));$('stats'+i).append(el)
+    }
+    $('pane'+i).style.opacity=1;
+  });
+  $('play').disabled=false;$('scrub').disabled=false;
+  seek(g.gear==='switch'?260:120)
+ }).catch(e=>{if(seq===state.seq)error(e)})
+}
+const W=1000,H=574;
+function plan(site,grid,rounds){
+ let lo=Infinity,hi=-Infinity,top=Infinity,bottom=-Infinity;
+ for(const r of rounds)for(const tr of r.tracks)for(const p of tr){
+  const x=p[2]/1000,z=p[4]/1000;
+  lo=Math.min(x,lo);hi=Math.max(hi,x);top=Math.min(top,z);bottom=Math.max(bottom,z)
+ }
+ const scale=Math.min(W/Math.max(26,hi-lo+4.6),H/Math.max(18,bottom-top+4.6));
+ const X=x=>W*.5+(x-(lo+hi)*.5)*scale,Z=z=>H*.5+(z-(top+bottom)*.5)*scale;
+ const terrain=state.image||(state.image=document.createElement('canvas'));
+ const tile=18;
+ terrain.width=terrain.height=77*tile;
+ const c=terrain.getContext('2d');
+ const height=(x,z,y)=>x<0||z<0||x>76||z>76?y:grid[z*77+x][0];
+ for(let z=0;z<77;z++)for(let x=0;x<77;x++){
+   const px=x*tile,pz=z*tile,scale=tile;
+   const [y,block,d]=grid[z*77+x],mat=site.types[block].toLowerCase();
+   const tree=/log|stem|wood|leaves/.test(mat),rock=/stone|gravel|calcite|slate|andesite|tuff/.test(mat),
+    gold=/sand|terracotta|mud|dirt/.test(mat),ice=/ice|snow/.test(mat),water=d>0||mat.includes('water');
+   const rise=Math.max(-6,Math.min(6,(y-site.xyz[1]))),
+     sun=Math.max(-9,Math.min(9,(2*y-height(x,z-1,y)-height(x-1,z,y))*3));
+   let light=29+sun+rise*1.3;
+   c.fillStyle=water?'hsl(204 43% '+(40-Math.min(16,d*3))+'%)':
+     mat.includes('lava')?'#b9562d':tree?'hsl(155 33% '+(light-10)+'%)':
+     ice?'hsl(199 24% '+(light+20)+'%)':rock?'hsl(197 10% '+(light+3)+'%)':
+     gold?'hsl(41 22% '+(light+6)+'%)':'hsl(134 17% '+light+'%)';
+   c.fillRect(Math.floor(px),Math.floor(pz),Math.ceil(scale)+1,Math.ceil(scale)+1);
+   if(scale>11){
+    c.strokeStyle='rgba(235,255,243,.065)';c.lineWidth=1;c.strokeRect(px,pz,scale,scale);
+    if(tree){c.fillStyle='rgba(14,33,24,.26)';c.fillRect(px+.18*scale,pz+.18*scale,scale*.63,scale*.63)}
+    if(Math.abs(height(x,z-1,y)-y)>=2){c.fillStyle='rgba(0,0,0,.37)';c.fillRect(px,pz,scale,2)}
+   }
+ }
+ state.view={terrain,X,Z,scale,site}
+}
+function markers(c,scale){
+ c.textAlign='left';c.fillStyle='#0a221ecc';c.fillRect(12,H-45,Math.max(146,5*scale+100),34);
+ c.fillStyle='#fff';c.fillRect(26,H-29,scale*5,3);c.font='18px system-ui';c.fillText('5블록',39+scale*5,H-20);
+ c.font='bold 18px system-ui';c.fillStyle='#0d2522cc';c.fillRect(W-52,14,38,52);c.fillStyle='white';c.textAlign='center';
+ c.fillText('↑',W-33,36);c.fillText('북',W-33,58);
+}
+function actorColor(s){return s===-1?'#ff9563':s<0?'#aaa':s<state.game.n?'#48f1c6':'#d7b1ff'}
+const health=v=>Math.max(0,v/1000).toFixed(1);
+function draw(r,i){
+ const {terrain,site}=state.view,c=$('map'+i).getContext('2d'),t=Math.min(state.time,r.score.tick);
+ const anchor=r.tracks[0].findLast(p=>p[0]<=t);
+ const focus=$('focus').checked&&!!anchor,scale=focus?32:state.view.scale;
+ const X=focus?(x=>W*.5+(x-anchor[2]/1000)*scale):state.view.X;
+ const Z=focus?(z=>H*.5+(z-anchor[4]/1000)*scale):state.view.Z;
+ const x=p=>X(p[2]*.001),z=p=>Z(p[4]*.001),R=Math.max(7,Math.min(14,scale*.32));
+ c.fillStyle='#192b32';c.fillRect(0,0,W,H);c.imageSmoothingEnabled=false;
+ c.drawImage(terrain,X(site.ox),Z(site.oz),scale*77,scale*77);
+ markers(c,scale);
+ const actors=[];
+ r.points=[];
+ for(const tr of r.tracks){
+  let j=tr.length-1;
+  while(j>=0&&tr[j][0]>t)j--;
+  if(j<0||t-tr[j][0]>3)continue;
+  const p=tr[j],id=p[1];
+  actors.push(p);r.points.push([x(p),z(p),id]);
+  if($('lines').checked&&j>0){
+   c.strokeStyle=actorColor(id);c.globalAlpha=.58;c.lineWidth=id<0?4:2.6;c.beginPath();
+   for(let k=Math.max(0,j-11);k<=j;k++){const q=tr[k];if(k===0||k===j-11||q[0]-tr[k-1][0]>4)c.moveTo(x(q),z(q));else c.lineTo(x(q),z(q))}
+   c.stroke();c.globalAlpha=1
+  }
+ }
+ if($('target').checked||state.actor!==null){
+  c.setLineDash([7,6]);c.lineWidth=1.8;
+  for(const p of actors){
+   if(p[1]<0||p[7]<-1||!$('target').checked&&state.actor!==p[1])continue;
+   const q=actors.find(k=>k[1]===p[7]);if(!q)continue;
+   c.strokeStyle=actorColor(p[1]);c.beginPath();c.moveTo(x(p),z(p));c.lineTo(x(q),z(q));c.stroke()
+  }c.setLineDash([]);
+ }
+ const events=r.hits.filter(row=>row[0]<=t);
+ for(const h of events.slice(-18)){
+   if(t-h[0]>8)continue;
+   c.lineWidth=3;c.strokeStyle='#ffce6a';c.globalAlpha=Math.max(.17,1-(t-h[0])*.11);
+   c.beginPath();c.arc(X(.001*h[4]),Z(.001*h[6]),R+4+(t-h[0])*1.9,0,2*Math.PI);c.stroke();c.globalAlpha=1;
+ }
+ for(const p of actors.reverse()){
+   const s=p[1],hero=s===-1,rad=hero?R+3:R,marked=s===state.actor;
+   c.save();c.translate(x(p),z(p));
+   if(marked||p[6]){c.strokeStyle=marked?'white':'#8bdcff';c.lineWidth=marked?3.5:2;c.beginPath();c.arc(0,0,rad+5,0,2*Math.PI);c.stroke()}
+   c.strokeStyle='#102120';c.lineWidth=2.3;c.fillStyle=actorColor(s);c.beginPath();
+   if(hero)c.rect(-rad,-rad,rad*2,rad*2);
+   else if(s>=state.game.n){c.moveTo(0,-rad*1.24);c.lineTo(rad*1.24,0);c.lineTo(0,rad*1.24);c.lineTo(-rad*1.24,0);c.closePath()}
+   else c.arc(0,0,rad,0,2*Math.PI);
+   c.fill();c.stroke();
+   if(hero||p[5]<39999||marked){
+    c.fillStyle='#121c20';c.fillRect(-15,-rad-10,30,5);
+    c.fillStyle=p[5]<(hero?7000:14000)?'#ffd479':'#ecfff2';
+    c.fillRect(-14,-rad-9,28*Math.min(1,p[5]/(hero?20000:40000)),3)
+   }
+   if(hero||$('numbers').checked||marked){
+    c.font='bold '+(hero?15:13)+'px system-ui';c.fillStyle='#122c2a';c.textAlign='center';
+    c.fillText(hero?'P':String(1+(s<state.game.n?s:s-state.game.n)),0,5)
+   }
+   c.restore();
+ }
+ const player=actors.find(p=>p[1]===-1);
+ c.fillStyle='#0e2826db';c.fillRect(12,14,325,42);
+ c.fillStyle='white';c.font='bold 20px system-ui';c.textAlign='left';
+ c.fillText(t+'틱   '+(t>=r.score.tick?outcome(r.score):'상대 체력 '+(player?health(player[5]):'—')+'  ·  경비 '+actors.filter(p=>p[1]>=0&&p[1]<state.game.n).length),26,42);
+ const pick=actors.find(s=>s[1]===state.actor),note=$('note'+i);
+ note.replaceChildren();
+ if(state.actor!==null){
+   note.append(cell('b',unit(state.actor)+'  '));
+   note.append(document.createTextNode(pick?'체력 '+health(pick[5])+' · 높이 '+(pick[3]/1000).toFixed(1)+' · '+(pick[6]?'물속':pick[8]?'지상':'공중')+' · '+D.reasons[pick[9]]+(pick[7]>=-1?' → '+unit(pick[7]):''):'이 시점에 위치 기록 없음'))
+ }else{
+   const guards=actors.filter(p=>p[1]>=0&&p[1]<state.game.n);
+   note.textContent='플레이어를 노리는 경비 '+guards.filter(p=>p[7]===-1).length+'마리 · 은신 '+guards.filter(p=>D.reasons[p[9]].startsWith('HIDING')).length+'마리 · 입수 '+guards.filter(p=>p[6]).length+'마리';
+ }
+ const panel=$('events'+i);panel.replaceChildren();
+ for(const [at,source,victim,damage,,,,type]of events.slice(-3).reverse()){
+   const line=cell('div','');
+   line.append(cell('span',at+'t'),document.createTextNode((source< -1?type:unit(source))+' → '+unit(victim)+' · '+(+((damage/1000).toFixed(3)))+' 피해'));
+   panel.append(line);
+ }
+ if(!events.length)panel.textContent='아직 피해 기록이 없습니다.';
+}
+function seek(t){
+ if(!state.rounds)return;
+ const time=state.time=Math.max(1,Math.min(+$('scrub').max,Math.round(t)));
+ $('scrub').value=time;$('tick').textContent=time+' / '+$('scrub').max+'t';$('phase').textContent=phase(state.game.gear,time);
+ state.rounds.forEach(draw)
+}
+function stop(){state.play=false;cancelAnimationFrame(state.frame);$('play').textContent='재생'}
+function play(){
+ if(state.play)return stop();if(!state.rounds)return;
+ if(state.time>=+$('scrub').max)seek(1);
+ state.play=true;$('play').textContent='멈춤';
+ let time=state.time,last=performance.now();
+ const loop=now=>{
+   if(!state.play)return;
+   time+=(now-last)*.02*+$('speed').value;last=now;
+   if(Math.floor(time)!==state.time)seek(Math.floor(time));
+   if(time>=+$('scrub').max)return stop();
+   state.frame=requestAnimationFrame(loop)
+ };
+ state.frame=requestAnimationFrame(loop)
+}
+function init(){
+ $('version').textContent=D.versions.join(' → ');$('left').textContent=D.versions[0];$('right').textContent=D.versions[1];
+ $('signature').textContent=D.versions.map((v,i)=>v+'  '+D.sha[i]).join('\n');
+ $('scope').textContent='전체 '+D.games.length+'쌍, 서로 다른 야생 지형 '+Object.keys(D.sites).length+'곳을 사용했습니다. 새 지형과 조준 제한 조건은 같은 위치를 공유합니다.';
+ for(const [k,v]of Object.entries(title))if(D.games.some(x=>x.suite===k))option($('suite'),k,v);
+ if(D.games.some(x=>x.suite==='fresh'))$('suite').value='fresh';
+ for(let i=0;i<2;i++){
+  const card=cell('article','');card.id='pane'+i;
+  const bar=cell('div','');bar.className='flex split bar';const badge=cell('strong',D.versions[i]);
+  if(i===1)badge.className='green';
+  const end=cell('b','');end.id='out'+i;bar.append(badge,end);card.append(bar);
+  const map=cell('canvas','');map.id='map'+i;map.width=W;map.height=H;map.tabIndex=0;map.setAttribute('aria-label',D.versions[i]+' 전투 지도. 방향키로 시간을 조정합니다.');
+  card.append(map);
+  for(const id of ['note','stats','events']){const el=cell('div','');el.id=id+i;el.className=id==='events'?'entries':id;card.append(el)}
+  $('panes').append(card);
+  map.onclick=e=>{
+    if(!state.rounds)return;
+    const rect=map.getBoundingClientRect(),x=(e.clientX-rect.left)*W/rect.width,z=(e.clientY-rect.top)*H/rect.height;
+    const points=state.rounds[i].points.map(([a,b,id])=>[Math.hypot(a-x,b-z),id]).sort((a,b)=>a[0]-b[0]);
+    state.actor=points.length&&points[0][0]<34&&points[0][1]!==state.actor?points[0][1]:null;
+    seek(state.time)
+  };
+  map.onkeydown=e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();stop();seek(state.time+(e.key==='ArrowLeft'?-4:4))}}
+ }
+ $('suite').onchange=loadGear;
+ for(const sel of ['gear','size','escort'])$(sel).onchange=update;
+ $('result').onchange=populate;$('game').onchange=choose;
+ for(const id of ['prev','next'])$(id).onclick=()=>{$('game').selectedIndex+=id==='prev'?-1:1;choose()};
+ for(const box of ['focus','lines','target','numbers'])$(box).onchange=()=>seek(state.time);
+ for(const b of document.querySelectorAll('[data-tick]'))b.onclick=()=>{stop();seek(+b.dataset.tick||+$('scrub').max)};
+ $('scrub').oninput=()=>{stop();seek(+$('scrub').value)};$('play').onclick=play;
+ loadGear()
+}
+try{init()}catch(e){error(e)}
+</script>
+</html>

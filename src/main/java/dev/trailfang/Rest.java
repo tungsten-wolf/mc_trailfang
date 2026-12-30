@@ -6,21 +6,35 @@ import org.bukkit.entity.Player;
 import org.bukkit.entity.Wolf;
 
 final class Rest {
+    final WaterExit exit = new WaterExit();
     Location spot;
     long next;
     long until;
     long depthCheck;
+    long regroupUntil;
     boolean deepOwner;
     boolean wasWet;
 
     void reset() {
+        this.exit.reset();
         this.spot = null;
-        this.next = this.until = this.depthCheck = 0L;
+        this.next = this.until = this.depthCheck = this.regroupUntil = 0L;
         this.deepOwner = this.wasWet = false;
     }
 
     void tick(Companion c, Player owner, long now) {
         Wolf w = c.wolf;
+        boolean steppingOut = this.exit.owns(this.spot, now - 1);
+        if (steppingOut) this.spot = null;
+        // Keep a short catch-up window even if the owner passes close by
+        // on the way up the bank. A vanilla stroke can be the last one.
+        if ((steppingOut || this.wasWet) && !w.isInWater() && c.app.cfg.enhancedFollowPathfinding) {
+            this.regroupUntil = now + 45;
+        }
+        if (this.regroupUntil > now && (owner == null || owner.getWorld() != w.getWorld()
+                || owner.isInWater() || w.isInWater() || !c.free() || c.inCombat()
+                || w.getLocation().distanceSquared(owner.getLocation()) < 7.84))
+            this.regroupUntil = 0;
         if (owner != null && c.free()) {
             if (!owner.isUnderWater()) {
                 this.deepOwner = false;
@@ -45,6 +59,14 @@ final class Rest {
                 && !w.isInLava()
                 && (!owner.isInWater() || this.deepOwner)) {
                 boolean wet = w.isInWater();
+                if ((wet || steppingOut) && !this.deepOwner && c.app.cfg.enhancedFollowPathfinding) {
+                    Location dry = this.exit.step(c, owner, now);
+                    if (dry != null) {
+                        this.spot = dry;
+                        this.wasWet = true;
+                        return;
+                    }
+                }
                 if (wet && !(w.getLocation().distanceSquared(owner.getLocation()) >= 25.0)) {
                     if (wet && !this.wasWet) {
                         this.spot = null;
@@ -101,6 +123,7 @@ final class Rest {
                 }
             } else {
                 this.spot = null;
+                this.wasWet = false;
             }
         } else {
             this.reset();

@@ -27,6 +27,7 @@ import org.bukkit.entity.ThrownPotion;
 import org.bukkit.entity.Warden;
 import org.bukkit.entity.Wolf;
 import org.bukkit.entity.ZombieVillager;
+import org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
 import org.bukkit.event.entity.EntityDamageEvent.DamageModifier;
@@ -82,7 +83,18 @@ final class CombatRules {
         return e instanceof AbstractSkeleton;
     }
 
+    /** Paper records the origin on the entity, even after its spawner has
+     * gone idle. Never infer it from the room, species, name or proximity. */
+    static boolean trial(LivingEntity entity) {
+        return entity instanceof Mob && entity.getEntitySpawnReason() == SpawnReason.TRIAL_SPAWNER;
+    }
+
+    static int trialRange(int normal) {
+        return normal + (normal + 1) / 2;
+    }
+
     static boolean hostile(Mob mob) {
+        if (trial(mob)) return true;
         if (!(mob instanceof Enemy)) {
             return false;
         }

@@ -150,6 +150,53 @@ final class SurfaceRun {
         if (run(c,here,goal,d,(goal.getX()-here.getX())/d,(goal.getZ()-here.getZ())/d,true)) stride=now;
     }
 
+    // A continuous line of iron bars can be walked lengthwise. It never
+    // counts as a general landing pad, a jump target or room to fight.
+    private static boolean railing(Companion c, Location from, Location end,
+            double dx, double dz, double d, double speed) {
+        boolean east = Math.abs(dx) > Math.abs(dz);
+        double along = east ? dx : dz;
+        if (Math.abs(along) < .94 || from.getY() - from.getBlockY() > .001
+                || Math.abs(end.getY() - from.getY()) > .6) return false;
+        int sign = along > 0 ? 1 : -1;
+        double centre = (east ? from.getBlockZ() : from.getBlockX()) + .5;
+        double offset = centre - (east ? from.getZ() : from.getX());
+        World world = from.getWorld();
+        int y = from.getBlockY() - 1;
+        boolean found = false;
+        // Check both connections, not merely a material or a thin post.
+        var side = east ? org.bukkit.block.BlockFace.EAST : org.bukkit.block.BlockFace.SOUTH;
+        for (int i = 0; i <= 2; i++) {
+            int x = from.getBlockX() + (east ? i * sign : 0);
+            int z = from.getBlockZ() + (east ? 0 : i * sign);
+            if (!world.isChunkLoaded(x >> 4, z >> 4)) return false;
+            var cell = CollisionPlane.sample(world, x, y, z);
+            if (cell.fullCube() && !cell.danger) continue;
+            if (cell.type != Material.IRON_BARS || cell.waterBlock()
+                    || !(cell.block.getBlockData() instanceof org.bukkit.block.data.MultipleFacing bar)
+                    || !bar.hasFace(side) || !bar.hasFace(side.getOppositeFace())) return false;
+            found = true;
+        }
+        if (!found) return false;
+        // Centre before committing to the thin part when the pack has
+        // displaced this wolf towards a shoulder of the entry block.
+        double advance = Math.abs(offset) > .25 ? 0 : Math.min(1.85, d - 1.1) * sign;
+        Location aim = from.clone().add(east ? advance : offset, 0, east ? offset : advance);
+        if (!c.motion.safeCombatPath(from, aim)) return false;
+        double half = c.wolf.getWidth() * .5 - 1e-6;
+        Location last = from;
+        for (int i = 1; i <= 10; i++) {
+            double f = i / 10.0;
+            Location q = from.clone().add((aim.getX() - from.getX()) * f, 0, (aim.getZ() - from.getZ()) * f);
+            if (!Traversal.loaded(q) || !world.getWorldBorder().isInside(q)
+                    || !Landing.safeStep(q) || Landing.touchesSculk(q) || c.hazardAt(q)
+                    || EdgeStop.support(q, half, q.getY()) < q.getY() - .001
+                    || c.wolf.collidesAt(q) || Traversal.clips(last, q, half, c.wolf.getHeight())) return false;
+            last = q;
+        }
+        return order(c, aim, Math.min(Pace.WALK, speed));
+    }
+
     private boolean run(Companion c,Location from,Location end,double d,double x,double z,boolean active) {
         var w=c.wolf;
         double speed=combat ? Pace.WALK : c.goal.followSpeed(from,end);
@@ -163,6 +210,7 @@ final class SurfaceRun {
         }
 
         if (!combat && Passage.align(c,from,end,x,z,speed)) return true;
+        if (!combat && railing(c,from,end,x,z,d,speed)) return true;
 
         Location last=from;
         double clear=0;

@@ -148,8 +148,20 @@ final class AtlasSearch {
         // positions for a rising leap that could not start at the centre.
         for (int i=1;i<pads.size();i++) {
             Pad lip=pads.get(i-1), end=pads.get(i);
-            if (end.way()!=Way.LEAP || lip.way()!=Way.WALK) continue;
+            if (end.way()!=Way.LEAP) continue;
             int dx=(int)(end.x()-lip.x()),dz=(int)(end.z()-lip.z());
+            if (Math.abs(dx) == 1 && Math.abs(dz) == 1 && end.y == lip.y + 1) {
+                // Reach the shelf first. This can be a hop out of water.
+                // Walk to the launch point, then off the landing lip.
+                Rim turn = bend(body, AtlasBody.floor(lip.x), (int)lip.y, AtlasBody.floor(lip.z), dx, dz);
+                if (turn != null) {
+                    pads.add(i++, new Pad(turn.x, lip.y, turn.z, Mode.GROUND, Way.WALK, lip.ticks + 4, true));
+                    pads.set(i, new Pad(turn.a, end.y, turn.b, Mode.GROUND, Way.LEAP, end.ticks - 3, true));
+                    pads.add(++i, new Pad(end.x, end.y, end.z, Mode.GROUND, Way.WALK, end.ticks, true));
+                }
+                continue;
+            }
+            if (lip.way()!=Way.WALK) continue;
             if (Math.hypot(dx,dz)<=REACH*AtlasBody.flight(end.y()-lip.y())) continue;
             Rim path=rim(AtlasBody.floor(lip.x()),lip.y(),AtlasBody.floor(lip.z()),dx,dz,end.y());
             if (path!=null) {
@@ -341,9 +353,17 @@ final class AtlasSearch {
         }
         if (open != 0) this.edge[n] = true;
         for (int i = 4; i < 8; i++) {
-            // Across the corner only when both sides of it carry the wolf.
+            // Walking across a corner needs support on both sides.
+            // The water exit below is a jump with a separate takeoff.
             int side = DX[i] > 0 ? 0 : 2, other = DZ[i] > 0 ? 1 : 3;
-            if (!level[side] || !level[other]) continue;
+            if (!level[side] || !level[other]) {
+                if (flat && ask.jump && !level[side] && !level[other] && bend(body, x, y, z, DX[i], DZ[i]) != null) {
+                    int a = x + DX[i], b = z + DZ[i];
+                    double price = base + 20 + ask.leapDetour * WALK + heat(a, y + 1, b);
+                    visit(a, b, top + 16, Mode.GROUND, Way.LEAP, n, price);
+                }
+                continue;
+            }
             int a = x + DX[i], b = z + DZ[i];
             double price = base + WALK * 1.4142 + this.turn(n, DX[i], DZ[i]);
             if (flat && this.body.plain(a, y, b) && this.body.plain(x + DX[i], y, z) && this.body.plain(x, y, z + DZ[i])) {
@@ -428,6 +448,31 @@ final class AtlasSearch {
     }
 
     private record Rim(double x,double z,double a,double b) {}
+
+    // The only dry continuation of a low shelf may be one block up
+    // around a tall corner. Move out over the water side before rising
+    // past the wall. Test the full arc and both short walks on dry land.
+    private static Rim bend(AtlasBody body, int x, int y, int z, int dx, int dz) {
+        boolean acrossX = body.at(x + dx, y - 1, z).water;
+        int sideX = acrossX ? x : x + dx, sideZ = acrossX ? z + dz : z;
+        if ((!acrossX && !body.at(x, y - 1, z + dz).water) || !body.at(sideX, y, sideZ).cube
+            || !body.at(sideX, y + 1, sideZ).cube || !body.plain(x, y, z)
+            || !body.plain(x + dx, y + 1, z + dz) || body.hotLip(x, y, z)
+            || body.hotLip(x + dx, y + 1, z + dz)) return null;
+        double sx = x + .5 + dx * (acrossX ? .42 : -.39), sz = z + .5 + dz * (acrossX ? -.39 : .42);
+        double a = x + dx + .5 + dx * (acrossX ? .34 : -.37), b = z + dz + .5 + dz * (acrossX ? -.37 : .34);
+        if (!body.clearBankTurn(sx, y, sz, a, b)
+            || body.sweep(x + .5, y, z + .5, sx, y, sz) < 0
+            || body.sweep(a, y + 1, b, x + dx + .5, y + 1, z + dz + .5) < 0
+            || !body.arc(sx, y, sz, a, y + 1, b, AtlasBody.flight(1))) return null;
+        return new Rim(sx, sz, a, b);
+    }
+
+    static boolean bankTurn(AtlasBody body, int x, int y, int z) {
+        for (int i = 4; i < 8; i++)
+            if (bend(body, x, y, z, DX[i], DZ[i]) != null) return true;
+        return false;
+    }
 
     // On a rise of one block the ninth vertical step is already the landing.
     // Launch 0.03 inside the lip and aim 0.15 inside the far bank. Even with

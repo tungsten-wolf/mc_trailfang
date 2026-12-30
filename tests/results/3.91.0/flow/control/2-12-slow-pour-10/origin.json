@@ -1,0 +1,18 @@
+{
+  "arm": "control",
+  "config": [
+    12,
+    "netherite",
+    1,
+    "pour"
+  ],
+  "files": {
+    "lab-hits.csv.gz": "8aa5c19b009fe83744706e8ba0d2d734f2117e36e5bf711ef7f553bc5da9c4a2",
+    "lab-results.csv": "1338045efd0a99683da04d4d33f44607381afee0a8a5b40c0b75a26db7dfad24",
+    "lab-windows.csv.gz": "5205ec2aa19566e755f8daf4f4ac27a22435a1e0ad1f98fc6e72f0c789ae1b03"
+  },
+  "jar": "5695277f2ded947fea6afca6a5431a6d0c13ebeb124cc6b931e048cb2eb0f6f1",
+  "layout": "5b401e0eaf933f5d5b8fc3e80a11c289543a1f933d67c4e3615c08887c8721bc",
+  "name": "2-12-slow-pour-10",
+  "rate": 78
+}

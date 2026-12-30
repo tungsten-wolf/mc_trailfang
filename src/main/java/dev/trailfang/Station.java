@@ -219,6 +219,43 @@ final class Station implements Listener {
         return stepY > Math.max(wolfY, ownerY) + .13;
     }
 
+    // A two-block step down is painless but can strand a resting wolf
+    // below both its owner and the only trail back up.
+    static final double STROLL_DROP = 1.25;
+
+    static boolean stranded(double here, double owner, double ledge) {
+        return ledge + STROLL_DROP < Math.min(here, owner);
+    }
+
+    // Vanilla can pick a route back off the bank the moment a crowded
+    // wolf has stopped following. Keep free strolls on dry land around
+    // a dry owner. A swim order, rescue or a new task always wins.
+    static boolean dryRest(Companion c, Player owner, Location at) {
+        return dryRest(c, owner, at, 0.0);
+    }
+
+    static boolean tooLow(Companion c, Location at, double landing) {
+        if (landing + STROLL_DROP >= at.getY()) return false;
+        Player p = c.owner();
+        // A turn toward the supporting face may take a short step away
+        // from the owner first. Leave room to complete that step.
+        return p != null && stranded(at.getY(), p.getY(), landing) && dryRest(c, p, at, 1.0);
+    }
+
+    private static boolean dryRest(Companion c, Player owner, Location at, double margin) {
+        if (owner == null || owner.getWorld() != at.getWorld() || owner.isInWater() || owner.isInLava()
+                || owner.isGliding() || owner.isFlying() || owner.isInsideVehicle()
+                || c.goal == null || c.goal.busy() || c.goal.followingOwner()
+                || !c.app.cfg.enhancedFollowPathfinding || !Decision.optional(c, c.app.time)
+                || c.motion.needsRescue || c.sidestep.leads(c.app.time) || c.trek.active()) return false;
+        Location home = owner.getLocation();
+        // A stroll can start a couple of blocks from the owner and
+        // reach the river just before the normal follow range.
+        double range = Math.clamp(c.app.cfg.followDistance, 6.0, 10.0) + margin;
+        return home.distanceSquared(at) < range * range
+            && EdgeStop.support(home, owner.getWidth() * .5 - 1e-6, home.getY()) >= home.getY() - .0625;
+    }
+
     /** Vanilla strolls. A calm wolf does not pick a rock above its owner, nor the place the owner is looking at. */
     @EventHandler(ignoreCancelled = true)
     public void stroll(EntityPathfindEvent e) {
@@ -229,6 +266,8 @@ final class Station implements Listener {
         Location to = e.getLoc();
         if (owner == null || owner.getWorld() != to.getWorld() || !Decision.optional(c, this.app.time)) return;
         if (climb(w.getY(), owner.getY(), to.getY()) || this.app.cfg.routeSearch && Heat.exposed(w.getLocation(),to)
+            || ShoreApproach.water(to) && dryRest(c, owner, w.getLocation())
+            || to.getY() + STROLL_DROP < w.getY() && tooLow(c, w.getLocation(), to.getY())
             || Manners.corner(to.toBlockLocation().add(.5,0,.5))
             || WorkSpace.digging(owner, this.app.time) && inView(owner.getEyeLocation(), to, ASIDE)) e.setCancelled(true);
     }

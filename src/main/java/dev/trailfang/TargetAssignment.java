@@ -89,6 +89,7 @@ final class TargetAssignment {
         private final List<Threat> targets = new ArrayList<>();
         /** Enemies that cannot reach the owner, worth attacking only when one bite kills them. */
         private final Set<UUID> finishOnly = new HashSet<>();
+        private final Set<UUID> pursuedTrials = new HashSet<>();
         private final Set<UUID> highSpeed = new HashSet<>();
         private int closeHunters;
         private int fastHunters;
@@ -266,6 +267,15 @@ final class TargetAssignment {
             LinkedHashSet<LivingEntity> nearby = new LinkedHashSet<>(
                 owner.getWorld().getNearbyLivingEntities(center, radius, radius, e -> e instanceof Mob || e instanceof Player)
             );
+            // Only a live pursuit may extend beyond the ordinary scan. Reuse
+            // the active target on quiet ticks without widening every scan.
+            for (Companion c : available) {
+                LivingEntity t = c.wolf.getTarget();
+                if (t != null && t.getWorld() == owner.getWorld() && t.getUniqueId().equals(c.focus) && CombatRules.trial(t)) {
+                    pursuedTrials.add(c.focus);
+                    nearby.add(t);
+                }
+            }
             ShoreApproach.add(nearby, available, center);
             combat.urgency.addHunters(owner, nearby);
 
@@ -397,7 +407,9 @@ final class TargetAssignment {
             boolean rangedThreat = ranged && (aggro || aims instanceof Wolf wolf && owner.getUniqueId().equals(wolf.getOwnerUniqueId()));
             boolean urgent = hit || emergency || distant || rangedThreat;
             boolean allyUrgent = !aggro && aims instanceof Player p && p != owner && (ranged || combat.urgency.urgent(p, mob));
-            if (!(d2 > range * range) || urgent || allyUrgent) {
+            boolean trial = CombatRules.trial(mob);
+            int limit = trial && pursuedTrials.contains(id) ? CombatRules.trialRange(app.cfg.chaseLimit) : app.cfg.chaseLimit;
+            if (d2 <= limit * limit || urgent || allyUrgent) {
                 // A rear threat already attacking the owner or pack is never
                 // screened out. Orders, recent hits and shots keep their priority.
                 boolean idle = aims == null && !aggro && !marked;
@@ -411,7 +423,9 @@ final class TargetAssignment {
                 double radius = TravelGuard.radius(watchRadius(), range, shift, idle);
                 boolean early = visible && (watch || shift > 0) && d2 <= radius * radius;
                 boolean inside = d2 <= guardRadius * guardRadius && (!idle || shift >= 0 || d2 <= radius * radius);
-                boolean check = aims == owner || idle && (early || inside && CombatRules.hostile(mob));
+                // A trial spider is a combatant in daylight too. Do not wait
+                // for the chamber mob to threaten this particular player.
+                boolean check = !trial && (aims == owner || idle && (early || inside && CombatRules.hostile(mob)));
                 ThreatCheck.Reach weapon = check ? ThreatCheck.weapon(mob) : null;
                 boolean capable = !check || ctx.routes.canThreaten(app, mob, owner, ranged, now, weapon);
                 // Seeing a mob on the route authorizes an earlier assignment.
@@ -457,8 +471,8 @@ final class TargetAssignment {
                     combat.urgency.track(mob, aims);
                 }
 
-                if (marked || !(!aggro && aims instanceof Player ally) || ally == owner) {
-                    boolean close = early && capable || inside && (aggro || member || CombatRules.hostile(mob));
+                if (trial || marked || !(!aggro && aims instanceof Player ally) || ally == owner) {
+                    boolean close = trial || early && capable || inside && (aggro || member || CombatRules.hostile(mob));
                     if ((marked || aggro || close || member)
                         && (
                             marked
@@ -477,7 +491,7 @@ final class TargetAssignment {
 
                         if (idle && capable) base += (int)Math.round(4 * shift);
                         int tier = (!critical || !aggro) && !hit ? (marked ? 2 : 1) : 3;
-                        boolean screen = capable && aims == owner && !marked && !shot && !hit && !urgent && !early && !blind;
+                        boolean screen = !trial && capable && aims == owner && !marked && !shot && !hit && !urgent && !early && !blind;
                         Threat t = new Threat(
                             mob,
                             loc,
@@ -804,7 +818,7 @@ final class TargetAssignment {
             private final Location here;
             private final double hp;
             private final double reach;
-            private final boolean outside;
+            private final double homeSq;
             private final double power;
             private final Vector travel;
             private final boolean hunted;
@@ -816,7 +830,7 @@ final class TargetAssignment {
                 this.here = pet.wolf.getLocation();
                 this.hp = pet.wolf.getHealth() / pet.maxHP();
                 this.reach = pet.reach(this.hp);
-                this.outside = this.here.distanceSquared(center) > range * range;
+                this.homeSq = this.here.distanceSquared(center);
                 this.power = CombatRules.estimatedHit(pet);
                 this.travel = pet.wolf.getVelocity();
                 this.hunted = hunts.containsKey(pet);
@@ -839,6 +853,7 @@ final class TargetAssignment {
                     || t.engaged
                     || t.tier >= 2
                     || t.entity instanceof Player
+                    || pursuedTrials.contains(id)
                     || ctx.remoteMark(id, now);
                 if (!worthLeaving || pet.restricted && !current) {
                     return false;
@@ -909,10 +924,11 @@ final class TargetAssignment {
                     if (!combat.legal(pet, owner, t.entity)) {
                         return false;
                     }
-                } else if (!t.urgent && (outside || ownerSq > range * range)
-                    || pet.wolf.isAlliedTo(t.entity)
-                    || pet.pursuit.avoid(pet, t.entity, here, t.loc)) {
-                    return false;
+                } else {
+                    int limit = PursuitPolicy.allowed(app.cfg.chaseLimit, t.entity, pet);
+                    if ((!t.urgent || CombatRules.trial(t.entity)) && Math.max(homeSq, ownerSq) > limit * limit
+                        || pet.wolf.isAlliedTo(t.entity)
+                        || pet.pursuit.avoid(pet, t.entity, here, t.loc)) return false;
                 }
                 return t.ally == null
                     || !hunted && !defendingPack && Defense.help(pet, owner, t.ally, (Mob)t.entity, combat.fired(t.ally, (Mob)t.entity));

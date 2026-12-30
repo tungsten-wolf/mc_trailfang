@@ -1,0 +1,9 @@
+probe,check,passed,result
+HornProbe,mobs,1,"bites 9 before, 0 in 5 s, 0 in the next 25 s, the last wolf came within 1.2, at []"
+HornProbe,order,1,"bites 9 before, 0 in 5 s, 25 in the next 25 s, the last wolf came within 1.2, at [200, 212, 223, 234, 245, 256, 267, 278, 289, 300, 313, 324]"
+HornProbe,hurt,1,"bites 8 before, 0 in 5 s, 45 in the next 25 s, the last wolf came within 1.4, at [132, 144, 161, 162, 180, 181, 198, 199, 216, 217, 234, 235]"
+HornProbe,player,1,"bites 3 before, 0 in 5 s, 0 in the next 25 s, the last wolf came within 1.4, at []"
+HornProbe,dye,1,"bites 2 before, 5 in 5 s, 0 in the next 25 s, the last wolf came within 0.8, at [1, 16, 34, 52, 70, 88]"
+HornProbe,guard,1,back in their places true
+HornProbe,guard,1,"bites 4 before, 0 in 5 s, 0 in the next 25 s, the last wolf came within 13.5, at []"
+HornProbe,again,1,"bites 2 before, 0 in 5 s, 6 in the next 25 s, the last wolf came within 1.1, at [427, 440, 458, 476, 494, 512]"

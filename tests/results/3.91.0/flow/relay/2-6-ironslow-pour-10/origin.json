@@ -1,0 +1,18 @@
+{
+  "arm": "relay",
+  "config": [
+    6,
+    "iron",
+    1,
+    "pour"
+  ],
+  "files": {
+    "lab-hits.csv.gz": "9b79a2d1816019c81f99f855a6b3dbd4a236c99fd9812c0b2d22c5c997363f5b",
+    "lab-results.csv": "86744d8cf46fe30a19fc499961a55eb7d1c9d46fb17a5f0da71085520a718d4f",
+    "lab-windows.csv.gz": "78a1715c46e6b4f51bc7822b34937f51c03a692f808afa9d46091f06f6cf80f7"
+  },
+  "jar": "d37950d548e7c657437fa7a08435996e98809ca03de0b22b4a691a22d5fa20fc",
+  "layout": "5b401e0eaf933f5d5b8fc3e80a11c289543a1f933d67c4e3615c08887c8721bc",
+  "name": "2-6-ironslow-pour-10",
+  "rate": 78
+}

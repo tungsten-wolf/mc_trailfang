@@ -71,6 +71,7 @@ public final class AtlasTest {
         shortSearch();
         airTurn();
         water();
+        banks();
         closed();
         flight();
         random();
@@ -329,6 +330,42 @@ public final class AtlasTest {
             }
             g.fill(7, 7, 1, 1, -5, 5, AtlasCell.AIR).fill(7, 7, 2, 2, -5, 5, AtlasCell.FLOW);
             check(AirTurn.choose(body, at, v, pad, age, ticks, turn) == null, "a flow above the body can drop into the turn");
+        }
+    }
+
+    private static void banks() {
+        for (int dx : new int[]{-1,1}) for (int dz : new int[]{-1,1}) for (int axis : new int[]{0,1}) {
+            int wx = axis * dx, wz = (1 - axis) * dz;  // water side
+            int x = dx - wx, z = dz - wz;             // high side
+            Ground g = new Ground().fill(0,0,-1,-1,0,0,STONE).fill(x,x,-1,1,z,z,STONE)
+                .fill(wx,wx,-1,-1,wz,wz,AtlasCell.WATER).fill(-x,-x,-1,-1,-z,-z,AtlasCell.WATER)
+                .fill(dx,dx,-1,0,dz,dz,STONE);
+            AtlasBody b = new AtlasBody(g);
+            check(AtlasSearch.bankTurn(b,0,0,0), "a dry continuation around the wall");
+            Request q = new Request(-x, -z, -1, 2*dx, 2*dz, 1, true, false, false, 2, 1200, 8);
+            Result r = new AtlasSearch(b, q).run();
+            check(r.end() == End.FOUND && uses(r, Way.HOP) && uses(r, Way.LEAP), "swim first then climb " + r);
+            int i = 1;
+            while (r.pads().get(i).way() != Way.LEAP) i++;
+            Pad start = r.pads().get(i-1), end = r.pads().get(i);
+            check(start.onRim() && end.onRim() && start.way() == Way.WALK
+                && r.pads().get(i+1).way() == Way.WALK && !r.pads().get(i+1).onRim(), "dry setup and recovery");
+            int ticks = AtlasBody.flight(1);
+            check(b.arc(start.x(),0,start.z(),end.x(),1,end.z(),ticks), "ordinary arc");
+            check(b.clearBankTurn(start.x(),0,start.z(),end.x(),end.z()), "room to pass on both axes");
+            g.fill(wx,wx,0,0,wz,wz,AtlasCell.WATER);
+            check(!b.clearBankTurn(start.x(),0,start.z(),end.x(),end.z()), "water changed before launch");
+            g.fill(wx,wx,0,0,wz,wz,AtlasCell.AIR);
+            check(!b.arc(.5,0,.5,dx+.5,1,dz+.5,ticks), "the centre line would hit the wall");
+            for (int j = 1; j < r.pads().size(); j++)
+                check(r.pads().get(j).ticks() > r.pads().get(j-1).ticks(), "ordered arrival times");
+            check(g.go(2*dx,1,2*dz,false,false).end() != End.FOUND, "obey disabled jump");
+            g.fill(wx,wx,1,1,wz,wz,STONE);
+            check(!AtlasSearch.bankTurn(b,0,0,0), "overhang over water");
+            g.fill(wx,wx,1,1,wz,wz,AtlasCell.AIR).fill(dx,dx,1,1,dz,dz,AtlasCell.FIRE);
+            check(!AtlasSearch.bankTurn(b,0,0,0), "burning landing");
+            g.fill(dx,dx,1,1,dz,dz,AtlasCell.AIR).fill(wx,wx,-1,-1,wz,wz,AtlasCell.LAVA);
+            check(!AtlasSearch.bankTurn(b,0,0,0), "lava is not a water shoulder");
         }
     }
 

@@ -1095,11 +1095,11 @@ final class Armor implements Listener {
         return shelled(e) ? (int) Math.ceil(e.getFinalDamage() * SHELL_SHARE / (1 - SHELL_SHARE)) : 0;
     }
 
-    private static boolean bypassesArmor(DamageCause cause) {
-        return switch (cause) {
-            case FALL, FIRE_TICK, DROWNING, FREEZE, MAGIC, POISON, WITHER, SONIC_BOOM, DRAGON_BREATH, CRAMMING, FLY_INTO_WALL -> true;
-            default -> false;
-        };
+    // Ordinary damage is already reduced by the game. A mineral coat
+    // supplies the same armor curve once for the extra damage types that
+    // an armadillo coat protects against, using the world's live tags.
+    static double mineralBase(double raw, double armor, double toughness, boolean bypass, boolean covered) {
+        return bypass && covered && raw > 0.0 && armor > 0.0 ? afterArmor(raw, armor, toughness) : raw;
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -1148,16 +1148,19 @@ final class Armor implements Listener {
                     }
 
                     double factor = 1.0 - 0.04 * Math.min(20, ep);
-                    if (tier(this.body(item)) instanceof Armor.Tier t && t.aquatic() && shelled(e)) {
-                        factor *= 1.0 - SHELL_SHARE;
-                    }
+                    Tier t = tier(this.body(item));
+                    boolean covered = shelled(e);
+                    boolean bypass = DamageTypeTags.BYPASSES_ARMOR.isTagged(e.getDamageSource().getDamageType());
+                    if (t != null && t.aquatic() && covered) factor *= 1.0 - SHELL_SHARE;
 
-                    if (factor < 1.0) {
+                    boolean mineral = t != null && !t.aquatic();
+                    if (factor < 1.0 || mineral && bypass && covered) {
                         AttributeInstance armorAttr = w.getAttribute(Attribute.ARMOR);
                         AttributeInstance toughAttr = w.getAttribute(Attribute.ARMOR_TOUGHNESS);
                         double armor = armorAttr == null ? 0.0 : armorAttr.getValue();
                         double tough = toughAttr == null ? 0.0 : toughAttr.getValue();
-                        e.setDamage(reducedDamage(e.getDamage(), armor, tough, factor, bypassesArmor(e.getCause())));
+                        double raw = mineral ? mineralBase(e.getDamage(), armor, tough, bypass, covered) : e.getDamage();
+                        e.setDamage(reducedDamage(raw, armor, tough, factor, bypass));
                     }
                 }
             }
