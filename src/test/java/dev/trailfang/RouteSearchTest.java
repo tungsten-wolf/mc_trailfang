@@ -111,6 +111,13 @@ final class RouteSearchTest {
 
     static void verify() {
         enumerate();
+        Board fork = new Board();
+        for (int x=0; x<=14; x++) for (int z=-3; z<=3; z++) if (x<6 || x>7 || z==3) fork.floor(x,z);
+        var calm = new RouteSearch(fork, new Pad(0,0,0), new Pad(14,0,0), true, FollowPace.LEAP_DETOUR);
+        check(calm.advance(512)==Status.FOUND && calm.path().stream().noneMatch(RouteSearch.Step::jump),
+            "walk the short fork while following");
+        var urgent = find(fork, new Pad(0,0,0), new Pad(14,0,0), 64, true, Status.FOUND);
+        check(urgent.path().stream().anyMatch(RouteSearch.Step::jump), "retain the quicker crossing on a call");
         Board b = new Board();
         Pad first = new Pad(-3,0,0), last = new Pad(5,0,0);
         for (int x=-3; x<=-1; x++) for (int z=0; z<=4; z++) b.floor(x,z);

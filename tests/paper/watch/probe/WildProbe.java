@@ -53,7 +53,8 @@ public final class WildProbe extends JavaPlugin implements org.bukkit.event.List
         final UUID owner;
         Fake foe;
         Wolf pup;
-        int out, sent = -1, foeAt = -1, deadAtFoe, chased, born = -1, grown = -1, pups;
+        int out, hunters, sent = -1, foeAt = -1, deadAtFoe, chased, born = -1, grown = -1, pups;
+        String lastTargets = "";
         long food;
 
         Lane(Kind kind, double z) { this.kind = kind; this.z = z; this.owner = new UUID(9, (long) z); }
@@ -126,7 +127,10 @@ public final class WildProbe extends JavaPlugin implements org.bukkit.event.List
             }));
         }
         if (l.kind == Kind.LOSS || l.kind == Kind.OWNER || l.kind == Kind.FLEE) return;
-        for (int i = 0; i < 6; i++) l.prey.add(this.animal(l, Cow.class, l.kind == Kind.HUNT ? -12 : 17, i * 2 - 6, a -> {}));
+        for (int i = 0; i < 6; i++) l.prey.add(this.animal(l, Cow.class, l.kind == Kind.HUNT ? -12 : 17, i * 2 - 6, a -> {
+            if (l.kind == Kind.HUNT && Boolean.getBoolean("fixedHerd"))
+                a.getAttribute(org.bukkit.attribute.Attribute.MOVEMENT_SPEED).setBaseValue(0);
+        }));
         if (l.kind != Kind.HUNT) return;
         // A pen with two cows, closer than all the others.
         for (int x = 6; x <= 10; x++) for (int z = -10; z <= -6; z++) if (x == 6 || x == 10 || z == -10 || z == -6)
@@ -230,9 +234,45 @@ public final class WildProbe extends JavaPlugin implements org.bukkit.event.List
                 if (l.born >= 0 && t == l.born + 600) { l.pup.setAdult(); l.grown = t; }
             }
         }
+        if (l.kind == Kind.HUNT && Boolean.getBoolean("herd")) trackHunt(l, t, out);
         if (Boolean.getBoolean("trace") && t % 20 == 0) for (Wolf w : l.wolves) if (w.isValid()) this.getLogger().info(String.format(Locale.ROOT, "note %s %d wolf %.1f %.1f %s %s food %d chunks %d %s",
             l.kind, t, w.getX(), w.getZ() - l.z, w.isSitting() ? "sits" : "up", w.getTarget() == null ? "-" : w.getTarget().getName(), food(w), this.chunks(),
             Bukkit.getMobGoals().getRunningGoals(w).stream().map(g -> g.getKey().getNamespacedKey().getKey()).toList() + (w.getPathfinder().hasPath() ? " path" : "")));
+    }
+
+    private void trackHunt(Lane l, int t, int out) throws Exception {
+        int active = 0, walking = 0;
+        StringBuilder targets = new StringBuilder();
+        for (int i=0; i<l.wolves.size(); i++) {
+            Wolf w=l.wolves.get(i);
+            if (!w.isValid()) continue;
+            var pet=companion(w);
+            var task=pet == null ? null : field(pet,"errand");
+            if (task != null && Boolean.TRUE.equals(field(task,"hunt"))) {
+                active++;
+                targets.append(i).append('>').append(l.prey.indexOf(field(task, "to"))).append(' ');
+            }
+            else if (!w.isSitting() && w.getLocation().distanceSquared(l.seats.get(i))>1) walking++;
+        }
+        l.hunters = Math.max(l.hunters, active);
+        String selected=targets.toString();
+        if (!l.lastTargets.equals(selected)) {
+            l.lastTargets=selected;
+            List<String> nearby=new ArrayList<>();
+            Location post=l.seats.getFirst();
+            for (Cow a:world.getNearbyEntitiesByType(Cow.class, post, 24, 12, 24)) {
+                if (l.prey.contains(a)) nearby.add(l.prey.indexOf(a) + "=" + Math.round(a.getLocation().distance(post)*10)
+                    + (a.isDead()?"d":"") + (a.isTicking()?"t":"") + (a.isValid()?"v":""));
+            }
+            getLogger().info("PICK " + (int)l.z + " " + t + " dead " + l.dead() + " selected " + selected + nearby);
+        }
+        if (t % 100 == 0 || out > 2 && t % 10 == 0) {
+            var remaining = l.prey.stream().filter(Animals::isValid)
+                    .map(a -> Math.round(l.seats.stream().mapToDouble(p -> p.distance(a.getLocation())).min().orElseThrow() * 10))
+                    .sorted().toList();
+            getLogger().info("HERD " + (int)l.z + " " + t + " " + out + " " + l.dead() + " " + remaining
+                    + " hunting " + active + " walking " + walking + " peak " + l.hunters);
+        }
     }
 
     /** Hidden: when all were seated far away. Found: when the enemy walked up to them. Moved: when they had hidden again. Back: when all sat at their posts or fought there. */
@@ -323,6 +363,11 @@ public final class WildProbe extends JavaPlugin implements org.bukkit.event.List
             for (Wolf w : l.wolves) if (w.isValid()) food += food(w);
             long dead = l.dead(), others = l.others.stream().filter(a -> DEAD.contains(a.getUniqueId())).count();
             boolean loaded = this.world.isChunkLoaded(0, (int) l.z >> 4);
+            if (l.kind == Kind.HUNT && dead != 4)
+                getLogger().info("Hunt at z " + l.z + ", distance to nearest post for each survivor "
+                        + l.prey.stream().filter(Animals::isValid)
+                                .map(a -> l.seats.stream().mapToDouble(p -> p.distance(a.getLocation())).min().orElseThrow())
+                                .sorted().toList());
             // With the setting off a cow may still push a seated wolf, which then walks back.
             boolean ok = !ON ? dead == 0 && others == 0 && l.pups == 0 && this.seated(l) : switch (l.kind) {
                 case HUNT -> dead == 4 && others == 0 && l.out > 0 && l.out <= 2 && food >= 4 && this.seated(l);

@@ -35,6 +35,8 @@ final class TrackGoal extends WolfGoal {
     private boolean running;
     private final Leap leap = new Leap();
     final RoutePilot route = new RoutePilot();
+    final SurfaceRun surface = new SurfaceRun();
+    final WeakGround.Continue crossing;
     private long closingAt = -100;
     private long orderAt = -100;
     private long spearAt = -100;
@@ -47,6 +49,7 @@ final class TrackGoal extends WolfGoal {
     TrackGoal(Companion pet) {
         super(pet);
         this.pet = pet;
+        this.crossing = new WeakGround.Continue(pet);
         this.w = pet.wolf;
         this.app = pet.app;
         this.side = Math.floorMod(this.w.getEntityId(), SIDES.length);
@@ -181,6 +184,7 @@ final class TrackGoal extends WolfGoal {
 
     void reset() {
         this.route.reset();
+        this.surface.reset();
         this.closingAt = this.orderAt = this.directedAt = -100;
         this.destination = null;
         this.detourAttempt = 0;
@@ -223,7 +227,7 @@ final class TrackGoal extends WolfGoal {
     }
 
     /** The further behind, the faster. */
-    private double followSpeed(Location from, Location end) {
+    double followSpeed(Location from, Location end) {
         return this.following && this.running && !this.w.isInWater()
             ? FollowPace.speed(this.app.cfg.catchUpSpeed, this.app.cfg.followTopSpeed, Math.sqrt(OwnerIntent.horizontalSquared(from, end)))
             : this.followSpeed();
@@ -539,7 +543,7 @@ final class TrackGoal extends WolfGoal {
                                     this.previous = null;
                                 }
                             }
-                            if (now >= Precision.next(this.nextPath, this.pet, from, end, escaping, rushing, resting, fighting, nowStealth, tunnel)) {
+                            if (now >= Precision.next(this.nextPath, this.pet, from, end, escaping, rushing, resting, fighting, nowStealth, tunnel, routing)) {
                                 boolean blocked = stall >= 20L;
                                 if (this.following && nav.hasPath() && now - this.plannedAt < 24L && Takeoff.overEdge(this.w)) {
                                     // A path that starts in the air begins at a corner of the body, which may be behind it.
@@ -651,7 +655,7 @@ final class TrackGoal extends WolfGoal {
                                         if (!parkour(
                                                 stall,
                                                 direct && path.canReachFinalPoint(),
-                                                resting || rushing || kiting || resting || escaping,
+                                                resting || rushing || kiting || escaping,
                                                 fighting || this.following || escaping
                                             )
                                             || nav.hasPath() && this.usable(nav.getCurrentPath(), escaping && this.pet.escape != null)
@@ -780,6 +784,10 @@ final class TrackGoal extends WolfGoal {
             boolean inDangerNow = escaping && (this.w.isInLava() || this.w.getFireTicks() > 0 || this.pet.hazardAt(last));
             boolean sneak = this.pet.ownerSneaking();
             double drop = FallGuard.limit(this.pet) + 0.05;
+            // A fresh flow can close a step beside a safe native path. Keep the normal
+            // contact and corridor checks along a settled bank, including during combat.
+            boolean spreading = !escaping && this.following && this.app.cfg.routeSearch
+                && this.app.cfg.enhancedFollowPathfinding && this.app.hazards != null;
 
             for (int i = start; i < points.size(); i++) {
                 Location point = points.get(i);
@@ -790,6 +798,8 @@ final class TrackGoal extends WolfGoal {
 
                     boolean steppingOut = inDangerNow && i <= start + 5;
                     if (!steppingOut) {
+                        if (spreading && i < start+8 && this.app.hazards.changingHeat(point)
+                                && Heat.crowding(last,point)) return false;
                         if (!Traversal.edge(last, point, this.pet)) {
                             return false;
                         }

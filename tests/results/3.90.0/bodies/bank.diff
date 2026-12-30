@@ -1,0 +1,133 @@
+--- a/src/main/java/dev/trailfang/Heat.java
++++ b/src/main/java/dev/trailfang/Heat.java
+@@ -456,59 +455,0 @@
+-    private static boolean stillSource(Block b) {
+-        return b.getType() == Material.LAVA && b.getBlockData() instanceof Levelled liquid && liquid.getLevel() == 0;
+-    }
+-
+-    // A still source lower than the floor cannot flow uphill. Look four ticks
+-    // ahead, to the next wide scan. This never authorizes entering the lava.
+-    private static boolean stableBank(Companion c, Location at) {
+-        var w = c.wolf;
+-        if (!w.isOnGround() || w.isInWater() || w.isInLava() || w.isInPowderedSnow() || w.getFireTicks() > 0
+-            || at.getY() - at.getBlockY() > 1e-4 || c.app.hazards.advancingLava(at)) return false;
+-        return supportedLine(at, w.getVelocity());
+-    }
+-
+-    static boolean supportedLine(Location at, Vector v) {
+-        World world = at.getWorld();
+-        int y = at.getBlockY() - 1;
+-        if (y <= world.getMinHeight() || y + 2 >= world.getMaxHeight()
+-            || Math.abs(v.getX()) > .5 || Math.abs(v.getZ()) > .5) return false;
+-        int previousX = 0, previousZ = 0;
+-        for (int t = 0; t <= 4; t++) {
+-            int x = Location.locToBlock(at.getX() + t * v.getX());
+-            int z = Location.locToBlock(at.getZ() + t * v.getZ());
+-            if (t > 0 && x == previousX && z == previousZ) continue;
+-            if (!world.isChunkLoaded(x >> 4, z >> 4)) return false;
+-            Material floor = world.getBlockAt(x, y, z).getType();
+-            if (!floor.isOccluding() || GuardDuty.escape(floor)) return false;
+-            previousX = x;
+-            previousZ = z;
+-        }
+-        return true;
+-    }
+-
+-    // Before the wolf engages, avoid cancelling the intercept just because
+-    // its shoulder projects over a calm pool. Be cautious again in melee.
+-    static boolean overhang(Companion c, Location at) {
+-        var w = c.wolf;
+-        if (w.getTarget() != null || c.focus != null || c.app.combat.urgency.tracked(w.getUniqueId())
+-            || c.danger != null && c.app.time <= c.dangerUntil || !stableBank(c, at)) return false;
+-        World world = at.getWorld();
+-        int y = at.getBlockY();
+-        double body = w.getWidth() * .5;
+-        // An opponent closing on the owner can still turn and shove this
+-        // wolf. In that case only disregard the extra .05 warning margin.
+-        if (c.owner() != null && c.app.combat.urgency.tracked(c.ownerId)
+-            && Footing.heat(world, at.getX(), at.getY(), at.getZ(), body)) return false;
+-        double half = body + .05;
+-        boolean pool = false;
+-        for (int x = Location.locToBlock(at.getX() - half); x <= Location.locToBlock(at.getX() + half); x++) {
+-            for (int z = Location.locToBlock(at.getZ() - half); z <= Location.locToBlock(at.getZ() + half); z++) {
+-                if (!world.isChunkLoaded(x >> 4, z >> 4) || GuardDuty.escape(world.getBlockAt(x, y, z).getType())
+-                    || GuardDuty.escape(world.getBlockAt(x, y + 1, z).getType())) return false;
+-                Block b = world.getBlockAt(x, y - 1, z);
+-                if (stillSource(b)) pool = true;
+-                else if (GuardDuty.escape(b.getType())) return false;
+-            }
+-        }
+-        return pool;
+-    }
+-
+@@ -528 +468,0 @@
+-        boolean checkedBank = false, supported = false;
+@@ -570,7 +509,0 @@
+-                        if (h < y && stillSource(b)) {
+-                            if (!checkedBank) {
+-                                supported = stableBank(c, at);
+-                                checkedBank = true;
+-                            }
+-                            if (supported) continue;
+-                        }
+--- a/src/main/java/dev/trailfang/Motion.java
++++ b/src/main/java/dev/trailfang/Motion.java
+@@ -692,2 +692,2 @@
+-                    || (Footing.heat(at.getWorld(), at.getX(), at.getY(), at.getZ(),
+-                        this.w.getWidth() * 0.5 + (landing ? 0 : .05)) && !Heat.overhang(this.pet, at))
++                    || Footing.heat(at.getWorld(), at.getX(), at.getY(), at.getZ(),
++                        this.w.getWidth() * 0.5 + (landing ? 0 : .05))
+--- a/src/main/java/dev/trailfang/EdgeStop.java
++++ b/src/main/java/dev/trailfang/EdgeStop.java
+@@ -17,3 +17 @@
+-        boolean same = from.getBlockX() == to.getBlockX() && from.getBlockZ() == to.getBlockZ();
+-        double paws = w.getWidth() * .5 - 1e-6;
+-        if ((same && Footing.sameBox(from.getX(), from.getY(), from.getZ(), to.getX(), to.getY(), to.getZ(), paws))
++        if ((from.getBlockX() == to.getBlockX() && from.getBlockZ() == to.getBlockZ())
+@@ -24 +22,2 @@
+-        // Only look up neighbours when stepping into unsupported space.
++        // Only look up neighbours when stepping into unsupported space. A mob
++        // behind us matters only if the bodies touch and we are moving apart.
+@@ -33,5 +32 @@
+-        if (same) {
+-            return losesEdge(from, to, paws) && !WayDown.planned(c, to) && !Shortcut.over(c)
+-                && pressed(w, from, dx, dz, false);
+-        }
+-        if (!pressed(w, from, dx, dz, true)) return false;
++        if (!pressed(w, from, dx, dz)) return false;
+@@ -55,23 +50,3 @@
+-    // The centre may already be outside the lip. In the last fraction of a
+-    // block a sideways contact can change the landing column. Only challenge
+-    // the step when the entire footprint would actually lose its support.
+-    static boolean losesEdge(Location from, Location to, double paws) {
+-        World world = from.getWorld();
+-        double y = from.getY();
+-        if (Math.abs(to.getY() - y) > 1e-6
+-            || !Footing.deep(world, to.getX(), y, to.getZ(), FallGuard.HARMLESS - 1)
+-            || support(from, paws, y) < y - 1e-6 || support(to, paws, y) >= y - 1e-6) return false;
+-        // A three-block drop is normally harmless. A mob jumping back up can
+-        // push a falling wolf sideways onto deeper ground or into lava.
+-        for (int x = to.getBlockX() - 1; x <= to.getBlockX() + 1; x++) {
+-            for (int z = to.getBlockZ() - 1; z <= to.getBlockZ() + 1; z++) {
+-                if (Footing.deep(world, x + .5, y, z + .5)) return true;
+-            }
+-        }
+-        return false;
+-    }
+-
+-    private static boolean pressed(Wolf w, Location from, double dx, double dz, boolean separating) {
+-        // A taller mob can touch the shoulders from one block higher.
+-        // Just before losing the very last foothold, also allow for one
+-        // block of separation below. A jumping mob can close it in the fall.
++    private static boolean pressed(Wolf w, Location from, double dx, double dz) {
++        // A taller mob can stand a block above a jumping wolf and still
++        // touch its shoulders. Measure the whole box at the start of the step.
+@@ -79 +54 @@
+-        BoundingBox body = new BoundingBox(x - r, separating ? y : y - 1, z - r, x + r, y + w.getHeight(), z + r);
++        BoundingBox body = new BoundingBox(x - r, y, z - r, x + r, y + w.getHeight(), z + r);
+@@ -82 +57 @@
+-            && (!separating || (from.getX() - other.getX()) * dx + (from.getZ() - other.getZ()) * dz > 0)
++            && (from.getX() - other.getX()) * dx + (from.getZ() - other.getZ()) * dz > 0
+@@ -95 +70 @@
+-        if (removePush(v, dx, dz) && (crowd || pressed(w, from, dx, dz, true))) w.setVelocity(v);
++        if (removePush(v, dx, dz) && (crowd || pressed(w, from, dx, dz))) w.setVelocity(v);

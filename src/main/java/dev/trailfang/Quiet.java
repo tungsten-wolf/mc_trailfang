@@ -76,7 +76,8 @@ final class Quiet {
                 if(now<q.until && WorkSpace.available(c,now) && at.getWorld()==q.spot.getWorld() &&
                         at.distanceSquared(q.spot)>.28 && at.distanceSquared(q.spot)<4 &&
                         at.distanceSquared(here)<20 && owner.getTargetEntity(18,false)!=c.wolf &&
-                        Pack.safe(c,q.spot) && !c.wolf.collidesAt(q.spot) &&
+                        Pack.safe(c,q.spot) && (!c.app.cfg.routeSearch || !Heat.exposed(at,q.spot))
+                        && !c.wolf.collidesAt(q.spot) &&
                         c.motion.safePath(at,q.spot) && Footing.clear(at,q.spot)) {
                     c.rest.spot=Pack.state(c).idle=q.spot;
                     return;
@@ -106,7 +107,8 @@ final class Quiet {
                 double angle=initial+k*2.4;
                 Location p=at.clone().add(1.35*Math.cos(angle),0,1.35*Math.sin(angle));
                 if(p.distanceSquared(here)<1.7 || p.distanceSquared(here)>=17 ||
-                        !Pack.safe(c,p) || Manners.poor(p) || Landing.touchesSculk(p) || Traversal.walk(c,at,p,true)==null ||
+                        !Pack.safe(c,p) || c.app.cfg.routeSearch && Heat.exposed(at,p)
+                        || Manners.poor(p) || Landing.touchesSculk(p) || Traversal.walk(c,at,p,true)==null ||
                         !p.getWorld().getNearbyLivingEntities(p,.9,.8,e->e!=c.wolf).isEmpty())continue;
                 q.mover=c.wolf.getUniqueId();
                 q.spot=p;

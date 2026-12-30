@@ -33,12 +33,18 @@ final class RouteSearch {
     private final Ground ground;
     private final Pad start, goal;
     private final boolean jumps;
+    private final int leapDetour;
     private final int radius;
     private int serial, expanded;
     private List<Step> path;
     private Status status = Status.SEARCHING;
 
     RouteSearch(Ground ground, Pad start, Pad goal, boolean jumps) {
+        this(ground, start, goal, jumps, 0);
+    }
+
+    RouteSearch(Ground ground, Pad start, Pad goal, boolean jumps, int leapDetour) {
+        this.leapDetour = leapDetour;
         this.ground = ground;
         this.start = start;
         this.goal = goal;
@@ -129,7 +135,7 @@ final class RouteSearch {
         if (b == null) return;
         double distance = Math.hypot(dx, dz);
         if (distance > .36 * Crossing.flight((b.y-a.y)/16.0)) return;
-        double cost = n.cost + distance + 1.55 + (dx*dz == 0 ? 0 : .35);
+        double cost = n.cost + distance + 1.55 + leapDetour + (dx*dz == 0 ? 0 : .35);
         Node earlier = best.get(b);
         if (earlier != null && cost >= earlier.cost) return;
         if (ground.arc(a,b)) visit(b, n, true, cost);

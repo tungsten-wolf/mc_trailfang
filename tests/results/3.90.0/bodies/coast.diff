@@ -1,0 +1,117 @@
+--- a/src/main/java/dev/trailfang/EdgeStop.java
++++ b/src/main/java/dev/trailfang/EdgeStop.java
+@@ -11 +11 @@
+-/** Protect the last foothold when coasting or pressed by a passing mob. */
++/** Prevent a large passing mob from squeezing a wolf off a narrow ledge. */
+@@ -15 +15 @@
+-    static boolean losingFooting(Companion c, Location from, Location to, double half) {
++    static boolean crowd(Companion c, Location from, Location to, double half) {
+@@ -19,5 +19,4 @@
+-        if (w.getFallDistance() > .78) return false;
+-        boolean shifted = !Footing.sameBox(from.getX(), from.getY(), from.getZ(), to.getX(), to.getY(), to.getZ(), paws);
+-        if (same && !shifted) return false;
+-        if (shifted && w.isOnGround() && losesBank(from, to, paws)) return true;
+-        if (!passive(c, from, to)) return false;
++        if ((same && Footing.sameBox(from.getX(), from.getY(), from.getZ(), to.getX(), to.getY(), to.getZ(), paws))
++            || w.getFallDistance() > .78 || !passive(c, from, to)) {
++            return false;
++        }
+@@ -47,15 +45,0 @@
+-    }
+-
+-    // The warning box may cover lava both before and after a short step.
+-    // Check the actual paws when the last sliver of solid footing disappears.
+-    // Leave a running jump, an ongoing fall and lateral travel along the lip alone.
+-    static boolean losesBank(Location from, Location to, double paws) {
+-        double y = from.getY();
+-        if (Math.abs(y - to.getY()) > 1e-6) return false;
+-        World world = from.getWorld();
+-        int floor = Location.locToBlock(y - 1e-6);
+-        int x = to.getBlockX(), z = to.getBlockZ();
+-        return floor >= world.getMinHeight() && floor < world.getMaxHeight()
+-            && world.isChunkLoaded(x >> 4, z >> 4)
+-            && Heat.burns(world.getBlockAt(x, floor, z).getType())
+-            && support(to, paws, y) < y - 1e-6 && support(from, paws, y) >= y - 1e-6;
+@@ -106,2 +90,2 @@
+-    private static void deflect(Companion c, Location from, Location to, boolean forced) {
+-        if (!forced && !passive(c, from, to)) return;
++    private static void deflect(Companion c, Location from, Location to, boolean crowd) {
++        if (!crowd && !passive(c, from, to)) return;
+@@ -111 +95 @@
+-        if (removePush(v, dx, dz) && (forced || pressed(w, from, dx, dz, true))) w.setVelocity(v);
++        if (removePush(v, dx, dz) && (crowd || pressed(w, from, dx, dz, true))) w.setVelocity(v);
+@@ -146 +130 @@
+-    static void brake(Companion c, EntityMoveEvent event, Location from, Location to, boolean forced) {
++    static void brake(Companion c, EntityMoveEvent event, Location from, Location to, boolean crowd) {
+@@ -148 +132 @@
+-        deflect(c, from, to, forced);
++        deflect(c, from, to, crowd);
+--- a/src/main/java/dev/trailfang/TrailFang.java
++++ b/src/main/java/dev/trailfang/TrailFang.java
+@@ -565 +565 @@
+-                        if (stop || EdgeStop.losingFooting(c, from, to, half)) {
++                        if (stop || EdgeStop.crowd(c, from, to, half)) {
+--- a/src/main/java/dev/trailfang/Lava.java
++++ b/src/main/java/dev/trailfang/Lava.java
+@@ -49,44 +48,0 @@
+-    private static boolean pawOverLava(Location at, double paws) {
+-        int floor = at.getBlockY() - 1;
+-        for (int i = Location.locToBlock(at.getX() - paws); i <= Location.locToBlock(at.getX() + paws); i++) {
+-            for (int j = Location.locToBlock(at.getZ() - paws); j <= Location.locToBlock(at.getZ() + paws); j++) {
+-                if (at.getWorld().isChunkLoaded(i >> 4, j >> 4)
+-                    && at.getWorld().getBlockAt(i, floor, j).getType() == Material.LAVA) return true;
+-            }
+-        }
+-        return false;
+-    }
+-
+-    // A landing can leave the centre over a lower pool while the edge
+-    // of one paw still rests on a dry block. Walk back onto that very
+-    // block, never across the pool to a different candidate.
+-    static Location regain(Companion c, Location at) {
+-        var w = c.wolf;
+-        if (!w.isOnGround() || w.isInWater() || w.isInLava() || c.motion.airborne()
+-            || c.shoved.on(w, c.app.time) || at.getY() - at.getBlockY() > 1e-6
+-            || at.getBlockY() <= at.getWorld().getMinHeight()
+-            || !Precision.controlled(w)) return null;
+-        double x = at.getX(), z = at.getZ(), paws = w.getWidth() * .5 - 1e-6;
+-        if (!Heat.burns(at.getBlock().getRelative(BlockFace.DOWN).getType())) {
+-            var v = w.getVelocity();
+-            if (v.getX() * v.getX() + v.getZ() * v.getZ() > .0036 || !pawOverLava(at, paws)) return null;
+-            // When only a paw overhangs, don't interrupt a retreat from a heavy hunter.
+-            for (var enemy : c.app.combat.urgency.hunt(w).mobs()) {
+-                if (Odds.heavy(enemy)) return null;
+-            }
+-        }
+-        Location best = null;
+-        double nearest = Double.MAX_VALUE;
+-        for (int i = Location.locToBlock(x - paws); i <= Location.locToBlock(x + paws); i++) {
+-            for (int j = Location.locToBlock(z - paws); j <= Location.locToBlock(z + paws); j++) {
+-                Location p = new Location(at.getWorld(), i + .5, at.getY(), j + .5);
+-                double d = p.distanceSquared(at);
+-                if (d >= nearest || !pad(c, at, p) || !p.getBlock().getRelative(BlockFace.DOWN).getType().isOccluding()
+-                    || Heat.entering(at, p, paws)) continue;
+-                best = p;
+-                nearest = d;
+-            }
+-        }
+-        return best;
+-    }
+-
+@@ -94,2 +50 @@
+-        if(a.getBlock().getType()!=Material.LAVA) return regain(c, a);
+-        if(a.getY()-a.getBlockY()>.24 ||
++        if(a.getBlock().getType()!=Material.LAVA || a.getY()-a.getBlockY()>.24 ||
+--- a/src/main/java/dev/trailfang/Odds.java
++++ b/src/main/java/dev/trailfang/Odds.java
+@@ -68,4 +67,0 @@
+-    static boolean heavy(Mob mob) {
+-        return mob.getWidth() >= 1.2 && value(mob, Attribute.ATTACK_DAMAGE, 0) >= 7;
+-    }
+-
+@@ -73 +69 @@
+-        if (mob == null || mob.getTarget() != c.wolf || c.sitHome != null
++        if (mob == null || mob.getWidth() < 1.2 || mob.getTarget() != c.wolf || c.sitHome != null
+@@ -80 +76 @@
+-        if (!heavy(mob) || mob.getHealth() <= 2 * CombatRules.estimatedHit(c)
++        if (value(mob, Attribute.ATTACK_DAMAGE, 0) < 7 || mob.getHealth() <= 2 * CombatRules.estimatedHit(c)

@@ -148,6 +148,7 @@ final class Cohesion {
         Location enemy=p.getLocation();
         for(Companion m:c.app.pets.values()) {
             Location post=m.sitHome;
+            if(GuardPatrol.range(c,p)>0 && GuardPatrol.range(m,p)==0)continue;
             if(m==c || post==null || !m.ownerId.equals(c.ownerId) || !Squad.together(c,home,m,post) ||
                     m.wolf.getWorld()!=home.getWorld() ||
                     !m.grudge.foes.contains(p.getUniqueId()) || !m.canFight() || m.wolf.isAlliedTo(p))continue;

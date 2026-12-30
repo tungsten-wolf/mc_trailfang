@@ -15,6 +15,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.bukkit.Location;
 import org.bukkit.World;
+import org.bukkit.entity.Animals;
 
 /** Which animals belong to somebody, which chunks are loaded first, and what is remembered about lost guards. Hunts and pups are checked on a real server, see WildProbe. */
 public final class WildTest {
@@ -89,6 +90,19 @@ public final class WildTest {
         check(Wild.hungry(true, 31, 4, 64) && !Wild.hungry(true, 32, 4, 64), "and stop at eight");
         check(Wild.hungry(true, 11, 4, 3) && !Wild.hungry(true, 12, 4, 3) && !Wild.hungry(false, 8, 4, 3), "or when small bags are full");
         check(Wild.hunters(1) == 1 && Wild.hunters(3) == 1 && Wild.hunters(4) == 2 && Wild.hunters(9) == 2, "most of them stay");
+    }
+
+    private static void survivors() {
+        for (boolean dead : new boolean[] {true, false}) {
+            var animal = (Animals) Proxy.newProxyInstance(WildTest.class.getClassLoader(), new Class<?>[]{Animals.class},
+                (self, method, args) -> switch (method.getName()) {
+                    case "isDead" -> dead;
+                    case "isValid" -> dead;
+                    case "isTicking" -> true;
+                    default -> throw new AssertionError("examined unavailable prey: " + method);
+                });
+            check(!Wild.huntable(animal), dead ? "a dying animal is not a survivor" : "a removed animal is not a survivor");
+        }
     }
 
     private static World world(UUID id) {
@@ -196,6 +210,7 @@ public final class WildTest {
         pens();
         spiral();
         needs();
+        survivors();
         losses();
         System.out.println("WILD CHECKS PASSED (" + checks + " assertions).");
     }

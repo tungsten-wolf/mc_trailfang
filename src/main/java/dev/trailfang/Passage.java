@@ -120,6 +120,74 @@ final class Passage {
         return new Opening(center, east ? dir : 0, east ? 0 : dir);
     }
 
+    // When the player is far beyond a doorway, heading straight for them again can
+    // wedge the following wolf against the jamb. Line up before the front paws reach it.
+    static boolean align(Companion c, Location from, Location end, double dx, double dz, double speed) {
+        if (c.inCombat() || c.called() || c.wolf.getTarget()!=null || c.wolf.getNoDamageTicks()>0
+                || !c.wolf.isOnGround() || Math.abs(from.getY()-from.getBlockY())>.22) return false;
+        boolean east=Math.abs(dx)>Math.abs(dz);
+        double forward=east?dx:dz;
+        if (Math.abs(forward)<.8) return false;
+        int dir=forward>0?1:-1;
+        int here=east?from.getBlockX():from.getBlockZ();
+        double a=east?from.getX():from.getZ(), b=east?from.getZ():from.getX();
+        double slope=(east?dz:dx)/forward;
+        for (int i=-1;i<=4;i++) {
+            int along=here+i*dir;
+            double gap=(along+.5-a)*dir;
+            if (gap < -.97 || gap > 4.2) continue;
+            double projected=b+(along+.5-a)*slope;
+            int across=Location.locToBlock(projected);
+            for (int j=0;j<5;j++) {
+                int off=across+(j%2==0 ? j/2 : -(j+1)/2);
+                if (Math.abs(off+.5-projected)>1.65) continue;
+                int x=east?along:off, z=east?off:along;
+                var w=from.getWorld();
+                if (!w.isChunkLoaded(x>>4,z>>4)) continue;
+                var cell=CollisionPlane.sample(w,x,from.getBlockY(),z);
+                if (cell.air || !WorkSpace.doorway(cell.type)
+                        || !(cell.block.getBlockData() instanceof org.bukkit.block.data.type.Door d)
+                        || !d.isOpen() || (d.getFacing().getModX()!=0)!=east) continue;
+                if (j!=0) {
+                    // The opening is beside a wall on the intended line. Never veer into
+                    // a neighbouring room just because its door happens to be open.
+                    int u=east?along:across, v=east?across:along;
+                    if (!w.isChunkLoaded(u>>4,v>>4) || !CollisionPlane.sample(w,u,from.getBlockY(),v).fullCube())
+                        continue;
+                }
+                Opening door=opening(cell.block,d,east,dir);
+                if (door.past(end)<1.25 || Math.abs(door.offset(from))>2.4 || c.hasNearbyHostilePlayer(PursuitPolicy.range(true)))
+                    return false;
+                return centre(c,from,door,gap,speed);
+            }
+        }
+        return false;
+    }
+
+    private static boolean centre(Companion c,Location from,Opening door,double gap,double speed) {
+        double side=door.offset(from);
+        var v=c.wolf.getVelocity();
+        double drift=v.getZ()*door.x-v.getX()*door.z;
+        // Leave room for the last bit of lateral velocity. Do not step into the
+        // opening until the entire width fits between the frame and the open leaf.
+        Location aim;
+        if (gap>.76 && (Math.abs(side)>.095 || Math.abs(side+drift)>.096)) {
+            double along=Math.max(-.015,gap-1.12);
+            double correction=Math.max(-.16,Math.min(.16,-drift*1.35));
+            aim=door.point(-gap+along,correction);
+        } else {
+            double correction=Math.max(-.08,Math.min(.08,-drift*1.4));
+            aim=door.point(Math.min(1.15,-gap+1.08),correction);
+        }
+        double d=Math.sqrt(Step.horizontal(from,aim));
+        if (d<.02) return false;
+        if (d>2.45) aim=from.clone().add(aim.toVector().subtract(from.toVector()).multiply(2.45/d));
+        if (Traversal.walk(c,from,aim,false)==null || Landing.touchesSculk(aim)
+                || !c.motion.safeCombatPath(from,aim)) return false;
+        if (d<.65) speed*=Math.min(1,Math.sqrt(Math.max(.08,(d-.025)/.28)));
+        return SurfaceRun.order(c,aim,speed);
+    }
+
     /** The pack does not assemble outside a PvE door. If two shoulders meet
      * at the frame, the nearer one continues and the other leaves half a step. */
     static boolean pass(Companion c, Location from, Location owner) {

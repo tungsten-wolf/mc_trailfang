@@ -106,7 +106,37 @@ public final class SiegeTest {
             check(!Snares.trap(m), m + " is not");
     }
 
+    private static void patrol() {
+        double alone = GuardStrength.radius(500, .3125, 1, 0);
+        double pair = GuardStrength.radius(500, .15625, 1, 0);
+        double backed = GuardStrength.radius(500, .15625, 1, 1);
+        check(alone < 500 && pair > 500 && backed > pair, "choose a range for the actual expedition");
+        check(pair < 590 && backed > 590, "a defender at the post changes the decision at the same distance");
+        check(GuardStrength.radius(500, .3125, 1, 1) < 590, "rapid respawn shortens a still winnable trip");
+        check(GuardStrength.radius(500, .15625, .75, 1) < 590, "less room for a weakened member");
+        check(GuardStrength.radius(500, .15625, 1, .5) > pair
+                && GuardStrength.radius(500, .15625, 1, .5) < backed, "partial cover is worth part of the range");
+        check(GuardStrength.radius(500, .15625, 2, 2) == backed, "no infinite range from absorption");
+        check(GuardStrength.radius(250, .15625, 1, 1) == backed/2, "configured distance scales the decision");
+        check(GuardStrength.radius(0, .15625, 1, 1) == 0, "zero disables even a well-supported trip");
+        double marching = GuardStrength.continuation(backed, 150);
+        double close = GuardStrength.continuation(backed, 1);
+        check(marching > backed && close > marching, "extra leeway during contact");
+        check(GuardStrength.continuation(0, 0) == 0, "zero stays disabled");
+        for (double invalid : new double[]{Double.NaN, Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY}) {
+            check(GuardStrength.radius(500, invalid, 1, 1) == 0
+                    && GuardStrength.radius(500, .2, invalid, 1) == 0
+                    && GuardStrength.radius(500, .2, 1, invalid) == 0
+                    && GuardStrength.continuation(500, invalid) == 0, "unavailable patrol data");
+        }
+    }
+
     public static void main(String[] args) {
+        patrol();
+        check(GuardStrength.decisive(.4, false) && !GuardStrength.decisive(.41, false), "require a clear advantage to dispatch");
+        check(GuardStrength.decisive(.5, true) && !GuardStrength.decisive(.56, true), "recheck without turning every tick");
+        check(!GuardStrength.decisive(Double.NaN, false) && !GuardStrength.decisive(0, true), "decline unknown estimates");
+        check(!GuardStrength.avoid(.9, false) && GuardStrength.avoid(.9, true), "do not alternate siege and pursuit");
         exchange();
         memory();
         risk();

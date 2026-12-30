@@ -62,6 +62,7 @@ final class Siege {
     static final class Unit {
         double turn, pace = RUN;
         long go = -1, checked = -100, ordered = -100, routed = -100;
+        long rotate;
         /** Straight in, or else by a route of this many blocks. */
         boolean clear;
         double route = Double.NaN;
@@ -151,6 +152,8 @@ final class Siege {
     private boolean hard;
     /** Nothing to win here. The pack stays alive and in the way. */
     private boolean nag, tricks;
+    private boolean skirmish, disrupting;
+    private double guardCost;
     private double odds;
     private long asked = -100;
     /** The hardest blow of this fight so far. */
@@ -187,6 +190,7 @@ final class Siege {
 
     void end() {
         this.until = -1;
+        this.skirmish = this.disrupting = false;
         this.units.clear();
     }
 
@@ -277,25 +281,34 @@ final class Siege {
         // A swimmer who keeps going is faster, and the bank has its own rules for that.
         boolean afloat = floats(at);
         if (afloat && Math.hypot(this.drift.x, this.drift.z) > 0.06) this.swam = now;
-        if (group.isEmpty() || PursuitPolicy.ranged(p, group.getFirst()) || Concert.threatens(this.drift, group, at)
-                || Concert.leaving(this.drift, group, at)) {
+        if (group.isEmpty() || PursuitPolicy.ranged(p, group.getFirst()) || Concert.threatens(this.drift, group, at)) {
             this.end();
             return;
         }
         Companion first = group.getFirst();
+        boolean guards = first.app.cfg.guardSkirmish && first.sitHome != null && !shields(first, at)
+            && group.stream().allMatch(c -> c.sitHome != null);
+        // Backpedalling with a sword can be bait. Keep the turn order and
+        // the injured guards' distance until the odds really improve.
+        if (!(guards && this.skirmish) && Concert.leaving(this.drift, group, at)) {
+            this.end();
+            return;
+        }
         double health = 0;
         for (Companion c : group) health += c.wolf.getHealth() + c.wolf.getAbsorptionAmount();
         // Whoever works holds a tool. That says nothing about the sword.
-        if (now - this.weighed >= 20 && !WorkSpace.busy(p, now) && !Evasion.consuming(p)) {
+        if (now - this.weighed >= 20 && (guards || !WorkSpace.busy(p, now) && !Evasion.consuming(p))) {
             this.weighed = now;
             this.odds = this.odds(group, p);
+            this.guardCost = guards ? this.odds * GuardStrength.equipment(p) * GuardStrength.risk(p, first, first.sitHome) : 0;
         }
         if (now - this.asked >= 10) {
             this.asked = now;
             // Both have to be asked: the first one also counts the returns.
             this.tricks = Comeback.stubborn(p.getUniqueId(), first.ownerId, now) | Snares.around(p, at, now);
         }
-        this.nag = pointless(this.nag, this.odds, this.tricks);
+        this.skirmish = guards && GuardStrength.avoid(this.guardCost, this.skirmish);
+        this.nag = this.skirmish || pointless(this.nag, this.odds, this.tricks);
         // An owner nearby is worth more than the wolves.
         if (this.nag && shields(first, at)) this.nag = false;
         if (now - this.looked >= LOOK) {
@@ -311,6 +324,8 @@ final class Siege {
             return;
         }
         boolean losing = this.toll.losing(health, p.getHealth() + p.getAbsorptionAmount(), now) && group.size() > 1;
+        if (guards && losing && this.guardCost > .7) this.nag = this.skirmish = true;
+        this.disrupting = this.skirmish && WorkSpace.busy(p, now);
         this.lead = this.toll.lead(health, p.getHealth() + p.getAbsorptionAmount());
         if (this.hard || losing || this.nag) {
             if (now >= this.until) this.fed = now;
@@ -336,6 +351,10 @@ final class Siege {
             unit.turn = Math.IEEEremainder(places[i] - angles[i], Math.PI * 2);
             // Alone there is no circle to keep. The best place is behind the opponent.
             if (angles.length == 1) unit.turn = Math.clamp(Math.IEEEremainder(Math.atan2(-front.getZ(), -front.getX()) - angles[0], Math.PI * 2), -0.5, 0.5);
+            // Hold the line across the post, but force another turn of the
+            // opponent's camera. Commit to each sidestep for over a second.
+            if (this.skirmish && unit.go < 0 && Math.abs(unit.turn) < .21 && !this.wounded(c))
+                unit.turn = ((now / 32 + i) & 1) == 0 ? .36 : -.36;
             if (now - unit.checked >= 4) {
                 unit.checked = now;
                 Location from = c.wolf.getLocation();
@@ -459,6 +478,19 @@ final class Siege {
         if (seen < 0.3 && this.closing(from, at)) window *= 0.5;
         boolean busy = Evasion.consuming(p) || WorkSpace.busy(p, now);
         if (busy) window += MEAL;
+        if (this.skirmish) {
+            if (now < unit.rotate || this.wounded(c) || this.frail(c)) return false;
+            // Only one healthy guard trades places with the last attacker.
+            // An exposed flank after a swing can be safer than waiting
+            // directly behind a player who has already started to turn.
+            if (this.disrupting && seen < .93 && eta <= 17 + slack) return true;
+            if (unit.go >= 0 && eta <= 5 && seen < .28 && unit.clear) return true;
+            if (this.closing(from, at) && seen > -.45 && ready < eta + 2) return false;
+            if (busy) return seen < .45 && eta <= Math.min(16, window) + slack;
+            if (seen < .37 && ready >= eta + 2) return true;
+            if (seen < -.3 && eta <= 12 + slack) return true;
+            if (seen < -.05 && now - this.fed > 38 && eta <= 10 + slack) return true;
+        }
         if (this.nag && this.frail(c) && seen > 0) return false;
         if (this.nag && !busy) {
             // A bite changes nothing by itself. It has to spoil something, or cost nothing at all.
@@ -487,7 +519,9 @@ final class Siege {
     }
 
     private boolean wounded(Companion c) {
-        return c.wolf.getHealth() < c.maxHP() * (this.nag ? 0.6 : 0.35);
+        // A watched mining or building action briefly allows an ordinary
+        // approach. The one-hit and rotation vetoes in chance still apply.
+        return c.wolf.getHealth() < c.maxHP() * (this.nag && !this.disrupting ? 0.6 : 0.35);
     }
 
     private void choose(List<Companion> wolves, Player p, Location at, long now) {
@@ -496,6 +530,14 @@ final class Siege {
             Unit unit = this.units.get(c.wolf.getUniqueId());
             Pack.State s = Pack.state(c);
             Pack.History h = s.enemy(p.getUniqueId());
+            if (this.skirmish) {
+                if (h.ownBite >= now - 1 || h.direct >= now - 1) unit.rotate = now + 26;
+                if (unit.rotate > now || this.wounded(c)) {
+                    unit.go = -1;
+                    s.cling.leave(now);
+                    continue;
+                }
+            }
             if (s.cling.had()) {
                 // On open ground nothing is safer than the back of someone who has not turned yet.
                 if (this.unseen(c.wolf.getLocation(), at)) busy.add(c.wolf.getLocation());
@@ -517,6 +559,7 @@ final class Siege {
                 if (unit.go >= 0 || !unit.open() || !busy.isEmpty() && PvpTactics.angleDiff(angle(from, at), angle(busy.getFirst(), at)) < APART
                         || !this.chance(c, unit, p, at, now, 0)) continue;
                 double eta = this.eta(unit, from, at);
+                if (this.skirmish) eta += 8 * (1 - c.wolf.getHealth() / c.maxHP());
                 if (eta < least) {
                     least = eta;
                     best = c;
@@ -579,7 +622,7 @@ final class Siege {
         if (unit == null || !able(c, p, at, now) || !unit.open() && this.swims(at, now)) return false;
         unit.aim = null;
         // Both know better what to do right behind someone, and in front of someone who comes running.
-        if (s.cling.on(now) && this.unseen(from, at) || !this.hard && c.app.cfg.juke && s.juke.move(c, s, p, from, at, nav, now)) {
+        if (!this.skirmish && (s.cling.on(now) && this.unseen(from, at) || !this.hard && c.app.cfg.juke && s.juke.move(c, s, p, from, at, nav, now))) {
             return !s.cling.on(now);
         }
         c.resolve.inFormation(now);

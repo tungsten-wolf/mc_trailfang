@@ -130,7 +130,7 @@ private static final boolean TRACE=false;
         camera(p);
         Bukkit.getScheduler().runTaskLater(this,()->{
             if(!p.isOnline())return;
-            p.sendMessage("§bTrailFang 3.87.0  §f관전 중입니다. 아래 글자를 누르거나 §e/spear §f를 입력하세요.");
+            p.sendMessage("§bTrailFang 3.90.0  §f관전 중입니다. 아래 글자를 누르거나 §e/spear §f를 입력하세요.");
             buttons(p);
             if(test==null&&!auto){auto=true;alwaysArmor=false;next=1;begin(0,null);}
         },35);

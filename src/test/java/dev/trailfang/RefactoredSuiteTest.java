@@ -502,6 +502,66 @@ public final class RefactoredSuiteTest {
             check(blockLookups.get() == lookupsAfterFirst, "Zero extra world.getBlockAt calls on cache hits");
             check(CollisionPlane.totalHits() == 20 && CollisionPlane.totalMisses() == 1, "Exact 20 hits / 1 miss");
 
+            // Braking must respect partial collision shapes and retain a genuine earlier fall.
+            check(EdgeStop.support(new Location(w, .5, 64.5, 1.5), .29, 64.4) == 64.5, "support on half slab");
+            check(EdgeStop.support(new Location(w, 1.1, 65, 1.5), .29, 64.1) == 65, "paw partly over wall");
+            check(EdgeStop.support(new Location(w, 1.1, 65, 1.5), .10, 64.1) == 64, "wall shape missed");
+            check(EdgeStop.support(new Location(w, 1.5, 67, 1.5), .29, 66.5) == Double.NEGATIVE_INFINITY,
+                "unsupported descent cannot stop midair");
+            check(EdgeStop.rejected(9.25f, .25) == 9 && EdgeStop.rejected(.05f, .08) == 0,
+                "subtract only the rejected part of the current step");
+            check(Trek.crossesAway(.98, 1.03, .4) && Trek.crossesAway(-1.98, -2.02, -.5),
+                "a sideways push can leave the route in either direction");
+            check(!Trek.crossesAway(.98, 1.03, 1.5) && !Trek.crossesAway(.20, .35, .1),
+                "planned crossing and moves within one tile stay free");
+            var pushed = new org.bukkit.util.Vector(.3, -.12, .1);
+            check(EdgeStop.removePush(pushed, .2, .2) && Math.abs(pushed.getX() - .1) < 1e-8
+                && Math.abs(pushed.getZ() + .1) < 1e-8 && pushed.getY() == -.12,
+                "shed only outward velocity while keeping gravity and lateral motion");
+            check(!EdgeStop.removePush(pushed, -.1, .1) && !EdgeStop.removePush(pushed, 0, 0),
+                "never brake a return toward safety or an empty step");
+
+            // The centre never changes columns. Only the last part of a paw clears the lip.
+            grid.put("5,66,1", Material.STONE);
+            Location lip = new Location(w, 6.24, 67, 1.5);
+            Location out = new Location(w, 6.32, 67, 1.5);
+            check(!EdgeStop.losesEdge(lip, out, .30), "three blocks onto a wide floor are harmless");
+            grid.put("6,63,0", Material.AIR);
+            check(EdgeStop.losesEdge(lip, out, .30), "a sideways shove can reach the deeper column while falling");
+            check(!EdgeStop.losesEdge(lip, new Location(w, 6.28, 67, 1.5), .30)
+                    && !EdgeStop.losesEdge(out, lip, .30)
+                    && !EdgeStop.losesEdge(lip, out.clone().add(0, .1, 0), .30),
+                "a supported, returning or rising step is not a loss of footing");
+            grid.put("6,63,0", Material.WATER);
+            check(!EdgeStop.losesEdge(lip, out, .30), "water can cushion the side landing");
+            grid.remove("6,63,0");
+            grid.remove("5,66,1");
+
+            Location bank = new Location(w, -2.5, 64, -1.5);
+            grid.put("-4,63,-2", Material.LAVA);
+            shapes.put("-4,63,-2", List.of());
+            Location lastPaw = new Location(w, -3.28, 64, -1.5);
+            Location drift = new Location(w, -3.302, 64, -1.474);
+            check(Footing.sameBox(-3.28, 64, -1.5, -3.302, 64, -1.474, .335)
+                && !Footing.sameBox(-3.28, 64, -1.5, -3.302, 64, -1.474, .30)
+                && EdgeStop.losesBank(lastPaw, drift, .30), "coasting off the last .02 of the supporting block");
+            check(!EdgeStop.losesBank(lastPaw, lastPaw.clone().add(0, 0, .18), .30)
+                && !EdgeStop.losesBank(drift, lastPaw, .30), "walking along the edge and regaining it stay free");
+            check(!EdgeStop.losesBank(lastPaw, drift.clone().add(0, .42, 0), .30)
+                && !EdgeStop.losesBank(lastPaw, drift.clone().add(0, -.08, 0), .30)
+                && !EdgeStop.losesBank(drift, drift.clone().add(-.05, 0, 0), .30), "do not pin a jumping or falling wolf");
+            check(Heat.supportedLine(bank, new org.bukkit.util.Vector(0, -.078, .24)),
+                "a full dry row parallel to the pool supports the warning horizon");
+            check(!Heat.supportedLine(bank, new org.bukkit.util.Vector(-.14, -.078, 0))
+                    && !Heat.supportedLine(bank, new org.bukkit.util.Vector(.72, -.078, 0)),
+                "the fourth step into a lower pool or a fast shove still needs the warning");
+            grid.put("-4,63,-2", Material.MAGMA_BLOCK);
+            check(!EdgeStop.losesBank(lastPaw, drift, .30), "a low-risk floor does not trigger the lava brake");
+            shapes.remove("-4,63,-2");
+            check(!Heat.supportedLine(bank, new org.bukkit.util.Vector(-.14, -.078, 0)),
+                "magma does not count as a dry bank");
+            grid.put("-4,63,-2", Material.STONE);
+
             // 2. Immediate invalidation on block mutation
             grid.put("0,64,1", Material.STONE);
             shapes.remove("0,64,1");
@@ -1879,6 +1939,13 @@ public final class RefactoredSuiteTest {
             check(back.getKey().equals(id) && back.getValue().equals(entry), "Roster row keeps the name: '" + name + "'");
         }
         var plain = new Roster.Entry(new UUID(60, 3), region, false);
+        var guard = new Roster.Entry(plain.owner(),region,false,-2,"경비 늑대",true);
+        check(Roster.Entry.decode(guard.encode(id)).getValue().equals(guard), "a distant guard survives restart");
+        check(!Roster.Entry.decode(plain.encode(id)).getValue().away(), "an older sitting wolf is not a departed guard");
+        try {
+            Roster.Entry.decode(guard.encode(id).replace(" false ", " true "));
+            throw new AssertionError("a follower cannot simultaneously be a departed guard");
+        } catch (IllegalArgumentException expected) {}
         check(plain.encode(id).split(" ").length == 6 && Roster.Entry.decode(plain.encode(id)).getValue().equals(plain), "Rows from older versions still load");
         try {
             Roster.Entry.decode(plain.encode(id) + " 1");

@@ -97,6 +97,7 @@ public final class TrailFang extends JavaPlugin implements Listener {
     Roster roster;
     GuardLog guardLog;
     Wild wild;
+    GuardPatrol patrol;
     Armor armor;
     Visuals visuals;
     ExistingWolves existing;
@@ -346,6 +347,7 @@ public final class TrailFang extends JavaPlugin implements Listener {
         this.trust = new TrustList(this);
         this.guardLog = new GuardLog(this);
         this.wild = new Wild(this);
+        this.patrol = new GuardPatrol(this);
         this.existing = new ExistingWolves(this);
         this.dummies = new DummyOwner(this);
         this.armor = new Armor(this);
@@ -557,8 +559,12 @@ public final class TrailFang extends JavaPlugin implements Listener {
                             }
                         }
 
-                        if (burn || edge || sculk || intoShaft) {
-                            event.setCancelled(true);
+                        if (burn && c.trek != null && (c.trek.aboveHeat(w,to,this.time,half)
+                                || c.trek.reachedLip(from,to,this.time))) burn = false;
+                        boolean stop = burn || edge || sculk || intoShaft;
+                        if (stop || EdgeStop.losingFooting(c, from, to, half)) {
+                            EdgeStop.brake(c, event, from, to, !stop);
+                            if (burn && c.trek != null) c.trek.braked(w, from, this.time);
                             w.getPathfinder().stopPathfinding();
                             c.goal.pausePath(this.time + 2L);
                         }
@@ -612,6 +618,7 @@ public final class TrailFang extends JavaPlugin implements Listener {
         this.faults.run("combat state", this.combat::tick);
 
         this.faults.run("wild", () -> this.wild.tick(this.time));
+        this.faults.run("guard patrol", () -> this.patrol.tick(this.time));
         this.faults.run("guard teams", () -> Squad.tick(this));
         for (Companion c : List.copyOf(this.pets.values())) {
             this.tickWolf(c);
@@ -858,11 +865,14 @@ public final class TrailFang extends JavaPlugin implements Listener {
                 MobGoals goals = this.getServer().getMobGoals();
                 Fire.install(goals, c);
                 goals.addGoal(w, 0, c.pvpGoal);
+                goals.addGoal(w, 0, c.goal.crossing);
                 goals.addGoal(w, 3, c.piglin);
+                goals.addGoal(w, 3, c.goal);
                 // Paper starts goals in insertion order. The vanilla leap
                 // applies its impulse in start(), even if the higher priority
-                // PvP goal replaces it in that same tick. Let PvP claim JUMP
-                // first. Keep the original vanilla object and wolf priority
+                // controller replaces it in that same tick. Let both combat
+                // goals claim MOVE first. The float goal still owns JUMP
+                // in water. Keep the original vanilla object and priority
                 // for other targets and for when our controller is inactive.
                 var leaps = goals.getGoals(w, VanillaGoal.LEAP_AT);
                 if (leaps != null && leaps.size() == 1) {
@@ -870,7 +880,6 @@ public final class TrailFang extends JavaPlugin implements Listener {
                     goals.removeGoal(w, leap);
                     goals.addGoal(w, 4, leap);
                 }
-                goals.addGoal(w, 3, c.goal);
                 Telling.install(goals, c);
                 Errand.Walk.install(goals, c);
                 c.care.attach();
@@ -910,6 +919,7 @@ public final class TrailFang extends JavaPlugin implements Listener {
             MobGoals goals = this.getServer().getMobGoals();
             Fire.remove(goals, c);
             goals.removeGoal(c.wolf, c.pvpGoal);
+            if (c.goal!=null) goals.removeGoal(c.wolf, c.goal.crossing);
             goals.removeGoal(c.wolf, c.piglin);
             goals.removeGoal(c.wolf, c.goal);
             Telling.remove(goals, c);

@@ -64,6 +64,9 @@ final class Settings {
     final boolean wardShieldRelease;
     final boolean wardRush;
     final boolean lure;
+    final int patrolRange; // Reference distance. GuardStrength adjusts it for each party.
+    final int postRecall;
+    final boolean guardSkirmish;
     final boolean squads;
     final boolean edgeKnockback;
     /** Whether one blow with a weapon on the owner is enough to fight back. */
@@ -267,6 +270,9 @@ final class Settings {
         this.wardShieldRelease = flag(c, "combat.ward-shield-release", true) && this.ward;
         this.wardRush = flag(c, "combat.ward-rush", true) && this.ward;
         this.lure = flag(c, "combat.lure", true);
+        this.patrolRange = (int) read(c, "combat.guard-pursuit-distance", 500, 0, 500);
+        this.postRecall = (int) read(c, "combat.guard-return-distance", 96, 0, 500);
+        this.guardSkirmish = flag(c, "combat.guard-skirmish", true);
         this.squads = flag(c, "combat.squads", true);
         this.sweepSpacing = flag(c, "combat.sweep-spacing", true);
         this.edgeKnockback = flag(c, "combat.edge-knockback", true);

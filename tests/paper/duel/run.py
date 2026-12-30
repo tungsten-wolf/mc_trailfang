@@ -2,6 +2,7 @@
 from pathlib import Path
 import argparse
 import csv
+import hashlib
 import os
 import shutil
 import subprocess
@@ -90,6 +91,8 @@ def run(args):
         plugins.mkdir()
         if not getattr(args, "standalone", False):
             shutil.copyfile(args.jar, plugins / "TrailFang.jar")
+            fingerprint = hashlib.sha256((plugins / "TrailFang.jar").read_bytes()).hexdigest()
+            (out / "tested.sha256").write_text(fingerprint + "\n", encoding="ascii")
         kit = getattr(args, "kit", None)
         if kit:
             shutil.copyfile(kit, plugins / "GuardLab.jar")
@@ -143,6 +146,14 @@ def run(args):
         elif getattr(args, "concert", False):
             probe = HERE / "ConcertChecks.java"
             sources.append(probe)
+            if getattr(args, "local_guards", False) or getattr(args, "no_skirmish", False):
+                cfg = plugins / "TrailFang" / "config.yml"
+                cfg.parent.mkdir(exist_ok=True)
+                cfg.write_text("settings-version: 53\ncombat:\n"
+                               + ("  guard-pursuit-distance: 0\n" if args.local_guards else "")
+                               + ("  guard-skirmish: false\n" if args.no_skirmish else ""), encoding="ascii")
+                # Save only the minimal generated test settings, before server migration.
+                shutil.copyfile(cfg, out / "guard-settings.yml")
         elif getattr(args, "pace", False):
             probe = HERE / "PaceChecks.java"
             sources.append(probe)
@@ -270,6 +281,8 @@ def run(args):
                 extra.append("-Dsolo=true")
         if getattr(args, "mortal", None):
             extra.append("-Dmortal=" + args.mortal)
+        if getattr(args, "broad_floor", False):
+            extra.append("-DbroadFloor=true")
         if getattr(args, "bare", False):
             extra.append("-Dbare=true")
         if getattr(args, "cover", False):

@@ -16,16 +16,30 @@ final class RoutePilot {
     private double pace;
     private boolean fighting, wide, buffer, hazardous, screened;
     private int finalLeap;
+    private int leapDetour;
     private long queued = -100;
     private boolean copied, joining;
+    private long checkBanks, bankStride=-100;
+    private Heat.Banks banks;
+    private Location uphill;
+    private double nearest;
+    private long gained, observed;
 
     boolean active() { return destination != null; }
+    // A fluid update can invalidate the next node between the last order and the next danger scan.
+    boolean leavingBanks(long now) { return now-bankStride<=3; }
+    boolean committed(long now) {
+        return leavingBanks(now) || active() && (banks!=null || buffer ||
+            route!=null && cursor<=finalLeap && now-decision<=3);
+    }
     String status() { return route == null ? "SEARCH" : copied ? "SHARED" : "ROUTE"; }
     // During a survey the ordinary ledge helper must not jump blindly towards the owner.
     Location stepAim(long now) { return now-issued<=1 ? stride : null; }
     boolean steering(long now) { return active() && now-issued <= 2; }
 
     void reset() {
+        banks=null;
+        uphill=null;
         destination = origin = anchor = stride = closed = null;
         search = null;
         route = null;
@@ -44,12 +58,12 @@ final class RoutePilot {
         return closed != null && now < retry && closed.getWorld() == end.getWorld() && closed.distanceSquared(end) < 1;
     }
 
-    private static boolean eligible(Companion c, boolean fighting) {
+    static boolean eligible(Companion c, boolean fighting) {
         var w = c.wolf;
         return c.app.cfg.routeSearch && (fighting ? !c.app.cfg.hitboxMeshCombat
                 : c.app.cfg.enhancedFollowPathfinding && !c.app.cfg.hitboxMeshFollow)
             && !(w.getTarget() instanceof Player) && c.free() && c.sitHome == null
-            && c.escape == null && c.kite == null && c.intercept == null && !c.diving.active && !c.rest.deepOwner
+            && c.escape == null && c.kite == null && c.intercept == null && !c.diving.active && !c.rest.deepOwner && c.rest.spot == null
             && !c.shoved.on(w,c.app.time) && !w.isInWater() && !w.isInLava() && w.getFireTicks() <= 0
             && w.getWidth() <= .95 && w.getHeight() <= 1.15 && Precision.controlled(w);
     }
@@ -75,7 +89,8 @@ final class RoutePilot {
             if (r.route != null || now-r.queued > 2 || !c.goal.followingOwner() || now < r.retry
                     || !c.app.cfg.jump || !c.wolf.isOnGround() || c.wolf.getPathfinder().hasPath()
                     || c.wolf.getTarget()!=null || c.ownerSneaking() || c.rest.spot!=null
-                    || c.motion.airborne() || c.motion.fall.active() || c.sidestep.leads(now) || !eligible(c,false)) continue;
+                    || c.motion.airborne() || c.motion.fall.active() || c.sidestep.leads(now) || !eligible(c,false)
+                    || scout.leapDetour != FollowPace.leapDetour(c, false)) continue;
             Location here = c.wolf.getLocation();
             if (here.getWorld()!=entry.getWorld() || Math.abs(here.getY()-entry.getY())>.03
                     || here.distanceSquared(entry)>3.0*3.0 || !clear(c,here,entry)
@@ -86,6 +101,7 @@ final class RoutePilot {
             r.destination = scout.destination;
             r.route = scout.route;
             r.finalLeap = scout.finalLeap;
+            r.leapDetour = scout.leapDetour;
             r.cursor = 1;
             r.started = r.moved = now;
             r.anchor = here;
@@ -126,12 +142,45 @@ final class RoutePilot {
                 || !c.wolf.isOnGround() || !eligible(c,combat) || !Traversal.loaded(end)) return false;
         fighting = combat;
         closed = null;
-        wide = buffer = screened = margin;
+        wide = buffer = margin;
+        screened = margin || banks!=null;
         finalLeap = -1;
         origin = from.clone();
         destination = end.clone();
         started = now;
         return move(c,from,end,speed,combat);
+    }
+
+    boolean avoidBanks(Companion c,Location from,Location end,double speed,boolean combat) {
+        long now=c.app.time;
+        if (now<checkBanks || now<retry || active() || !c.wolf.isOnGround()
+                || !eligible(c,combat) || !Traversal.loaded(end)) return false;
+        checkBanks=now+8;
+        banks=Heat.closing(from,end);
+        if (banks==null) return false;
+        if (begin(c,from,end,speed,combat,false)) return true;
+        banks=null;
+        return false;
+    }
+
+    // A winding trail beneath a canopy can loop for a long time while every individual
+    // stride counts as movement. Measure progress towards a stationary uphill owner.
+    boolean uphill(Companion c,Location from,Location end,double speed) {
+        long now=c.app.time;
+        if (now<retry || active() || end.getY()-from.getY()<.65 || !c.wolf.isOnGround()
+                || !eligible(c,false) || c.wolf.getTarget()!=null || !c.goal.followingOwner()) return false;
+        double distance=from.distance(end);
+        if (distance<4.5 || distance>24) return false;
+        if (uphill==null || now-observed>18 || uphill.getWorld()!=end.getWorld() || uphill.distanceSquared(end)>1
+                || distance<nearest-.45) {
+            uphill=end.clone();
+            nearest=distance;
+            gained=now;
+        }
+        observed=now;
+        if (now-gained<14) return false;
+        uphill=null;
+        return begin(c,from,end,speed,false,false);
     }
 
     /** A deferred frontier stays intact across ticks and alternate goal updates. */
@@ -151,14 +200,16 @@ final class RoutePilot {
                 && Heat.entering(from,destination,c.wolf.getWidth()*.5+.035);
         }
         if (search == null) {
-            RouteGround ground = new RouteGround(c,from,wide,buffer);
+            RouteGround ground = new RouteGround(c,from,wide,banks);
             var start = ground.at(from);
             var goal = ground.at(destination);
             if (start == null || goal == null || start.equals(goal)) {
                 if (wide) { wide = false; return true; }
                 return release(now,12);
             }
-            search = new RouteSearch(ground,start,goal,c.app.cfg.jump && !wide);
+            boolean jumps = c.app.cfg.jump && !wide && banks == null;
+            leapDetour = jumps ? FollowPace.leapDetour(c, fighting) : 0;
+            search = new RouteSearch(ground, start, goal, jumps, leapDetour);
         }
         int allowance = TrailFang.routeAllowance(c.app.cfg.pathBudget,c.app.cfg.maxLocalScansPerTick);
         RouteSearch.Status status = search.advance(allowance);
@@ -170,6 +221,16 @@ final class RoutePilot {
             return true;
         }
         if (status != RouteSearch.Status.FOUND) {
+            if (banks!=null) {
+                // A projected flood can cover a dry exit. Retry against the live shore
+                // before letting a native path squeeze between fire and lava. Keep the
+                // usual closed-route hold if that second search also has no safe exit.
+                if (!Heat.entering(from,destination,c.wolf.getWidth()*.5+.035)) return release(now,2);
+                banks=null;
+                search=null;
+                wide=buffer=true;
+                return true;
+            }
             Location aim = destination;
             boolean isolated = !wide && status == RouteSearch.Status.BLOCKED;
             hazardous = buffer;
@@ -239,7 +300,11 @@ final class RoutePilot {
                     // A packmate or cooldown may clear shortly. A closed roof or newly exposed
                     // lava requires a new route now, before the ordinary stuck timer expires.
                     int ticks = Crossing.flight(at.getY()-lip.getY());
-                    if (!Crossing.corridor(c,lip,at,ticks,true)) return release(now,0);
+                    if (!Crossing.corridor(c,lip,at,ticks,true)) {
+                        lip=Crossing.forwardLip(c,lip,at,ticks);
+                        if (lip==null) return release(now,0);
+                        offset=from.distanceSquared(lip);
+                    }
                     if (offset < .08*.08) return true;
                 }
                 return walk(c,from,lip,Math.min(speed,.72),now);
@@ -248,7 +313,10 @@ final class RoutePilot {
             boolean rise = !launch && cursor+1 < route.size() && route.get(cursor+1).pad().y()>next.pad().y()+9
                 && aligned(cursor);
             boolean bend = cursor+1 < route.size() && !launch && !rise && turns(cursor);
-            if (from.distanceSquared(at) < (launch ? .40*.40 : rise ? 1 : bend ? .26*.26 : .46*.46)
+            // Do not stall on the outside corner of a fast flow. The following stride
+            // still needs full live clearance, including footing on the inside of the bend.
+            boolean flowing=bend && banks!=null && !combat;
+            if (from.distanceSquared(at) < (launch ? .40*.40 : rise ? 1 : flowing ? .39*.39 : bend ? .26*.26 : .46*.46)
                     || !launch && passed(from,at)) {
                 cursor++;
                 continue;
@@ -265,7 +333,7 @@ final class RoutePilot {
                     if (from.distanceSquared(farther) <= 2.95*2.95 && (!wide || !turns(cursor+1))) aim = farther;
                 }
             }
-            if (bend && from.distanceSquared(at)<1.21) speed = Math.min(speed, .92);
+            if (bend && from.distanceSquared(at)<1.21) speed = Math.min(speed, flowing ? 1.17 : .92);
             if (aim != at && clear(c,from,aim)) return steer(c,aim,speed,now);
             return walk(c,from,at,speed,now);
         }
@@ -367,6 +435,7 @@ final class RoutePilot {
         stride = at;
         pace = speed;
         issued = now;
+        if (banks!=null) bankStride=now;
         return true;
     }
 }

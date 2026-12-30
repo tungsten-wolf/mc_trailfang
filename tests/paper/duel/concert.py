@@ -54,6 +54,9 @@ def main():
     parser.add_argument("--kinds", default="open,pool,trap")
     parser.add_argument("--arms", default="off,new")
     parser.add_argument("--trace", action="store_true")
+    parser.add_argument("--broad-floor", action="store_true", help="extend the flat test ground and record its margins")
+    parser.add_argument("--local-guards", action="store_true", help="disable long guard dispatch for a control")
+    parser.add_argument("--no-skirmish", action="store_true", help="keep the ordinary siege in a guard battle")
     parser.add_argument("--mortal", choices="none leather iron diamond netherite best".split(),
                         help="wolves with 40 health against a swordsman in this armor, until one side is dead")
     parser.add_argument("--jobs", type=int, default=3)
@@ -71,6 +74,8 @@ def main():
         try:
             run.run(Namespace(paper=args.paper, jar=args.jar, out=out, scenes=scenes, repeat=1, plan=None, concert=True,
                               realtime=False, trace=args.trace, guard=False, wolves=wolves, solo=False, mortal=args.mortal,
+                              local_guards=args.local_guards, no_skirmish=args.no_skirmish,
+                              broad_floor=args.broad_floor,
                               rush=False, tracking=False, recovery=False, pressure=False, corners=False, piles=False))
         except RuntimeError as problem:
             # A server without network access logs a failed version check as an error.

@@ -13,6 +13,7 @@ import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.Hoglin;
 import org.bukkit.entity.Mob;
 import org.bukkit.entity.Piglin;
 import org.bukkit.entity.Vindicator;
@@ -41,7 +42,7 @@ final class TrialStreams {
     // observations, goals, motion or RNG of the fight. Log phases, not entity identifiers.
     String sensors(Mob actor, int run) throws ReflectiveOperationException {
         if (sensorSeed == null) return "";
-        if (!(actor instanceof Piglin)) return ",-";
+        if (!(actor instanceof Piglin || actor instanceof Hoglin)) return ",-";
         var mob = (net.minecraft.world.entity.Mob)((CraftEntity)actor).getHandle();
         Field map = Brain.class.getDeclaredField("sensors");
         Field next = Sensor.class.getDeclaredField("timeToTick");
@@ -97,11 +98,15 @@ final class TrialStreams {
     }
 
     void sample(FieldProbe.Lane l, int tick) throws ReflectiveOperationException {
+        sample(l, tick, l.kind);
+    }
+
+    void sample(FieldProbe.Lane l, int tick, String scenario) throws ReflectiveOperationException {
         if (tick != 1 && tick != split) return;
         for (Entity e : l.actors) {
             if (!(e instanceof Mob a) || !a.isValid() || (tick != 1 && !(a instanceof Vindicator))) continue;
             int stream = tick == 1 && opening != null ? opening : l.run;
-            Object local = generator.newInstance(seed + stream*10007L + l.kind.hashCode()*13L + l.actors.indexOf(a));
+            Object local = generator.newInstance(seed + stream*10007L + scenario.hashCode()*13L + l.actors.indexOf(a));
             Object handle = a.getClass().getMethod("getHandle").invoke(a);
             // Waiting mobs can already have made a sound before release. Its pitch consumes
             // the same random stream as the melee path timer. Set the initial age only.

@@ -1,0 +1,129 @@
+--- a/src/main/java/dev/trailfang/Motion.java
++++ b/src/main/java/dev/trailfang/Motion.java
+@@ -58,4 +57,0 @@
+-    private UUID pursuer;
+-    private UUID lastCharge;
+-    private long lastChargeAt;
+-    private int lastFuse;
+@@ -258,2 +253,0 @@
+-        this.pursuer = null;
+-        this.lastCharge = null;
+@@ -367,8 +360,0 @@
+-        if (this.fleeingFuse) {
+-            for (Creeper bomb : this.app.hazards.creepers(at)) {
+-                if (bomb.getTarget() == this.w) {
+-                    this.pursuer = bomb.getUniqueId();
+-                    break;
+-                }
+-            }
+-        }
+@@ -623,68 +608,0 @@
+-    /** Stop the old escape path when the pursuer changes targets. A cold
+-     * creeper may already be missing from the cell's list of lit fuses. */
+-    private boolean watchCreeper(Player owner, Location at, Iterable<LivingEntity> enemies) {
+-        if (owner == null || owner.getWorld() != at.getWorld() || this.pet.retreating
+-                || this.pet.pressure.fleeing(this.app.time)) return false;
+-        if (this.fleeingFrom != null && this.pet.escape != null && this.app.time < this.fleeUntil
+-                && at.getWorld().getEntity(this.fleeingFrom) instanceof Creeper bomb && bomb.isValid()
+-                && bomb.getTarget() == owner && !bomb.isIgnited()
+-                && (bomb.getFuseTicks() <= 0 || CreeperRescue.outside(bomb, at))) {
+-            this.fleeUntil = this.app.time;
+-            this.fleeingFrom = null;
+-            this.pet.escape = null;
+-            this.w.getPathfinder().stopPathfinding();
+-            if (bomb.getFuseTicks() <= 0 && this.pet.canFight() && this.pet.focus == null && this.w.getTarget() == null
+-                    && !this.pet.called() && !this.pet.paused && !this.pet.diving.active
+-                    && this.app.time >= this.pet.runUntil && this.pet.kite == null
+-                    && !Cohesion.returning(this.pet, owner, this.pet.returning(owner))
+-                    && bomb.getLocation().distanceSquared(owner.getLocation()) <= Math.min(64, this.app.cfg.chaseLimit * this.app.cfg.chaseLimit)
+-                    && this.app.combat.rescue.sweep(this.pet, bomb)) return true;
+-        }
+-        // Stay clear until the fuse goes out. Check for competing hazards
+-        // again next tick, before resuming an intercept or taking another step.
+-        if (this.pet.sitHome != null || this.pet.restricted || this.pet.paused || !this.w.isOnGround()
+-                || this.app.time < this.pet.recallUntil || this.airborne()) return false;
+-        for (LivingEntity e : enemies) {
+-            if (e instanceof Creeper bomb && bomb.isValid() && bomb.getTarget() == owner && !bomb.isIgnited()
+-                    && bomb.getFuseTicks() > 0 && CreeperRescue.outside(bomb, at)
+-                    && bomb.getLocation().distanceSquared(owner.getLocation()) < 81 && Landing.safeStep(at)) {
+-                this.pet.escape = at;
+-                this.pet.intercept = null;
+-                this.nextEscape = 0;
+-                this.fleeUntil = this.app.time + 1;
+-                this.w.getPathfinder().stopPathfinding();
+-                this.w.lookAt(bomb, 60, 30);
+-                return true;
+-            }
+-        }
+-        return false;
+-    }
+-
+-    // A charged creeper can still be in the danger index as it stops
+-    // hissing. Avoid running through the owner while the fuse unwinds.
+-    private boolean slowing(Location at) {
+-        var nearby = this.app.hazards.creepers(at);
+-        if (nearby.size() != 1) return false;
+-        Creeper bomb = nearby.getFirst();
+-        if (!bomb.isValid() || !bomb.isPowered() || bomb.isIgnited() || bomb.getExplosionRadius() > 3) return false;
+-        int fuse = bomb.getFuseTicks();
+-        boolean cooling = bomb.getUniqueId().equals(this.lastCharge)
+-            && CreeperFlight.cooling(this.app.time - this.lastChargeAt, this.lastFuse, fuse, bomb.getMaxFuseTicks());
+-        this.lastCharge = bomb.getUniqueId();
+-        this.lastChargeAt = this.app.time;
+-        this.lastFuse = fuse;
+-        if (!cooling || at.distanceSquared(bomb.getLocation()) < 64
+-                || this.pet.sitHome != null || this.pet.retreating || this.pet.restricted
+-                || this.pet.pressure.fleeing(this.app.time) || this.airborne() || !this.w.isOnGround()) return false;
+-        Player owner = this.pet.owner();
+-        if (owner == null || owner.getWorld() != at.getWorld() || owner.getLocation().distanceSquared(bomb.getLocation()) > 121
+-                || bomb.getTarget() != this.w && bomb.getTarget() != owner || !Landing.safeStep(at)) return false;
+-        this.pet.escape = at;
+-        this.pet.intercept = null;
+-        this.nextEscape = 0;
+-        this.fleeUntil = this.app.time + 1;
+-        if (this.w.getPathfinder().hasPath()) this.w.getPathfinder().stopPathfinding();
+-        this.w.lookAt(bomb, 60, 30);
+-        return true;
+-    }
+-
+@@ -751 +668,0 @@
+-            if (immediate.kind() == Hazards.Kind.CREEPER && this.slowing(at)) return;
+@@ -756 +672,0 @@
+-                    && !this.fleeingFuse
+@@ -765 +680,0 @@
+-                if (this.fleeingFuse) this.w.getPathfinder().stopPathfinding();
+@@ -787,8 +701,0 @@
+-            // The cell index drops a creeper as soon as the fuse goes cold.
+-            // Keep only the same live pursuer while it still targets this wolf.
+-            if (this.pursuer != null) {
+-                if (at.getWorld().getEntity(this.pursuer) instanceof Creeper b && b.isValid()
+-                        && b.getTarget() == this.w && b.getLocation().distanceSquared(at) <= 225) enemies.add(b);
+-                else this.pursuer = null;
+-            }
+-
+@@ -808 +715 @@
+-                        && CreeperFlight.inBlast(c, owner, d2);
++                        && d2 <= (c.isPowered() ? 100 : 64);
+@@ -835 +742 @@
+-                if (this.app.combat.rescue.protect(this.pet, enemies) || this.slowing(at)) return;
++                if (this.app.combat.rescue.protect(this.pet, enemies)) return;
+@@ -844 +750,0 @@
+-            if (worst == null && this.watchCreeper(owner, at, enemies)) return;
+@@ -902,14 +808,3 @@
+-                        Location route = worst instanceof Creeper bomb
+-                            && (bomb.isPowered() || this.pursuer != null
+-                                || hunt.count() <= 1 && this.pet.focus == null && this.w.getTarget() == null)
+-                            ? CreeperFlight.step(this.pet, bomb, owner, at, threat) : null;
+-                        if (route != null) {
+-                            if (this.pet.escape != null && this.pet.escape.distanceSquared(route) > 9)
+-                                this.w.getPathfinder().stopPathfinding();
+-                            this.nextEscape = this.app.time + 4;
+-                            this.fleeUntil = this.app.time + 3;
+-                        } else {
+-                            boolean divert = owner != null && !explosion && worst == hunt.closest()
+-                                && this.pet.odds.pursuedBy(worst.getUniqueId());
+-                            route = this.escapeRoute(at, threat, !explosion && owner != null ? owner.getLocation() : null, 7, flight, divert);
+-                        }
++                        boolean divert = owner != null && !explosion && worst == hunt.closest()
++                            && this.pet.odds.pursuedBy(worst.getUniqueId());
++                        Location route = this.escapeRoute(at, threat, !explosion && owner != null ? owner.getLocation() : null, 7, flight, divert);

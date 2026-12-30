@@ -1,0 +1,47 @@
+--- a/src/main/java/dev/trailfang/Companion.java
++++ b/src/main/java/dev/trailfang/Companion.java
+@@ -999,2 +999 @@
+-                    boolean overLava = roaming && cause == RecallClock.Cause.NONE && Refuge.overLava(this);
+-                    if (this.clock.refugeDue(now, cause, overLava)) this.takeRefuge(cause);
++                    if (this.clock.due(now, cause, 0L)) this.takeRefuge(cause);
+--- a/src/main/java/dev/trailfang/RecallClock.java
++++ b/src/main/java/dev/trailfang/RecallClock.java
+@@ -8,2 +8 @@
+-    private long lastLava = -1;
+-    void clear(){ pending=Cause.NONE; retry=escapeRetry=0; lastLava=-1; }
++    void clear(){ pending=Cause.NONE; retry=escapeRetry=0; }
+@@ -17,9 +15,0 @@
+-    }
+-    // A wolf can briefly bob out of lava without having found any footing.
+-    // Keep the original start time, but never transfer on a clear air tick.
+-    boolean refugeDue(long now, Cause cause, boolean overLava) {
+-        if (cause == Cause.NONE && overLava && lastLava >= 0 && last + 1 == now && now - lastLava <= 10) {
+-            last = now;
+-            return false;
+-        }
+-        return due(now, cause, 0L);
+@@ -35 +24,0 @@
+-            lastLava=-1;
+@@ -37 +25,0 @@
+-        if (cause == Cause.LAVA) lastLava = now;
+--- a/src/main/java/dev/trailfang/Refuge.java
++++ b/src/main/java/dev/trailfang/Refuge.java
+@@ -7 +6,0 @@
+-import org.bukkit.Material;
+@@ -48,16 +46,0 @@
+-    }
+-
+-    /** Check only the open column below a burning, unsupported wolf. A bank beside it is not a pit. */
+-    static boolean overLava(Companion c) {
+-        Wolf w = c.wolf;
+-        if (w.isOnGround() || w.getFireTicks() <= 0 || w.isInWater()
+-                || c.motion.airborne() || Trek.leads(c, c.app.time)) return false;
+-        Location at = w.getLocation();
+-        if (!Traversal.loaded(at) || at.getBlockY() >= at.getWorld().getMaxHeight()) return false;
+-        int y = at.getBlockY(), bottom = Math.max(at.getWorld().getMinHeight(), y - 2);
+-        for (int h = y; h >= bottom; h--) {
+-            Material type = at.getWorld().getBlockAt(at.getBlockX(), h, at.getBlockZ()).getType();
+-            if (type == Material.LAVA) return true;
+-            if (!type.isAir()) return false;
+-        }
+-        return false;

@@ -8,7 +8,10 @@ import org.bukkit.entity.Player;
 /** A short jump during travel or a monster pursuit. The ordinary walking route gets first choice. */
 final class Crossing {
     private Crossing() {}
-    record Plan(Location landing, int ticks) {}
+    record Plan(Location landing, int ticks, int hold, boolean brake) {
+        Plan(Location landing,int ticks) { this(landing,ticks,0,false); }
+        Plan(Location landing,int ticks,int hold) { this(landing,ticks,hold,false); }
+    }
 
     /** First descending tick at the height of the far lip, with an ordinary 0.42 jump. */
     static int flight(double rise) {
@@ -60,13 +63,36 @@ final class Crossing {
     }
 
     static double drift(double speed, double left, int ticks, boolean launch) {
+        return drift(speed,left,ticks,launch,false);
+    }
+
+    // Cross a broad upper face while the paws are high, then use the last
+    // four steps to slow down before the next obstruction. The guide and the
+    // collision sweep must apply exactly the same acceleration limit.
+    static double targetSpeed(double left, int ticks, boolean brake) {
+        return brake && ticks>4 ? Math.min(.36,Rules.gapSpeed(left,ticks-2)) : Rules.gapSpeed(left,ticks);
+    }
+
+    static double drift(double speed, double left, int ticks, boolean launch, boolean brake) {
         double carried = speed*(launch ? .6*.91 : .91);
-        return carried+Math.clamp(Rules.gapSpeed(left,ticks)-carried,-.065,.065);
+        return carried+Math.clamp(targetSpeed(left,ticks,brake)-carried,-.065,.065);
     }
 
     static boolean corridor(Companion c, Location a, Location b, int ticks, boolean planned) {
         return ticks > 0 && Heat.arc(c,a,b) && (LowStep.overhead(c,a,b,Math.max(a.getY(),b.getY()))
             || planned && canopy(c,a,b,ticks));
+    }
+
+    // A low branch above takeoff may end before the rising head reaches it. For a
+    // long gap, test a second launch on the same block, within one ordinary stride.
+    static Location forwardLip(Companion c,Location a,Location b,int ticks) {
+        double dx=b.getX()-a.getX(), dz=b.getZ()-a.getZ(), length=Math.hypot(dx,dz);
+        if (length<2.9 || ticks<=0) return null;
+        Location lip=a.clone().add(.36*dx/length,0,.36*dz/length);
+        if (lip.getBlockX()!=a.getBlockX() || lip.getBlockZ()!=a.getBlockZ()
+                || !canopy(c,lip,b,ticks) || !Heat.arc(c,lip,b)
+                || Traversal.surface(c,lip,.03,.03)==null || Landing.touchesSculk(lip)) return null;
+        return lip;
     }
 
     private static boolean arc(Companion c, Location a, Location b, int ticks, boolean planned) {
@@ -91,15 +117,13 @@ final class Crossing {
         return pad;
     }
 
-    /** Can the current flight turn to this spot using the very same air steering as Motion.guide? */
-    private static Plan turn(Companion c, Location start, Location pad, int age) {
-        return turn(c,start,pad,pad,age);
-    }
-
-    private static Plan turn(Companion c, Location start, Location pad, Location aim, int age) {
+    /** Use the same acceleration and remaining time as the controller of this jump. */
+    private static Plan turn(Companion c, Location start, Location pad, Location aim, int age, boolean atlas) {
         if (pad == null || !Traversal.loaded(pad) || Heat.touches(pad,c.wolf.getWidth()*.5+.04) || Landing.touchesSculk(pad)
                 || !pad.getWorld().getNearbyLivingEntities(pad,.42,.65,e -> e != c.wolf).isEmpty()) return null;
-        int ticks = flight(pad.getY()-start.getY());
+        double rise=pad.getY()-start.getY();
+        if (atlas && (rise>1.01 || rise < -Trek.leapDrop(c)-.01)) return null;
+        int ticks = atlas ? AtlasBody.flight(rise) : flight(rise);
         Location at = c.wolf.getLocation();
         if (ticks <= age || at.distanceSquared(pad) > 20 || !c.motion.safePath(at,pad)) return null;
         var velocity = c.wolf.getVelocity();
@@ -107,9 +131,20 @@ final class Crossing {
             var offset = aim.toVector().subtract(at.toVector()).setY(0);
             double d = offset.length();
             if (d > .01) offset.multiply(Rules.gapSpeed(d,ticks-i) / d);
-            velocity = Motion.steerAir(velocity,offset,.065);
+            velocity = Motion.steerAir(velocity,offset,atlas ? Trek.airControl(i) : .065);
+            // Gravity is resolved before horizontal travel. A safe end position is
+            // too late if the paws were still over empty space when the feet fell.
+            boolean last = i+1 == ticks;
+            Location corner = at.clone();
+            corner.setY(last ? pad.getY() : at.getY()+velocity.getY());
+            if (!Traversal.loaded(corner) || last && !c.wolf.collidesAt(corner.clone().subtract(0,.04,0))) return null;
+            // Horizontal axes move in order of decreasing magnitude. The leading
+            // shoulder may graze a hot block even with both tick endpoints clear.
+            if (Math.abs(velocity.getX()) >= Math.abs(velocity.getZ())) corner.add(velocity.getX(),0,0);
+            else corner.add(0,0,velocity.getZ());
+            if (Heat.touches(corner,c.wolf.getWidth()*.5+.04) || c.wolf.collidesAt(corner)) return null;
             at.add(velocity);
-            if (i+1 == ticks) at.setY(pad.getY());
+            if (last) at.setY(pad.getY());
             if (!Traversal.loaded(at) || !at.getWorld().getWorldBorder().isInside(at)
                     || Heat.touches(at,c.wolf.getWidth()*.5+.04) || c.wolf.collidesAt(at)) return null;
             velocity.setX(velocity.getX()*.91).setZ(velocity.getZ()*.91).setY((velocity.getY()-.08)*.98);
@@ -138,45 +173,71 @@ final class Crossing {
 
     /** The landing changed after launch. Keep the initial impulse, gravity and remaining time. */
     static Plan redirect(Companion c, Location start, Location blocked, int age) {
+        return redirect(c,start,blocked,age,0);
+    }
+
+    /** An Atlas leap can span three empty blocks. Try to stay on course before turning back. */
+    static Plan redirect(Companion c, Location start, Location blocked, int age, int flightTicks) {
         if (start.getWorld() != blocked.getWorld()) return null;
+        double reach = flightTicks == 0 ? 3.55 : (AtlasSearch.REACH + .03) * flightTicks;
+        boolean atlas = flightTicks > 0;
         blocked = blocked.toBlockLocation().add(.5,blocked.getY()-blocked.getBlockY(),.5);
         Location origin = start.toBlockLocation().add(.5,0,.5);
         origin.setY(start.getY());
-        Plan back = turn(c,start,Traversal.surface(c,origin,.05,.05),age);
-        if (back != null) return back;
+        if (flightTicks == 0) {
+            Plan back = turn(c,start,Traversal.surface(c,origin,.05,.05),origin,age,atlas);
+            if (back != null) return back;
+        }
         // The original block may still be usable when only the approach
         // brushes a newly hot corner. Try the interior away from the fire.
         if (!Heat.touches(blocked,.24)) {
             for (double x : new double[]{-.25,0,.25}) for (double z : new double[]{-.25,0,.25}) {
                 Location q = blocked.clone().add(x,0,z);
-                if (Step.horizontal(start,q) > 3.55*3.55) continue;
-                Plan inside = turn(c,start,Traversal.surface(c,q,.05,.05),age);
+                if (Step.horizontal(start,q) > reach*reach) continue;
+                Plan inside = turn(c,start,Traversal.surface(c,q,.05,.05),q,age,atlas);
                 if (inside != null) return inside;
             }
         }
         for (int r = 1; r <= 2; r++) for (int x = -r; x <= r; x++) for (int z = -r; z <= r; z++) {
             if (Math.max(Math.abs(x),Math.abs(z)) != r) continue;
             Location q = blocked.clone().add(x,0,z);
-            if (!Traversal.loaded(q) || Step.horizontal(start,q) > 3.55*3.55) continue;
+            if (!Traversal.loaded(q) || Step.horizontal(start,q) > reach*reach) continue;
             // Stay clear of the unsafe cell with the whole body and the first step.
             Location pad = Traversal.surface(c,q.clone().add(.25*x/r,0,.25*z/r),.05,.05);
             if (pad == null) continue;
-            Plan side = turn(c,start,pad,age);
+            Plan side = turn(c,start,pad,pad,age,atlas);
             if (side != null) return side;
             // If the centre is out of reach, approach the open side at its near edge.
             // The simulated turn must demonstrate the same support and braking checks.
             if (r == 1 && x*x + z*z == 1) {
                 var travel = blocked.toVector().subtract(start.toVector()).setY(0);
                 if (travel.lengthSquared() < .25) continue;
-                Location edge = pad.clone().subtract(travel.normalize().multiply(.55));
-                side = turn(c,start,pad,edge,age);
+                travel.normalize();
+                if (flightTicks > 0) {
+                    Location wide = pad.clone().add(.2*x,0,.2*z).subtract(travel.clone().multiply(.20));
+                    side = turn(c,start,pad,wide,age,atlas);
+                    if (side != null) return side;
+                }
+                Location edge = pad.clone().subtract(travel.multiply(.55));
+                side = turn(c,start,pad,edge,age,atlas);
                 if (side != null) return side;
             }
+        }
+        if (!atlas) return null;
+        Plan back = turn(c,start,Traversal.surface(c,origin,.05,.05),origin,age,true);
+        if (back!=null || age>3) return back;
+        // At a diagonal takeoff the centre may now be too close to the new
+        // fire. Use the shoulder of the near bank to brake sideways as well.
+        for (int x=-1;x<=1;x++) for (int z=-1;z<=1;z++) {
+            if (x==0 && z==0) continue;
+            Location side = origin.clone().add(x,0,z);
+            back=turn(c,start,Traversal.surface(c,side,.05,.05),side,age,true);
+            if (back!=null) return back;
         }
         return null;
     }
 
-    private static boolean allowed(Companion c, Location from, Location goal) {
+    static boolean allowed(Companion c, Location from, Location goal) {
         if (!Traversal.loaded(from) || from.getWorld() != goal.getWorld() || c.wolf.getTarget() instanceof Player
                 || c.shoved.on(c.wolf, c.app.time) || c.escape != null || c.diving.active || c.wolf.getFireTicks() > 0
                 || c.wolf.getNoDamageTicks() > 0 || c.wolf.isInWater() || c.sitHome != null) return false;

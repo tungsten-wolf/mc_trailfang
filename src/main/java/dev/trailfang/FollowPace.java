@@ -22,6 +22,15 @@ final class FollowPace {
     static final double STRETCH = 8.0;
     static final double FASTEST = 14.0;
 
+    /** Extra walking distance worth taking to avoid each gap on an ordinary follow. */
+    static final int LEAP_DETOUR = 4;
+
+    static int leapDetour(Companion c, boolean combat) {
+        if (combat || c.called() || c.emergencyRescue || c.wolf.getTarget() != null) return 0;
+        Player owner = c.owner();
+        return owner != null && !pressing(c, owner) && !nearFlow(c, owner, c.wolf.getLocation()) ? LEAP_DETOUR : 0;
+    }
+
     private FollowPace() {
     }
 
@@ -64,8 +73,14 @@ final class FollowPace {
         if (needed(sq, true, start)) {
             return true;
         }
-
+        if (sq>=3.6*3.6 && nearFlow(c,owner,c.wolf.getLocation())) return true;
         return needed(sq, false, start) && !c.wolf.hasLineOfSight(owner);
+    }
+
+    private static boolean nearFlow(Companion c,Player owner,Location from) {
+        return c.app.cfg.routeSearch && c.app.cfg.enhancedFollowPathfinding && c.app.hazards!=null
+            && c.app.hazards.advancingLava(from) && !owner.isInLava() && !owner.isGliding()
+            && !owner.isFlying() && !c.ownerSneaking() && !c.wolf.isInLava() && !c.inCombat();
     }
 
     static boolean run(boolean running, double sq, boolean hurried) {
@@ -78,7 +93,8 @@ final class FollowPace {
             || owner.isGliding()
             || owner.isFlying()
             || owner.isInsideVehicle()
-            || pressing(c, owner);
+            || pressing(c, owner)
+            || nearFlow(c,owner,from);
         return run(running, from.distanceSquared(owner.getLocation()), hurried);
     }
 }

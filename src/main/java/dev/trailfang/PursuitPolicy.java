@@ -74,6 +74,10 @@ final class PursuitPolicy {
     private static int full(Companion c,LivingEntity e){
         if(!(e instanceof Player))return 40;
         Player p=(Player)e;
+        int dispatch=GuardPatrol.range(c,p);
+        if(dispatch>0)return dispatch;
+        if(c.patrol!=null && c.patrol.home && c.patrol.foe.equals(p.getUniqueId()))
+            return Math.min(Lure.STAY,reach);
         if(Lure.stays(c,p))return Math.min(Lure.STAY,reach);
         return range(shots().active(p.getUniqueId(),c.ownerId));
     }
@@ -121,6 +125,7 @@ final class PursuitPolicy {
         for(UUID id:c.grudge.foes){
             Player p=Bukkit.getPlayer(id);
             if(!opponent(c,p,home))continue;
+            if(GuardPatrol.remote(c,p,here))continue;
             double r=limit(c,p);
             if(dist>r*r || home.distanceSquared(p.getLocation())>r*r || !Cohesion.posts(c,p,home))continue;
             legal.add(p);
@@ -129,6 +134,10 @@ final class PursuitPolicy {
             if(gap>bestGap){bestGap=gap;best=p;}
         }
         best=Squad.choose(c,legal,best);
+        if(best==null && c.patrol!=null && c.patrol.waypoint!=null){
+            c.sitAlertUntil=Math.max(c.sitAlertUntil,c.app.time+2);
+            return null;
+        }
         if(best==null && c.errand==null && !Reputation.intervening(c) && !RestingPost.walking(c)){
             c.sitAlertUntil=0;
             int far=range(false);

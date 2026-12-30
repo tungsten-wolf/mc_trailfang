@@ -1,0 +1,174 @@
+--- a/src/main/java/dev/trailfang/GuardPatrol.java
++++ b/src/main/java/dev/trailfang/GuardPatrol.java
+@@ -31 +31 @@
+-    private record StandDown(UUID owner, UUID foe, Location post, long until, double reenter) {
++    private record StandDown(UUID owner, UUID foe, Location post, long until) {
+@@ -34,2 +34 @@
+-                && post.distanceSquared(seat) <= SECTOR * SECTOR
+-                && (reenter == 0 || post.distanceSquared(target.getLocation()) > reenter * reenter);
++                && post.distanceSquared(seat) <= SECTOR * SECTOR;
+@@ -48 +46,0 @@
+-        int range;
+@@ -53 +51 @@
+-        Leg(Companion c, Player target, long now, double radius) {
++        Leg(Companion c, Player target, long now) {
+@@ -58 +55,0 @@
+-            this.range = (int) Math.ceil(radius);
+@@ -95 +92 @@
+-        // short paths, so the game never needs a single cross-country attack path.
++        // short paths, so the game never needs an attack path 500 blocks long.
+@@ -117 +114 @@
+-        return c.patrol != null && c.patrol.targets(p) ? c.patrol.range : 0;
++        return c.patrol != null && c.patrol.targets(p) ? c.app.cfg.patrolRange : 0;
+@@ -142,19 +139,5 @@
+-    private static boolean within(Companion c, Location enemy, Location post, double radius) {
+-        return post != null && radius > 0 && post.getWorld() == enemy.getWorld()
+-            && post.distanceSquared(enemy) <= radius * radius
+-            && post.distanceSquared(c.wolf.getLocation()) <= radius * radius;
+-    }
+-
+-    private static double radius(List<Companion> squad, List<Companion> team, Player p, double cost) {
+-        double health = 1, cover = 0;
+-        for (Companion c : team) health = Math.min(health, c.wolf.getHealth() / c.maxHP());
+-        for (Companion c : squad) {
+-            // Count only a guard who can actually hold the post during the trip.
+-            if (team.contains(c) || c.patrol != null || !c.wolf.isTicking()
+-                    || !c.grudge.foes.contains(p.getUniqueId()) || !Reputation.guard(c,p)
+-                    || !Reputation.ready(c) || c.paused) continue;
+-            Location seat = Reputation.station(c);
+-            if (seat != null && seat.distanceSquared(c.wolf.getLocation()) <= 8*8)
+-                cover = Math.max(cover, 2 * c.wolf.getHealth() / c.maxHP() - 1);
+-        }
+-        return GuardStrength.radius(team.getFirst().app.cfg.patrolRange, cost, health, cover);
++    private static boolean reachable(Companion c, Player p, Location post, int range) {
++        if (post == null || p.getWorld() != post.getWorld() || p.isFlying() || p.isGliding()) return false;
++        double max = (double) range * range;
++        return post.distanceSquared(p.getLocation()) <= max && post.distanceSquared(c.wolf.getLocation()) <= max
++            && p.getWorld().getWorldBorder().isInside(p.getLocation());
+@@ -197,3 +179,0 @@
+-        double radius = 0;
+-        // Cheap exclusion before looking at equipment, even with an ideal team.
+-        double farthest = GuardStrength.radius(app.cfg.patrolRange, 0, 1, 1);
+@@ -204 +184 @@
+-                if (p == null || p.getWorld() != c.wolf.getWorld() || p.isFlying() || p.isGliding()) continue;
++                if (p == null || p.getWorld() != c.wolf.getWorld()) continue;
+@@ -211,4 +191,3 @@
+-                if (post == null) continue;
+-                double d2 = post.distanceSquared(enemy);
+-                if (d2 <= Companion.SENTRY_SIGHT_RADIUS * Companion.SENTRY_SIGHT_RADIUS || d2 >= nearest
+-                        || d2 > farthest * farthest || !p.getWorld().getWorldBorder().isInside(enemy)) continue;
++                if (post == null || post.distanceSquared(enemy) > (double)app.cfg.patrolRange * app.cfg.patrolRange) continue;
++                double d2 = post.distanceSquared(p.getLocation());
++                if (d2 <= Companion.SENTRY_SIGHT_RADIUS * Companion.SENTRY_SIGHT_RADIUS || d2 >= nearest) continue;
+@@ -218 +197 @@
+-                    if (fit(m, p, false) && within(m, enemy, Reputation.station(m), farthest)) available.add(m);
++                    if (fit(m, p, false) && reachable(m, p, Reputation.station(m), app.cfg.patrolRange)) available.add(m);
+@@ -234,7 +213,3 @@
+-                    double cost = strength.cost(part);
+-                    if (!GuardStrength.decisive(cost, false)) continue;
+-                    // Never strip the post of another sentry just to extend the radius.
+-                    double budget = radius(squad, part, p, cost);
+-                    Location lead = part.getFirst().wolf.getLocation();
+-                    if (part.stream().anyMatch(m -> !within(m, enemy, Reputation.station(m), budget)
+-                            || lead.distanceSquared(m.wolf.getLocation()) > SEPARATED * SEPARATED)) break;
++                    if (!GuardStrength.decisive(strength.cost(part), false)) continue;
++                    if (part.getFirst().wolf.getLocation().distanceSquared(part.getLast().wolf.getLocation()) > SEPARATED * SEPARATED)
++                        break;
+@@ -243 +217,0 @@
+-                    radius = budget;
+@@ -249 +223 @@
+-        if (chosen != null) parties.add(new Party(team, chosen, now, radius));
++        if (chosen != null) parties.add(new Party(team, chosen, now));
+@@ -279,5 +253 @@
+-        Location lastTarget;
+-        double reenter;
+-        long outsideSince = -1;
+-
+-        Party(List<Companion> group, Player p, long now, double radius) {
++        Party(List<Companion> group, Player p, long now) {
+@@ -288 +257,0 @@
+-            lastTarget = p.getLocation();
+@@ -291 +260 @@
+-                c.patrol = new Leg(c, p, now, radius);
++                c.patrol = new Leg(c, p, now);
+@@ -297,12 +266 @@
+-            if (p == null || legs.size() != sent || now - started >= LIMIT || app.cfg.patrolRange == 0
+-                    || p.getWorld() != lastTarget.getWorld() || p.isFlying() || p.isGliding()) return false;
+-            Location at = p.getLocation();
+-            if (!p.getWorld().getWorldBorder().isInside(at)) return false;
+-            // A teleport away breaks the pursuit. A jump back towards our post
+-            // still needs a response there.
+-            Location origin = legs.getFirst().post;
+-            if (at.distanceSquared(lastTarget) > 32 * 32 && at.distanceSquared(origin) > lastTarget.distanceSquared(origin)) {
+-                reenter = Math.max(Companion.SENTRY_SIGHT_RADIUS, origin.distance(lastTarget));
+-                return false;
+-            }
+-            lastTarget = at;
++            if (p == null || legs.size() != sent || now - started >= LIMIT || app.cfg.patrolRange == 0) return false;
+@@ -310,5 +268,4 @@
+-                if (!fit(leg.c, p, true) || now - leg.progress > STUCK) return false;
+-            }
+-            // Dispatch has just evaluated this team. Keep the departure
+-            // radius until the next review, when the trip is under way.
+-            if (now == started || now % REVIEW != 0) return true;
++                if (!reachable(leg.c, p, leg.post, app.cfg.patrolRange) || !fit(leg.c, p, true)
++                        || now - leg.progress > STUCK) return false;
++            }
++            if (now % REVIEW != 0) return true;
+@@ -321,0 +279 @@
++            Location at = p.getLocation();
+@@ -334,2 +292 @@
+-            List<Companion> squad = app.cfg.squads ? Squad.of(first).members : team;
+-            if (dangerAtPost(squad, foe)) return false;
++            if (dangerAtPost(app.cfg.squads ? Squad.of(first).members : team, foe)) return false;
+@@ -340,13 +297 @@
+-            double cost = strength.cost(team);
+-            if (!GuardStrength.decisive(cost, true)) return false;
+-            double reach = GuardStrength.continuation(radius(squad, team, p, cost), gap);
+-            // A momentary gap in cover or a sidestep near the outer edge
+-            // need not reverse the whole team. Threat and health checks above
+-            // still take effect immediately.
+-            if (legs.stream().anyMatch(leg -> !within(leg.c, at, leg.post, reach))) {
+-                if (outsideSince < 0) outsideSince = now;
+-                return now - outsideSince < 2 * REVIEW;
+-            }
+-            outsideSince = -1;
+-            for (Leg leg : legs) leg.range = (int) Math.ceil(reach);
+-            return true;
++            return GuardStrength.decisive(strength.cost(team), true);
+@@ -371,5 +316 @@
+-                rests.add(new StandDown(first.c.ownerId, foe, first.post, now + COOLDOWN * 2, 0));
+-                // After a teleport, wait for a real approach back to the
+-                // original distance. Forget it after one normal trip.
+-                if (reenter > 0)
+-                    rests.add(new StandDown(first.c.ownerId, foe, first.post, now + LIMIT, reenter));
++                rests.add(new StandDown(first.c.ownerId, foe, first.post, now + COOLDOWN * 2));
+--- a/src/main/java/dev/trailfang/GuardStrength.java
++++ b/src/main/java/dev/trailfang/GuardStrength.java
+@@ -22,16 +21,0 @@
+-    }
+-
+-    // A trip at one fifth of the team's ability to absorb blows is worth
+-    // the configured distance. Spare defenders and a wider margin buy time.
+-    static double radius(int base, double cost, double health, double cover) {
+-        if (base <= 0 || !Double.isFinite(cost) || cost < 0 || !Double.isFinite(health)
+-                || !Double.isFinite(cover)) return 0;
+-        double condition = .5 * (1 - Math.clamp(health, 0, 1));
+-        return base * Math.max(0, 1.20 - cost - condition + .20 * Math.clamp(cover, 0, 1));
+-    }
+-
+-    // Do not call the pack back for a single step past the launch line.
+-    // Finishing a fight nearby is cheaper than starting a new crossing.
+-    static double continuation(double radius, double gap) {
+-        if (!Double.isFinite(radius) || radius <= 0 || !Double.isFinite(gap)) return 0;
+-        return radius * (1.05 + .07 * Math.clamp(1 - gap / 96, 0, 1));
+--- a/src/main/java/dev/trailfang/Settings.java
++++ b/src/main/java/dev/trailfang/Settings.java
+@@ -67 +67 @@
+-    final int patrolRange; // Reference distance. GuardStrength adjusts it for each party.
++    final int patrolRange;
+--- a/src/main/resources/config.yml
++++ b/src/main/resources/config.yml
+@@ -121 +121 @@
+-  # 경비 자리에서 추격대를 보낼 때의 기준 거리입니다(0~500, 0은 끔). 실제 거리는 승산과 남은 경비에 따라 더 길거나 짧아집니다.
++  # 경비대만 승산이 충분할 때 이미 적대하는 플레이어를 더 멀리 추격합니다. 경비 자리 기준이며 0은 원정 끔, 최대 500입니다.

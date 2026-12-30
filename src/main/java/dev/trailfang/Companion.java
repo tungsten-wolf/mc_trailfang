@@ -110,7 +110,10 @@ final class Companion {
     /** And this far away if a neighbour is already after the enemy. */
     static final double SENTRY_ALERT_RADIUS = 32.0;
     Location sitHome;
+    GuardPatrol.Leg patrol;
+    long patrolAfter;
     long sitAlertUntil;
+    long postRepairUntil;
     private long unsteadyUntil;
     boolean returningHome;
     Location pvpPost;
@@ -203,11 +206,15 @@ final class Companion {
     }
 
     boolean hazardAt(Location loc) {
+        return hazardAt(loc,.35);
+    }
+
+    boolean hazardAt(Location loc,double margin) {
         if (loc != null && loc.getWorld() != null) {
             List<Hazards.Zone> zones = BlastRisk.route(this.app.hazards.scan(loc), this, loc);
             Vector body = Hazards.body(loc);
             if (Hazards.threat(zones, body) == null && Hazards.explosiveThreat(zones, body) == null) {
-                return Footing.heat(loc.getWorld(), loc.getX(), loc.getY(), loc.getZ(), this.wolf.getWidth() * 0.5 + 0.35)
+                return Footing.heat(loc.getWorld(), loc.getX(), loc.getY(), loc.getZ(), this.wolf.getWidth() * 0.5 + margin)
                     ? true
                     : Landing.danger(loc.getBlock().getType()) || Landing.danger(loc.clone().subtract(0.0, 1.0, 0.0).getBlock().getType());
             }
@@ -367,12 +374,14 @@ final class Companion {
     }
 
     void setSitHome(Location loc) {
+        this.postRepairUntil = 0;
         this.sitHome = loc == null ? null : loc.clone();
         this.saveSitHome();
     }
 
     void clearSitHome() {
         boolean had = this.sitHome != null;
+        this.postRepairUntil = 0;
         this.sitHome = null;
         this.sitAlertUntil = 0L;
         if (had) {
@@ -436,7 +445,11 @@ final class Companion {
     /** Gets up for a moment and remembers where to sit down again. */
     void leavePost(long now) {
         if (this.sitHome == null) {
-            this.setSitHome(this.wolf.getLocation());
+            // The floor can disappear several ticks before a seated guard wakes.
+            // Keep the last grounded position instead of recording a point in midair.
+            Location seat = this.wolf.isSitting() && !this.wolf.isOnGround()
+                ? Pack.state(this).seat.kept(this) : null;
+            this.setSitHome(seat == null ? this.wolf.getLocation() : seat);
         }
 
         this.sitAlertUntil = Math.max(this.sitAlertUntil, now + 100L);
@@ -949,6 +962,8 @@ final class Companion {
                     this.motion.urgency(roaming);
                     this.motion.safety(roaming);
                     if (roaming && this.goal.route.active()) this.goal.route.maintain(this,now);
+                    if (roaming && this.goal.surface.steering(now)) this.goal.surface.maintain(this,now);
+                    else if (roaming) SurfaceRun.descend(this,p);
                 }
                 if (roaming && p != null && this.sitHome == null) {
                     boolean busy = this.motion.fall.active();
@@ -988,7 +1003,8 @@ final class Companion {
                     // A guard, or a wolf whose owner is away, has only its surroundings to go to.
                     RecallClock.Cause cause = roaming ? this.harm() : RecallClock.Cause.NONE;
                     if (cause == RecallClock.Cause.HAZARD && !this.hazardAt(this.wolf.getLocation())) cause = RecallClock.Cause.NONE;
-                    if (this.clock.due(now, cause, 0L)) this.takeRefuge(cause);
+                    boolean overLava = roaming && cause == RecallClock.Cause.NONE && Refuge.overLava(this);
+                    if (this.clock.refugeDue(now, cause, overLava)) this.takeRefuge(cause);
                 }
                 this.refuge.note(this, now);
             }
@@ -1087,6 +1103,9 @@ final class Companion {
             this.transferring = this.refuging = false;
         }
         this.settle(30L);
+        // The post may be repaired while the guard is getting clear. A safe post
+        // can be used immediately. Only replacing an unsafe one needs to wait.
+        if (this.sitHome != null) this.postRepairUntil = this.app.time + 100;
         this.app.roster.note(this.wolf);
         return true;
     }
@@ -1196,6 +1215,7 @@ final class Companion {
             || Trek.leads(this, this.app.time)
             || this.goal.steering(this.app.time)
             || this.goal.route.steering(this.app.time)
+            || this.goal.surface.steering(this.app.time)
             || Pack.state(this).precision.mesh.steering(this.app.time)
             || Pack.state(this).vault.steering(this.app.time)
             || Pack.state(this).swimmer.swimming(this.app.time)

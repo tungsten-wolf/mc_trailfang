@@ -32,6 +32,19 @@ final class Decision {
         return c.rest.spot==null && unoccupied(c,now);
     }
 
+    // A spot chosen for a stroll can replace a follow between two steering
+    // ticks. Recheck at takeoff. A committed landing, danger or a new task
+    // must keep control even if the old spot has not yet been cleared.
+    static boolean resting(Companion c) {
+        if (c.rest == null || c.wolf.getTarget() != null || c.escape != null || c.kite != null
+                || c.intercept != null || c.emergencyRescue || c.retreating || c.motion.airborne()) return false;
+        if (c.rest.spot != null || c.rest.deepOwner) return true;
+        if (c.goal == null || c.goal.followingOwner() || !unoccupied(c,c.app.time)) return false;
+        Player owner = c.owner();
+        return owner != null && owner.getWorld() == c.wolf.getWorld()
+            && c.wolf.getLocation().distanceSquared(owner.getLocation()) <= 9;
+    }
+
     // An event can arrive between assignment and the goal reading its target.
     // WorkSpace.clear only releases destinations owned by work or idle steps.
     // Leave the original shore, diving, escape and recall state alone.

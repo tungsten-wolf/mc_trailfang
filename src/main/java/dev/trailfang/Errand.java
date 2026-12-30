@@ -96,6 +96,7 @@ final class Errand {
         @Override
         boolean canStart() {
             Companion c = this.pet;
+            if (GuardPatrol.marching(c)) return true;
             return c.errand != null && c.free() && c.escape == null && c.wolf.getTarget() == null && !c.motion.airborne()
                 && (c.errand.place != null ? c.errand.place.getWorld() == c.wolf.getWorld() : c.errand.to.isValid() && c.errand.to.getWorld() == c.wolf.getWorld());
         }
@@ -103,6 +104,10 @@ final class Errand {
         @Override
         void run() {
             Companion c = this.pet;
+            if (GuardPatrol.marching(c)) {
+                c.patrol.walk(c.app.time);
+                return;
+            }
             Errand e = c.errand;
             if (e == null) return;
             Wolf w = c.wolf;

@@ -1,0 +1,924 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>TrailFang 3.90.0 · 늑대의 길</title>
+<style>
+:root{--ink:#122e2e;--line:#d9e2de;--paper:#fbfcf8;--green:#03634d;--muted:#536b66;--or:#ba4b16;--navy:#193537;--old:#91bbf4;--new:#cafa7c;--orange:#ff9666;--font:"Pretendard","Malgun Gothic",system-ui,sans-serif}*{box-sizing:border-box}
+html{scroll-padding-top:1rem}body{margin:0;color:var(--ink);background:var(--paper);font:15px/1.65 var(--font);letter-spacing:-.024em;font-variant-numeric:tabular-nums;word-break:keep-all;overflow-wrap:anywhere}main,header,footer{width:min(1200px,92vw);margin:auto}header{display:flex;align-items:center;gap:12px;padding:19px 0;border-bottom:1px solid var(--line)}header b{font:800 22px system-ui;letter-spacing:-1px}header .tag{color:var(--green);border:1px solid #b8d4c3;background:#eff7e9;border-radius:5px;font:bold 13px monospace;padding:4px 9px}nav{margin-left:auto;display:flex;gap:25px;align-items:center}nav a{font-weight:700;text-decoration:none;color:#385953;font-size:14px}nav a:hover{text-decoration:underline}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(29px,4vw,50px);font-weight:800;letter-spacing:-.055em;line-height:1.23}h2{font-size:clamp(23px,2.6vw,33px);line-height:1.35;font-weight:800;letter-spacing:-.048em}h3{font-size:17px}p{color:var(--muted)}section{margin:49px 0}.lead{padding-top:36px}.eyebrow{font:bold 12px/1.6 ui-monospace,monospace;letter-spacing:.11em;color:var(--green);text-transform:uppercase;margin-bottom:9px}.lead>p{margin-top:13px;font-size:16px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);margin:26px 0 0;border-radius:16px;background:white;border:1px solid var(--line);box-shadow:0 4px 14px #143d3005}.stat{padding:22px 23px}.stat+.stat{border-left:1px solid var(--line)}.stat>span{font-weight:700;font-size:14px;color:var(--muted)}.stat b{font:750 clamp(28px,3.5vw,45px)/1.52 system-ui;color:var(--green);display:block;letter-spacing:-.045em}.stat b i{font:500 .55em var(--font);color:#65827c;margin-left:3px}.stat small{font-size:13px;color:var(--muted)}
+.titleline{display:flex;justify-content:space-between;gap:20px;align-items:flex-end;margin-bottom:19px}.titleline p{max-width:685px;margin-top:9px}.overline{font:700 13px/1.35 monospace;text-transform:uppercase;color:var(--green);letter-spacing:.07em;display:block;margin-bottom:8px}
+select,input,button{font:inherit;color:inherit}select,input[type=search],button{border:1px solid #c2d1ca;border-radius:9px;background:white;padding:9px 13px;font-size:14px}select,button{cursor:pointer}button:hover{border-color:#56897e;background:#f2f8f4}button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #3297cc;outline-offset:3px}button.active{background:var(--ink);border-color:var(--ink);color:#fff}button:disabled{opacity:.5}.choose{min-width:250px;font-weight:700;max-width:100%}.shortcuts{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px}.shortcuts button{border-radius:30px;font-size:13px;font-weight:700;padding:6px 13px}
+.panel{background:#102a2b;color:#f4fff8;border-radius:18px;overflow:hidden;box-shadow:0 8px 29px #0a302216}.stageTitle{padding:21px 25px 14px;display:flex;gap:14px;justify-content:space-between;align-items:baseline;flex-wrap:wrap}.stageTitle small{color:#b6cbc6;font:13px/1.4 monospace;letter-spacing:.04em}.stageTitle strong{font-size:20px}.stageTitle p{color:#c5dbd5;flex-basis:100%;font-size:14px;margin-top:-8px}.tracks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:0 22px;gap:14px}.mapCard{background:#163334;border:1px solid #365051;border-radius:12px;overflow:hidden;min-width:0}.mapHead,.mapFoot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px 15px;font-size:13px}.mapHead{color:var(--trail);font-weight:bold}.mapHead strong{font:700 19px/1.2 system-ui;letter-spacing:-.015em}.mapHead span{color:#eaf5f2}.mapHead small{font:13px var(--font);margin-left:10px}.mapFoot{border-top:1px solid #315052;color:#c0d6d2}.mapFoot b{color:white}.map{background:#0d2426;display:block}.map svg{display:block;width:100%;max-height:425px;height:auto;min-height:150px}.key{color:#c5dbd5;padding:13px 25px 3px;display:flex;flex-wrap:wrap;gap:6px 20px;font-size:13px}.key span{display:flex;align-items:center;gap:7px}.dot{display:inline-block;width:11px;height:11px;border-radius:2px;background:#d98143}.key .dash{border-left:2px dashed #c7dbd3;display:inline-block;height:13px}.timeline{display:flex;gap:14px;align-items:center;padding:18px 25px 21px}.timeline button{background:#214144;border-color:#476667;color:white;font-weight:bold;min-height:36px;padding:6px 11px}.timeline button:hover{background:#375b5c}.timeline input{accent-color:var(--new);min-width:0;flex:1;cursor:ew-resize}.timeline output{font:bold 15px/1.5 monospace;color:var(--new);white-space:nowrap}.fine{font-size:13px;color:var(--muted);margin-top:12px;line-height:1.7}
+.scroll{border:1px solid var(--line);border-radius:13px;overflow:auto;background:white}table{border-collapse:separate;border-spacing:0;width:100%;text-align:right;font-size:14px;white-space:nowrap;letter-spacing:-.01em}th{position:sticky;top:0;background:#eaf1eb;z-index:1;font-size:13px;color:#39584f;font-weight:bold}th,td{padding:12px 15px;border-bottom:1px solid #e3eae4}th:first-child,td:first-child{text-align:left}td:first-child{font-weight:700}tbody tr:last-child td{border-bottom:none}tbody tr:hover td{background-color:#f2f8f3}td span.prev{color:#697e7b}td b{color:var(--green)}.warn{color:#ae4c19;font-weight:700}.additional{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:17px}.additional>div,aside{padding:20px 22px;border:1px solid #d5e2d8;border-radius:13px;background:#f2f6ee}.additional p,aside p{font-size:14px;margin-top:7px}.additional>div:last-child{background:#fff5ec;border-color:#efdac8}.additional>div:last-child h3{color:#974215}
+.bars{border:1px solid var(--line);background:white;border-radius:15px;padding:20px 24px}.pair{display:grid;grid-template-columns:minmax(135px,1.4fr) minmax(140px,5fr) minmax(80px,1fr);align-items:center;column-gap:14px;padding:10px 0}.pair+.pair{border-top:1px solid #e6ece8}.pair b{font-size:14px}.pair>div>small{color:var(--muted);display:block}.barTrack{height:10px;background:#edf1ee;border-radius:4px;overflow:hidden;width:100%}.barTrack+.barTrack{margin-top:6px}.barTrack em{height:100%;display:block;background:#8aa9b7;border-radius:4px}.barTrack:last-child em{background:#178261}.barNum{text-align:right;font-weight:700;font-size:15px;white-space:nowrap}.barNum span{color:#657e82;font-weight:500}.legend{display:flex;gap:17px;align-items:center;font-size:13px;color:var(--muted);flex-wrap:wrap}.legend i{margin-right:7px;width:10px;height:10px;display:inline-block;border-radius:2px}.legend i:first-child{background:#8aa9b7}
+.controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:13px}.controls input{flex:1 1 200px;max-width:315px}.controls select{max-width:100%}#total{margin-left:auto;color:var(--muted);font-size:14px}.results{max-height:565px}.results b{font-weight:700}.results td:first-child{min-width:205px}.results small{display:block;color:#71847f;letter-spacing:.01em;font:12px/1.5 ui-monospace,monospace}.results th button{background:none;border:none;padding:0;font-weight:700;font-size:13px}.results td button{border:0;padding:0;text-align:left;background:none;text-decoration:underline;text-underline-offset:4px;color:var(--green);font-weight:700}details{background:white;border:1px solid var(--line);border-radius:10px;margin:12px 0;padding:14px 20px}summary{cursor:pointer;font-weight:700}details p{font-size:14px;margin:10px 0}footer{border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;padding:24px 0 34px;color:#5c746c;font-size:12px}footer a{color:inherit}.kicker{display:flex;gap:8px;align-items:center}code{font-size:13px}strong{font-weight:750}
+@media(max-width:950px){.cards{grid-template-columns:1fr 1fr}.stat:nth-child(3){border-left:0}.stat:nth-child(n+3){border-top:1px solid var(--line)}.titleline{align-items:flex-start;flex-direction:column;gap:14px}.stageTitle{padding:18px}.tracks{padding:0 14px}.mapHead,.mapFoot{gap:6px;padding:10px 12px}.mapHead strong{font-size:17px}nav{gap:14px}nav a{font-size:13px}}
+@media(max-width:700px){body{font-size:14px}.lead{padding-top:25px}.lead>p{font-size:14px}.stat{padding:13px 12px}.stat b{font-size:28px}.stat>span,.stat small{font-size:12px}section{margin:36px 0}.tracks,.additional{grid-template-columns:1fr}.tracks{gap:12px}.map svg{max-height:340px}.stageTitle{gap:8px}.stageTitle p{margin-top:0;font-size:13px}.stageTitle small{font-size:12px}.key,.timeline{padding-left:15px;padding-right:15px}.timeline{gap:8px;flex-wrap:wrap}.timeline output{font-size:13px}.timeline button{padding:5px 9px}.timeline input{flex:0 0 100%;order:-1}.timeline #last{margin-left:auto}.bars{padding:10px 15px}.pair{grid-template-columns:1fr auto;row-gap:7px}.pair .mainBar{grid-row:2;grid-column:1/-1}.pair b,.barNum{font-size:14px}.pair small{font-size:12px}.controls{gap:6px}.controls input{max-width:100%}.controls select,.controls input{font-size:13px;padding:8px 9px}nav a:nth-child(n+3){display:none}header{gap:7px}header b{font-size:18px}header .tag{font-size:12px}nav{gap:10px}.choose{width:100%;padding:10px}.results th,.results td,td,th{padding:10px 12px}.results td:first-child{min-width:162px}footer{flex-direction:column}.shortcuts{gap:5px}.shortcuts button{font-size:12px;padding:5px 10px}}
+@media print{nav,.controls,.timeline,.shortcuts,footer a,select,#full{display:none}.panel{print-color-adjust:exact}.additional,.tracks{grid-template-columns:1fr 1fr}.cards{grid-template-columns:repeat(4,1fr)}section{break-inside:avoid}.bars,aside{break-inside:avoid}main,header{width:100%}.scroll{overflow:visible}th,td{padding:6px 8px;font-size:11px}}
+h1,h2,h3{text-wrap:balance}.lead>p,.stat small{word-break:keep-all}
+@media(max-width:500px){.lead .eyebrow{font-size:11px;letter-spacing:.04em}h1{line-height:1.23}.stat small{display:block;line-height:1.45}.stat>span{word-break:keep-all}}
+.timeline #play{background:var(--new);color:var(--ink);border-color:var(--new);min-width:84px}
+.timeline #play:hover{background:white}.timeline select{min-height:36px;padding:5px 7px;background:#214144;color:white;border:1px solid #476667;border-radius:8px}
+.timeline output{min-width:108px;text-align:center}
+#burn details .scroll{margin-top:12px}#burn details p{margin-bottom:0;color:var(--muted)}
+@media screen and (max-width:780px){
+ .timeline{display:grid;gap:8px;grid-template-columns:repeat(4,minmax(0,1fr))}
+ .timeline input{grid-area:1/1/2/5;width:100%;height:25px}
+ .timeline #play{min-width:0;grid-area:2/1;font-size:13px;padding:5px 0}
+ .timeline select{grid-area:2/2;min-width:0;font-size:13px;padding:4px}
+ .timeline output{grid-area:2/3/3/5;min-width:0;text-align:right}
+ .timeline #last{margin-left:0}
+ #burn details{padding:12px}
+}
+.flood{margin:16px 0;padding:17px 18px;background:#12302e;border-radius:13px;color:#f4fff2}
+.flood label,.frow{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.flood label{font-weight:700;margin-bottom:13px}.flood input{flex:1;min-width:80px;accent-color:#cafa7c}.flood output{color:#cafa7c;min-width:52px;text-align:right}
+.frow{font-size:14px;color:#d6e5dd}.frow b{color:white}.fgrid{display:grid;grid-template-columns:repeat(29,minmax(0,1fr));gap:2px;margin:7px 0 15px}
+.fgrid i{height:clamp(14px,2vw,23px);background:#7d9990;border-radius:2px}
+.fgrid .src{background:#ffac54;box-shadow:inset 0 0 0 1px #ffdf9c}.fgrid .flow{background:#e65e31}.fgrid .void{background:#061e1c}
+.flood .fine{margin:0;color:#d7e4df}
+#airDetail{margin-top:24px}
+#airDetail p{color:var(--muted);margin:6px 0 12px}
+.lenses{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.lenses>div{background:#103433;padding:10px 12px 16px;border-radius:12px;color:white;text-align:center}
+.lenses svg{display:block;margin:0 auto 8px;max-width:450px;width:100%;font-variant-numeric:tabular-nums}
+.lenses button{border-radius:8px;background:#1b4744;color:white;border:1px solid #66948b;padding:7px 14px}
+.lenses button:hover{background:#215951}
+@media(max-width:742px){.lenses{grid-template-columns:1fr}}
+#policy h3{margin:26px 0 10px}
+#policy .titleline h3{margin-top:0}
+#policy .fine{max-width:1000px}
+#policy .scroll{margin:14px 0 10px}
+#policy .jumpLink{border:0;color:var(--green);font:inherit;font-weight:700;cursor:pointer;text-decoration:underline;text-underline-offset:4px;background:none}
+#policy #stalkRows tr:last-child td{background:#eaf3ea;font-weight:700}
+#policy td b{color:#075d49}
+.fightPanel{margin:22px 0 0}
+.fightTop{padding:19px 24px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.fightTop strong{font-size:18px}
+.fightTop p{color:#c3d7cf;font-size:13px}
+.fightTop select{padding:8px 12px;background:#214144;color:white;border:1px solid #476667;border-radius:8px}
+#fightCharts .mapHead{flex-wrap:wrap;gap:5px}#fightCharts .mapHead span{font-size:13px}
+#fightCharts .mapFoot{display:grid;grid-template-columns:1fr 1fr;gap:7px 12px}#fightCharts .mapFoot span:nth-child(even){text-align:right}
+#fightClock{accent-color:#cafa7c}
+#fightTime{min-width:70px}
+@media(max-width:640px){.fightTop{padding:16px}.fightTop select{width:100%}#fightTime{flex:1;min-width:80px}#fightCharts .mapFoot{font-size:12px}.fightPanel .timeline button{white-space:nowrap;flex-shrink:0}}
+</style>
+<body>
+<header id="top"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#103832"/><path fill="#cafa7c" d="M5 8h5v3h3v-1h6v1h3V8h5v9h-3v4h-4v4h-8v-4H8v-4H5z"/><path fill="#103832" d="M9 14h4v3H9zm10 0h4v3h-4zm-5 5h4v3h-4z"/></svg><b>TrailFang</b><span class="tag">3.90.0</span>
+<nav><a href="#paths">경로</a><a href="#policy">전투</a><a href="#burn">열원</a><a href="#pace">속도</a><a href="#full">전체 코스</a></nav></header>
+<main>
+<div class="lead"><div class="eyebrow">PAPER 26.4 &nbsp; / &nbsp; FIELD TEST &nbsp; · &nbsp; 3.89.0 → 3.90.0</div>
+<h1>불길이 번질 때, 늑대가 고른 길</h1>
+<p id="intro"></p><div id="cards" class="cards"></div></div>
+<section id="paths">
+<div class="titleline"><div><span class="overline">01 &nbsp; / &nbsp; 경로 관찰</span><h2>같은 지형에서 한 틱씩 비교하기</h2><p>서버가 기록한 위치를 재생하거나 한 틱씩 넘길 수 있습니다. 1배속은 초당 20틱입니다.</p></div>
+<select class="choose" id="scene" aria-label="관찰할 코스"></select></div>
+<div id="shortcuts" class="shortcuts"></div>
+<div class="panel"><div class="stageTitle" id="stage"></div>
+<div class="tracks" id="tracks"></div>
+<div class="key" id="key"></div>
+<div class="timeline"><button id="play" aria-pressed="false">재생</button>
+<select id="speed" aria-label="재생 속도"><option value="5">¼배속</option><option value="10">½배속</option><option value="20" selected>1배속</option><option value="40">2배속</option></select>
+<button id="first" title="처음으로">처음</button><button id="back" aria-label="한 틱 전">−1</button>
+<input id="scrub" type="range" min="1" value="1" step="1" aria-label="출발부터 지난 틱">
+<button id="next" aria-label="한 틱 뒤">+1</button><output id="time" for="scrub"></output><button id="last">끝</button></div></div>
+<p class="fine" id="caution"></p><div id="airDetail" hidden></div></section>
+<section id="burn"><div class="titleline"><div><span class="overline">02 &nbsp; / &nbsp; 불과 용암</span>
+<h2>다치지 않고 주인 곁으로 돌아왔을까?</h2><p>확산 시험에서 통과선과 주인 4.5칸 이내 도착을 따로 셌습니다. 피해는 도착 뒤 산책까지 포함해 190틱 동안 확인했습니다.</p></div></div>
+<div class="scroll"><table aria-label="화재 및 용암 시험"><thead><tr><th>시험 조건</th><th>판 수</th><th>이동 중 확산</th><th>열 피해</th><th>통과</th><th>주인 합류</th></tr></thead><tbody id="thermal"></tbody></table></div>
+<p class="fine">3.89.0 → 3.90.0 순으로 표시했습니다. 이동 중 확산은 출발부터 통과나 첫 순간이동까지 불 번짐 또는 용암 흐름 이벤트가 한 번 이상 있었던 판입니다. 화살표가 붙은 두 행은 네더 시험의 일부입니다. 추가 시험 세 종류는 기본 시험에 포함하지 않았습니다.</p>
+<div id="findings" class="additional"></div>
+<div class="titleline"><div><h3>주인이 기다린 자리도 안전했을까?</h3><p>네더 비탈 두 곳에서는 늑대가 합류한 뒤에도 용암이 흘렀습니다. 서 있는 주인의 위치만 네 칸 뒤로 옮겨 같은 출발 조건으로 다시 확인했습니다.</p></div></div>
+<div class="scroll"><table aria-label="네더 비탈에서 기다리는 주인"><thead><tr><th>주인의 위치</th><th>판 수</th><th>주인 피격</th><th>주인 사망</th><th>늑대 열 피해</th><th>늑대 합류</th></tr></thead><tbody id="waiting"></tbody></table></div>
+<p class="fine">첫 행은 기본 시험에 포함된 판입니다. 합류는 늑대가 주인 4.5칸 이내에 도착한 기록입니다. 주인의 생존은 별도로 집계했습니다. 시험용 주인은 목적지에서 스스로 피하지 않습니다.</p>
+<details><summary>실제 확산 시점과 늑대와의 거리에 따라 나누어 보기</summary>
+<p class="fine">기본 확산 시험에서 조건에 해당하는 판만 골랐습니다. 한 판이 여러 행에 포함될 수 있습니다. 늑대가 더 빨리 지나가거나 넓게 돌아가면 가까이서 확산을 겪은 판 수도 달라집니다.</p>
+<div class="scroll"><table aria-label="실제 확산 조건별 열 피해"><thead><tr><th>관측 조건</th><th>판 수</th><th>열 피해</th><th>지속 연소 포함 무피해율</th><th>합류</th></tr></thead><tbody id="exposed"></tbody></table></div>
+<p class="fine">무피해율은 해당 판 중 불·연소·용암 피해가 한 번도 없었던 비율입니다. 3칸 이내와 몸 겹침은 출발을 기다리는 동안부터 통과선 또는 첫 순간이동 전까지 기록했습니다. 분모가 없으면 —로 표기합니다.</p></details>
+<details><summary>네더의 같은 용암 원천을 놓고 길의 폭을 바꿔 보면</summary>
+<p>3.90.0의 0번 출발 기록입니다. 두 원천을 놓은 X 8에서 길을 가로지르는 한 줄을 봅니다. 아래 시간을 움직이면 용암이 어디까지 흘렀는지 두 폭을 동시에 비교할 수 있습니다.</p>
+<div class="flood">
+<label for="floodTick">시험 시작 후<input type="range" id="floodTick" min="1" max="190" value="50" step="1"><output id="floodTime" for="floodTick"></output></label>
+<div id="banks"></div>
+<p class="fine">주황 두 칸은 원천, 붉은색은 그때까지 용암이 흘러든 칸입니다. 회녹색은 용암이 닿지 않은 바닥이며 어두운 부분은 길 밖입니다.</p></div>
+<p class="fine" id="floodNote"></p></details>
+<details><summary>용암이 주변에 불을 붙인 경우</summary>
+<p>용암만 놓았습니다. 용암에 의한 발화 이벤트 직후 다음 관측에서 실제 불이 남아 있는지 확인했습니다. 이동 중 발화는 출발 뒤 주인에게 처음 합류하거나 순간이동하기 전까지입니다.</p>
+<div class="scroll"><table aria-label="용암에 의한 발화"><thead><tr><th>지형</th><th>판 수</th><th>용암 흐름</th><th>불도 붙음</th><th>이동 중 발화</th><th>열 피해</th><th>합류</th></tr></thead><tbody id="sparks"></tbody></table></div>
+<p class="fine" id="sparkResult"></p></details>
+<details><summary>용암 도랑 옆 바닥을 양털, 판자, 돌로 바꾸면</summary>
+<p>한 칸 아래로 흐르는 용암을 두고 도랑 양옆을 같은 재료로 깔았습니다. 원천 위치와 각 판의 출발 시각은 같습니다.</p>
+<div class="scroll"><table aria-label="도랑 옆 바닥별 발화와 우회"><thead><tr><th>바닥</th><th>판 수</th><th>발화</th><th>3칸 이내 발화</th><th>최소 간격 · 칸</th><th>열 피해</th><th>합류</th></tr></thead><tbody id="ditch"></tbody></table></div>
+<p class="fine">최소 간격은 각 판에서 늑대 몸과 도랑 가장자리 사이의 수평 거리가 가장 짧았을 때의 값입니다. 표에는 중앙값을 표시했습니다. 3칸 이내 발화는 출발 후 합류나 순간이동 전에 늑대 근처에서 용암이 불을 붙인 판입니다.</p></details>
+<div class="titleline"><div><h3>비탈길과 골짜기에서도 피했을까?</h3><p>같은 숲 지형에서 240개 출발 조건을 골랐습니다. 골짜기는 그 지형을 깎아 도약 통로를 남긴 뒤, 통로 가까이에 불이나 용암 한 칸을 놓았습니다.</p></div></div>
+<div class="scroll"><table aria-label="숲과 골짜기의 열원"><thead><tr><th>지형과 열원</th><th>판 수</th><th>이동 중 확산</th><th>열 피해</th><th>합류</th><th>중앙값 · 틱</th></tr></thead><tbody id="groves"></tbody></table></div>
+<p class="fine">180틱 안에 순간이동 없이 주인 4.5칸 이내의 땅을 밟으면 합류로 기록합니다. 불이 번지지 않은 경우도 포함합니다. 출발 조건이 같아도 실제로 불이 번진 시각과 위치는 다릅니다.</p>
+<details><summary>추가 검증에 사용한 출발 조건 120개</summary>
+<div class="scroll"><table aria-label="숲과 골짜기 추가 검증"><thead><tr><th>지형과 열원</th><th>판 수</th><th>이동 중 확산</th><th>열 피해</th><th>합류</th><th>중앙값 · 틱</th></tr></thead><tbody id="verify"></tbody></table></div>
+<p class="fine">같은 숲을 다른 번호로 잘라 시험했습니다. 지형과 열원의 조합을 고를 때 사용한 출발 번호와 겹치지 않습니다. 같은 장소가 일부 포함될 수 있습니다.</p></details>
+<details><summary>피해 사례가 나온 골짜기 일곱 곳을 다시 뛰어 보면</summary>
+<div class="scroll"><table aria-label="같은 골짜기의 반복 시험"><thead><tr><th>고정 지형</th><th>판 수</th><th>이동 중 확산</th><th>몸과 겹친 확산</th><th>열 피해</th><th>추락</th><th>합류</th></tr></thead><tbody id="replays"></tbody></table></div>
+<p class="fine">출발점과 열원을 고정하고 처음 다섯 곳은 각각 64판, 2438번·723번·228번은 각각 120판 반복했습니다. 몸과 겹친 확산은 불이나 용암이 새로 생긴 칸에 늑대의 몸이 이미 걸쳐 있던 판입니다. 위의 숲과 골짜기 시험과 따로 집계했습니다.</p></details>
+<details><summary>도약한 뒤 발아래로 불이 번진 순간을 재현하면</summary>
+<p>2438번 지형의 원래 불은 그대로 두고, 골짜기 첫 칸에 불을 한 칸 더 놓았습니다. 발화 시각을 첫 공중 틱에서 세어 바꿨습니다.</p>
+<div class="scroll"><table aria-label="공중 발화 재현"><thead><tr><th>발화 시점</th><th>시도</th><th>실제 설치</th><th>열 피해</th><th>첫 피해가 그 칸</th><th>추락</th><th>합류</th></tr></thead><tbody id="crosswind"></tbody></table></div>
+<p class="fine" id="delay"></p></details>
+<details><summary>불이 두 칸 연속으로 번지면</summary>
+<p>같은 골짜기에서 두 번째 공중 틱에 출발대 끝을 먼저 불로 바꾸고, 공중 3~8틱째에 바로 앞 칸에도 불을 놓았습니다. 한 번이라도 도약해야 불을 추가할 수 있습니다.</p>
+<div class="scroll"><table aria-label="두 칸 연속 발화"><thead><tr><th>버전</th><th>시도</th><th>첫 설치</th><th>몸과 겹침</th><th>두 번 모두 설치</th><th>열 피해</th><th>추락</th><th>합류</th></tr></thead><tbody id="doubleFire"></tbody></table></div>
+<p class="fine" id="doubleNote"></p>
+<h3>옆으로 한 칸, 위로 한 칸 번진 불</h3>
+<p>실제 숲에서 피해가 난 두 골짜기를 다시 만들었습니다. 각각 불과 용암으로 시작해 도약 후 3~8틱에 더 높은 블록의 옆면에 불을 놓았습니다. 피해와 합류는 추가 발화가 실행된 판에서 셌습니다.</p>
+<div class="scroll" tabindex="0"><table><thead><tr><th>골짜기</th><th>시도</th><th>발화 실행</th><th>몸과 겹침</th><th>열 피해</th><th>추락</th><th>합류</th></tr></thead><tbody id="raisedFire"></tbody></table></div></details>
+<details><summary>골짜기 끝에서 불이 발밑까지 번지면</summary>
+<p>낙엽 골짜기에서 32틱째 도약대 옆에 불 한 칸을 직접 더했습니다. 불에 닿아 처음 입은 피해와, 그 자리를 벗어나지 못해 오래 닿은 경우를 구분합니다.</p>
+<div class="scroll"><table aria-label="골짜기 도약대 추가 발화"><thead><tr><th>강제 발화</th><th>판 수</th><th>설치 시 겹침</th><th>열 피해</th><th>연속 10틱 이상 접촉</th><th>최장 접촉 · 틱</th><th>추락</th><th>합류</th></tr></thead><tbody id="lipfire"></tbody></table></div>
+<p class="fine" id="pawResult"></p></details>
+<div class="titleline"><div><h3>세 마리가 달리는 주인을 따라갈 때</h3><p>주인은 마른 가장자리로 달려간 뒤 반대편에서 멈췄습니다. 한 마리라도 다치거나 순간이동하면 해당 판을 셉니다.</p></div></div>
+<div class="scroll"><table aria-label="세 마리 전체의 합류"><thead><tr><th>시험 지역</th><th>판 수</th><th>열 피해</th><th>순간이동</th><th>전원 합류</th><th>무사 합류</th></tr></thead><tbody id="packs"></tbody></table></div>
+<p class="fine">주인이 멈춘 뒤 각 늑대가 첫 순간이동 전에 한 번씩 합류해야 전원 합류입니다. 무사 합류는 관측 종료까지 세 마리 모두 피해·추락·순간이동이 없었던 경우만 셉니다.</p>
+<p class="fine">마지막 네 행은 별도 재현 시험입니다. 자유 이동을 먼저 보고, 이어서 용암이 생기기 전에 한 마리에게만 경로를 한 번 지정했습니다. 용암이 생긴 뒤에는 이동에 개입하지 않았습니다. <span id="stride"></span> 20 TPS에서는 걷기 조건으로 다른 출발 번호를 사용했습니다.</p>
+<div class="additional" id="tight"></div>
+<details><summary>도약 직후 모서리를 바꾼 시점별 결과</summary>
+<div class="scroll"><table aria-label="뒤쪽 모서리에 열원 설치"><thead><tr><th>열원 설치 시점</th><th>판 수</th><th>통과</th><th>열 피해</th><th>추락</th><th>가장 긴 공중 정지 · 틱</th></tr></thead><tbody id="corners"></tbody></table></div>
+<p class="fine">도약 직후 출발대 모서리에 불 또는 용암을 직접 놓고 28틱 뒤 치웠습니다. 첫 설치 직후 궤도를 바꾸거나, 출발대로 돌아왔다가 다시 뛰어 통과할 수 있습니다.</p></details>
+<details><summary>도약하자마자 몸에 직접 놓은 경우</summary>
+<div class="scroll"><table aria-label="도약 직후 늑대 위치에 직접 열원 설치"><thead><tr><th>몸에 놓은 열원</th><th>판 수</th><th>열 피해</th><th>추락</th><th>통과</th><th>순간이동</th></tr></thead><tbody id="takeoff"></tbody></table></div>
+<p class="fine">첫 공중 틱에 늑대가 있는 칸을 바꿨습니다. 이때 이미 입은 피해와 이후 골짜기에 떨어지는지를 따로 봅니다. 통과한 뒤 구조된 경우도 순간이동에 포함했습니다.</p></details>
+<div class="titleline"><div><h3>착지 직전에 불이나 용암이 생기면</h3><p>세 칸 너비의 틈을 뛰기 시작한 뒤 건너편 한 칸을 바꿨습니다. 불과 용암을 같은 횟수로 놓았습니다.</p></div></div>
+<div class="scroll"><table aria-label="착지할 곳에 직접 놓은 열원"><thead><tr><th>도약 후 설치 시점</th><th>판 수</th><th>무사 통과</th><th>열 피해</th><th>추락</th><th>통과 뒤 순간이동</th></tr></thead><tbody id="landings"></tbody></table></div>
+<p class="fine">자연 확산과 별개의 실험입니다. 무사 통과는 통과선에 도달하고 관측이 끝날 때까지 피해·추락·순간이동이 모두 없었던 판입니다. 도약 후 1틱은 첫 공중 표본입니다. 추락은 출발 높이보다 3칸 넘게 내려간 경우입니다.</p>
+<div class="titleline"><div><h3>골짜기 건너편이 더 낮으면</h3><p>도약하면 출발점보다 약 1.25칸 더 높이 올라갑니다. 착지점이 세 칸 아래이면 뛰어오른 높이까지 합쳐서 낙하 피해가 날 수 있습니다.</p></div></div>
+<div class="scroll"><table aria-label="낙차와 착지점 선택"><thead><tr><th>착지 조건</th><th>판 수</th><th>통과</th><th>낙하 피해</th><th>사망</th><th>순간이동</th></tr></thead><tbody id="drops"></tbody></table></div>
+<p class="fine" id="shelf"></p>
+<div class="titleline"><div><h3>세 칸 틈 너머로 올라갈 때</h3><p>건너편이 한 칸 높으면 공중에 머무는 시간이 줄어듭니다. 양쪽 가장자리를 디딜 수 있는지 확인하고, 도약 후에도 착지점을 다시 살핍니다.</p></div></div>
+<div class="scroll"><table aria-label="높은 착지대"><thead><tr><th>지형</th><th>판 수</th><th>도약</th><th>통과</th><th>피해</th><th>추락</th><th>순간이동</th></tr></thead><tbody id="rims"></tbody></table></div>
+<p class="fine" id="rimResult"></p>
+</section>
+<section id="pace"><div class="titleline"><div><span class="overline">03 &nbsp; / &nbsp; 지형별 이동 시간</span><h2>통과한 늑대가 걸린 시간</h2><p>통과 시간이 짧을수록 막대도 짧습니다. 함께 표기한 통과 횟수로 실패한 판도 확인할 수 있습니다.</p></div><div class="legend"><span><i></i>3.89.0</span><span><i style="background:#178261"></i>3.90.0</span><span>중앙값 · 틱</span></div></div>
+<div class="bars" id="bars"></div><div id="limits" class="additional"></div>
+<div class="titleline"><div><h3>직접 건널 수 있는 길과 멈춰야 하는 길</h3><p>판정은 주인에게 순간이동하기 전에 통과선에 닿았는지로 정합니다. 피해와 순간이동은 관측이 끝날 때까지 한 번이라도 기록된 판 수입니다.</p></div></div>
+<div class="scroll"><table aria-label="혼합 장애물과 눈길"><thead><tr><th>조건</th><th>판 수</th><th>점프</th><th>통과</th><th>피해</th><th>순간이동</th></tr></thead><tbody id="winterRows"></tbody></table></div>
+<p class="fine">혼합 지형은 대각선 접근, 좁은 길과 세 마리 추종 등을 포함합니다. 별도 8조건에서는 문이 닫히거나 착지점이 무너지고, 벽이나 천장에 몸이 걸리거나, 체력이 부족합니다. 이때는 뛰어넘지 않는 편이 안전합니다.</p>
+<div class="titleline"><div><h3>움직이는 주인을 따라 32칸</h3><p id="roadSummary"></p></div></div>
+<div class="scroll"><table aria-label="32칸 연속 장애물"><thead><tr><th>지형</th><th>통과</th><th>시간 · 틱</th><th>전진 · 칸/초</th><th>느린 틱 · %</th><th>순간이동</th></tr></thead><tbody id="roads"></tbody></table></div>
+<p class="fine">각 24판씩 달렸습니다. 시간과 속도, 느린 틱 비율은 통과한 판의 중앙값입니다. 처음 4틱을 제외하고 한 틱에 0.08칸 미만 전진한 경우를 느린 틱으로 셌습니다. 초당 속도는 20틱 기준이며 옆으로 이동한 거리는 뺐습니다.</p>
+<details id="normalRoad"><summary>같은 12개 코스를 20 TPS에서 달렸을 때</summary>
+<p class="fine" id="road20Summary"></p>
+<div class="scroll"><table aria-label="20 TPS로 진행한 32칸 연속 장애물"><thead><tr><th>지형</th><th>통과</th><th>시간 · 틱</th><th>전진 · 칸/초</th><th>느린 틱 · %</th><th>순간이동</th></tr></thead><tbody id="road20"></tbody></table></div></details>
+<div class="additional" id="wave"></div></section>
+<section id="policy">
+<div class="titleline"><div><span class="overline">04 &nbsp; / &nbsp; 추종과 전투</span><h2>언제 뛰고, 언제 물었을까</h2>
+<p>각 칸은 3.89.0 → 3.90.0 순입니다. 시간과 피해량을 제외한 숫자는 해당 행동이 한 번이라도 나온 판 수입니다.</p></div></div>
+<h3>주인을 따라갈 때와 쉴 때</h3>
+<p class="fine">평소 추종은 두 칸의 틈을 넘는 데 평지 네 칸만큼의 비용을 더합니다. 가까운 길을 걸어서 갈 수 있는지 보고, 너무 멀거나 우회로가 없으면 뛰어넘습니다. <button id="watchGap" class="jumpLink">실제 경로 보기 ↑</button></p>
+<div id="gapRows"></div>
+<p class="fine">일반 추종에서는 주인만 옮겼습니다. 경로 요청 두 조건은 출발할 때 탐색을 한 번 요청하고 이후 움직임을 맡겼습니다. 직선 통과는 틈의 가운데를 가로지른 판입니다.</p>
+<div class="additional" id="restRows"></div>
+<details id="idleExtra"><summary>산책 중에 한 칸 턱이나 틈을 만나면</summary>
+<p>주인을 가까이 세우고 서버에 짧은 산책을 한 번 요청했습니다. 점프 입력 시험은 지면에서 바닐라 점프 의사를 한 번 넣었습니다. 속도나 위치는 바꾸지 않았습니다. 마지막 줄에서는 주인이 턱 너머로 이동합니다.</p>
+<div id="idleRows"></div><p>점프 요청과 취소는 서버의 점프 이벤트를 기준으로 셌습니다. 이륙은 실제로 땅을 떠나 상승한 순간입니다. 점프 입력만 넣은 조건에는 목적지가 없습니다.</p></details>
+<h3>허스크를 상대할 때</h3>
+<div id="lungeRows"></div>
+<p class="fine">공격 도약은 플러그인이 의도적으로 뛰어든 경우입니다. 이륙은 지면에서 위로 떠오른 움직임을 모두 포함합니다. 피격 직후는 피해를 입은 틱부터 2틱 뒤까지입니다. 넉백과 턱을 오르는 동작도 이륙으로 관측될 수 있습니다. 허스크의 속도를 낮춰 조건을 맞췄습니다.</p>
+<details id="defenseExtra"><summary>궁수와 여러 적을 만났을 때</summary>
+<p>궁수와 약탈자, 양쪽에서 쏘는 스켈레톤은 처음에 늑대를 겨눕니다. 나머지 두 조건에서는 적이 주인을 먼저 노립니다. 세 마리 조건의 늑대 피격은 대표 한 마리만 관측하고 사망·소실은 무리 전체에서 확인했습니다.</p>
+<div id="defenseRows"></div></details>
+<h3>크리퍼가 노리는 대상에 따른 반응</h3>
+<div id="sweepRows"></div>
+<p class="fine">크리퍼의 이동과 자율 행동을 끄고 75틱 동안 표적을 확인했습니다. 접근 중 전환은 11틱째 늑대로 바꿨습니다. 밀어냄은 첫 물기 4틱 뒤 주인과 크리퍼 사이가 더 멀어진 판입니다. 자기 표적 물기는 공격을 적중시킨 순간 크리퍼가 그 늑대를 노리고 있던 경우입니다.</p>
+<h3>방패가 공격과 구조에 미친 영향</h3>
+<p>26틱째에 늑대를 풀었습니다. 위 네 조건은 불이 붙기 전이고 아래 여섯 조건은 늑대를 풀면서 직접 점화했습니다. 방패를 내리거나 등을 돌린 시점은 30틱입니다. 첫 물기 시간은 실험 시작부터 첫 적중까지 걸린 틱의 중앙값입니다.</p>
+<div id="shieldRows"></div>
+<p class="fine">방어 중은 26틱째 실제로 막기가 성립한 판 수입니다. 막 올린 방패는 손에 쥐고 사용을 시작했지만 이 시점에는 공격을 막지 못합니다. 점화 전 공격은 방패와 관계없이 허용합니다. 주인이 정면을 막고 있는 동안은 점화 후 구조 물기를 보류합니다.</p>
+<div class="titleline"><div><h3>실제 AI로 추격하는 크리퍼</h3>
+<p>가만히 선 주인, 다섯 조건을 각각 128번 시험했습니다. 체력 8은 하트 네 칸입니다. 양쪽의 난수와 표적 전환 시점은 다릅니다.</p></div></div>
+<div id="stalkRows"></div>
+<div class="panel fightPanel">
+<div class="fightTop"><div><strong>크리퍼의 표적과 거리</strong><p id="fightWhy"></p></div>
+<select id="fightCase" aria-label="크리퍼 관측 선택"><option value="TEAMFUSE">세 마리 호위</option><option value="CHASEFUSE">근거리 추격</option><option value="TAGCHASE">근거리 표적 전환</option><option value="TAGPOWER">충전 크리퍼 표적 전환</option></select></div>
+<div id="fightCharts" class="tracks"></div>
+<div class="key"><span>◇ 주인</span><span>● 늑대</span><span style="color:#ffae7a">■ 크리퍼</span><span>점선 · 현재 표적</span><span>한 칸은 1블록</span></div>
+<div class="timeline"><button id="firstContact">첫 물기 부근</button><input aria-label="추격 시간" type="range" id="fightClock" min="1" max="135" value="26"><output id="fightTime" for="fightClock"></output><button id="fightEnd">끝으로</button></div>
+</div>
+<p class="fine">위에서 본 실제 좌표입니다. 크리퍼가 사라지면 마지막 관측 지점에 멈춥니다. 물기는 서버에 반영된 다음 표본에 나타납니다. 거리 표시는 크리퍼 기준이며 늑대가 여럿이면 가장 가까운 한 마리까지 잽니다. 표적 전환 두 장면은 시험에서 늑대를 쫓게 한 뒤 지정한 틱에 주인을 보게 했습니다. 아래 피해량은 한 판 전체의 기록입니다.</p>
+<details id="stickyExtra"><summary>도망가는 늑대를 오래 쫓아오면</summary>
+<p>표적을 오래 유지한 뒤 주인에게 급히 돌리는 시험입니다. 전환 시점을 26틱부터 86틱까지 4틱 간격으로 바꿨습니다. 첫 추격 대상과 전환은 실험에서 지정하고, 이동·점화·피해는 서버에 맡겼습니다. 위의 자율 행동 640판과 따로 봐 주세요.</p>
+<div id="stickyRows"></div>
+<p>추격 유지는 지정한 시간 내내 늑대가 표적이었던 판 수입니다. 도중에 크리퍼가 사라지면 그 시점까지만 관측합니다. 두 버전 모두 전체 시도를 피해의 분모로 삼았습니다.</p></details>
+<details id="fuseExtras"><summary>방패와 점화, 공격 취소 등 19개 추가 조건</summary>
+<p>각 32판입니다. 처음 다섯 조건은 별도 소규모 반복입니다. 나머지는 제자리에서 직접 점화하는 조건입니다. 이 표의 방패 세 조건에서는 늑대가 첫 틱부터 움직여 점화 전에 공격할 수 있습니다. 짧은 도화선과 두 곳의 동시 폭발처럼 밀어내도 피해가 남는 조건이 포함됩니다.</p><div id="fuseRows"></div>
+<p class="fine">자신을 노릴 때 적중한 선제공격과 점화 중 물기는 따로 집계했습니다. 취소 시험은 첫 공격을 서버에서 취소한 뒤 다른 늑대의 재시도를 관찰했습니다.</p></details>
+</section>
+<section id="full">
+<div class="titleline"><div><span class="overline">05 &nbsp; / &nbsp; 상세 기록</span><h2>코스별 결과 검색</h2><p>이동 코스와 산책, 재시험, 20 TPS 결과를 담았습니다. 밑줄이 있는 코스를 누르면 위에서 실제 경로를 볼 수 있습니다. 추종 경로 선택과 전투 기록은 위 표에 따로 모았습니다.</p></div></div>
+<div class="controls"><input type="search" id="search" placeholder="마그마, 계단, LAVARUN…" aria-label="코스 검색"><select id="group" aria-label="실험 그룹"></select><select id="focus" aria-label="결과 필터"><option value="">모든 결과</option><option value="hurt">피해 발생</option><option value="fail">3.90.0 미통과 포함</option><option value="port">순간이동 포함</option><option value="gain">통과 횟수 증가</option><option value="cost">통과 시간 증가</option></select><span id="total" aria-live="polite"></span></div>
+<div class="scroll results" tabindex="0"><table><thead><tr><th>코스 · 조건</th><th>판 수</th><th>통과</th><th>중앙값</th><th>95백분위</th><th>피해</th><th>순간이동</th><th>사망·소실</th></tr></thead><tbody id="detail"></tbody></table></div>
+<p class="fine">3.89.0 → 3.90.0 순입니다. 시간은 통과한 판의 틱 수이고, 피해는 대표 늑대가 어떤 이유로든 피해를 받은 판 수입니다. 세 마리 확산 시험은 이 표에서 대표 늑대를, 위의 합류 표에서 세 마리 전체를 비교합니다. 숲과 골짜기의 통과 기준은 주인 합류입니다. HOTTURN은 주인이 돌아선 뒤 복귀한 횟수와 그때부터 걸린 시간입니다. 산책 코스의 통과는 지정한 위치에 접근한 횟수이므로 위험한 쪽에서 적을수록 좋습니다.</p>
+</section>
+<section><h2>읽기 전에 알아둘 점</h2><details open><summary>순간이동과 통과 판정</summary><p>일반 장애물 코스는 x 약 0.5에서 출발해 x 12 이상인 지면에 닿아야 합니다. 자연 확산 코스는 별도로 주인의 4.5칸 안까지 돌아왔는지 확인합니다. 첫 순간이동 이후의 통과는 제외합니다. 순간이동 횟수가 표시된 판은 도착한 다음에 순간이동했을 수도 있습니다.</p><p>닫힌 문이나 짧은 착지대, 몸이 지날 수 없는 천장과 끊긴 길은 안전성을 보기 위한 코스입니다. 통과하지 않는 것이 맞는 경우가 있어 전체 코스를 하나의 성공률로 합치지 않았습니다.</p></details>
+<details><summary>산책, 직접 설치, 지형 변경</summary><p id="later"></p><p>산책 시험은 늑대의 길찾기에 한 번 보행을 요청한 뒤 지정한 위치의 2.55칸 안에 들어오는지 확인합니다. 보행 요청을 거절해도 이후 실제 움직임을 끝까지 측정합니다. 착지점을 바꾸는 시험은 실제 점프 뒤 지형을 바꾼 판을 따로 셉니다.</p></details>
+<details><summary>서버와 통계</summary><p>Java 25, Paper 26.4 빌드 64의 격리 시험장에서 시험용 플레이어와 성체 늑대를 사용했습니다. 같은 배치와 입력 순서를 맞췄고 불이 번지는 시점과 바닐라 행동의 난수는 서로 다릅니다. 표에 표시한 차이를 다른 월드의 피해 확률로 일반화할 수 없습니다.</p><p>기본 시험의 목표 속도는 80 TPS입니다. 20 TPS 별도 확인과 설정별 대조군은 동봉한 CSV에 있습니다. 20 TPS에서 20틱은 1초입니다. 중앙값과 95백분위는 통과한 판에서만 계산하며, 통과 판이 없으면 —로 표시합니다.</p></details></section>
+</main>
+<footer><span>TrailFang · Paper 26.4 · 로컬 실험 기록</span><a href="#top">맨 위로 돌아가기 ↑</a></footer>
+<script>
+"use strict";
+const data=__REPORT_DATA__;
+const $=id=>document.getElementById(id),fmt=n=>n===""?"—":Number(n).toLocaleString('ko-KR',{maximumFractionDigits:2});
+const {now,old,table,examples}=data,grid=new Map(table.map(([k,b,a])=>[k,[b,a]]));
+const find=(g,k)=>grid.get(g+"/"+k);
+const pair=(a,b)=>'<span class="prev">'+fmt(a)+'</span> → <b>'+fmt(b)+'</b>';
+const duo=(o,n,k)=>pair(o[k],n[k]);
+const versions=["3.89.0","3.90.0"];
+const groups={rough:"평지와 험지",ground:"위험물과 착지",mixed:"혼합 지형·무리",reserve:"체력과 좁은 길",spread:"확산 · 오버월드",nether:"확산 · 네더",surprises:"돌발 상황 · 오버월드",falls:"돌발 상황 · 네더",stroll:"산책",nature:"숲과 협곡 1",wild:"숲과 협곡 2",heat:"열원·직접 설치",steps:"턱과 틈",changes:"공중에서 바뀐 착지점",route:"우회 경로"};
+groups.winter="가루눈과 천장 점적석";
+Object.assign(groups,{repeatfire:"추가 확산 · 오버월드",normal:"20 TPS · 험지",slowfire:"20 TPS · 오버월드",slownether:"20 TPS · 네더"});
+Object.assign(groups,{road:"32칸 연속 장애물",air:"세 칸 도약 · 첫 틱",lateair:"세 칸 도약 · 2~9틱",air20:"20 TPS · 세 칸 도약",atlas1:"장거리 길찾기 1",atlas2:"장거리 길찾기 2",chase:"몬스터 추격"});
+Object.assign(groups,{packfire:"세 마리 · 오버월드",packnether:"세 마리 · 네더",wildheat:"숲과 골짜기 · 열원 2",natureheat:"숲과 골짜기 · 열원 1",corner:"도약 중 모서리 변화",throat:"좁은 통로",chicane:"혼합 열원"});
+Object.assign(groups,{hills:"32칸 비탈과 절벽",seam:"추가 확산 · 용암 원천"});
+groups.descent="골짜기와 낙하 피해";
+groups.walknormal="20 TPS · 걷는 중 용암";
+groups.drystep="네더 · 비탈에서 더 멀리 대기";
+groups.drycrest="네더 · 갑자기 흐를 때 더 멀리 대기";
+[1616,1696,1776,1856].forEach((v,i)=>groups["packhead"+v]="세 마리 · 전방 용암 "+(i+1));
+["",9200,10200,11200].forEach((v,i)=>groups["walkflow"+v]="세 마리 · 용암에 빠른 접근 "+(i+1));
+[8200,9200,10200,11200].forEach((v,i)=>groups["walkpace"+v]="세 마리 · 걷는 중 용암 "+(i+1));
+groups.midcorner="도약 중 모서리 변화 · 3~6틱";
+groups.litter="고정 지형 · 낙엽";
+groups.airbank="고정 지형 · 도약 중 발화";
+groups.sideflow="고정 지형 · 옆으로 흐른 용암";
+groups.wateredge="고정 지형 · 물가";
+groups.dryedge="고정 지형 · 낮은 턱";
+groups.takeoff="도약 직후 몸에 직접 설치";
+groups.verifyland="추가 검증 · 숲과 골짜기";
+groups.verifyheat="추가 검증 · 숲과 골짜기 열원";
+groups.wave="추가 검증 · 불규칙한 비탈";
+groups.road20="20 TPS · 32칸 달리기";
+groups.rims="높은 착지대와 모서리";
+groups.sparks="용암이 붙인 불";
+groups.ditch="용암 도랑";
+groups.woodbank="고정 지형 · 723번";
+groups.gully228="고정 지형 · 228번";
+groups.windbank="고정 지형 · 2438번";
+groups.pawtest="서 있을 때 발밑에 불";
+groups.lipfire="도약대 옆 강제 발화";
+groups.crosswind="도약 중 발아래 발화";
+groups.twice="도약 중 두 칸 연속 발화";
+const names={LEVEL:"평지",TREADS:"계단 네 단",STEEPS:"한 칸 높이 연속 턱",ROLLING:"오르내리는 비탈",LAYERED:"눈 층",SHALLOWSLAB:"반 블록과 낮은 바닥",HATCHES:"낮고 높은 다락문",PANELS:"세운 다락문",GATEHOUSE:"열린 문 두 개",SALOON:"엇갈린 문 두 개",LOCKEDLEAF:"닫힌 문",RODROW:"세로 엔드 막대",RODBAR:"가로 엔드 막대",SPIRES:"점적석 세 줄",CAVEROAD:"점적석·막대·다락문",DINNER:"상자·가마솥·케이크",CRAGS:"비탈·막대·점적석",SLOPECHASE:"험지 허스크 추격",DROPSILL:"반 블록과 틈",COALS:"마그마 한 칸",HOTPAIR:"마그마 두 칸",EMBER:"짧은 마그마 섬",CAMP:"모닥불",BRAMBLE:"열매 덤불",HOTROOF:"낮은 천장·마그마 한 칸",WEAKPAWS:"다친 늑대·낮은 천장",LOWCOAL:"낮은 천장·마그마 두 칸",LOWEMBER:"마그마 옆길·낮은 천장",SLOWCOAL:"낮은 천장·마그마 세 칸",FIRELINE:"불 한 줄",LAVASLOT:"용암 한 줄",HOTWIDE:"마그마 일곱 칸",BURNWALL:"영혼 불",HOTTURN:"점프 중 주인 복귀",HOTCHASE:"마그마 너머 허스크 추격",COALCHANGE:"착지점에 불",COALSHUT:"착지점에 벽",SHORTPAD:"짧은 착지대",MIXTRAIL:"다락문·문·마그마·막대·점적석",ANGLEDPAIR:"비스듬한 마그마 진입",ANGLEDHATCH:"대각선 다락문",ANGLEDPEAK:"대각선 비탈",SKIRT:"턱과 다락문·점적석",MOVETRAIL:"움직이는 주인과 혼합길",PACKCOAL:"세 마리·마그마",PACKCRAGS:"세 마리·비탈",PACKHATCH:"세 마리·다락문",LOWSOUL:"영혼 모닥불·낮은 천장",SOULFLAME:"영혼 모닥불",FROSTED:"가루눈",SHORTPOST:"돌담",TIGHTROD:"좁은 길과 엔드 막대",RODGATE:"막대와 문",SOULPIT:"마그마 뒤 영혼 불",DOORSLAM:"접근 중 문 닫힘",DANGLING:"천장의 점적석",SPILLPAD:"착지점에 용암",COLLAPSEPAD:"착지대 붕괴",COLDPAWS:"다친 늑대·마그마",BERRYROOF:"열매 덤불 한 칸·낮은 천장",LOWBERRY:"열매 덤불 두 칸·낮은 천장",LOWCANYON:"좁은 통로·마그마 한 칸",COALROSE:"마그마 뒤 시든 장미",RESERVE:"체력 18",WOUNDED:"체력 17",NARROWPAIR:"좁은 통로·마그마 두 칸",COALPOOL:"마그마 뒤 용암",CROOKED:"엇갈린 문과 점적석",HALFDOOR:"반 블록과 문",LOWPANEL:"낮은 천장·세운 다락문",BRUSHFIRE:"나뭇잎을 타는 불",FIREBANK:"한쪽 양털 화재",FIREPASS:"양쪽 불길",GRASSFIRE:"잔디와 불",FIRERIDGE:"비탈 화재",FLASHOVER:"도중에 생긴 불",LAVAFAN:"측면 용암 두 칸 거리",LAVAFALL:"옆으로 떨어지는 용암",LAVARUN:"측면 용암 한 칸 거리",LAVAPASS:"양쪽 용암·폭 17칸",LAVARISE:"높은 용암",LAVASEAM:"비탈과 마그마 옆 용암",LAVAHEAD:"진행 방향에 생긴 용암",LAVASTEP:"비탈 위의 용암",LAVACHUTE:"수로에서 흐르는 용암",LAVAPLAIN:"넓은 평지의 용암",LAVAVALLEY:"양쪽 용암·폭 29칸",LAVASURGE:"넓은 길에 생긴 용암",FIRENEAR:"바로 옆 불길",FIRESQUEEZE:"한 칸 폭의 불길 사이",FIREWIND:"이동 중 양쪽에 생기는 불",FIRECROSS:"대각선 화재",LAVASKEW:"대각선 용암",LAVARAIN:"머리 위의 낙하 용암",LAVACREST:"비탈에 생긴 용암",LAVADROP:"마그마 너머에 생긴 용암",RESTDRY:"마른 바닥 대조",RESTFIRE:"불 근처 산책",RESTLAVA:"용암 근처 산책",RESTIGNITE:"걷는 중 불이 붙음",RESTEDGE:"양털과 돌 경계",GROVE:"숲",GULLY:"골짜기",RUNFIRE:"달리는 도중 불 설치",RUNFLOW:"달리는 도중 용암 설치",FOOTSTEP:"발 앞에 용암 설치",UNDERFOOT:"몸이 있는 칸에 용암 설치",SLABRISE:"반 블록 오르기",SLABLIP:"반 블록 모서리",FIRE:"고정 불",FLOW:"용암 흐름",PIT:"용암 구덩이",SOURCE:"용암 원천",TWO:"두 칸 틈",BURNPIT:"불 구덩이",LOWARCH:"낮은 아치",FALLING:"낙하 용암",SHUT:"착지대 벽",IGNITE:"착지점 발화",POUR:"착지점 용암",LATEHOLE:"뒤늦은 바닥 붕괴",CLOSED:"닫힌 문",HIGH:"높은 벽",TOOWIDE:"너무 넓은 틈"};
+Object.assign(names,{ROADPLAIN:"평지",ROADRIDGE:"연속 계단",ROADHATCH:"다락문 아홉 개",ROADDOORS:"엇갈린 열린 문",ROADCOAL:"마그마 한두 칸 반복",ROADROCK:"엔드 막대와 점적석",ROADMIX:"다섯 장애물 두 번씩",ROADTURN:"혼합 장애물과 방향 전환",
+ SNOWPAD:"가루눈 한 칸",SNOWPAIR:"가루눈 두 칸 깊이",SNOWLEVEL:"지면과 같은 높이의 가루눈",SNOWDEEP:"가루눈 세 칸 깊이",ICICLE:"점적석 아래 영혼 모닥불",LOWICICLE:"낮은 점적석과 영혼 모닥불",
+ ANGLEDPAIR:"대각선 마그마",ANGLEDHATCH:"대각선 다락문",ANGLEDPEAK:"대각선 점적석",SKIRT:"반 블록과 흙길",MOVETRAIL:"달리는 주인을 따라가기",PACKCOAL:"세 마리 · 마그마",PACKCRAGS:"세 마리 · 비탈",PACKHATCH:"세 마리 · 다락문",LOWSOUL:"낮은 천장 · 영혼 모닥불",SOULFLAME:"영혼 모닥불",FROSTED:"바닥이 없는 가루눈",SHORTPOST:"돌담과 다락문",TIGHTROD:"좁은 엔드 막대 길",RODGATE:"엔드 막대 옆 열린 문",SOULPIT:"마그마와 영혼 불",DOORSLAM:"도중에 닫히는 문",DANGLING:"점적석 아래 마그마",SPILLPAD:"착지점에 용암",COLLAPSEPAD:"착지점 붕괴",COLDPAWS:"낮은 체력 · 마그마",
+ ROADBUMPS:"한 칸 턱 반복",ROADHILL:"언덕 오르내리기",ROADWAVE:"불규칙한 비탈",ROADCLIFF:"폭 세 칸 절벽길",
+ WIDEFIRE:"착지점에 불",WIDELAVA:"착지점에 용암",WIDEBREAK:"착지 발판 제거",WIDECLOSE:"착지점에 벽",WIDEFLARE:"늦게 놓은 불",WIDEPOUR:"늦게 놓은 용암",
+ WIDEIGNITE:"도약 직후 몸에 불",WIDEBUCKET:"도약 직후 몸에 용암",
+ LADDER:"사다리 오르기",LADDERDOWN:"사다리 내려가기",VINES:"덩굴",TOWER:"탑",HOUSE:"집",MAZE:"미로",BIGMAZE:"대형 미로",GAP3:"세 칸 틈",PIERS3:"연속 세 칸 틈",DROPGAP:"낮은 착지점",DIVE:"잠수",PLAINFAR:"장거리 평지",
+ LIFT:"수직 이동",BUBBLE:"거품 기둥",SWITCHBACKS:"구불구불한 길",RAVINE:"골짜기",CAVE:"동굴",TRAPDOOR:"다락문",SHALLOWDIVE:"얕은 물",LADDERCUT:"사다리 제거",LADDERHUNT:"사다리 추격",CAVEPACK:"동굴의 무리",MINE:"광산",SEALED:"닫힌 공간"});
+Object.assign(names,{WIDESPARK:"도약 직후 옆에 불",WIDEDRIP:"도약 직후 옆에 용암",FIREGROVE:"숲 · 불",LAVAGROVE:"숲 · 용암",FIREGULLY:"골짜기 · 불",LAVAGULLY:"골짜기 · 용암",NARROWLAVA:"용암 사이 한 칸 길",DOWSE:"용암이 사라진 통로",BARRICADE:"불과 용암 사이 굽은 길",LAVAARCH:"용암 옆 아치",FOUNDRY:"용암과 문턱",FIERYBANK:"불붙은 발판"});
+Object.assign(names,{
+ STEP:"한 칸 턱",LOW:"반 블록 세 단",DOUBLE:"두 번 넘는 턱",STAIR:"돌계단 다섯 단",TOPSLAB:"위쪽 반 블록",
+ SNOWSTEP:"눈 일곱 겹",THINSTONE:"진흙 턱",STAIRWAY:"두 칸 간격 오르막",BEND:"엇갈린 벽",NARROWSTEP:"한 칸 폭의 턱",
+ LOWCEILING:"낮은 천장 아래 턱",JUMP:"한 칸 틈",CHIN:"두 칸 틈 너머 턱",CLOSED:"틈 위의 낮은 천장",TOOWIDE:"세 칸 틈",
+ UP:"한 칸 높은 건너편",DOWN:"한 칸 낮은 건너편",HALF:"반 블록 착지대",TWICE:"이어지는 두 번의 점프",OFFSET:"엇갈린 징검돌",ZIG:"지그재그 징검돌",
+ BANK:"용암 웅덩이 가장자리",CURTAIN:"용암 폭포",FLAME:"영혼 불 옆길",DIKE:"돌벽 너머 양쪽 용암",SPILL:"옆에서 흐르는 용암",
+ TRICKLE:"바짝 붙은 용암 흐름",SPLASH:"한 칸 옆에 용암",DRIFTING:"용암이 흐를 자리로 산책",
+ GUSH:"착지점에 용암 흐름",SCORCH:"두 칸 틈 착지점 발화",FLASH:"점프 중 발화",FAULT:"점프 정점에 용암",
+ TSUNAMI:"두 칸 틈 위에서 용암 흐름",SPARK:"점프 정점에 불",BROKEN:"도약 직후 발판 붕괴",BREACH:"점프 중 발판 붕괴",
+ WALLSPARK:"착지점 발화와 옆벽",RIMSPARK:"착지점 발화와 절벽",HEATSPARK:"착지점 발화와 옆 용암",
+ FLATROAD:"평지",SIDEWALK:"한 칸 폭의 꺾인 길",STONEPASS:"두 벽 사이",WINDING:"높이가 다른 굽은 길",UNDERPASS:"낮은 출입구",
+ WALKAROUND:"돌아가는 길",RIVERBED:"무작위 징검돌",RIDGES:"높이가 다른 무작위 징검돌",BACKTRACK:"뒤로 돌아 나오는 길",
+ FORKPAD:"막다른 징검돌",SIDELIP:"한쪽으로 치우친 발판",ROOFLIP:"옆으로 열린 처마",DOGLEG:"직각으로 꺾인 발판",
+ RISER:"반 블록이 있는 오르막",TURNPIER:"세 번 꺾이는 징검돌",TRENCH:"옆길 끝의 도랑",LOWGATE:"반대쪽에 난 낮은 문",
+ TIPTOE:"한 줄짜리 발판 두 개",ALPINE:"계단식 능선",QUARRY:"채석장 계단",SPIRALHILL:"나선형 오르막",BURIED:"낮아지는 굴길",
+ CLIFFTRAIL:"절벽 옆의 반 블록",CANOPY:"착지점 위의 천장",LIPSTAIR:"뜀돌 직전 계단",SPLITRAMP:"갈라진 경사로",TRAPPIER:"두 번째 점프 아래 용암",
+ CARPET:"카펫 위의 점프",TWINLEVEL:"다리 아래에서 위로",RETURNING:"평지에서 돌아오는 주인",WALKFORK:"계속 걷는 주인",
+ FORKRETURN:"건너기 전에 돌아오는 주인",AIRRETURN:"점프 중 돌아오는 주인",CURVEDBANK:"곡선을 그리는 주인",
+ SWITCHBANK:"한쪽 길이 무너진 순간",MOVEBRIDGE:"가운데 다리 붕괴",LOSTLIP:"첫 발판 일부 제거",CRUMBLE:"둘째 발판 일부 제거",
+ LANDSLIDE:"좁아진 통로",BRANCHCUT:"출발 뒤 깎인 발판",SHIFTROOF:"갑자기 생긴 천장",NEWBRIDGE:"뒤늦게 놓인 다리",
+ UNSEAL:"뒤늦게 열린 벽",LATEPIER:"뒤늦게 놓인 징검돌",HOTSWAP:"도중에 생긴 불",PACKPIERS:"세 마리의 직각 점프",
+ PACKTREK:"세 마리의 징검돌",FORKCHASE:"징검돌 너머 허스크",HUNTPIER:"굽은 길 너머 허스크",BLINDEND:"출구 없는 섬",
+ NOBRIDGE:"넓은 틈",OVERGAP:"점프 정점 위의 천장",LIPWALL:"착지대 너머 턱",HIGHBANK:"높은 기슭",LOWBANK:"낮은 기슭",
+ BANKTURN:"옆으로 꺾이는 착지점",SHORTBANK:"가까운 기슭",CLOSEDBANK:"착지대 뒤의 벽",EAVES:"출발점의 처마",
+ DEEPROOF:"길게 뻗은 처마",RAISEDCOVER:"양쪽 처마 사이"
+});
+$("intro").textContent="버전마다 기본 시험 "+fmt(now.main.trials)+"판을 진행했습니다. 불길과 용암을 피해 주인 곁으로 돌아오는 과정과 장애물을 건너는 속도를 비교했습니다.";
+function stat(name,value,unit,note){
+  return '<div class="stat"><span>'+name+'</span><b>'+fmt(value)+'<i>'+unit+'</i></b><small>'+note+'</small></div>';
+}
+$("cards").innerHTML=stat("확산 시험 중 열 피해",now.dynamic.thermal," / "+fmt(now.dynamic.trials),"3.89.0에서 "+old.dynamic.thermal+"회 · 도착 뒤 포함")+
+ stat("순간이동 없이 주인 합류",now.dynamic.reunited," / "+fmt(now.dynamic.trials),"3.89.0에서 "+fmt(old.dynamic.reunited)+"회 · 확산 시험")+
+ stat("통과 가능한 기본 지형",now.rough.passed," / "+now.rough.trials,"3.89.0에서 "+old.rough.passed+"회 · 닫힌 문 제외")+
+ stat("32칸 연속 장애물 통과",now.road.passed," / "+now.road.trials,"3.89.0에서 "+old.road.passed+"회 · 평지 포함");
+const row=(label,k)=>'<tr><td>'+label+'</td><td>'+fmt(now[k].trials)+'</td>'+["onWay","thermal","passed","reunited"].map(m=>'<td>'+duo(old[k],now[k],m)+'</td>').join("")+'</tr>';
+$("thermal").innerHTML=row("불 · 오버월드","fire")+row("용암 · 오버월드","lava")+row("용암 · 네더","fast")+row("기본 확산 시험 전체","dynamic")+row("↳ 네더 양쪽 용암 · 17칸","blocked")+row("↳ 네더 양쪽 용암 · 29칸","valley")+row("추가 · 출발을 바꾼 12코스","repeatfire")+row("추가 · 용암 원천 4코스","seam")+row("추가 · 20 TPS","normalHeat");
+function note(t,p){return '<div><h3>'+t+'</h3><p>'+p+'</p></div>'}
+const banks=[["LAVAPASS",8],["LAVAVALLEY",14]].map(([scene,radius])=>{
+ const trail=examples.find(e=>e.group==="nether"&&e.scene===scene);
+ const first=new Map([[-3,1],[3,1]]);
+ for(const [t,x,y,z,lava] of trail.tracks[1].events)
+  if(lava&&x===8&&y===0&&Math.abs(z)<=radius&&!first.has(z))first.set(z,t);
+ return {radius,first,width:2*radius+1};
+});
+function showFlow(){
+ const tick=+$("floodTick").value;
+ $("floodTime").textContent=tick+"틱";
+ $("banks").innerHTML=banks.map(({radius,first,width})=>{
+  const cells=Array.from({length:29},(_,i)=>{
+   const z=i-14;
+   return Math.abs(z)>radius?"void":Math.abs(z)===3?"src":first.get(z)<=tick?"flow":"dry";
+  });
+  const dry=cells.filter(k=>k==="dry").length;
+  return '<div class="frow"><b>폭 '+width+'칸</b><span>용암 '+(width-dry)+'칸 · 남은 바닥 '+dry+'칸</span></div><div class="fgrid" aria-hidden="true">'+cells.map(k=>'<i class="'+k+'"></i>').join("")+'</div>';
+ }).join("");
+}
+$("floodTick").oninput=showFlow;
+showFlow();
+$("floodNote").textContent=banks.map(({width,first})=>"폭 "+width+"칸에서는 "+Math.max(...first.values())+"틱째까지 총 "+first.size+"칸에 용암이 닿았습니다.").join(" ")+" 이 줄에서 한 번이라도 용암이 닿은 칸을 누적했습니다.";
+$("findings").innerHTML=note("실제로 번지고 흐른 판","새 버전에서 자연 확산이 관측된 "+fmt(now.actual.trials)+"판 중 "+fmt(now.live.trials)+"판은 이동 구간에 확산이 있었습니다. 그중 열 피해는 "+now.live.thermal+"판이었습니다. 통과 후 뒤늦게 번지는 경우까지 보려고 시험이 끝날 때까지 기록했습니다.")+
+ note("무엇에 데였을까?","기본 확산 시험에서 처음 놓은 열원과 별개로 실제 불에 닿아 피해를 입은 판은 "+duo(old.dynamic,now.dynamic,"directFireTrials")+"회, 용암에 닿아 피해를 입은 판은 "+duo(old.dynamic,now.dynamic,"directLavaTrials")+"회입니다. 용암이 주변에 불을 붙일 수도 있습니다.")+
+ note("길이 닫혔던 네더","양쪽에서 흐르는 용암에 폭 17칸이 모두 덮이면 우회할 수 없습니다. 29칸으로 넓혔을 때 주인에게 합류한 횟수는 "+duo(old.valley,now.valley,"reunited")+"회였습니다.")+
+ note("발밑에 직접 놓으면 피하기 어렵습니다","불·용암을 이동 중인 발 앞이나 몸에 직접 설치한 "+now.forced.trials+"판 중 "+now.forced.hitOnPlacement+"판에서 설치한 틱에 피해가 났습니다. 기존 버전은 "+old.forced.hitOnPlacement+"판이었습니다. 이 실험은 위의 자연 확산과 별개입니다.");
+function moreRows(keys,metrics){
+ return keys.map(([k,title])=>'<tr><td>'+title+'</td><td>'+fmt(now[k].trials)+'</td>'+metrics.map(m=>'<td>'+duo(old[k],now[k],m)+'</td>').join("")+'</tr>').join("");
+}
+function noHeat(s){return s.trials?((s.trials-s.thermal)*100/s.trials).toFixed(2)+"%":"—"}
+$("waiting").innerHTML=moreRows([["waiting","기본 위치 · X 17.5"],["dryPost","추가 측정 · X 21.5"]],["ownerHurt","ownerHeatDeaths","thermal","reunited"]);
+$("exposed").innerHTML=[["actual","확산 이벤트 발생"],["live","출발 후 통과 전"],["advancing","출발 후 합류 전"],["close","통과 전 3칸 이내"],["overlap","통과 전 몸과 겹침"]].map(([k,t])=>
+ '<tr><td>'+t+'</td><td>'+duo(old[k],now[k],"trials")+'</td><td>'+duo(old[k],now[k],"thermal")+'</td><td>'+noHeat(old[k])+' → '+noHeat(now[k])+'</td><td>'+duo(old[k],now[k],"reunited")+'</td></tr>'
+).join("");
+Object.assign(names,{RIMUP:"한 칸 높은 착지대",RIMSHIFT:"높고 어긋난 착지대",RIMFIRE:"도약대 옆 화재",RIMLAVA:"틈 아래 용암",RIMROOF:"틈 위 낮은 천장",RIMWIDE:"너무 먼 착지대",RIMBREAK:"도약 뒤 착지대 제거",RIMIGNITE:"도약 뒤 착지대 발화",RIMPOUR:"도약 뒤 착지대에 용암",LAVABRUSH:"양쪽 덤불",LAVACUT:"얕은 도랑",LAVAWOODS:"숲길"});
+Object.assign(names,{RUSHGULLY:"낙엽 골짜기 · 32틱",PAWOPEN:"발밑의 불 · 평지",PAWLEDGE:"발밑의 불 · 절벽",PAWNOTCH:"발밑의 불 · 좁은 절벽"});
+$("lipfire").innerHTML=moreRows([["lipfire",names.RUSHGULLY]],["forcedOverlap","thermal","longContact","peakContact","falls","reunited"]);
+names.CROSSGULLY="도약 중 발아래 발화";
+Object.assign(groups,{raised234:"옆면 발화 · 불",raised257:"옆면 발화 · 용암"});
+$("raisedFire").innerHTML=Object.entries(data.raised).map(([g,rows])=>{
+ const values=versions.map(v=>k=>rows.filter(r=>r.version===v).reduce((n,r)=>n+r[k],0));
+ return '<tr><td>'+groups[g]+'</td><td>'+values[1]("trials")+'</td>'+["placed","forcedOverlap","thermal","falls","reunited"].map(k=>'<td>'+pair(...values.map(f=>f(k)))+'</td>').join("")+'</tr>';
+}).join("");
+const byAge=versions.map(v=>data.crossfire.filter(r=>r.version===v));
+$("crosswind").innerHTML=byAge[0].map((a,i)=>'<tr><td>'+a.airTick+'틱</td><td>'+a.trials+'</td>'+["placed","thermal","firstAtEdit","falls","reunited"].map(k=>'<td>'+duo(a,byAge[1][i],k)+'</td>').join("")+'</tr>').join("");
+const combined=k=>pair(...byAge.map(rows=>rows.reduce((sum,r)=>sum+r[k],0)));
+const totals=versions.map(ver=>key=>data.twoFires.filter(r=>r.version===ver).reduce((s,r)=>s+r[key],0));
+$("doubleFire").innerHTML=totals.map((sum,i)=>'<tr><td>'+versions[i]+'</td>'+["trials","bankFire","bankOverlap","placed","thermal","falls","reunited"].map(k=>'<td>'+sum(k)+'</td>').join("")+'</tr>').join("");
+$("doubleNote").textContent="표의 피해·추락·합류는 두 번 모두 설치한 판에서 셌습니다. 출발대 끝에 불을 추가하는 순간 몸과 겹치지 않은 판만 보면 열 피해가 "+totals.map((sum,i)=>versions[i]+"에서 "+sum("notOverlapping")+"판 중 "+sum("clearHits")+"판").join(", ")+"입니다. 같은 지형에서도 경로가 달라지면 불에 노출되는 조건도 달라집니다.";
+$("delay").innerHTML="열 피해, 추락, 합류는 실제로 추가 불을 놓은 "+combined("placed")+"판만 셌습니다. 이미 그 칸에 불이 있는 경우가 "+combined("alreadyLit")+"판이었습니다. 도약 조건이 맞지 않아 불을 놓지 못한 "+combined("notPlaced")+"판은 무피해 횟수에 들어가지 않습니다. 아래 전체 표에서는 시도한 모든 판을 볼 수 있습니다.";
+$("pawResult").innerHTML="추가 발화 직전에 해당 칸이 이미 타던 경우는 "+duo(old.lipfire,now.lipfire,"alreadyLit")+"판입니다. 따로 평지와 절벽에서 가만히 선 늑대 발밑에 불을 놓은 "+now.pawtest.trials+"판 중 순간이동 전에 불에서 벗어나 땅을 밟은 경우는 "+duo(old.pawtest,now.pawtest,"passed")+"판입니다. 접촉이 끝나도 남아 있는 불은 피해를 줄 수 있습니다.";
+$("sparks").innerHTML=moreRows(["LAVABRUSH","LAVACUT","LAVAWOODS"].map(k=>[k,names[k]]),["lavaFlow","sparkAndFlow","sparkWay","thermal","reunited"]);
+Object.assign(names,{LAVAWOOL:"양털",LAVAPLANKS:"참나무 판자",LAVASTONE:"돌"});
+$("ditch").innerHTML=moreRows(["LAVAWOOL","LAVAPLANKS","LAVASTONE"].map(k=>[k,names[k]]),["sparked","sparkNear","medianRimGap","thermal","reunited"]);
+$("sparkResult").innerHTML="용암이 불을 붙인 판은 "+duo(old.sparks,now.sparks,"sparked")+"판입니다. 그중 열 피해는 "+duo(old.ignited,now.ignited,"thermal")+"판, 합류는 "+duo(old.ignited,now.ignited,"reunited")+"판입니다. 발화 시점이나 위치는 버전마다 다를 수 있습니다.";
+$("rims").innerHTML=moreRows([["uphill","정면·대각선·불 옆"],["reject","용암 구덩이·낮은 천장·네 칸 틈"],["adjust","도약 직후 착지점 변경"]],["jumped","passed","hurt","falls","ported"]);
+$("rimResult").innerHTML="도약 후 착지점을 바꾸는 조건은 첫 공중 틱이 있어야 발동합니다. 실제로 착지점을 바꾼 판은 "+duo(old.adjust,now.adjust,"triggered")+"판입니다. 가운데 행은 무리한 도약을 피해야 하는 세 가지 조건입니다.";
+$("groves").innerHTML=moreRows(["FIREGROVE","LAVAGROVE","FIREGULLY","LAVAGULLY"].map(k=>[k,names[k]]),["onWay","thermal","reunited","medianHome"]);
+$("verify").innerHTML=moreRows(["FIREGROVE","LAVAGROVE","FIREGULLY","LAVAGULLY"].map(k=>["verify"+k,names[k]]),["onWay","thermal","reunited","medianHome"]);
+$("replays").innerHTML=moreRows([["litter","낙엽 옆의 불"],["wateredge","물가의 불"],["dryedge","낮은 턱 옆의 불"],["airbank","도약 중 발화가 났던 곳"],["sideflow","옆에서 흐르는 용암"],["windbank","2438번 · 착지 직전 불길"],["woodbank","723번 · 도약대 접근 중 발화"],["gully228","228번 · 골짜기 도약 중 발화"]],["onWay","inBody","thermal","falls","reunited"]);
+$("takeoff").innerHTML=moreRows([["WIDEIGNITE","불"],["WIDEBUCKET","용암"]],["thermal","falls","passed","ported"]);
+$("packs").innerHTML=moreRows([["packfire","오버월드"],["packnether","네더"],["packhead","전방 용암 · 자유 이동"],["walkpace","전방 용암 · 걷기"],["walkflow","전방 용암 · 빠른 접근"],["walknormal","전방 용암 · 걷기 20 TPS"]],["teamHeat","teamPorted","teamHome","teamClean"]);
+$("stride").innerHTML="경로 지정 뒤 8~9틱 사이 실제 이동 거리의 중앙값은 걷기 "+duo(old.walkpace,now.walkpace,"medianStride")+"칸, 빠른 접근 "+duo(old.walkflow,now.walkflow,"medianStride")+"칸입니다.";
+Object.assign(names,{WIDECINDER:"출발대 옆 불 · 3~6틱",WIDESTREAM:"출발대 옆 용암 · 3~6틱"});
+$("corners").innerHTML=moreRows([1,2,3,4,5,6].map(i=>["edge"+i,i+"틱"]),["passed","thermal","falls","maxHover"]);
+Object.assign(names,{EDGESHORT:"두 칸 아래",EDGEDEEP:"세 칸 아래",EDGESIDE:"세 칸 아래 · 옆에 높은 발판",EDGELOW:"세 칸 아래 · 체력 1 HP"});
+$("drops").innerHTML=moreRows(["EDGESHORT","EDGEDEEP","EDGESIDE","EDGELOW"].map(k=>[k,names[k]]),["passed","fallHurt","lost","ported"]);
+$("shelf").innerHTML="옆으로 두 칸 비켜서면 한 칸 더 높은 발판이 있습니다. 그 발판에 먼저 착지한 횟수는 "+duo(old.EDGESIDE,now.EDGESIDE,"usedShelf")+"회입니다. 낙하 피해는 서버의 피해 이벤트로 확인했습니다.";
+$("tight").innerHTML=note("한 칸 통로가 다시 열리면","불과 용암 사이 한 칸 길에서는 "+duo(old.narrow,now.narrow,"passed")+"회, 26틱에 열원을 치운 길에서는 "+duo(old.dowse,now.dowse,"passed")+"회 통과했습니다. 각각 "+now.narrow.trials+"판입니다.")+
+ note("불과 용암 사이의 굽은 길","마른 길이 두 칸 폭으로 꺾이는 "+now.chicane.trials+"판에서 통과 횟수는 "+duo(old.chicane,now.chicane,"passed")+"회, 열 피해는 "+duo(old.chicane,now.chicane,"thermal")+"회였습니다.")+
+ note("뛰어오른 모서리에 불이나 용암을 놓으면","도약 1~2틱 뒤 열원을 놓고 28틱 뒤 치운 "+now.corner.trials+"판에서 열 피해는 "+duo(old.corner,now.corner,"thermal")+"회, 추락은 "+duo(old.corner,now.corner,"falls")+"회였습니다.")+
+ note("공중에서 발이 묶였던 시간","같은 모서리 시험에서 세 틱 이상 같은 위치에 머문 판은 "+duo(old.corner,now.corner,"hung")+"회, 가장 긴 정지는 "+duo(old.corner,now.corner,"maxHover")+"틱이었습니다.");
+const landings=data.landings;
+$("landings").innerHTML=Array.from({length:9},(_,i)=>{
+ const byVersion=versions.map(v=>landings.filter(r=>r.version==v&&r.airTicks==i+1));
+ const sum=(rs,k)=>rs.reduce((acc,r)=>acc+r[k],0);
+ return '<tr><td>'+(i+1)+'틱</td><td>'+sum(byVersion[1],"runs")+'</td>'+["clean","thermal","falls","portAfterPass"].map(k=>'<td>'+pair(...byVersion.map(rs=>sum(rs,k)))+'</td>').join("")+'</tr>';
+}).join("");
+$("roadSummary").innerHTML="순간이동 없이 통과한 횟수는 "+duo(old.road,now.road,"passed")+"회입니다. 숲과 골짜기는 별도 "+now.wild.trials+"판에서 "+duo(old.wild,now.wild,"passed")+"회 통과했습니다.";
+const runs32=["ROADPLAIN","ROADBUMPS","ROADHILL","ROADWAVE","ROADCLIFF","ROADRIDGE","ROADHATCH","ROADDOORS","ROADCOAL","ROADROCK","ROADMIX","ROADTURN"];
+for(const id of ["roads","road20"]) $(id).innerHTML=runs32.map(scene=>{
+ const a=data.roads.filter(r=>r.scene==scene && (id=="road20"?r.suite=="road20":["road","hills"].includes(r.suite)));
+ if(a.length!==2)return "";
+ return '<tr><td>'+names[scene]+'</td>'+["passed","medianTicks","medianBlocksPerSecond","medianSlowPercent","ported"].map(k=>'<td>'+duo(...a,k)+'</td>').join("")+'</tr>';
+}).join("");
+$("normalRoad").hidden=!now.road20.trials;
+$("road20Summary").innerHTML="각 코스를 8판씩 다른 출발 번호로 측정했습니다. "+now.road20.trials+"판 중 통과 횟수는 "+duo(old.road20,now.road20,"passed")+"회입니다. 전진 속도는 위 표와 같이 초당 20틱 기준으로 계산합니다.";
+const waves=data.roads.filter(r=>r.suite=="wave");
+if(waves.length===2) $("wave").innerHTML=note("비탈의 모양을 "+waves[0].runs+"번 더 바꾸면","앞선 24판과 출발 번호가 겹치지 않습니다. 통과는 "+duo(...waves,"passed")+"판, 통과 시간 중앙값은 "+duo(...waves,"medianTicks")+"틱, 95%가 통과한 시점은 성공한 판 기준 "+duo(...waves,"p95Ticks")+"틱입니다.")+note("연속해서 속도를 잃은 경우","10틱 이상 연속으로 느렸던 판은 "+duo(...waves,"delayed")+"판입니다. 가장 긴 저속 구간은 "+duo(...waves,"longestSlow")+"틱입니다. 두 수치는 실패한 판도 포함합니다.");
+$("winterRows").innerHTML=[["mixedOpen","혼합 지형 12조건"],["mixedRisk","위험하거나 막힌 8조건"],["snow","바닥을 확인한 가루눈"],["icicle","점적석 아래 영혼 모닥불"],["winterRisk","깊은 눈 또는 낮은 점적석"]].map(([k,name])=>
+ '<tr><th>'+name+'</th><td>'+now[k].trials+'</td>'+["jumped","passed","hurt","ported"].map(f=>'<td>'+duo(old[k],now[k],f)+'</td>').join("")+'</tr>').join("");
+const speedKeys=["LEVEL","TREADS","STEEPS","ROLLING","LAYERED","SHALLOWSLAB","HATCHES","PANELS","GATEHOUSE","SALOON","RODROW","RODBAR","SPIRES","CAVEROAD","CRAGS"];
+const maxBar=Math.max(...speedKeys.map(k=>Math.max(...find("rough",k).map(r=>r.medianTicks))))*1.06;
+$("bars").innerHTML=speedKeys.map(k=>{
+ const a=find("rough",k);
+ return '<div class="pair"><div><b>'+names[k]+'</b><small>통과 '+a[0].passed+' → '+a[1].passed+' / '+a[1].trials+'</small></div><div class="mainBar">'+a.map(v=>'<div class="barTrack"><em style="width:'+(100*v.medianTicks/maxBar)+'%"></em></div>').join("")+'</div><div class="barNum">'+duo(...a,"medianTicks")+'틱</div></div>';
+}).join("");
+$("limits").innerHTML=note("뛰어넘기와 걷기를 구분합니다","마그마·모닥불·열매 덤불 등을 넘는 "+now.clear.trials+"판 중 "+now.clear.passed+"판을 통과했습니다. 피해가 발생한 판은 "+now.clear.hurt+"판입니다. 천장이 낮고 옆길이 없는 마그마 한두 칸에서는 "+now.tunnel.trials+"판 중 "+now.tunnel.hurt+"판에 실제 피해를 입었습니다.")+
+ note("평지보다 느려지는 길도 있습니다","평지의 통과 시간 중앙값은 "+find("rough","LEVEL")[1].medianTicks+"틱, 여러 장애물이 섞인 길은 "+find("ground","MIXTRAIL")[1].medianTicks+"틱이었습니다. 한쪽 양털에 불이 붙은 코스는 "+find("spread","FIREBANK")[0].medianTicks+"틱에서 "+find("spread","FIREBANK")[1].medianTicks+"틱으로 바뀌었습니다. 불길 바깥으로 우회하면 거리가 늘어납니다.");
+$("later").innerHTML="산책 시험에서 열원에 접근한 횟수는 "+pair(old.stroll.passed,now.stroll.passed)+"회였습니다. 마른 바닥에서 산책하는 대조군은 별도로 뒀습니다. 불이 없는 목표 지점에는 각각 "+find("stroll","RESTDRY")[0].passed+"회와 "+find("stroll","RESTDRY")[1].passed+"회 접근했습니다.";
+Object.assign(groups,{approach:"달리는 중 바닥 변화",lastbank:"고정 지형 · 숲과 골짜기 2447"});
+Object.assign(names,{FLOORCUT:"앞쪽 바닥 여섯 칸 제거",FLOORFIRE:"이동 중 진행로에 불",FLOORLAVA:"이동 중 진행로에 용암"});
+const policyNames={
+ CALMFREE:"공격 · 맨손",CALMHELD:"공격 · 소지",CALMSTART:"공격 · 막 올림",CALMBLOCK:"공격 · 정면 방어",
+ LITFREE:"구조 · 맨손",LITHELD:"구조 · 소지",LITSTART:"구조 · 막 올림",LITBLOCK:"구조 · 정면 방어",LITLOWER:"구조 · 방패 내림",LITTURN:"구조 · 방향 전환",
+ IDLEWALK:"평지 산책",IDLERISE:"산책 중 한 칸 턱",IDLEPIT:"산책 중 두 칸 틈",IDLEQUEUE:"점프 입력 한 번",FOLLOWRISE:"같은 턱 · 주인을 따라감",
+ ARCHER:"궁수",RAIDER:"약탈자",CROSSFIRE:"교차 사격",BOWGUARD:"주인을 노리는 궁수",TRIO:"세 마리와 좀비 네 마리",
+ TAGCHASE:"근거리 · 5.2칸",TAGFRONT:"정면 · 8.5칸",TAGPOWER:"충전 · 9칸",TAGALL:"세 조건 합계",
+ NATURALGAP:"일반 추종",ASKAROUND:"경로 요청 · 짧은 우회",FARAROUND:"경로 요청 · 먼 우회",NEEDGAP:"도약만 가능",
+ RESTGAP:"가장자리에서 휴식",STOPGAP:"쫓아가다 주인이 돌아옴",
+ LUNGEROOM:"넓은 평지 · 느린 허스크",LUNGEOPEN:"일반 평지",LUNGEWOUND:"늑대 체력 23",LUNGEARMED:"다이아몬드 도끼",LUNGESELF:"늑대가 표적",LUNGECROWD:"허스크 두 마리",LUNGEEDGE:"절벽 옆",LUNGESTEP:"한 칸 턱",
+ BOMBCALM:"표적 없음",BOMBFRONT:"주인",BOMBMATE:"다른 늑대",BOMBSELF:"자신",BOMBTURN:"접근 중 자신으로 전환",BOMBNAME:"이름표 있음",BOMBWALL:"벽 너머",BOMBSIT:"앉은 늑대",
+ FRONTFUSE:"정면",REARFUSE:"뒤에서 접근",CHASEFUSE:"근거리 · 5.2칸",TEAMFUSE:"세 마리 호위",CHARGEFRONT:"충전 크리퍼",ALL:"다섯 조건 합계",
+ NEARFUSE:"바로 앞",POWERFUSE:"충전 · 5.8칸",QUICKFUSE:"도화선 6틱",TINYFUSE:"일반 · 4.72칸",LATEFUSE:"충전 · 도화선 6틱",
+ HOLDFUSE:"방패 유지",DROPFUSE:"방패 내림",SHIELDFUSE:"방패 방향 전환",WALLFUSE:"벽으로 가림",NAMEFUSE:"이름표 있음",SITFUSE:"앉아 있음",WEAKFUSE:"늑대 체력 5",CANCELFUSE:"첫 공격 취소",TWOFUSES:"두 곳에서 점화"
+};
+function actions(suite,scene){
+ return versions.map(v=>data.policy.find(r=>r.suite===suite&&r.scene===scene&&r.version===v));
+}
+function actionTable(id,suite,label,keys,headers,cols){
+ const head=["조건","판 수",...headers].map(x=>"<th>"+x+"</th>").join("");
+ const rows=keys.map(k=>{
+  const [o,n]=actions(suite,k);
+  const title=suite==="sticky"&&k==="ALL"?policyNames.TAGALL:policyNames[k];
+  return '<tr><td>'+title+'</td><td>'+n.trials+'</td>'+cols.map(f=>'<td>'+(k==="IDLEQUEUE"&&f==="passed"?"—":duo(o,n,f))+'</td>').join("")+'</tr>';
+ }).join("");
+ $(id).innerHTML='<div class="scroll" tabindex="0"><table aria-label="'+label+'"><thead><tr>'+head+'</tr></thead><tbody>'+rows+'</tbody></table></div>';
+}
+actionTable("gapRows","choices","주인 추종 경로",["NATURALGAP","ASKAROUND","FARAROUND","NEEDGAP"],
+ ["직선 통과","점프","도착","도착 중앙값 · 틱","순간이동","추락"],["directGap","jumped","passed","medianTicks","ported","falls"]);
+$("restRows").innerHTML=["STOPGAP","RESTGAP"].map(k=>{
+ const [o,n]=actions("choices",k);
+ return note(policyNames[k],"휴식 중 이륙 "+duo(o,n,"restJumps")+"판 / "+n.trials+"판<br>관측한 휴식 시간 합계 "+duo(o,n,"restTicks")+"틱");
+}).join("");
+actionTable("lungeRows","lunge","허스크와의 전투",Object.keys(policyNames).filter(k=>k.startsWith("LUNGE")),
+ ["공격 도약","전체 이륙","피격 직후 이륙","물기","첫 물기 · 틱","늑대 피해"],["lunges","jumped","hitAir","bit","medianBite","hurt"]);
+actionTable("sweepRows","sweep","크리퍼의 표적",Object.keys(policyNames).filter(k=>k.startsWith("BOMB")),
+ ["접근 시도","물기","자기 표적 물기","밀어냄","거리 증가 · 칸"],["pursuitTicks","bit","targetedBites","farther","medianGain"]);
+actionTable("idleRows","idle","휴식과 점프",["IDLEWALK","IDLERISE","IDLEPIT","IDLEQUEUE","FOLLOWRISE"],
+ ["점프 요청","취소","이륙","목표 도착","낙하","순간이동"],["vanillaJumps","blockedJump","jumped","passed","falls","ported"]);
+actionTable("defenseRows","defense","궁수와 여러 적",["ARCHER","RAIDER","CROSSFIRE","BOWGUARD","TRIO"],
+ ["이륙","물기","주인 피격","늑대 피격","늑대 사망·소실","늑대 누적 피해량"],["jumped","bit","ownerHurt","hurt","lost","damage"]);
+actionTable("shieldRows","shields","방패와 점화 시점",["CALMFREE","CALMHELD","CALMSTART","CALMBLOCK","LITFREE","LITHELD","LITSTART","LITBLOCK","LITLOWER","LITTURN"],
+ ["방어 중","물기","점화 중 물기","첫 물기 · 틱","주인 피해","늑대 피해"],["covering","bit","fuseBites","medianBite","ownerHurt","hurt"]);
+actionTable("stickyRows","sticky","표적 전환 지연",["TAGCHASE","TAGFRONT","TAGPOWER","ALL"],
+ ["추격 유지","주인 피해","8 이상","주인 사망","늑대 피해","늑대 사망"],["fullLock","ownerHurt","ownerMajor","ownerDied","hurt","lost"]);
+const liveGroups=["FRONTFUSE","REARFUSE","CHASEFUSE","TEAMFUSE","CHARGEFRONT"];
+actionTable("stalkRows","stalk","자율 행동 크리퍼",liveGroups.concat("ALL"),
+ ["첫 물기 · 틱","주인 피해","8 이상","주인 사망","누적 피해량","늑대 피해","늑대 사망"],
+ ["medianBite","ownerHurt","ownerMajor","ownerDied","ownerDamage","hurt","lost"]);
+actionTable("fuseRows","fuses","추가 점화 조건",liveGroups.concat(["NEARFUSE","POWERFUSE","QUICKFUSE","TINYFUSE","LATEFUSE","HOLDFUSE","DROPFUSE","SHIELDFUSE","WALLFUSE","NAMEFUSE","SITFUSE","WEAKFUSE","CANCELFUSE","TWOFUSES"]),
+ ["물기","점화 중 물기","자기 표적 선제공격","주인 피해","주인 사망","늑대 피해","늑대 사망"],
+ ["bit","fuseBites","aimedBites","ownerHurt","ownerDied","hurt","lost"]);
+$("watchGap").onclick=()=>{choose(replayIndex("choices","NATURALGAP"));$("paths").scrollIntoView()};
+function fight(){
+ const scene=$("fightCase").value,tracks=data.fights[scene],clock=$("fightClock");
+ clock.max=Math.max(...tracks.map(t=>t.path.length));
+ const now=+clock.value;
+ const switchAt=tracks[0].switchAt;
+ const why={TEAMFUSE:"이전 버전에서 주인이 처음 피해를 본 반복입니다.",CHASEFUSE:"새 버전의 근거리 시험에서 주인 피해가 가장 컸던 반복입니다.",TAGCHASE:"새 버전의 근거리 표적 전환 중 주인 피해가 가장 컸습니다.",TAGPOWER:"이전 버전의 충전 크리퍼 표적 전환 중 주인 피해가 가장 컸습니다."};
+ $("fightWhy").textContent="RUN "+tracks[0].run+" · "+(switchAt?switchAt+"틱에 주인으로 전환 · ":"")+why[scene];
+ $("firstContact").textContent=switchAt?"표적 전환 시점":"첫 물기 부근";
+ $("fightTime").textContent=now+" / "+clock.max+"틱";
+ const wolfCount=scene==="TEAMFUSE"?3:1;
+ const points=tracks.flatMap(t=>t.path.flatMap(q=>[[q[0],q[1]],...Array.from({length:wolfCount},(_,j)=>[q[5+2*j],q[6+2*j]])]));
+ const xs=points.map(q=>q[0]),zs=points.map(q=>q[1]);
+ const left=Math.floor(Math.min(-1,...xs))-1,right=Math.ceil(Math.max(11,...xs))+1;
+ const z=Math.max(3,Math.ceil(Math.max(...zs.map(Math.abs)))+1);
+ const s=Math.min(524/(right-left),274/(z*2)),X=x=>280+(x-(left+right)/2)*s,Y=y=>154-y*s;
+ $("fightCharts").innerHTML=tracks.map((t,k)=>{
+  const end=Math.min(t.path.length,now),q=t.path[end-1],color=k?"#cafa7c":"#91bbf4";
+  const mark=q[3]==="p"?[.5,0]:q[3].startsWith("w")?q.slice(5+2*Number(q[3].slice(1)),7+2*Number(q[3].slice(1))):null;
+  const target=q[3]==="p"?"주인":mark?"늑대 "+(+q[3].slice(1)+1):"없음";
+  let svg='<svg viewBox="0 0 560 309" role="img" aria-label="'+versions[k]+' 크리퍼 추격 '+end+'틱">';
+  for(let i=left;i<=right;i++)svg+='<path d="M'+X(i)+' '+Y(z)+'V'+Y(-z)+'" stroke="#254344"/>';
+  for(let i=-z;i<=z;i++)svg+='<path d="M'+X(left)+' '+Y(i)+'H'+X(right)+'" stroke="#254344"/>';
+  function trail(start,stroke){
+   const pts=t.path.slice(0,end).map(p=>X(p[start]).toFixed(1)+","+Y(p[start+1]).toFixed(1)).join(" ");
+   svg+='<polyline points="'+pts+'" fill="none" stroke="'+stroke+'" stroke-width="2.6" opacity=".73" stroke-linejoin="round"/>';
+  }
+  for(let i=0;i<wolfCount;i++)trail(5+i*2,color);
+  trail(0,"#ff9b69");
+  if(mark&&mark.length===2)svg+='<path d="M'+X(q[0])+' '+Y(q[1])+'L'+X(mark[0])+' '+Y(mark[1])+'" stroke="#fff" stroke-width="2" stroke-dasharray="5 5"/>';
+  svg+='<path d="M'+X(.5)+' '+(Y(0)-11)+'l10 11 -10 11 -10 -11z" fill="#123335" stroke="white" stroke-width="2"/>';
+  for(let j=0;j<wolfCount;j++){
+   const x=X(q[5+2*j]),y=Y(q[6+2*j]);
+   svg+='<circle cx="'+x+'" cy="'+y+'" r="10" fill="'+color+'" stroke="#142c2b" stroke-width="2"/><text x="'+x+'" y="'+(y+4)+'" font-size="12" fill="#122e2e" text-anchor="middle" font-weight="bold">'+(j+1)+'</text>';
+  }
+  svg+='<rect x="'+(X(q[0])-9)+'" y="'+(Y(q[1])-9)+'" width="18" height="18" rx="2" fill="#ff9a60" stroke="'+(q[2]?"white":"#122e2e")+'" stroke-width="2.5"/></svg>';
+  const status=now>t.path.length?"관측 종료 · "+end+"틱":"표적 "+target+" · 도화선 "+q[2]+"/30";
+  const closest=Math.min(...Array.from({length:wolfCount},(_,j)=>Math.hypot(q[0]-q[5+2*j],q[1]-q[6+2*j])));
+  return '<div class="mapCard" style="--trail:'+color+'"><div class="mapHead"><strong>'+versions[k]+'</strong><span>'+status+'</span></div><div class="map">'+svg+'</div><div class="mapFoot"><span>현재 물기 <b>'+q[4]+'회</b></span><span>주인 거리 <b>'+fmt(Math.hypot(q[0]-.5,q[1]))+'칸</b></span><span>늑대 거리 <b>'+fmt(closest)+'칸</b></span><span>최종 주인 피해 <b>'+fmt(t.ownerDamage)+'</b></span></div></div>';
+ }).join("");
+}
+$("fightClock").oninput=fight;
+$("firstContact").onclick=()=>{
+ const tracks=data.fights[$("fightCase").value];
+ $("fightClock").value=tracks[0].switchAt||Math.max(1,Math.min(...tracks.map(t=>t.firstBite))+3);
+ fight();
+};
+$("fightCase").onchange=()=>{
+ const tracks=data.fights[$("fightCase").value];
+ $("fightClock").max=Math.max(...tracks.map(t=>t.path.length));
+ $("fightClock").value=tracks[0].switchAt||26;
+ fight();
+};
+$("fightEnd").onclick=()=>{$("fightClock").value=$("fightClock").max;fight()};
+fight();
+const groupOrder=Object.keys(groups);
+$("group").innerHTML='<option value="">모든 그룹</option>'+Object.entries(groups).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join("");
+const detail=table.map(([key,o,n])=>{
+ const [g,k]=key.split("/"),name=names[k]||k;
+ if(k=="HOTTURN")for(const r of [o,n]){r.medianTicks=r.medianReturn;r.p95Ticks=r.p95Return}
+ return {g,k,o,n,name,idx:examples.findIndex(x=>x.group==g&&x.scene==k),text:[key,groups[g],k,name].join(" ").toLowerCase()};
+}).sort((a,b)=>groupOrder.indexOf(a.g)-groupOrder.indexOf(b.g)||a.k.localeCompare(b.k));
+function filter(){
+ const q=$("search").value.trim().toLowerCase(),g=$("group").value,focus=$("focus").value;
+ const shown=detail.filter(r=>{
+  if(g&&r.g!=g||!r.text.includes(q))return false;
+  if(!focus)return true;
+  const {n,o}=r;
+  if(focus=="hurt")return n.hurt+o.hurt>0;
+  if(focus=="port")return n.ported+o.ported>0;
+  if(r.g==="stroll")return false;
+  const key=r.k=="HOTTURN"?"returned":"passed";
+  if(focus=="fail")return n[key]<n.trials;
+  if(focus=="gain")return n[key]>o[key];
+  return n[key]&&o[key]&&+n.medianTicks>+o.medianTicks;
+ });
+ $("detail").innerHTML=shown.map(({g,k,o,n,name,idx})=>{
+ const count=k=="HOTTURN"?"returned":"passed";
+ return '<tr><td>'+(idx<0?name:'<button data-goto="'+idx+'">'+name+'</button>')+'<small>'+groups[g]+' · '+k+'</small></td><td>'+n.trials+'</td>'+[count,'medianTicks','p95Ticks','hurt','ported','lost'].map(m=>'<td>'+duo(o,n,m)+'</td>').join("")+'</tr>';
+ }).join("")||'<tr><td colspan="8">검색 조건에 맞는 코스가 없습니다.</td></tr>';
+ $("total").textContent=shown.length+" / "+detail.length+"개";
+ $("detail").closest(".scroll").scrollTop=0;
+}
+for(const id of ["group","focus","search"])$(id).addEventListener("input",filter);
+$("detail").addEventListener("click",e=>{const b=e.target.closest("button");if(b){choose(+b.dataset.goto);$("paths").scrollIntoView()}});
+filter();
+
+const scrub=$("scrub");
+const replayIndex=(group,scene)=>examples.findIndex(r=>r.group===group&&r.scene===scene);
+const chosen=[
+ ["spread","FIREPASS","번지는 불"],["spread","LAVAPASS","흐르는 용암"],["nether","LAVAVALLEY","네더 우회"],
+ ["ground","MIXTRAIL","혼합 장애물"],["rough","PANELS","다락문"],["ground","HOTPAIR","마그마"],
+ ["winter","SNOWPAIR","가루눈"],["winter","ICICLE","천장 점적석"],
+ ["stroll","RESTIGNITE","산책"],["repeatfire","LAVADROP","용암 피해"],["air20","WIDELAVA","도약 1틱"],
+ ["air20","WIDEPOUR","도약 7틱"],["seam","LAVASEAM","마그마 옆 용암"],["sparks","LAVABRUSH","용암이 붙인 불"],
+ ["rims","RIMUP","높은 착지대"],["rims","RIMPOUR","도약 뒤 용암"],["corner","WIDESPARK","모서리 발화"],
+ ["descent","EDGESIDE","낮은 착지점"],["takeoff","WIDEBUCKET","몸에 용암"],
+ ["wildheat","FIREGULLY","불붙은 골짜기"],["airbank","FIREGULLY","같은 곳 재시험"],["wildheat","LAVAGULLY","용암 골짜기"],["lipfire","RUSHGULLY","도약대 발화"],
+ ["packfire","FIRESQUEEZE","세 마리 · 불길"],["packnether","LAVARAIN","세 마리 · 용암"],
+ ["walkpace9200","LAVAHEAD","정면으로 흐를 때"],["walkpace8200","LAVAHEAD","옆으로 흐를 때"],
+ ["road","ROADMIX","32칸 · 혼합"],["road","ROADROCK","32칸 · 막대와 점적석"],["hills","ROADHILL","32칸 · 비탈"],
+ ["walknormal","LAVAHEAD","20 TPS · 걷기"],["ditch","LAVAWOOL","양털 도랑"],["ditch","LAVASTONE","돌 도랑"],
+ ["crosswind","CROSSGULLY","뛰는 중 발아래 발화"],["twice","CROSSGULLY","연속 발화"],
+ ["approach","FLOORCUT","바닥 붕괴"],["choices","NATURALGAP","추종과 우회"],["lastbank","FIREGULLY","좁은 숲"]
+];
+let current=0;
+$("scene").innerHTML=examples.map((r,i)=>'<option value="'+i+'">'+String(i+1).padStart(2,"0")+" · "+r.label+"</option>").join("");
+$("shortcuts").innerHTML=chosen.map(([g,k,name])=>'<button data-i="'+replayIndex(g,k)+'">'+name+'</button>').join("");
+// Freeze each version at its own vertical crossing of the added fire block.
+// Coordinates are from the two tick starts. The actual block that dealt damage
+// is a separate server event. The projected outline is only explanatory.
+function landingDetail(r){
+ const slot=$("airDetail");
+ slot.hidden=r.group!=="crosswind";
+ if(slot.hidden){slot.replaceChildren();return}
+ const cards=r.tracks.map((t,k)=>{
+  const index=t.path.findIndex((p,i)=>t.placed&&i+1>=t.placed&&i+1<t.path.length&&p[1]>=1&&t.path[i+1][1]<1&&(t.firstPort<=0||i+2<t.firstPort));
+  if(index<0)return '<div>'+versions[k]+' · 발화 뒤 하강 구간을 확인할 수 없습니다.</div>';
+  const [x,y,z]=t.path[index],next=t.path[index+1],tone=k?"#cafa7c":"#91bbf4";
+  const left=Math.min(6.7,x-.5),right=Math.max(9,next[0]+.5),back=Math.min(1.5,z-.5),front=Math.max(3.75,z+.5);
+  const scale=Math.min(196/(right-left),156/(front-back));
+  const X=u=>12+(u-left)*scale,Y=u=>19+(front-u)*scale;
+  const xgap=x-.3-8,zgap=Math.max(2.5-z-.3,z-.3-3.5),gap=Math.max(xgap,zgap,7-x-.3);
+  const block=t.contactX===7&&t.contactY===0&&t.contactZ===3&&t.heatTick===index+1;
+  const hit=block?"해당 칸에서 피격":t.heatTick?"첫 피격 "+t.heatTick+"틱":"직접 피격 없음";
+  const distance=(gap>0?"여유 ":"겹침 ")+Math.abs(gap).toFixed(3)+"칸";
+  const edge=['<rect x="'+X(7)+'" y="'+Y(3.5)+'" width="'+scale+'" height="'+scale+'" fill="#b44526" stroke="#ffae68" stroke-width="1.4"/>',
+   '<text x="'+X(7.5)+'" y="'+Y(3)+'" font-size="13" fill="#fff0d0" text-anchor="middle">불</text>'];
+  for(const [a,b,style] of [[next[0],next[2],'fill="none" stroke-dasharray="4 3"'],[x,z,'fill="'+tone+'" fill-opacity=".20"']])
+   edge.push('<rect x="'+X(a-.3)+'" y="'+Y(b+.3)+'" width="'+scale*.6+'" height="'+scale*.6+'" '+style+' stroke="'+tone+'" stroke-width="1.8"/>');
+  edge.push('<circle cx="'+X(x)+'" cy="'+Y(z)+'" r="2.8" fill="white"/>');
+  const explain=['공중 '+(index+2-t.firstAir)+'틱째','높이 '+y.toFixed(3)+' → '+next[1].toFixed(3),distance,hit];
+  const lines=explain.map((m,j)=>'<text x="218" y="'+(69+j*27)+'" font-size="15" fill="'+(j===3&&block?'#ffadad':'#dceee8')+'">'+m+'</text>').join("");
+  return '<div><svg viewBox="0 0 404 190" role="img" aria-label="'+versions[k]+' '+explain.join(" ")+'">'+edge.join("")+
+    '<text x="218" y="35" font-weight="700" font-size="19" fill="'+tone+'">'+versions[k]+'</text>'+lines+'</svg>'+
+    '<button data-step="'+(index+1)+'">'+(index+1)+'틱을 위 지도에서 보기</button></div>';
+ });
+ slot.innerHTML='<h3>뒷발이 불 높이로 내려온 한 틱</h3><p>두 버전이 각각 한 칸 아래로 내려오는 순간을 위에서 본 그림입니다. 불이 있는 칸은 주황색, 틱 시작 위치는 실선, 다음 틱 위치는 점선입니다. 옆으로 이동하기 전에 먼저 내려오므로 실선의 위치가 중요합니다.</p><div class="lenses">'+cards.join("")+'</div>'+
+ '<p class="fine">옆으로 이동하기 전의 가로·세로 간격 중 큰 값을 표시했습니다. 발이 놓일 범위는 폭 0.6칸과 소수 셋째 자리까지 기록한 좌표를 사용한 추정치입니다. 피격 여부는 서버 피해 기록을 따릅니다.</p>';
+ slot.onclick=e=>{const b=e.target.closest("button[data-step]");if(b){seek(+b.dataset.step);$("tracks").scrollIntoView({block:"start"});scrub.focus({preventScroll:true})}};
+}
+function choose(i){
+ pause();
+ current=i;
+ const r=examples[i],t=r.tracks[1],corner=r.group.endsWith("corner"),air=r.group==="air20"||corner||r.group==="takeoff"||r.group==="rims",release=air?1:t.release||1;
+ $("scene").value=i;
+ for(const b of $("shortcuts").children){
+   b.classList.toggle("active",+b.dataset.i===i);b.setAttribute("aria-pressed",+b.dataset.i===i);
+ }
+ $("stage").innerHTML='<strong>'+r.label+'</strong><small>'+r.scene+' · RUN '+r.run+'</small><p>'+r.note+'</p>';
+ $("tracks").innerHTML=r.tracks.map((t,k)=>'<div class="mapCard" style="--trail:var(--'+(k?"new":"old")+')"><div class="mapHead"><strong>'+versions[k]+'<small>'+(k?"새 버전":"이전 버전")+'</small></strong><span id="status'+k+'"></span></div><div class="map" id="chart'+k+'"></div><div class="mapFoot" id="meta'+k+'"></div></div>').join("");
+ scrub.max=t.path.length-release+1;
+ scrub.value=Math.min(+scrub.max,r.group=="descent"||r.group=="rims"?Math.max(...r.tracks.map(v=>Math.max(v.landAt+5,v.firstPort))):air?Math.max(...r.tracks.map(v=>v.release-v.airTicks))+16:
+    r.group=="repeatfire"?r.tracks[0].heatTick-release+1:r.scene=="FIREPASS"?87:r.group=="stroll"?45:t.release?94:Math.max(45,t.arrived));
+ const top=overhead(r);
+ const heat=t.release>0&&!air;
+ $("key").innerHTML='<span><i class="dot" style="background:white;border-radius:100%"></i>늑대의 '+(top?"중심":"발")+'</span><span>◇ 주인</span>'+(r.group=="stroll"?'':'<span><i class="dash"></i>통과선</span>')+
+ (heat?'<span><i class="dot" style="background:#ff7545;border:1px solid white"></i>처음 놓은 열원</span><span><i class="dot" style="background:#c04b30"></i>용암이 흘렀던 칸</span><span><i class="dot" style="background:#ffc264"></i>불이 번졌던 칸</span>':corner?'<span>검은 띠 · 골짜기</span><span>주황색 · 열원</span>':air?'<span>검은 띠 · 세 칸 틈</span><span>주황색 · 설치한 용암</span>':r.group=="stroll"?'<span>주황색 · 발화 지점</span>':'<span>연갈색 · 장애물</span><span>주황색 · 마그마</span>')+
+ (r.tracks.some(v=>v.heatTick)?'<span>◎ 첫 직접 피해 지점</span>':'')+
+ '<span>'+(top?"위에서 본 경로":"옆에서 본 높이")+' · 눈금 한 칸은 1블록</span>';
+ $("caution").textContent=(heat?"불과 용암은 시작 열원과 해당 틱까지의 확산 이벤트를 누적해 표시했습니다. 이미 꺼진 불이나 높이·깊이는 구분할 수 없습니다. 각 버전의 확산 기록이 다를 수 있습니다. ":r.group=="stroll"?"이 코스는 직접 놓은 열원의 위치만 표시했습니다. ":"블록 기호는 지형 배치를 요약한 그림입니다. 실제 이동선에는 늑대의 틱별 위치를 썼습니다. ")+
+ "경로는 첫 순간이동 직전까지만 표시합니다. 아래 피해와 통과 시간은 한 판 전체의 기록입니다.";
+ if(air)$("caution").textContent="20 TPS에서 도약을 감지한 뒤 착지점 한 칸에 용암을 놓았습니다. 표시는 판을 시작한 뒤 지난 틱이며 두 버전의 도약 시점은 다를 수 있습니다. 경로는 첫 순간이동 직전까지, 피해는 170틱 전체를 기록했습니다.";
+ if(corner)$("caution").textContent="도약 직후 가까운 발판 옆에 직접 열원을 놓았습니다. 자연 확산 시험과 구분했습니다. 표시한 시간은 판을 시작한 뒤 지난 틱입니다. 경로는 첫 순간이동 전까지, 피해는 170틱 내내 관측했습니다.";
+ if(r.group=="ditch"){
+   scrub.value=43;
+   $("key").innerHTML+='<span>어두운 띠 · 한 칸 낮은 도랑</span>';
+ }
+ if(r.group=="takeoff"){
+   $("key").innerHTML='<span>○ 늑대의 발</span><span>◇ 주인</span><span><i class="dash"></i>통과선</span><span>주황색 · 직접 놓은 열원</span><span>◎ 첫 직접 피해 지점</span><span>옆에서 본 높이</span>';
+   $("caution").textContent="세 칸 틈 위에서 늑대가 도약한 첫 틱에 몸과 겹친 칸을 바꿨습니다. 그래프 아래로 떨어지면 화살표로 표시합니다. 높이는 첫 순간이동 직전까지, 피해는 170틱 전체를 기록했습니다.";
+ }
+ if(r.group=="rims"){
+   $("key").innerHTML='<span>○ 늑대의 발</span><span>◇ 주인</span><span><i class="dash"></i>통과선</span><span>옆에서 본 높이 · 눈금 한 칸은 1블록</span>'+(r.scene=="RIMPOUR"?'<span>주황색 · 용암을 둔 열</span>':'');
+   $("caution").textContent="첫 순간이동 전까지만 경로를 그렸습니다. 착지점의 높이는 출발대에서부터 측정했습니다. 옆으로 돌아 뛰는 경로는 위아래 높이만 표시합니다.";
+ }
+ if(r.group=="descent"){
+   $("key").innerHTML='<span>○ 늑대의 발</span><span>◇ 주인</span><span><i class="dash"></i>통과선</span><span>옆에서 본 높이 · 눈금 한 칸은 1블록</span>';
+   $("caution").textContent=(r.scene=="EDGESIDE"?"점선 테두리는 옆길에 있는 발판입니다. 두 경로를 같은 옆면에 겹쳐 표시했습니다. ":"")+"경로는 첫 순간이동 직전까지, 피해는 170틱 동안 기록했습니다.";
+ }
+ if(r.scene.endsWith("GULLY")){
+   scrub.value=t.heatTick||r.tracks[0].heatTick||(r.group==="lipfire"?32:Math.max(60,t.reunited));
+   $("key").innerHTML='<span>○ 늑대의 중심</span><span>◇ 주인</span><span>어두운 띠 · 골짜기</span><span>주황색 · 직접 놓은 열원</span>'+(r.tracks.some(v=>v.heatTick)?'<span>◎ 첫 직접 피해 지점</span>':'')+'<span>위에서 본 경로 · 눈금 한 칸은 1블록</span>';
+   if(r.tracks.some(v=>v.events.some(e=>!e[4])))$("key").innerHTML+='<span>노란색 · 불이 번졌던 칸</span>';
+   if(r.tracks.some(v=>v.events.some(e=>e[4])))$("key").innerHTML+='<span>붉은색 · 용암이 흘렀던 칸</span>';
+   const missing=r.tracks.flatMap((v,i)=>v.events.length<v.flow+v.spread?[versions[i]]:[]);
+   $("caution").textContent="골짜기 양쪽의 튀어나온 부분이 발판입니다. 숲의 높낮이와 나무는 생략했습니다. 확산 위치는 누적해 표시합니다. "+(missing.length?missing.join("과 ")+"은 이 판에서 확산 횟수만 기록해 번진 위치를 생략했습니다. ":"")+"경로는 첫 순간이동 전까지 그렸습니다. 합류는 주인과 4.5칸 이내에서 땅을 밟은 시점이며 피해와 확산은 180틱 전체를 집계했습니다.";
+ }
+ if(r.group=="approach"||r.group=="choices"){
+   $("key").innerHTML='<span>○ 늑대의 중심</span><span>◇ 주인</span><span>검은색 · 빈 공간</span><span>점선 · 통과선</span><span>위에서 본 경로 · 한 칸은 1블록</span>';
+   $("caution").textContent=r.group=="choices"?"아래쪽은 바닥이 없습니다. 위쪽에 있는 가장 짧은 우회로와 두 칸의 틈을 넘는 경로를 비교합니다.":
+    "바닥을 지운 시각은 "+r.tracks.map((v,i)=>versions[i]+"에서 "+v.editAt+"틱").join(", ")+"입니다. 주황색 윤곽은 바닥이 사라진 여섯 칸이고, 추락은 높이 Y로 구분할 수 있습니다.";
+   scrub.value=r.group=="choices"?35:Math.min(t.arrived>0?t.arrived:65,Math.max(...r.tracks.map(v=>v.editAt))+17);
+ }
+ if(r.group=="crosswind"||r.group=="twice"){
+   scrub.value=r.tracks[0].heatTick || t.heatTick || Math.max(...r.tracks.map(v=>v.placed))+4;
+   if(r.group=="twice")$("caution").textContent+=" 출발대 끝에 불을 놓은 시각은 "+r.tracks.map((v,i)=>versions[i]+(v.bankFire?"에서 "+v.bankFire+"틱"+(v.bankOverlap?"(몸과 겹침)":""):"에서 미발동")).join(", ")+"입니다.";
+   $("caution").textContent+=" 추가 불을 놓은 시각은 "+r.tracks.map((v,i)=>versions[i]+(v.placed?"에서 "+v.placed+"틱":"에서 미발동")).join(", ")+"입니다.";
+ }
+ if(t.team){
+   scrub.value=t.startWalk?t.firstSpread-t.release+1:r.group=="packfire"?68:110;
+   $("key").innerHTML+='<span>작은 원 · 동료 두 마리</span><span>흰색 점선 · 주인 경로</span>';
+   $("caution").textContent="출발 틱부터 세 마리와 주인의 실제 경로를 그렸습니다. 확산 칸은 누적한 위치입니다. 아래 합류 수는 주인이 멈춘 뒤 4.5칸 안의 땅을 밟은 늑대 수입니다. 피해는 세 마리가 받은 피해의 합계입니다.";
+   if(t.startWalk){
+     const times=r.tracks.map(v=>(v.firstSpread-v.release+1)+"틱");
+     const firstFlow=times[0]===times[1]?"두 버전 모두 "+times[0]:"각각 "+times.join("과 ");
+     $("caution").textContent+=" 경로 요청은 "+(t.startWalk-t.release+1)+"틱, 원천 생성은 "+(11+r.run%4)+"틱입니다. 용암은 "+firstFlow+"에 처음 흘렀습니다. 순간이동이 일어나면 그 직전 위치에서 해당 버전의 경로를 멈춥니다.";
+   }
+ }
+ if(r.scene.startsWith("ROAD")){
+   scrub.value=t.arrived>0?t.arrived:115;
+   $("key").innerHTML='<span>○ 늑대의 발</span><span>◇ 주인의 X 좌표</span><span><i class="dash"></i>32칸 통과선</span><span>연갈색 · 장애물</span><span>주황색 · 마그마</span><span>옆에서 본 높이</span>';
+   $("caution").textContent="주인은 틱마다 0.24칸씩 움직여 X 39.5에서 멈춥니다. 주인은 높이를 생략하고 그래프 위쪽에 표시했습니다. 늑대가 처음 순간이동하면 직전 위치에서 경로를 멈춥니다. 저속은 첫 네 틱을 제외하고 통과선에 이르거나 순간이동하기 전까지 전진 거리가 0.08칸 미만인 틱입니다. 장애물 표시는 실제 배치를 단순하게 그렸습니다.";
+ }
+ $("caution").textContent+=r.tracks.some(v=>v.heatTick)?" 늑대의 위치는 틱 시작 시점입니다. 첫 피해 지점은 같은 틱 안에 움직인 만큼 다를 수 있습니다.":"";
+ landingDetail(r);
+ paint();
+}
+function overhead(r){return r.group!=="takeoff"&&r.group!=="rims"&&(!!r.tracks[0].release||r.scene=="LOWEMBER"||r.group=="stroll"||r.group=="approach"||r.group=="choices"||r.scene.endsWith("GULLY"))}
+function obstacles(r,t,tick){
+ const k=r.scene,seed=[];
+ if(k.endsWith("GULLY")){
+   seed.push([t.seedX,t.seedZ]);
+   if(r.group=="lipfire"&&tick>=32)seed.push([5,3]);
+   if(r.group=="twice"&&t.bankFire&&tick>=t.bankFire)seed.push([6,3]);
+   if((r.group=="crosswind"||r.group=="twice")&&t.placed&&tick>=t.placed)seed.push([7,3]);
+   return seed;
+ }
+ if(k=="FIREPASS"||k=="FIRESQUEEZE"){
+   const side=k=="FIREPASS"?2:1;
+   for(const x of [5,7,9,11])for(const z of [-side,side])seed.push([x,z]);
+ }else if(k=="LAVAPASS"||k=="LAVAVALLEY"||k=="LAVABRUSH")seed.push([8,-3],[8,3]);
+ else if(k=="LAVARUN")seed.push([8,1]);
+ else if(k=="LAVARAIN")seed.push([8,0]);
+ else if(k=="LAVAHEAD"&&tick>=t.release+10+r.run%4)seed.push([8,0]);
+ else if(k=="LAVASEAM")seed.push([7,2]);
+ else if(r.group=="ditch")seed.push([8,r.run%2?-1:1]);
+ else if(k=="LAVADROP"&&tick>=t.release+7+r.run%7)seed.push([9,1]);
+ else if(r.group=="air20"&&tick>=t.release)seed.push([8,t.changedZ]);
+ else if(r.group.endsWith("corner")&&tick<t.release+28){
+  seed.push([6,Math.sign(t.changedZ)*4]);
+  if(tick>=t.release)seed.push([6,t.changedZ]);
+ }
+ else if(r.group=="stroll"&&tick>=t.requested+3)seed.push([8,0]);
+ return seed;
+}
+function paint(){
+ const r=examples[current],elapsed=+scrub.value;
+ $("time").textContent=elapsed+" / "+scrub.max+"틱";
+ $("first").disabled=$("back").disabled=elapsed<=1;
+ $("last").disabled=$("next").disabled=elapsed>=+scrub.max;
+ r.tracks.forEach((t,k)=>{
+  const top=overhead(r),stroll=r.group=="stroll",corner=r.group.endsWith("corner"),direct=r.group=="takeoff",rim=r.group=="rims",air=r.group=="air20"||corner||direct||rim,side=!top;
+  const wide=r.scene=="LAVAVALLEY"||r.scene=="LAVADROP"||r.group=="falls"||r.group=="packnether";
+  const gully=r.scene.endsWith("GULLY");
+  const radius=wide?14.5:gully?9.5:r.scene=="LOWEMBER"?4.5:stroll||air?5.5:8.5;
+  const W=568,H=side?228:wide?418:radius>6?353:261;
+  const xs=r.tracks.flatMap(v=>v.path.slice(0,v.firstPort>0?v.firstPort-1:v.path.length).map(p=>p[0]));
+  const road=r.scene.startsWith("ROAD");
+  const left=Math.min(road?-1.2:side?-.6:-3,Math.min(...xs)-.45),right=Math.max(road?41:side?19.6:21,Math.max(...xs)+.45);
+  const down=r.group=="descent";
+  const high=top?radius:down||direct?3:r.scene=="ROADHILL"?7:r.scene=="TREADS"?6:5,low=top?-radius:r.group=='winter'?-3.5:down||direct?-4.5:-1.5;
+  const xScale=(W-46)/(right-left),yScale=(H-50)/(high-low);
+  const X=x=>29+(x-left)*xScale,Y=y=>16+(high-y)*yScale;
+  const origin=air?1:t.release||1,tick=origin+elapsed-1,stop=t.firstPort>0?t.firstPort-1:t.path.length;
+  const last=Math.max(origin,Math.min(stop,tick)),pos=t.path[last-1],color=k?"#cafa7c":"#91bbf4";
+  const yIndex=top?2:1,ownX=road?Math.min(39.5,13.5+last*.24):stroll?14.5:r.group=="choices"?16.5:17.5,ownY=road?high-.45:down?-3:rim?1:r.scene=="TREADS"?4:0;
+  let out='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+versions[k]+' '+r.label+' '+elapsed+'틱 이동 위치">';
+  const textAt=(x,y,txt,fill="#bdcfcd",size=12,anchor="middle")=>{out+='<text x="'+x+'" y="'+y+'" fill="'+fill+'" font-size="'+size+'" font-family="Malgun Gothic, sans-serif" text-anchor="'+anchor+'">'+txt+'</text>'};
+  const box=(x,y,w,h,fill,attr="")=>{out+='<rect x="'+X(x)+'" y="'+Y(y+h)+'" width="'+w*xScale+'" height="'+h*yScale+'" fill="'+fill+'" '+attr+'/>'};
+  const line=(x,y,a,b,fill,attr="")=>{out+='<line x1="'+X(x)+'" y1="'+Y(y)+'" x2="'+X(a)+'" y2="'+Y(b)+'" stroke="'+fill+'" '+attr+'/>'};
+  if(top){
+   box(left,low,right-left,high-low,"#173e3c");
+   if(r.group=="approach"){
+    box(left,low,right-left,high-low,"#031717");
+    box(left,-5.5,9-left,11,"#173e3c");
+    box(12,-6.5,right-12,13,"#173e3c");
+    if(tick>=t.editAt)box(6,-1.5,2,3,"#031717",'stroke="#ff9164" stroke-width="1.5"');
+   }else if(r.group=="choices"){
+    box(6,low,2,2.5-low,"#031717");
+   }else if(gully){
+    box(6,low,4,high-low,"#031717");
+    for(const x of [6,9])box(x,t.lip-1.5,1,3,"#173e3c");
+   }else if(corner){
+    box(6,low,4,high-low,"#031717");
+    for(const x of [6,9])box(x,t.changedZ>0?2.5:-5.5,1,3,"#173e3c");
+   }else if(air)box(5,low,3,high-low,"#031717");
+   if(!gully&&(r.scene.startsWith("FIRE")||stroll))box(stroll?5:4,-3.5,stroll?8:9,7,"#543c35");
+   if(["LAVAPASS","LAVAVALLEY","LAVASEAM","FIREPASS"].includes(r.scene)){box(3,-6.5,1,13,"#426461");box(4,-6.5,1,13,"#38514e")}
+   if(r.scene=="LAVASEAM")box(7,-1.5,1,3,"#d38646");
+   if(r.scene=="LAVADROP")box(5,-4.5,1,9,"#d38646");
+   if(r.scene=="LAVABRUSH"){
+     box(4,-4.5,9,9,"#543c35");
+     for(const x of [5,7,9,11])for(const z of [-2,2])box(x,z-.5,1,1,"#689057");
+   }
+   if(r.group=="ditch"){
+     box(4,-4.5,9,9,r.scene=="LAVAWOOL"?"#543c35":"#425959");
+     box(5,(r.run%2?-1:1)-.5,7,1,"#031717");
+   }
+   if(r.scene=="LOWEMBER")box(5,-1.5,1,3,"#e58744");
+  }else if(rim){
+   box(left,low,5-left,-low,"#345653");box(8,low,right-8,1-low,"#345653");
+   if(t.release&&tick>=t.release)box(8,1,1,1,"#ff7545",'fill-opacity=".65" stroke="#ffe5bc" stroke-dasharray="3 3"');
+  }else if(direct){
+   box(left,low,5-left,-low,"#345653");box(8,low,right-8,-low,"#345653");
+   if(tick>=t.release){
+    const hit=t.path[t.release-1];
+    box(Math.floor(hit[0]),Math.floor(hit[1]),1,1,"#ff7545",'stroke="#ffe5bc" stroke-width="1.3"');
+   }
+  }else if(down){
+   box(left,low,5-left,-low,"#345653");
+   box(8,low,right-8,-3-low,"#345653");
+   if(r.scene=="EDGESIDE")box(8,-3,4,1,"#64817b",'fill-opacity=".52" stroke="#cfddc8" stroke-dasharray="3 3"');
+  }else{
+   box(left,-1,right-left,1,"#345653");
+   function shape(x,y,w,h){box(x,y,w,h,"#ccb688")}
+   function step(x,y,w,h){box(x,y,w,h,"#64817b")}
+   function spike(x,y){out+='<path d="M'+X(x+.28)+' '+Y(y)+' L'+X(x+.5)+' '+Y(y+.78)+' L'+X(x+.72)+' '+Y(y)+'Z" fill="#eed3a7"/>'}
+   if(r.scene=="TREADS")for(let j=0;j<4;j++){step(3+j,j,.5,.5);step(3.5+j,j,right-3.5-j,1)}
+   if(r.scene=="PANELS")for(let j of [3,6,9])shape(j+(j%2?.8125:0),0,.1875,1);
+   if(r.scene=="SPIRES")for(let j of [3,6,9])spike(j,0);
+   if(r.group=="winter"){
+    if(r.scene.startsWith("SNOW")){
+      const d=r.scene=="SNOWDEEP"?3:2;
+      step(5,-d,1,1);box(5,1-d,1,d,"#c2e2f1",'stroke="#fdfdf9" stroke-dasharray="2 3"');
+    }else{
+      const tip=r.scene=="LOWICICLE"?1:2;
+      step(5,tip+1,1,1);
+      out+='<path d="M'+X(5.28)+' '+Y(tip+1)+' L'+X(5.5)+' '+Y(tip+.22)+' L'+X(5.72)+' '+Y(tip+1)+'Z" fill="#eed3a7"/>';
+      shape(5,0,1,.44);box(5.18,.44,.64,.48,"#8aedf5");
+    }
+   }
+   if(r.scene=="CRAGS"){
+     step(2,0,.5,.5);step(2.5,0,8,1);step(10.5,0,.5,.5);
+     step(4,1,.5,.5);step(4.5,1,4,1);step(8.5,1,.5,.5);
+     shape(3,1.37,1,.25);spike(6,2);shape(9,1,1,.065);
+   }
+   if(r.scene=="MIXTRAIL"){
+     shape(2,0,1,.1875);box(4,0,1,2,"#8e9e91",'fill-opacity=".32" stroke="#baac8a" stroke-dasharray="3 3"');
+     box(6,-1,1,1,"#e58744");shape(8,.37,1,.25);spike(10,0);
+   }
+   if(r.scene=="HOTPAIR"||r.scene=="LOWCOAL")box(5,-1,2,1,"#e58744");
+   if(r.scene=="LOWCOAL")step(3,1,7,1);
+   if(r.scene=="ROADMIX")for(const x of [2,17]){
+     shape(x,0,1,.1875);box(x+3,0,1,2,"#8e9e91",'fill-opacity=".32" stroke="#baac8a" stroke-dasharray="3 3"');
+     step(x+3,2,1,1);box(x+6,-1,1,1,"#e58744");shape(x+9,.375,1,.25);spike(x+12,0);
+   }
+   if(r.scene=="ROADHATCH")for(let i=0;i<9;i++){
+     let x=3+i*3;
+     if(i%3==2)shape(x+(x%2?.8125:0),0,.1875,1);
+     else shape(x,i%3?.8125:0,1,.1875);
+   }
+   if(r.scene=="ROADROCK")for(let x=3;x<30;x+=6){shape(x,.375,1,.25);spike(x+3,0)}
+   if(r.scene=="ROADCOAL")for(let x=4;x<30;x+=5)box(x,-1,1+x%2,1,"#e58744");
+   if(r.scene=="ROADHILL")for(let h=0;h<4;h++)step(4+h*3,h,24-h*6,1);
+  }
+  for(let j=Math.ceil(left);j<=right;j++)line(j,low,j,high,"#d0ede5",'opacity=".10" stroke-width=".8"');
+  for(let j=Math.ceil(low);j<=high;j++)line(left,j,right,j,"#d0ede5",'opacity=".10" stroke-width=".8"');
+  for(let j=0;j<right;j+=4)textAt(X(j),H-13,j+"");
+  for(let j=top?Math.ceil(low/4)*4:down||direct?-4:0;j<=high;j+=top?4:2)textAt(20,Y(j)+4,j+"","#98b9b3",11,"end");
+  textAt(W-9,H-13,"X","#98b9b3",11,"end");textAt(12,12,top?"Z":"Y","#98b9b3",11);
+  const finish=road?32:r.group=="choices"?12.5:12;
+  if(!stroll&&!gully)line(finish,low,finish,high,"#c2dfd5",'stroke-dasharray="4 5" stroke-width="1.4"');
+  if(top){
+    const seen=new Map();
+    for(const [when,x,y,z,lava] of t.events)if(when<=tick)seen.set(x+"_"+z,[x,z,lava]);
+    for(const [x,z,lava]of seen.values())box(x+.03,z-.47,.94,.94,lava?"#b8482c":"#ffc264",'fill-opacity=".86"');
+    for(const [x,z] of obstacles(r,t,tick))box(x+.03,z-.47,.94,.94,"#ff7545",'stroke="#ffe5bc" stroke-width="1.3"');
+  }
+  if(t.team)for(let i=2;i>=0;i--){
+    const pts=t.team[i].slice(origin-1,last);
+    const d=pts.map(([x,z])=>X(x).toFixed(1)+","+Y(z).toFixed(1)).join(" ");
+    const tone=i==2?"#fafaff":i==1?"#75e8e0":"#f8ceea";
+    out+='<polyline points="'+d+'" fill="none" stroke="'+tone+'" stroke-width="2.2" opacity=".85" stroke-linejoin="round" '+(i===2?'stroke-dasharray="2 5"':'')+'/>';
+    if(i!==2)out+='<circle cx="'+X(pts.at(-1)[0])+'" cy="'+Y(pts.at(-1)[1])+'" r="5.5" stroke="#102b2b" stroke-width="2.2" fill="'+tone+'"/>';
+  }
+  const cx=X(t.team?t.team[2][last-1][0]:ownX),cy=Y(t.team?t.team[2][last-1][1]:ownY);
+  out+='<path d="M'+cx+' '+(cy-7)+'l7 7 -7 7 -7 -7z" fill="#0b2625" stroke="#f7fff8" stroke-width="2"/>';
+  const xStart=t.path[origin-1][0],yStart=t.path[origin-1][yIndex];
+  out+='<circle cx="'+X(xStart)+'" cy="'+Y(yStart)+'" r="4" fill="#072b2a" stroke="'+color+'" stroke-width="1.7"/>';
+  let values=t.path.slice(origin-1,last);
+  const drop=direct?values.findIndex(v=>v[1]<low+.45):-1;
+  if(drop>=0)values=values.slice(0,drop+1).map(v=>[v[0],Math.max(v[1],low+.45),v[2]]);
+  const points=values.map(v=>X(v[0]).toFixed(1)+","+Y(v[yIndex]).toFixed(1)).join(" ");
+  for(const [stroke,width] of [["#001a1c",5.6],[color,3]])out+='<polyline points="'+points+'" fill="none" stroke="'+stroke+'" stroke-linejoin="round" stroke-linecap="round" stroke-width="'+width+'"/>';
+  values.forEach((v,i)=>{if(i%10===0&&i>0)out+='<circle cx="'+X(v[0])+'" cy="'+Y(v[yIndex])+'" r="2.1" fill="'+color+'" stroke="#10362e" stroke-width=".85"/>'});
+  const px=X(values.at(-1)[0]),py=Y(values.at(-1)[yIndex]);
+  if(drop>=0)out+='<path d="M'+(px-6)+' '+(py-6)+'l6 8 6 -8" fill="none" stroke="'+color+'" stroke-width="3"/>';
+  else out+='<circle cx="'+px+'" cy="'+py+'" r="8" fill="#042321" stroke="'+color+'" stroke-width="2.5"/><circle cx="'+px+'" cy="'+py+'" r="3" fill="white"/>';
+  if(t.heatTick&&tick>=t.heatTick&&t.heatTick<=stop){
+    const hx=X(t.heatX),hy=Y(top?t.heatZ:t.heatY);
+    out+='<circle cx="'+hx+'" cy="'+hy+'" r="11" fill="none" stroke="#261112" stroke-width="5"/><circle cx="'+hx+'" cy="'+hy+'" r="11" fill="none" stroke="#ff8791" stroke-width="3"/>';
+    const sx=hx>W-120||r.scene==="LAVAHEAD"&&hx>116?-1:1;
+    out+='<rect x="'+(sx>0?hx+10:hx-96)+'" y="'+(hy-34)+'" width="86" height="22" rx="5" fill="#471a26"/>';
+    textAt(hx+sx*53,hy-19,(t.heatTick-origin+1)+"틱 · 피해","#ffe0de",12);
+  }
+  $("chart"+k).innerHTML=out+"</svg>";
+  const tele=t.firstPort>0&&tick>=t.firstPort,arr=t.arrived>0&&elapsed>=t.arrived,met=t.reunited>0&&elapsed>=t.reunited;
+  const desc=tele?"순간이동 직전":stroll?(t.arrived>0&&tick>=t.requested+t.arrived-1?"열원 접근":tick<t.requested?"요청 전":"산책 관측"):
+   met?"주인 합류":arr?"통과선 도달":(air||r.group=="approach")&&pos[1]<-1?"추락":!pos[3]?"공중":elapsed==scrub.max?"시간 내 미통과":"지면";
+  $("status"+k).textContent=desc+" · X "+pos[0].toFixed(1)+(top?" / Z ":" / Y ")+pos[yIndex].toFixed(1);
+  function record(label,val){return '<span>'+label+' <b>'+val+'</b></span>'}
+  if(r.group=="approach"||r.group=="choices"){
+   $("status"+k).textContent+=" / Y "+pos[1].toFixed(1);
+   $("meta"+k).innerHTML=record("통과",t.arrived>0?t.arrived+"틱":"없음")+record("점프",t.jumps+"회")+
+    (r.group=="approach"?record("바닥 제거",t.editAt+"틱")+record("사망·소실",t.lost?"있음":"없음"):record("선택",t.directGap?"직선":"우회"));
+   return;
+  }
+  if(road){
+   $("meta"+k).innerHTML=record("통과",t.arrived>0?t.arrived+"틱":"없음")+record("저속",t.slow+"틱")+record("최장 연속 저속",t.longest+"틱")+record("순간이동",t.ports+"회");
+   return;
+  }
+  if(t.team){
+   const count=t.packHome+(t.reunited>0?1:0);
+   $("meta"+k).innerHTML=record("합류",count+" / 3")+record("전원 합류",count===3?Math.max(t.lastHome,t.reunited)+"틱":"없음")+record("피해",fmt(t.wolfDamage+t.allyDamage))+record("순간이동",t.ports+"회");
+   return;
+  }
+  if(gully){
+   $("status"+k).textContent+=" / Y "+pos[1].toFixed(1);
+   $("meta"+k).innerHTML=record("합류",t.reunited>0?t.reunited+"틱":"없음")+record("확산",t.flow+t.spread+"건")+record("피해",fmt(t.wolfDamage))+record("순간이동",t.ports+"회");
+   return;
+  }
+  $("meta"+k).innerHTML=record(stroll?"접근":"통과",t.arrived>0?t.arrived+"틱":"없음")+
+   (down||rim?record("첫 착지",t.landAt>0?"Y "+fmt(t.landingHeight):"없음"):air?record(corner||direct?"열원 추가":"용암 설치",t.release+"틱"):t.release?record("합류",t.reunited>0?t.reunited+"틱":"없음"):"")+record("피해",fmt(t.wolfDamage))+record("순간이동",t.ports+"회");
+ });
+}
+$("scene").onchange=e=>choose(+e.target.value);
+$("shortcuts").onclick=e=>{const b=e.target.closest("button");if(b)choose(+b.dataset.i)};
+let timer;
+function pause(){
+ clearTimeout(timer);timer=undefined;
+ $("play").textContent="재생";$("play").setAttribute("aria-pressed","false");
+}
+function play(){
+ if(timer!==undefined){pause();return}
+ if(+scrub.value>=+scrub.max){scrub.value=1;paint()}
+ $("play").textContent="일시 정지";$("play").setAttribute("aria-pressed","true");
+ const step=()=>{
+  scrub.value=+scrub.value+1;paint();
+  if(+scrub.value>=+scrub.max)pause();
+  else timer=setTimeout(step,1000/+$("speed").value);
+ };
+ timer=setTimeout(step,1000/+$("speed").value);
+}
+$("play").onclick=play;
+document.addEventListener("visibilitychange",()=>{if(document.hidden)pause()});
+function seek(t){pause();scrub.value=t;paint()}
+scrub.oninput=()=>seek(scrub.value);
+$("first").onclick=()=>seek(1);
+$("back").onclick=()=>seek(+scrub.value-1);
+$("next").onclick=()=>seek(+scrub.value+1);
+$("last").onclick=()=>seek(+scrub.max);
+choose(replayIndex("repeatfire","LAVADROP"));
+</script>
+</body></html>

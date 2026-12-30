@@ -10,7 +10,7 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
-import org.bukkit.entity.EntityType;
+import org.bukkit.entity.Husk;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Wolf;
@@ -26,11 +26,13 @@ public final class RescueProbe extends JavaPlugin {
     private static final int Y = 101, FALL = 60, END = 700;
     private final List<Scene> scenes = new ArrayList<>();
     private World world;
-    private int tick;
+    private int tick, prepared;
+    private final int pairs = Integer.getInteger("rescue.pairs", 0);
+    private final boolean missingFloor = pairs > 0 && Boolean.getBoolean("rescue.noRepair");
 
     private enum Kind {
         LAND, FLYING, AWAY, GUARD, GUARD_AWAY, SNOW, WATER, ROOF, VOID, VOID_AWAY, VOID_GUARD,
-        CLICK, SEATED, SNEAK, SPEAR, FRIEND, FOE, STRANGER, COLD;
+        CLICK, SEATED, SNEAK, SPEAR, FRIEND, FOE, STRANGER, COLD, FOE_FAR;
         boolean guard() { return this.name().startsWith("GUARD"); }
         boolean pit() { return this.ordinal() < CLICK.ordinal(); }
         boolean below() { return this.name().startsWith("VOID"); }
@@ -38,7 +40,7 @@ public final class RescueProbe extends JavaPlugin {
 
     private static final class Scene {
         Kind kind;
-        double z, health, moved, far;
+        double z, health, moved, far, swingDamage;
         int home = -1, out = -1, died = -1;
         Fake owner, other;
         Wolf wolf;
@@ -52,10 +54,24 @@ public final class RescueProbe extends JavaPlugin {
 
     private void step() {
         try {
+            // Preparing all the chunks in the first tick can trigger Paper's watchdog on a busy host.
+            if (this.prepared < (pairs > 0 ? 2 * pairs : Kind.values().length)) {
+                this.world = Bukkit.getWorlds().getFirst();
+                int cz = 4 * this.prepared++;
+                for (int x = -2; x <= 2; x++) for (int k = -2; k <= 2; k++)
+                    this.world.getChunkAt(x, cz + k).addPluginChunkTicket(this);
+                return;
+            }
             this.tick++;
             if (this.tick == 1) {
-                this.world = Bukkit.getWorlds().getFirst();
-                for (Kind kind : Kind.values()) this.build(kind);
+                if (pairs == 0) {
+                    for (Kind kind : Kind.values()) this.build(kind);
+                } else {
+                    for (int i = 0; i < pairs; i++) {
+                        this.build(Kind.GUARD);
+                        this.build(Kind.GUARD_AWAY);
+                    }
+                }
             }
             for (Scene s : this.scenes) {
                 if (s.owner != null) s.owner.tick();
@@ -75,7 +91,6 @@ public final class RescueProbe extends JavaPlugin {
 
     private void build(Kind kind) throws Exception {
         int z = this.scenes.size() * 64;
-        for (int x = -2; x <= 2; x++) for (int k = -2; k <= 2; k++) this.world.getChunkAt(x, (z >> 4) + k).addPluginChunkTicket(this);
         Scene s = new Scene();
         s.kind = kind;
         s.z = z + .5;
@@ -97,7 +112,7 @@ public final class RescueProbe extends JavaPlugin {
         });
         if (kind == Kind.FRIEND || kind == Kind.STRANGER) s.other = new Fake(new UUID(13, z + 1), "Other" + this.scenes.size(), this.world, 2.5, Y, s.z);
         // Without anybody near, Paper lets an unharmed wolf move only once a second.
-        if (kind == Kind.GUARD_AWAY) (s.other = new Fake(new UUID(13, z + 1), "Guest", this.world, -13, Y, z - 13)).bukkit.setGameMode(org.bukkit.GameMode.CREATIVE);
+        if (kind == Kind.GUARD_AWAY) (s.other = new Fake(new UUID(13, z + 1), pairs == 0 ? "Guest" : "Guest" + z, this.world, -13, Y, z - 13)).bukkit.setGameMode(org.bukkit.GameMode.CREATIVE);
         this.scenes.add(s);
     }
 
@@ -131,16 +146,71 @@ public final class RescueProbe extends JavaPlugin {
             }
         }
         // The ground is whole again: the guard goes home.
-        if (s.kind.guard() && this.tick == FALL + 150) this.fill(3, 4, Y - 4, Y - 1, z + 3, z + 4, Material.STONE);
+        if (s.kind.guard() && !missingFloor && this.tick == FALL + 150) this.fill(3, 4, Y - 4, Y - 1, z + 3, z + 4, Material.STONE);
         if (this.tick <= FALL || s.died >= 0) return;
         if (!w.isValid() || w.isDead()) { s.died = this.tick - FALL; return; }
         Location at = w.getLocation();
-        if (s.home < 0 && s.kind.guard() && this.tick > FALL + 150 && at.distance(s.seat) < 1.2 && w.isSitting()) s.home = this.tick - FALL;
+        if (s.kind.guard() && Boolean.getBoolean("rescue.trace") && this.tick <= FALL + 170) this.trace(s, at);
+        if (pairs > 0 && this.tick % 10 == 0 && s.home < 0) this.post(s, at);
+        if (s.home < 0 && s.kind.guard() && this.tick > FALL + 150 && w.isSitting()) {
+            if (!missingFloor && at.distance(s.seat) < 1.2) s.home = this.tick - FALL;
+            if (missingFloor && at.distance(s.seat) <= 6 && w.getFireTicks() <= 0 && w.isOnGround()
+                    && !w.isInLava() && at.getBlock().getRelative(0, -1, 0).getType() == Material.STONE) {
+                s.home = this.tick - FALL;
+                getLogger().info("PIT_REPLACEMENT " + this.scenes.indexOf(s) + " " + s.home + " " + at.distance(s.seat));
+            }
+        }
         if (s.out < 0 && this.tick > FALL + 5 && at.getY() >= Y - .1 && at.getY() < Y + 5) {
             s.out = this.tick - FALL;
             s.far = Math.hypot(at.getX() - s.seat.getX(), at.getZ() - s.seat.getZ());
         }
         w.setFireTicks(Math.min(w.getFireTicks(), 20));
+    }
+
+    // Read the existing counters only. A bob above the surface is easy to miss in the summary.
+    private static Object read(Object owner, String key) throws ReflectiveOperationException {
+        var f = owner.getClass().getDeclaredField(key);
+        f.setAccessible(true);
+        return f.get(owner);
+    }
+
+    private void post(Scene s, Location at) {
+        try {
+            var app = Bukkit.getPluginManager().getPlugin("TrailFang");
+            var pet = app.getClass().getDeclaredMethod("pet", Wolf.class);
+            pet.setAccessible(true);
+            Object c = pet.invoke(app, s.wolf);
+            var seat = (Location) read(c, "sitHome");
+            String home = seat == null ? "-" : String.format(Locale.ROOT, "%.2f/%.2f/%.2f",
+                    seat.getX(), seat.getY()-Y, seat.getZ()-s.z);
+            this.getLogger().info(String.format(Locale.ROOT,
+                    "PIT_BACK %d %d %.2f %.2f %.2f %b %b %s %s %b %b %b %b %s",
+                    this.scenes.indexOf(s), this.tick-FALL, at.getX(), at.getY()-Y, at.getZ()-s.z,
+                    s.wolf.isSitting(), s.wolf.getPathfinder().hasPath(), home, read(c, "sitAlertUntil"),
+                    read(c, "escape") != null, read(c, "errand") != null, s.wolf.getTarget() != null,
+                    s.wolf.isOnGround(), read(c, "unsteadyUntil")));
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private void trace(Scene s, Location at) {
+        try {
+            var app = Bukkit.getPluginManager().getPlugin("TrailFang");
+            var pet = app.getClass().getDeclaredMethod("pet", Wolf.class);
+            pet.setAccessible(true);
+            Object c = pet.invoke(app, s.wolf);
+            if (c == null) throw new IllegalStateException("Missing guard");
+            Object clock = read(c, "clock");
+            this.getLogger().info(String.format(Locale.ROOT,
+                    "PIT %s %d %.3f %.3f %.3f %.1f %d %b %b %b %s %s %s %s %s",
+                    s.kind, this.tick - FALL, at.getX(), at.getY() - Y, at.getZ() - s.z,
+                    s.wolf.getHealth(), s.wolf.getFireTicks(), s.wolf.isInLava(), s.wolf.isSitting(), s.wolf.isOnGround(),
+                    read(clock, "pending"), read(clock, "since"), read(clock, "last"), read(clock, "retry"),
+                    read(read(c, "refuge"), "slice")));
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private void burn(Scene s) {
@@ -150,21 +220,39 @@ public final class RescueProbe extends JavaPlugin {
             if (s.kind == Kind.FRIEND) s.owner.bukkit.performCommand("tf trust add " + p.getName());
             if (!w.isSitting()) w.teleport(new Location(this.world, .5, Y, s.z, 90, 0));
             if (s.kind != Kind.COLD) w.setFireTicks(200);
-            if (s.kind == Kind.FOE) {
-                s.foe = (LivingEntity) this.world.spawnEntity(new Location(this.world, 1.4, Y, s.z), EntityType.HUSK);
-                s.foe.setAI(false);
+            if (s.kind == Kind.FOE || s.kind == Kind.FOE_FAR) {
+                // Keep the same body size and aim. A random baby or panic step can put the
+                // nearest point of the husk just outside the player's three-block reach.
+                double x = s.kind == Kind.FOE ? 1.4 : 1.9;
+                s.foe = this.world.spawn(new Location(this.world, x, Y, s.z), Husk.class, false, h -> {
+                    h.setAdult();
+                    h.setAI(false);
+                    h.getEquipment().clear();
+                });
             }
         }
         if (this.tick == FALL) {
             // The fire has just hurt it, and that would hide the hit.
             w.setNoDamageTicks(0);
             s.health = w.getHealth();
-            (s.other != null ? s.other : s.owner).look(w.getLocation().add(0, .5, 0));
+            (s.other != null ? s.other : s.owner).look(s.foe == null ? w.getLocation().add(0, .5, 0)
+                : new Location(this.world, .5, Y + .62, s.z));
+            if (s.foe != null) {
+                var eye = p.getEyeLocation();
+                double reach = p.getAttribute(Attribute.ENTITY_INTERACTION_RANGE).getValue();
+                boolean inRange = s.foe.getBoundingBox().rayTrace(eye.toVector(), eye.getDirection(), reach) != null;
+                if (inRange != (s.kind == Kind.FOE)
+                        || w.getBoundingBox().rayTrace(eye.toVector(), eye.getDirection(), reach) == null)
+                    throw new IllegalStateException("Invalid swing setup for " + s.kind);
+            }
             p.setSneaking(s.kind == Kind.SNEAK);
             p.getInventory().setItemInMainHand(new ItemStack(s.kind == Kind.SPEAR ? Material.IRON_SPEAR : Material.IRON_SWORD));
+            double before = s.foe == null ? 0 : s.foe.getHealth();
             if (s.kind == Kind.SPEAR) s.owner.nms.stabAttack(net.minecraft.world.entity.EquipmentSlot.MAINHAND,
                 ((org.bukkit.craftbukkit.entity.CraftEntity) w).getHandle(), 5F, true, true, false);
             else p.attack(w);
+            // A later bite by the wolf does not demonstrate that the owner's sword got through.
+            if (s.foe != null) s.swingDamage = before - s.foe.getHealth();
             s.burning = w.getFireTicks();
             s.health -= w.getHealth();
             s.moved = Math.hypot(w.getVelocity().getX(), w.getVelocity().getZ());
@@ -184,10 +272,10 @@ public final class RescueProbe extends JavaPlugin {
                 boolean helped = s.kind != Kind.STRANGER && s.kind != Kind.COLD;
                 boolean pushed = s.moved > .1;
                 boolean hurt = s.health > 0;
-                ok = helped ? s.burning <= 0 && !pushed && !hurt && (s.foe == null || s.foe.getHealth() < 20 || s.foe.isDead())
+                ok = helped ? s.burning <= 0 && !pushed && !hurt && (s.foe == null || (s.swingDamage > 0) == (s.kind == Kind.FOE))
                     : s.kind == Kind.COLD ? pushed && !hurt : s.burning > 0 && hurt;
                 text = String.format(Locale.ROOT, "fire %.0f, speed %.2f, damage %.1f, burning time x%.2f%s", s.burning, s.moved, s.health,
-                    s.wolf.getAttribute(Attribute.BURNING_TIME).getValue(), s.foe == null ? "" : ", foe " + s.foe.getHealth());
+                    s.wolf.getAttribute(Attribute.BURNING_TIME).getValue(), s.foe == null ? "" : ", sword damage to foe " + s.swingDamage);
                 ok &= s.wolf.getAttribute(Attribute.BURNING_TIME).getValue() == 1;
             }
             this.getLogger().info("PROBE " + (ok ? "ok " : "FAIL ") + s.kind + ": " + text);

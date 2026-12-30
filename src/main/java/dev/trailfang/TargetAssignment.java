@@ -95,6 +95,8 @@ final class TargetAssignment {
         private int ownerHunters;
         private boolean fuseThreat;
         private boolean nearbyBomb;
+        private Companion patrol;
+        private double patrolDistance = Double.POSITIVE_INFINITY;
         private boolean alert;
 
         private Coverage coverage;
@@ -136,6 +138,7 @@ final class TargetAssignment {
             this.collectThreats();
             if (targets.isEmpty() && !nearbyBomb && hunts.isEmpty()) {
                 this.standDown();
+                this.offerPatrol();
                 return;
             }
 
@@ -144,6 +147,7 @@ final class TargetAssignment {
             this.offerBites();
             this.sendOrders();
             this.answerHunters();
+            this.offerPatrol();
             if (app.cfg.meleeEntry) {
                 for (Companion pet : available) pet.goal.checkContact(owner, now);
             }
@@ -345,15 +349,33 @@ final class TargetAssignment {
         }
 
         private void considerCreeper(Creeper bomb, double d2) {
-            if (!combat.rescue.skip(owner.getUniqueId(), bomb, now)) {
-                if (d2 <= 16.0 && !CombatRules.protectedMob(bomb) && bomb.getFuseTicks() > 0) {
-                    fuseThreat = true;
-                }
-
-                if (!CombatRules.protectedMob(bomb) && CreeperRescue.guardable(bomb.getTarget() == owner, d2, range, combat.rescue.spent(bomb))) {
-                    nearbyBomb = true;
+            if (CombatRules.protectedMob(bomb) || combat.rescue.skipRescue(owner.getUniqueId(), bomb, now)) return;
+            if (d2 <= 16.0 && bomb.getFuseTicks() > 0) fuseThreat = true;
+            if (CreeperRescue.guardable(bomb.getTarget() == owner, d2, range, combat.rescue.spent(bomb))) {
+                nearbyBomb = true;
+                return;
+            }
+            // A quiet creeper does not reserve the owner's guard or displace
+            // another order. Hand it to one free wolf after the normal round.
+            if (nearbyBomb || flight || !CreeperRescue.inPatrol(bomb, d2, app.cfg.guardRadius, range)) return;
+            for (Companion pet : available) {
+                if (hunts.containsKey(pet) || pet.restricted || pet.diving.active || pet.motion.airborne()
+                        || pet.wolf.getHealth() < pet.maxHP()*.5 || pet.wolf.isInWater()
+                        || !CreeperRescue.unwatched(pet, bomb) || !pet.wolf.hasLineOfSight(bomb)) continue;
+                double cost = pet.wolf.getLocation().distanceSquared(bomb.getLocation());
+                if (pet.intercept == bomb) cost -= 9;
+                if (cost < patrolDistance) {
+                    patrolDistance = cost;
+                    patrol = pet;
                 }
             }
+        }
+
+        private void offerPatrol() {
+            if (nearbyBomb || patrol == null || patrol.focus != null || patrol.wolf.getTarget() != null
+                    || patrol.escape != null || patrol.kite != null || patrol.called()) return;
+            patrol.guardDuty = true;
+            patrol.rest.spot = null;
         }
 
         private void considerMob(Mob mob, Location loc, double d2) {

@@ -1,0 +1,5 @@
+version,gear,map,rounds,dead,deathsIn,wins,wiped,timeouts,received,direct,sweep,bites,ore,revivals,ticks,ports
+3.89.0,diamond,dash,32,48,18,15,13,4,527,441,86,827,0,0,25359,0
+3.90.0,diamond,dash,32,2,2,12,0,20,265,217,48,882,0,0,41135,0
+3.89.0,best,work,32,43,17,0,11,21,268,259,9,1644,62,0,51200,0
+3.90.0,best,work,32,8,7,0,0,32,152,151,1,1444,0,0,51200,0

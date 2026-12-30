@@ -1,0 +1,24 @@
+--- a/src/main/java/dev/trailfang/Companion.java
++++ b/src/main/java/dev/trailfang/Companion.java
+@@ -116 +115,0 @@
+-    long postRepairUntil;
+@@ -377 +375,0 @@
+-        this.postRepairUntil = 0;
+@@ -384 +381,0 @@
+-        this.postRepairUntil = 0;
+@@ -448,5 +445 @@
+-            // The floor can disappear several ticks before a seated guard wakes.
+-            // Keep the last grounded position instead of recording a point in midair.
+-            Location seat = this.wolf.isSitting() && !this.wolf.isOnGround()
+-                ? Pack.state(this).seat.kept(this) : null;
+-            this.setSitHome(seat == null ? this.wolf.getLocation() : seat);
++            this.setSitHome(this.wolf.getLocation());
+@@ -1106,3 +1098,0 @@
+-        // The post may be repaired while the guard is getting clear. A safe post
+-        // can be used immediately. Only replacing an unsafe one needs to wait.
+-        if (this.sitHome != null) this.postRepairUntil = this.app.time + 100;
+--- a/src/main/java/dev/trailfang/Pack.java
++++ b/src/main/java/dev/trailfang/Pack.java
+@@ -256 +256 @@
+-   if(t<c.postRepairUntil || t-s.moved<60 || h==s.rosePost && t-s.moved<240 &&
++   if(t-s.moved<60 || h==s.rosePost && t-s.moved<240 &&

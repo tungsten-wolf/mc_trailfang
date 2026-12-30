@@ -16,6 +16,7 @@ import org.bukkit.World;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.damage.DamageSource;
 import org.bukkit.entity.AbstractArrow;
+import org.bukkit.entity.Creeper;
 import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Skeleton;
@@ -318,6 +319,110 @@ public final class WolfBehaviorTest {
         check(!leaps(pit, beyond), "no leap across a pit");
     }
 
+    private static void modestLeap() throws Exception {
+        Stage s = new Stage(3.5);
+        var mob = s.hunter(Zombie.class, 6.5, .5, s.owner);
+        s.wolf().health = 30;
+        check(!leaps(s,mob), "no flourish while wounded");
+        s.wolf().health = 40;
+        mob.held = Material.IRON_SPEAR;
+        check(!leaps(s,mob), "no flourish into a spear");
+        mob.held = Material.AIR;
+        mob.target = s.wolf().entity;
+        check(!leaps(s,mob), "no flourish towards a hunter");
+        mob.target = s.owner.entity;
+        var other = s.hunter(Zombie.class, 7, 2.5, s.owner);
+        check(!leaps(s,mob), "keep a dodge available against a pair");
+        other.dead = true;
+        for (int y=63; y>=57; y--) s.game.blocks.put(CombatScenarioTest.cell(5,y,1), Material.AIR);
+        check(!leaps(s,mob), "keep a dry shoulder beside the leap");
+        s.game.blocks.put(CombatScenarioTest.cell(5,63,1), Material.STONE);
+        check(leaps(s,mob), "an isolated healthy wolf still has the vanilla leap");
+    }
+
+    private static void quietFollow() throws Exception {
+        Stage s = new Stage(1.5);
+        var c = s.pet();
+        check(Decision.resting(c), "a free wolf beside its owner is at rest");
+        c.rest.spot = s.wolf().at.clone().add(3,0,0);
+        check(Decision.resting(c) && !RoutePilot.eligible(c,false), "a stroll cannot start a gap route");
+        check(!c.motion.launch(s.wolf().at, new Crossing.Plan(c.rest.spot,12),false),
+            "an old launch order cannot overrule a new rest spot");
+        c.escape = s.owner.at;
+        check(!Decision.resting(c), "leave a threatened rest spot immediately");
+        c.escape = c.rest.spot = null;
+        s.owner.at.setX(17.5);
+        check(FollowPace.leapDetour(c,false) == FollowPace.LEAP_DETOUR, "ordinary follow detour");
+        check(FollowPace.leapDetour(c,true) == 0, "no extra delay in pursuit");
+        c.calledUntil = c.app.time+10;
+        check(FollowPace.leapDetour(c,false) == 0, "no cost on a direct call");
+        c.calledUntil = 0;
+        s.hunter(Zombie.class, 17.2, 1, s.owner);
+        check(FollowPace.leapDetour(c,false) == 0, "no cost while the owner is being hunted");
+    }
+
+    private static void quietCreeper() throws Exception {
+        Stage s = new Stage(2.5,4.5);
+        var c = s.pet();
+        var owner = (Player)s.owner.entity;
+        var mob = s.game.new Actor(Creeper.class, "bomb", 7.5,.5,20);
+        var bomb = (Creeper)mob.entity;
+        mob.target = s.wolves.getLast().entity;
+        c.app.combat.assign(owner,s.pack,true);
+        check(c.guardDuty && !s.pack.getLast().guardDuty, "send the unmarked wolf");
+        check(c.app.combat.rescue.sweep(c) && c.intercept == bomb, "approach an unlit creeper hunting a packmate");
+        c.app.time++;
+        c.app.combat.assign(owner,s.pack,true);
+        check(c.app.combat.rescue.sweep(c), "renew the same task after leaving the free list");
+        mob.target = c.wolf;
+        check(!c.app.combat.rescue.sweep(c), "yield immediately on a target switch");
+        mob.target = null;
+        mob.fuse = 1;
+        check(!c.app.combat.rescue.sweep(c), "leave an active fuse to rescue or evasion");
+        mob.fuse = 0;
+        check(CreeperRescue.inPatrol(bomb,49,10,20) && !CreeperRescue.inPatrol(bomb,49,4,20),
+            "respect the configured range on a quiet patrol");
+        check(CreeperRescue.leaveRoom(true,false,81,4,9,20), "let a distant charged fuse go out");
+        check(!CreeperRescue.leaveRoom(true,false,81,4,9,9), "aid an owner at lethal risk");
+        check(!CreeperRescue.leaveRoom(true,true,81,4,9,20), "a forced ignition cannot cool down");
+        check(!CreeperRescue.leaveRoom(true,false,64,4,9,20), "do not relax in the inner blast zone");
+        check(!CreeperRescue.leaveRoom(true,false,81,1,9,20), "keep an immediate shove available");
+        Location seat = owner.getLocation();
+        Location enemy = seat.clone().add(8,0,0);
+        for (int side : new int[] {-1,1}) {
+            Location bait = seat.clone().add(-1,0,side);
+            Vector flank = CreeperFlight.flank(bait, enemy, seat);
+            check(flank != null && flank.getZ()*side > 0 && flank.getY()==0, "stay on the same flank");
+            Vector turn = CreeperFlight.tangent(flank, 9, -side, 3.85);
+            check(turn.getZ()*side > 0 && CreeperFlight.clear(bait, bait.clone().add(turn), enemy,3.85),
+                "safe segment to the side");
+            Vector close = CreeperFlight.tangent(new Vector(3,0,side), 4, 0, 3.85);
+            check(close.getZ()*side > 0 && close.getX() <= .01, "slide sideways at the edge");
+            check(CreeperFlight.tangent(new Vector(2,0,side), 3, 0, 3.85) == null, "flee a close pursuer");
+            check(!CreeperFlight.clear(bait, enemy.clone().add(5,0,-side),enemy,4.25), "the middle of a step can cross the hazard");
+        }
+        check(CreeperFlight.flank(seat,enemy.clone().add(0,4,0),seat)==null, "no blind turn on another floor");
+        check(CreeperFlight.flank(seat,seat,seat)==null, "no arbitrary flank with the owner inside the bomb");
+        check(CreeperFlight.cooling(1,16,15,30), "charged fuse losing time, enough space to reassess");
+        check(!CreeperFlight.cooling(1,17,16,30) && !CreeperFlight.cooling(2,16,15,30)
+            && !CreeperFlight.cooling(1,15,15,30) && !CreeperFlight.cooling(1,14,15,30)
+            && !CreeperFlight.cooling(1,1,0,30), "no braking on a live, unknown or expired countdown");
+        mob.target=owner;
+        check(!CreeperFlight.inBlast(bomb,owner,54), "allow reassessment outside the normal blast");
+        mob.target=c.wolf;
+        check(CreeperFlight.inBlast(bomb,owner,54), "keep fleeing when still targeted");
+        check(PostRecall.far(seat,seat.clone().add(96,0,0),96), "include the post return boundary");
+        check(!PostRecall.far(seat,seat.clone().add(95.9,0,0),96), "do not fetch a near guard");
+        check(!PostRecall.far(seat,seat.clone().add(500,0,0),0), "post recall can be disabled");
+        check(GuardStrength.returns(null,enemy,seat,false)==1, "no extra lives assumed away from home");
+        Location remote = seat.clone().add(150,0,0);
+        check(GuardStrength.returns(remote,remote,seat,false)==2, "respawn beside the remote fight");
+        check(GuardStrength.returns(seat,remote,seat,false)==2, "respawn beside the post");
+        check(GuardStrength.returns(remote.clone().add(64,0,0),remote,seat,false)==1.5, "another fight within 64 blocks");
+        check(GuardStrength.returns(remote.clone().add(80,0,0),remote,seat,false)==1, "no near respawn");
+        check(GuardStrength.returns(null,remote,seat,true)==3, "account for a demonstrated quick return");
+    }
+
     private static void testNoLeapInPvp() throws Exception {
         Stage stage = new Stage(3.5, 9.5);
         CombatScenarioTest.Actor zombie = stage.hunter(Zombie.class, 6.5, 0.5, stage.owner);
@@ -348,7 +453,7 @@ public final class WolfBehaviorTest {
 
         Stage alone = new Stage(3.5);
         alone.hunter(Zombie.class, 6.5, 0.5, alone.wolf());
-        check(!leaves(alone), "one hunter never decides this");
+        check(!leaves(alone), "a lone ordinary hunter still uses the health threshold");
         alone.hunter(Zombie.class, 6.5, 1.5, alone.wolf());
         check(!leaves(alone), "a healthy wolf stands against two zombies");
         alone.wolf().health = 20;
@@ -994,6 +1099,51 @@ public final class WolfBehaviorTest {
         check(!beaten(DamageCause.PROJECTILE), "but not after three arrows, which hit it there as well");
     }
 
+    private static void testHeavyPursuer() throws Exception {
+        Stage bridge = new Stage(3.5);
+        var c = bridge.pet();
+        var enemy = bridge.hunter(Zombie.class, 6.5, .5, bridge.wolf());
+        enemy.width = 1.95;
+        enemy.health = 100;
+        enemy.attributes.put("attack_damage", CombatScenarioTest.proxy(org.bukkit.attribute.AttributeInstance.class,
+                (method, args) -> method.equals("getValue") ? 12.0 : CombatScenarioTest.UNSET));
+        var hunt = c.app.combat.urgency.hunt(c.wolf);
+        Location at = c.wolf.getLocation();
+        check(!EdgeEscape.exposed(at, true), "ordinary ground is not an edge");
+        for (int y = 63; y >= 57; y--) bridge.block(Material.AIR, 4, 4, y);
+        check(EdgeEscape.exposed(at, true) && !EdgeEscape.exposed(at, false), "ledge, not a vertical launch");
+        check(!c.odds.leave(c, hunt), "do not abandon the first exchange");
+        c.memory.landed(enemy.uuid, c.app.time);
+        check(c.odds.leave(c, hunt) && c.odds.pursuedBy(enemy.uuid), "withdraw after drawing a heavy hunter");
+        check(!c.odds.pursuedBy(bridge.owner.uuid), "the escape belongs only to this hunter");
+        enemy.target = bridge.owner.entity;
+        check(!c.odds.leave(c, hunt) && !c.odds.pursuedBy(enemy.uuid), "do not use a stale target");
+        enemy.target = c.wolf;
+        enemy.health = 2;
+        check(!c.odds.leave(c, hunt), "finish an enemy that is nearly beaten");
+        enemy.health = 100;
+        c.app.time += 61;
+        check(!c.odds.leave(c, hunt), "the bite record expired");
+        c.danger = enemy.uuid;
+        c.dangerUntil = c.app.time + 80;
+        check(c.odds.leave(c, hunt), "a recent attack also counts");
+        bridge.block(Material.STONE, 4, 4, 63);
+        check(!c.odds.leave(c, hunt), "recover on a wide safe floor without waiting for the next damage estimate");
+        bridge.block(Material.LAVA, 4, 4, 63);
+        check(c.odds.leave(c, hunt), "shallow lava is dangerous too");
+        c.sitHome = at;
+        check(!c.odds.leave(c, hunt), "guard duties do not use the escort diversion");
+        c.sitHome = null;
+        enemy.width = .6;
+        check(!c.odds.leave(c, hunt), "ordinary opponents keep their original rule");
+        Location owner = at.clone().add(0, 0, 4);
+        check(EdgeEscape.across(at, at.clone().add(0, 0, 7), owner), "do not draw a pursuer across the owner");
+        check(!EdgeEscape.across(at, at.clone().subtract(0, 0, 7), owner), "prefer the other arm of a junction");
+        check(!EdgeEscape.across(at, at.clone().add(0, 0, 7), owner.clone().add(0, 4, 0)), "different deck");
+        check(EdgeEscape.deadEnd(at.clone().subtract(3, 0, 0), at), "lava beyond a retreat point");
+        check(!EdgeEscape.deadEnd(at.clone().add(3, 0, 0), at), "clear space beyond the other exit");
+    }
+
     private static void testEdgeOfBridge() throws Exception {
         Lane bridge = new Lane(Way.BRIDGE, 2.5);
         Companion pet = bridge.stage.pet();
@@ -1298,8 +1448,12 @@ public final class WolfBehaviorTest {
         fins();
         combatStride();
         testLeap();
+        modestLeap();
+        quietFollow();
+        quietCreeper();
         testNoLeapInPvp();
         testOdds();
+        testHeavyPursuer();
         testArrowReaction();
         testWeave();
         testWaterChase();

@@ -1,0 +1,93 @@
+--- a/src/main/java/dev/trailfang/Odds.java
++++ b/src/main/java/dev/trailfang/Odds.java
+@@ -6 +5,0 @@
+-import java.util.UUID;
+@@ -17 +16 @@
+- * Whether a hunted wolf should stand its ground.
++ * Whether a wolf that several mobs hunt at once should stand its ground.
+@@ -20,2 +19,2 @@
+- * health it can spend. A lone hunter normally uses the health threshold.
+- * Reconsider a strong, wide pursuer after contact if a shove can cost the footing.
++ * health it can spend. A lone hunter never triggers this. The ordinary health
++ * threshold already covers that case.
+@@ -38 +36,0 @@
+-    private UUID single;
+@@ -44,2 +42 @@
+-        Mob hunter = hunt.count() == 1 ? hunt.closest() : null;
+-        if (hunt.count() < 2 && !exposed(c, hunter, now)) {
++        if (hunt.count() < 2) {
+@@ -47 +43,0 @@
+-            this.single = null;
+@@ -49,7 +45 @@
+-            return false;
+-        }
+-
+-        UUID id = hunter == null ? null : hunter.getUniqueId();
+-        boolean changed = id != null && !id.equals(this.single);
+-        if (changed || hunt.count() != this.count || now < this.at || now - this.at >= REFRESH) {
+-            this.single = id;
++        } else if (hunt.count() != this.count || now < this.at || now - this.at >= REFRESH) {
+@@ -58 +48 @@
+-            this.leaving = leave(!changed && this.leaving, loss(foes(c, hunt.mobs()), strength(c, hunt.mobs())), spare(c));
++            this.leaving = leave(this.leaving, loss(foes(c, hunt.mobs()), strength(c, hunt.mobs())), spare(c));
+@@ -62,19 +51,0 @@
+-    }
+-
+-    boolean pursuedBy(UUID hunter) {
+-        return this.leaving && this.single != null && this.single.equals(hunter);
+-    }
+-
+-    private static boolean exposed(Companion c, Mob mob, long now) {
+-        if (mob == null || mob.getWidth() < 1.2 || mob.getTarget() != c.wolf || c.sitHome != null
+-                || !c.app.cfg.meleeEntry || c.app.cfg.hitboxMeshCombat || c.paused || c.transferring
+-                || c.diving.active || mob.getWorld() != c.wolf.getWorld()) return false;
+-        UUID id = mob.getUniqueId();
+-        // The last attacker is remembered for 80 ticks. Only use the first 40 here.
+-        boolean hit = id.equals(c.danger) && c.dangerUntil >= now + 40;
+-        if (!hit && !c.memory.recent(id, now)) return false;
+-        if (value(mob, Attribute.ATTACK_DAMAGE, 0) < 7 || mob.getHealth() <= 2 * CombatRules.estimatedHit(c)
+-                || !CombatRules.validMob(mob) || CombatRules.ranged(mob) || SpearSpace.armed(mob)
+-                || !c.free() || c.wolf.isInWater() || c.wolf.isInLava() || c.hasNearbyHostilePlayer(24)) return false;
+-        var at = c.wolf.getLocation();
+-        return at.distanceSquared(mob.getLocation()) <= 49 && EdgeEscape.exposed(at, c.wolf.isOnGround());
+--- a/src/main/java/dev/trailfang/Motion.java
++++ b/src/main/java/dev/trailfang/Motion.java
+@@ -528,5 +527,0 @@
+-        return escapeRoute(at, enemy, owner, length, flight, false);
+-    }
+-
+-    private Location escapeRoute(Location at, Location enemy, Location owner, int length, MeleeSafety.Flight flight,
+-                                 boolean divert) {
+@@ -552 +547 @@
+-            for (int turn : lance ? LURE : divert ? EdgeEscape.TURNS : TURNS) {
++            for (int turn : lance ? LURE : TURNS) {
+@@ -578,4 +572,0 @@
+-                            boolean end = divert && EdgeEscape.deadEnd(at, candidate);
+-                            if (end) value *= .15;
+-                            if (divert && EdgeEscape.across(at, candidate, owner)) value *= .25;
+-
+@@ -591,13 +582,6 @@
+-                            if (!boxed && !end) break;
+-                        }
+-                    }
+-                }
+-            }
+-
+-            if (divert && (route == null || at.distanceSquared(route) <= 3.25)) {
+-                Location past = EdgeEscape.slip(this.pet, at, enemy, owner, before);
+-                if (past != null) {
+-                    this.nextEscape = this.app.time + Math.min(18, 3 * Math.round(at.distance(past)));
+-                    return past;
+-                }
+-            }
++                            if (!boxed) break;
++                        }
++                    }
++                }
++            }
++
+@@ -912,3 +896 @@
+-                            boolean divert = owner != null && !explosion && worst == hunt.closest()
+-                                && this.pet.odds.pursuedBy(worst.getUniqueId());
+-                            route = this.escapeRoute(at, threat, !explosion && owner != null ? owner.getLocation() : null, 7, flight, divert);
++                            route = this.escapeRoute(at, threat, !explosion && owner != null ? owner.getLocation() : null, 7, flight);

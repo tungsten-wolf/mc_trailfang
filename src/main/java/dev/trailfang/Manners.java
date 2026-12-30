@@ -143,7 +143,8 @@ final class Manners {
         double gap = to.distanceSquared(center);
         double follow = Math.min(6.0, c.app.cfg.followDistance);
         return gap >= .90 && gap <= Math.max(follow * follow, at.distanceSquared(center))
-            && Pack.safe(c, to) && !Landing.touchesSculk(to) && !c.wolf.collidesAt(to)
+            && Pack.safe(c, to) && (!c.app.cfg.routeSearch || !Heat.exposed(at,to))
+            && !Landing.touchesSculk(to) && !c.wolf.collidesAt(to)
             && Traversal.walk(c, at, to, true) != null
             && to.getWorld().getNearbyLivingEntities(to, 0.55, 0.8, e -> e != c.wolf).isEmpty();
     }

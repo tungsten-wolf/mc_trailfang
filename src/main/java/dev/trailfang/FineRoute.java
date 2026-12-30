@@ -14,6 +14,7 @@ final class FineRoute {
     private long next,issued=-999,since;
     private long interrupted=Long.MIN_VALUE;
     boolean interrupted(long tick){return interrupted==tick;}
+    boolean guiding(long now) { return following && turn!=null && now-issued<=2; }
     private boolean corner;
     private double pace;
     private Location seenBank;

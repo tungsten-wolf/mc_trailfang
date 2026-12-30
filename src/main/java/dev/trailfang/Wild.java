@@ -205,8 +205,11 @@ final class Wild implements Listener {
     }
 
     /** Animals that show no sign of belonging to anybody. Whether they are fenced in takes longer to find out. */
-    private static boolean huntable(Animals a) {
-        return PREY.contains(a.getType()) && a.isAdult() && a.customName() == null && !a.isLeashed() && !a.isInsideVehicle() && a.getPassengers().isEmpty()
+    static boolean huntable(Animals a) {
+        // Paper can still return a ticking animal during its death animation.
+        // Counting it here would let the pack eat into the last two survivors.
+        return !a.isDead() && a.isValid() && PREY.contains(a.getType()) && a.isAdult()
+            && a.customName() == null && !a.isLeashed() && !a.isInsideVehicle() && a.getPassengers().isEmpty()
             && !a.isInvulnerable() && !a.isLoveMode() && a.hasAI() && a.getScoreboardTags().isEmpty()
             && !(a instanceof Steerable s && s.hasSaddle())
             && !(a instanceof Sheep s && (s.isSheared() || !NATURAL.contains(s.getColor())));

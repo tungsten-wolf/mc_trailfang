@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>파괴수가 주인을 밀어낸 순간 · TrailFang</title>
+<style>
+*{box-sizing:border-box}html{color-scheme:dark}
+body{--line:#344449;--green:#70e7bd;--blue:#73c8ff;--gold:#ffca76;--heat:#ffab83;margin:0;background:#0c1519;color:#f1f6f7;font:15px/1.65 "Malgun Gothic",system-ui,sans-serif;word-break:keep-all;font-variant-numeric:tabular-nums}
+main{max-width:1080px;padding:22px 22px 38px;margin:auto}header,.row,.legend,.bar,.pick{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header,.badge{font:600 12px/1.5 system-ui,sans-serif;letter-spacing:.06em;color:#aec5ca}header b{color:var(--green);letter-spacing:.16em}h1{font-size:clamp(24px,3.1vw,36px);line-height:1.25;letter-spacing:-.045em;margin:14px 0 7px}
+p{color:#c1cfd3;margin:7px 0 12px;line-height:1.6}h2{font-size:19px;margin:0;letter-spacing:-.025em}
+.summary{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin:16px 0}
+.cell,article{border-radius:12px;border:1px solid var(--line);background:#132126;overflow:hidden}
+.cell{display:flex;align-items:center;justify-content:space-between;padding:11px 15px;min-width:0;gap:4px}
+.cell small{color:#bed3d7;font-size:13px}.cell strong{font:650 24px/1.1 system-ui;color:var(--green)}.cell strong.warn{color:var(--heat)}
+.cell em{font:400 13px/1 system-ui;color:#b9cdd2}
+.controls{display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+button,select{font:inherit;border-radius:8px;background:#21333b;border:1px solid #40535a;padding:5px 10px;color:inherit;cursor:pointer;min-height:36px}
+button:hover,select:hover{border-color:#77d4bf}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#play{font-weight:700;background:var(--green);color:#0f211f;min-width:73px}input[type=range]{flex:1 1 200px;min-width:70px;accent-color:var(--green);cursor:pointer;margin:0 5px}
+output{min-width:105px;text-align:center;font-size:14px;font-weight:600}.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:10px}
+.legend{justify-content:start;gap:16px;font-size:13px}.legend span:nth-child(1){color:var(--blue)}.legend span:nth-child(2){color:var(--green)}.legend span:nth-child(3){color:var(--gold)}.legend span:nth-child(4){color:var(--heat)}
+.pick{padding:10px 14px}.pick label{display:flex;align-items:center;gap:8px;color:#bdd0d5;font-size:13px}.pick select{color:#fff}
+canvas{width:100%;display:block;background:#101a1f}
+.note{padding:9px 14px 11px;display:flex;justify-content:space-between;font-size:13px;gap:8px;flex-wrap:wrap;color:#c3d4d8}.note b{color:var(--blue);font-weight:600}
+#events{display:flex;flex-wrap:wrap;gap:7px;margin-top:11px}#events button{font-size:13px;padding:4px 9px;height:auto;min-height:32px}#events button[aria-current=true]{color:#14211e;background:var(--green);border-color:transparent}
+#detail{color:#d5e1e5;font-size:14px;min-height:24px}.sub{font-size:13px;color:#9eb7bd}
+details{border-top:1px solid var(--line);margin-top:18px;padding-top:11px;color:#adbec2;font-size:14px}
+summary{cursor:pointer;color:#dbe9ec}a{color:var(--green)}
+@media(max-width:800px){.summary{grid-template-columns:repeat(2,1fr)}.cell{padding:9px 10px}.pair{grid-template-columns:1fr}.legend{gap:12px}main{padding:15px 13px}.bar{gap:7px}.controls{gap:6px}#scrub{flex-basis:90%;order:-1}output{font-size:13px;min-width:91px}button,select{font-size:14px}.cell strong{font-size:21px}.cell small{font-size:12px}header{font-size:10px}}
+</style></head>
+<body><main>
+<header><b>TRAILFANG / PAPER 26.4</b><span>3.90.0 중간 빌드 · 충돌 비교</span></header>
+<h1>늑대를 따라간 파괴수가 주인을 밀어냈습니다</h1>
+<p>폭 한 칸인 다리에서 늑대는 갑옷을 입었고 주인은 서 있었습니다. 아래는 주인과 몸이 부딪칠 수 있는 상대를 바꿨을 때 <strong>주인이 용암 피해를 입은 판 수</strong>입니다.</p>
+<div id="summary" class="summary"></div>
+<div class="controls">
+<button id="play" type="button">재생</button><select id="speed" aria-label="재생 속도"><option value=".25">0.25배</option><option value=".5" selected>0.5배</option><option value="1">1배</option><option value="2">2배</option></select>
+<input id="scrub" type="range" min="1" max="300" value="128" aria-label="관측 틱"><output id="tick" for="scrub"></output>
+<select id="run" aria-label="출발 번호"></select><button type="button" id="zoom">전체 지도</button>
+</div>
+<div class="bar"><div class="legend"><span>◆ 주인</span><span>● 늑대</span><span>□ 파괴수</span><span>▧ 용암</span></div><span class="sub">위에서 내려다본 실측 경로 · 한 칸은 1블록</span></div>
+<div class="pair" id="pair"></div>
+<div id="events" aria-label="왼쪽 사건으로 이동"></div>
+<p id="detail" aria-live="polite"></p>
+<p class="sub">사건 버튼은 왼쪽 기준입니다. 두 화면을 같은 틱에 멈춥니다. 하늘색 그래프는 주인의 발 높이이고 0은 다리 바닥입니다.</p>
+<details><summary>시험 조건과 해석</summary>
+<p>네더에 만든 T자 다리의 같은 출발 번호 24개를 네 조건에서 비교한 96판입니다. 주인과 늑대, 주인과 파괴수의 두 충돌만 바꿨습니다. 늑대와 파괴수의 충돌, 표적 변경, 공격과 넉백은 켜 뒀습니다. 파괴수는 늑대를 첫 표적으로 삼습니다. 늑대는 최대 체력 40의 성체이며 새 늑대 갑옷을 입었습니다. 주인은 모의 서버 플레이어입니다. 스스로 피하거나 반격하지 않습니다.</p>
+<p>몸이 겹쳐도 충돌을 꺼 둔 사이에는 서로를 밀지 않습니다. 두 몸의 겹침, 피해 원인, 첫 순간이동과 주인 위치를 따로 기록했습니다. 출발 0번에서 순간이동 이벤트는 115틱에 기록됐습니다. 새 위치가 측정된 시각은 다음 틱인 116틱입니다. 한 위치와 전투 조건에서 원인을 가려내는 실험입니다. 전체 다리의 사고율로 볼 수 없습니다.</p>
+<p>Paper 26.4 빌드 64 · 개체 시드 48617 · 관측 300틱 · 가속 서버에서 측정하고 재생 1배를 초당 20틱으로 환산했습니다. 아래의 용암은 다리에서 여섯 칸 낮습니다. 순간이동 구간은 선으로 잇지 않았습니다. 시험 빌드 SHA-256 앞 16자리 9d8989c21485f8d7.</p>
+</details></main><script>
+const D=__MEASURE__, $=id=>document.getElementById(id);
+const labels={both:'늑대와 파괴수',mob:'파괴수만',wolf:'늑대만',neither:'둘 다 끔'};
+const names=['left','right'],blue='#73c8ff',mint='#70e7bd',gold='#ffca76',paper='#deebed';
+let n=0,idx=128,wide=false,running=false,anim=0,origin=0,at=0;
+const option=(a,b)=>new Option(b,a);
+for(const [k,label] of Object.entries(labels)){
+ const v=D[k].filter(s=>s.heat>0).length;
+ $('summary').insertAdjacentHTML('beforeend','<div class="cell"><small>'+label+'</small><strong class="'+(v?'warn':'')+'">'+v+'<em> / 24</em></strong></div>');
+}
+for(const side of names){
+ $('pair').insertAdjacentHTML('beforeend','<article><div class="pick"><label>주인과 충돌<select id="'+side+'Mode"></select></label><span id="'+side+'Count" class="badge"></span></div><canvas width="980" height="630" id="'+side+'" role="img" aria-label="다리 위 위치와 주인의 낙하 높이"></canvas><div class="note" id="'+side+'Note"></div></article>');
+ const sel=$(side+'Mode');
+ for(const [k,label] of Object.entries(labels))sel.add(option(k,label));
+ sel.value=side==='left'?'both':'wolf';
+ sel.onchange=()=>{pause();events();paint(idx)};
+}
+for(let i=0;i<24;i++)$('run').add(option(i,'출발 '+i+'번'));
+function sample(side){return D[$(side+'Mode').value][n]}
+function draw(side){
+ const obj=sample(side), all=obj.frames, f=all[idx-1], cv=$(side),c=cv.getContext('2d');
+ c.setTransform(2,0,0,2,0,0);
+ const box=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h)};
+ const tag=(x,y,s,color=paper,size=14,align='left')=>{c.font='500 '+size+'px "Malgun Gothic",system-ui,sans-serif';c.textAlign=align;c.fillStyle=color;c.fillText(s,x,y)};
+ const line=(a,b,d,e,color,weight=1)=>{c.beginPath();c.moveTo(a,b);c.lineTo(d,e);c.lineWidth=weight;c.strokeStyle=color;c.stroke()};
+ box(0,0,490,315,'#0e191e');
+ const size=wide?8.4:20.25;
+ const X=v=>143+(v-(wide?8.5:6.5))*size,Z=v=>114+(v-(wide?0:all[0][2]*.88))*size;
+ c.save();c.beginPath();c.rect(10,8,266,212);c.clip();
+ for(let a=-6;a<=22;a++)for(let z=-19;z<=19;z++){
+  const land=a===6&&Math.abs(z)<=9||a>=6&&a<=13&&z===0||a>=14&&Math.abs(z)<=6;
+  let edge=a===-6||a===22||Math.abs(z)===19;
+  box(X(a),Z(z-.5),size-.6,size-.6,land?'#62777b':edge?'#283438':(a+z)%2===0?'#743329':'#803829');
+ }
+ const trails=[6,3,0];
+ const ink=i=>i===0?blue:i===3?mint:gold;
+ for(const j of trails){
+  c.beginPath();
+  for(let h=0;h<idx;h++){
+   const a=all[h];if(a[j]==null||j===0&&!a[12])break;
+   const x=X(a[j]),y=Z(a[j+2]);
+   if(!h||Math.hypot(a[j]-all[h-1][j],a[j+2]-all[h-1][j+2])>1.9)c.moveTo(x,y);else c.lineTo(x,y);
+  }
+  c.lineWidth=j===0?3:1.7;c.strokeStyle=ink(j);c.stroke();
+ }
+ for(const j of trails){
+  if(f[j]==null||j===0&&!f[12])continue;
+  const x=X(f[j]),y=Z(f[j+2]),r=j===6?.975*size:Math.max(5,.31*size);
+  if(j===6){box(x-r,y-r,r*2,r*2,'#ffca763d');c.strokeStyle=gold;c.lineWidth=2;c.strokeRect(x-r,y-r,2*r,2*r)}
+  else{
+   c.beginPath();if(j===3)c.arc(x,y,r,0,Math.PI*2);
+   else{c.moveTo(x,y-r-2);c.lineTo(x+r+2,y);c.lineTo(x,y+r+2);c.lineTo(x-r-2,y);c.closePath()}
+   c.fillStyle=ink(j);c.fill();c.strokeStyle='#0f1d20';c.lineWidth=2;c.stroke();
+  }
+ }
+ c.restore();
+ const hit=obj.heat>0&&obj.heat<=idx,fallen=obj.down>0&&obj.down<=idx;
+ const v=(j,label,color)=>{tag(294,32+46*j,label,'#a0babb',13);tag(294,53+46*j,color[0],color[1],16)};
+ v(0,'주인 발 높이',[f[12]?f[1].toFixed(2)+' 블록':'관측 종료',blue]);
+ v(1,'파괴수의 표적',[({W:'늑대',O:'주인',N:'미지정 또는 기타'})[f[11]]||'없음',gold]);
+ v(2,'주인과 겹친 몸',[f[9]===2?(f[10]===2?'둘 다':'늑대'):f[10]===2?'파괴수':'없음',paper]);
+ v(3,'주인 상태',[hit?'용암 피해':fallen?'다리 아래':obj.shift>0&&obj.shift<=idx?'위치 이동':'출발 위치',fallen?'#ffae86':blue]);
+ const tx=t=>43+(t-1)*424/299,ty=a=>237-a*7;
+ for(let z of [0,-3,-6]){line(43,ty(z),467,ty(z),z===-6?'#8d4530':'#34494e'); tag(33,ty(z)+4,z, z===-6?'#ffae86':'#b7cbce',12,'right')}
+ for(let t of [1,60,120,180,240,300])tag(tx(t),303,t,'#b8c7ca',12,'center');
+ c.beginPath();
+ for(let k=0;k<all.length&&all[k][12];k++){
+  if(!k)c.moveTo(tx(k+1),ty(all[k][1]));else c.lineTo(tx(k+1),ty(all[k][1]));
+ }
+ c.lineWidth=2.4;c.strokeStyle=blue;c.stroke();
+ line(tx(idx),229,tx(idx),288,paper,1.5);
+ if(obj.port>0)box(tx(obj.port)-1,229,3,6,mint);
+ if(obj.heat>0)box(tx(obj.heat)-2,271,4,15,'#ff9e7b');
+ const k=$(side+'Mode').value;
+ $(side+'Count').textContent='주인 직격 '+D[k].filter(t=>t.attack>0).length+' / 24';
+ $(side+'Note').innerHTML='<span>늑대 첫 순간이동 <strong>'+(obj.port>0?obj.port+'틱':'없음')+'</strong></span><span>주인 첫 용암 피해 <b>'+(obj.heat>0?obj.heat+'틱':'없음')+'</b></span>';
+}
+function events(){
+ const o=sample('left');
+ const items=[[1,'시작'],[o.port,'순간이동 이벤트'],[o.port+1,'다음 위치'],[o.against,'파괴수와 주인 겹침'],[o.shift,'주인 이동'],[o.down,'주인 하강'],[o.heat,'용암 피해']];
+ $('events').replaceChildren(...items.filter(a=>a[0]>0).sort((a,b)=>a[0]-b[0]).map(([time,label])=>{
+  const el=document.createElement('button');el.dataset.tick=time;el.textContent=time+'틱 '+label;
+  el.onclick=()=>{pause();paint(time)};return el
+ }));
+}
+function paint(t){
+ idx=Math.round(Math.min(300,Math.max(1,t)));$('scrub').value=idx;$('tick').textContent=idx+' / 300 틱';
+ for(const side of names)draw(side);
+ for(const el of $('events').children)el.setAttribute('aria-current',Number(el.dataset.tick)===idx?'true':'false');
+}
+function choose(j){
+ pause();n=j;$('run').value=n;events();paint(idx);
+ const l=sample('left'),r=sample('right'),status=s=>s.heat>0?s.heat+'틱에 용암 피해를 받았습니다.':'300틱 동안 용암 피해가 없었습니다.';
+ $('detail').textContent='같은 출발 '+n+'번에서 왼쪽 주인은 '+status(l)+' 오른쪽 주인은 '+status(r);
+}
+function pause(){running=false;cancelAnimationFrame(anim);$('play').textContent='재생'}
+function go(){
+ if(running)return pause();
+ if(idx===300)paint(1);
+ at=idx;origin=performance.now();running=true;$('play').textContent='멈춤';
+ const step=now=>{
+  if(!running)return;
+  const next=at+Math.floor((now-origin)/50*Number($('speed').value));if(next>idx)paint(next);
+  if(idx>=300)pause();else anim=requestAnimationFrame(step);
+ };anim=requestAnimationFrame(step)
+}
+$('scrub').oninput=()=>{pause();paint(+$('scrub').value)};
+$('speed').onchange=()=>{if(running){pause();go()}};
+$('run').onchange=()=>choose(+$('run').value);$('play').onclick=go;
+$('zoom').onclick=()=>{wide=!wide;$('zoom').textContent=wide?'주인 확대':'전체 지도';paint(idx)};
+for(const id of names)$(id+'Mode').onchange=()=>choose(n);
+choose(0);
+</script></body></html>

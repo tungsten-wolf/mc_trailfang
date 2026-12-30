@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.entity.Enemy;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Wolf;
@@ -44,6 +45,22 @@ final class Refuge {
             case LAVA, AIR, BLAST, FALL, HAZARD, FREEZE, ESCAPE -> true;
             default -> false;
         };
+    }
+
+    /** Check only the open column below a burning, unsupported wolf. A bank beside it is not a pit. */
+    static boolean overLava(Companion c) {
+        Wolf w = c.wolf;
+        if (w.isOnGround() || w.getFireTicks() <= 0 || w.isInWater()
+                || c.motion.airborne() || Trek.leads(c, c.app.time)) return false;
+        Location at = w.getLocation();
+        if (!Traversal.loaded(at) || at.getBlockY() >= at.getWorld().getMaxHeight()) return false;
+        int y = at.getBlockY(), bottom = Math.max(at.getWorld().getMinHeight(), y - 2);
+        for (int h = y; h >= bottom; h--) {
+            Material type = at.getWorld().getBlockAt(at.getBlockX(), h, at.getBlockZ()).getType();
+            if (type == Material.LAVA) return true;
+            if (!type.isAir()) return false;
+        }
+        return false;
     }
 
     Location find(Companion c, RecallClock.Cause cause, long now) {

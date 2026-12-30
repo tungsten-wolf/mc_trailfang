@@ -46,8 +46,53 @@ final class Lava {
                 head.isPassable() && !head.isLiquid() && !Landing.danger(head.getType());
     }
 
+    private static boolean pawOverLava(Location at, double paws) {
+        int floor = at.getBlockY() - 1;
+        for (int i = Location.locToBlock(at.getX() - paws); i <= Location.locToBlock(at.getX() + paws); i++) {
+            for (int j = Location.locToBlock(at.getZ() - paws); j <= Location.locToBlock(at.getZ() + paws); j++) {
+                if (at.getWorld().isChunkLoaded(i >> 4, j >> 4)
+                    && at.getWorld().getBlockAt(i, floor, j).getType() == Material.LAVA) return true;
+            }
+        }
+        return false;
+    }
+
+    // A landing can leave the centre over a lower pool while the edge
+    // of one paw still rests on a dry block. Walk back onto that very
+    // block, never across the pool to a different candidate.
+    static Location regain(Companion c, Location at) {
+        var w = c.wolf;
+        if (!w.isOnGround() || w.isInWater() || w.isInLava() || c.motion.airborne()
+            || c.shoved.on(w, c.app.time) || at.getY() - at.getBlockY() > 1e-6
+            || at.getBlockY() <= at.getWorld().getMinHeight()
+            || !Precision.controlled(w)) return null;
+        double x = at.getX(), z = at.getZ(), paws = w.getWidth() * .5 - 1e-6;
+        if (!Heat.burns(at.getBlock().getRelative(BlockFace.DOWN).getType())) {
+            var v = w.getVelocity();
+            if (v.getX() * v.getX() + v.getZ() * v.getZ() > .0036 || !pawOverLava(at, paws)) return null;
+            // When only a paw overhangs, don't interrupt a retreat from a heavy hunter.
+            for (var enemy : c.app.combat.urgency.hunt(w).mobs()) {
+                if (Odds.heavy(enemy)) return null;
+            }
+        }
+        Location best = null;
+        double nearest = Double.MAX_VALUE;
+        for (int i = Location.locToBlock(x - paws); i <= Location.locToBlock(x + paws); i++) {
+            for (int j = Location.locToBlock(z - paws); j <= Location.locToBlock(z + paws); j++) {
+                Location p = new Location(at.getWorld(), i + .5, at.getY(), j + .5);
+                double d = p.distanceSquared(at);
+                if (d >= nearest || !pad(c, at, p) || !p.getBlock().getRelative(BlockFace.DOWN).getType().isOccluding()
+                    || Heat.entering(at, p, paws)) continue;
+                best = p;
+                nearest = d;
+            }
+        }
+        return best;
+    }
+
     static Location ledge(Companion c,Location a,Location target) {
-        if(a.getBlock().getType()!=Material.LAVA || a.getY()-a.getBlockY()>.24 ||
+        if(a.getBlock().getType()!=Material.LAVA) return regain(c, a);
+        if(a.getY()-a.getBlockY()>.24 ||
                 !floor(a) || !Precision.controlled(c.wolf) || c.motion.airborne() ||
                 !openDrop(a,target))return null;
         var middle=a.toBlockLocation().add(.5,0,.5);

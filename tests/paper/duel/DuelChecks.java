@@ -465,7 +465,18 @@ public class DuelChecks extends JavaPlugin implements Listener {
         if (e.getSpawnReason()!=CreatureSpawnEvent.SpawnReason.CUSTOM) e.setCancelled(true);
     }
     @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true) public void port(EntityTeleportEvent e) {
-        if (scene!=null && pack.contains(e.getEntity())) ports++;
+        if (scene==null || !pack.contains(e.getEntity())) return;
+        ports++;
+        Location a=e.getFrom(), b=e.getTo();
+        if (b==null) return;
+        double before=-1, after=-1;
+        if (enemy!=null && enemy.bukkit.getWorld()==a.getWorld() && b.getWorld()==a.getWorld()) {
+            Location foe=enemy.bukkit.getLocation();
+            before=foe.distance(a);
+            after=foe.distance(b);
+        }
+        log(String.format(Locale.ROOT,"port %s,%d,%d,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f",
+            scene,t,pack.indexOf(e.getEntity()),a.getX(),a.getY(),a.getZ(),b.getX(),b.getY(),b.getZ(),before,after));
     }
     @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true) public void damage(EntityDamageByEntityEvent e) {
         if (scene==null || e.getFinalDamage()<=0) return;

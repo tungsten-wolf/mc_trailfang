@@ -46,6 +46,9 @@ final class RangeLane extends FieldProbe.Lane {
         if (t == 1) {
             wolf.setAware(true);
             double x = 12.5 + (run % 4);
+            // Match the earlier four starts in the middle band and extend
+            // both ends by four blocks without changing the original suite.
+            if (Boolean.getBoolean("range.bands")) x += 4 * ((run / 4) % 3 - 1);
             switch(kind) {
                 case "ARCHER" -> enemy(Skeleton.class,x,side*1.5);
                 case "RAIDER" -> enemy(Pillager.class,x,side*1.5);

@@ -5,6 +5,7 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Tag;
 import org.bukkit.block.data.BlockData;
+import org.bukkit.block.data.Levelled;
 import org.bukkit.block.data.Openable;
 import org.bukkit.block.data.Waterlogged;
 import org.bukkit.block.data.type.BubbleColumn;
@@ -52,6 +53,9 @@ final class AtlasCell {
     static final AtlasCell WATER = new AtlasCell(NONE, false, true, false, false, false, 1);
     static final AtlasCell LADDER = new AtlasCell(NONE, false, false, false, true, false, 1);
     static final AtlasCell HOT = new AtlasCell(NONE, true, false, false, false, false, 1);
+    static final AtlasCell FIRE = new AtlasCell(NONE, true, false, false, false, false, 1);
+    static final AtlasCell LAVA = new AtlasCell(NONE, true, false, false, false, false, 1);
+    static final AtlasCell FLOW = new AtlasCell(NONE, true, false, false, false, false, 1);
 
     /**
      * Shapes that depend on the place or on a block entity would make the server look at the live world.
@@ -66,7 +70,12 @@ final class AtlasCell {
     static AtlasCell of(BlockData data, Location any) {
         Material m = data.getMaterial();
         if (m.isAir()) return AIR;
-        boolean danger = Landing.danger(m) || m == Material.LAVA;
+        // Retain the identity of open flames and lava in the worker's immutable
+        // snapshot. They need a dry shoulder even though they have no solid shape.
+        if (m==Material.LAVA) return data instanceof Levelled liquid && liquid.getLevel()!=0 ? FLOW : LAVA;
+        if (m==Material.FIRE) return FIRE;
+        if (m==Material.SOUL_FIRE) return HOT;
+        boolean danger = Landing.danger(m);
         if (restless(m)) return new AtlasCell(CLOSED.boxes, danger, false, false, false, true, 1);
         boolean lift = false;
         if (data instanceof BubbleColumn column) {

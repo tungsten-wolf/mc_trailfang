@@ -97,6 +97,12 @@ public final class ConcertChecks extends DuelChecks {
 
     @Override boolean guarding() { return true; }
 
+    // Flat duels are staged above the superflat world. A player can kite as
+    // far as X=19.5, leaving too little room for a knockback on the old pad.
+    private static final boolean BROAD = Boolean.getBoolean("broadFloor");
+    private boolean paved;
+    private double lowest, furthest;
+
     /** Scene names are arm, kind and seed: offopen12, newpool12, newtrap12. */
     @Override void prepare() {
         resetScene();
@@ -112,6 +118,13 @@ public final class ConcertChecks extends DuelChecks {
             if (!arm.equals("off")) throw new IllegalStateException("Use a build with the concert", e);
         } catch (Exception e) { throw new IllegalStateException(e); }
         rng = new Random(77003L + seed * 1000033L);
+        lowest = furthest = 0;
+        if (BROAD && !paved) {
+            for (int x = -3; x < 3; x++) for (int z = -3; z < 3; z++)
+                world.addPluginChunkTicket(x, z, this);
+            fill(-48, 47, FLOOR - 4, FLOOR - 1, -48, 47, Material.GRASS_BLOCK);
+            paved = true;
+        }
         fill(-24, 24, FLOOR, FLOOR + 4, -24, 24, Material.AIR);
         fill(-24, 24, FLOOR - 4, FLOOR - 1, -24, 24, Material.GRASS_BLOCK);
         if (kind.equals("pool")) fill(-4, 4, FLOOR - 2, FLOOR - 1, -4, 4, Material.WATER);
@@ -348,6 +361,7 @@ public final class ConcertChecks extends DuelChecks {
         if (beaten && kind.equals("rebirth")) reborn();
         // Once the wolves are dead it digs on in peace, and that counts.
         if (t >= LENGTH || beaten || left() == 0 && !kind.equals("work")) {
+            if (BROAD) log(String.format(Locale.ROOT,"margin %s,%.3f,%.3f",scene,furthest,lowest));
             if (mortal()) log("mortal " + String.join(",", scene, kind, "" + COUNT, "" + seed, beaten ? "wolves" : left() == 0 ? "player" : "none", "" + t, "" + left(),
                     String.format(Locale.ROOT, "%.1f", beaten ? 0 : enemy.bukkit.getHealth()), "" + (kind.equals("work") ? dug : kind.equals("snare") ? made : kind.equals("rebirth") ? lives : meals)));
             log("result " + String.join(",", scene, "" + seed, kind, "" + COUNT, "" + hits[0], "" + cuts[0], "" + bitten[0],
@@ -358,6 +372,11 @@ public final class ConcertChecks extends DuelChecks {
             return;
         }
         for (int i = 0; i < COUNT; i++) path[i][t] = alive(i) ? wolves[i].getLocation() : new Location(world, 90 + i, FLOOR, 90);
+        if (BROAD) for (int i = 0; i < COUNT; i++) if (alive(i)) {
+            Location pos = path[i][t];
+            furthest = Math.max(furthest, Math.max(Math.abs(pos.getX()), Math.abs(pos.getZ())));
+            lowest = Math.min(lowest, pos.getY() - FLOOR);
+        }
         if (verge()) overboard();
         if (t == 5) for (Wolf w : wolves) engage(w);
         if (swing > 0) swing--;
@@ -638,6 +657,34 @@ public final class ConcertChecks extends DuelChecks {
         enemy.look(eye.clone().add(eye.getDirection().multiply(6)));
     }
 
+    /** Observe the existing role without creating a tactical order or a new opponent. */
+    private void traceGuards() {
+        try {
+            var packClass = Class.forName("dev.trailfang.Pack", false, fang.getClass().getClassLoader());
+            var index = packClass.getDeclaredField("roles");
+            index.setAccessible(true);
+            var teams = (java.util.Map<?,?>)((java.util.Map<?,?>)index.get(null)).get(enemy.bukkit);
+            Object role = teams == null ? null : teams.get(guardOwner);
+            Object siege = role == null ? null : field(role,"siege");
+            String policy = "-";
+            if (siege != null) {
+                try {
+                    policy = String.format(Locale.ROOT, "%.2f %s %s", field(siege,"guardCost"),
+                            field(siege,"skirmish"),field(siege,"nag"));
+                } catch (NoSuchFieldException earlier) {
+                    policy = "legacy";
+                }
+            }
+            StringBuilder line = new StringBuilder("guards " + scene + " " + t + " " + policy);
+            line.append(String.format(Locale.ROOT," health %.2f",enemy.bukkit.getHealth()));
+            for (Wolf wolf : pack)
+                line.append(String.format(Locale.ROOT, " %.2f", wolf.isValid() && !wolf.isDead() ? wolf.getHealth() : 0d));
+            log(line.toString());
+        } catch (Exception error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
     private double facing(Location at) {
         double d = Math.max(.01, gap(at)), a = Math.toRadians(yaw);
         return (-(at.getX() - x) * Math.sin(a) + (at.getZ() - z) * Math.cos(a)) / d;
@@ -666,6 +713,7 @@ public final class ConcertChecks extends DuelChecks {
             var line = new StringBuilder("path " + scene + " " + t + String.format(Locale.ROOT, " %.2f,%.2f,%.0f", x, z, yaw));
             for (int i = 0; i < COUNT; i++) line.append(String.format(Locale.ROOT, " %.2f,%.2f,%.2f", path[i][t].getX(), path[i][t].getY() - FLOOR, path[i][t].getZ()));
             log(line.toString());
+            if (mortal() && t % 5 == 0) traceGuards();
         }
     }
 

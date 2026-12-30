@@ -1,20 +1,23 @@
 package dev.trailfang;
 
 import org.bukkit.Location;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.entity.Enemy;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Tameable;
 import org.bukkit.entity.Wolf;
+import org.bukkit.entity.Zombie;
 import org.bukkit.util.Vector;
 
 /**
  * The vanilla wolf leap, for mobs only.
  *
  * TrackGoal owns movement during a fight, so the vanilla goal never gets a turn.
- * This repeats its numbers and adds what vanilla does not check: the bite is
- * nearly ready and the ground under the whole leap is safe. A wolf in the air
- * cannot dodge, so it never leaps while its pack has an enemy player nearby.
+ * Keep the vanilla impulse and roll. This flourish costs a full dodge
+ * window, so reserve it for a nearly ready bite on open, level ground.
+ * Traversing a gap, stepping up or breaking out of a pin is separate.
  */
 final class Leap {
     private static final double NEAREST_SQ = 4.0;
@@ -29,7 +32,7 @@ final class Leap {
     private static final long LONGEST = 14L;
     /** Ground covered on level terrain, with room to stop. */
     private static final double LENGTH = 2.6;
-    private static final long BITE_LEAD = 6L;
+    private static final long BITE_LEAD = 1L;
     private static final double PLAYER_RANGE = 24.0;
     private static final double PACK_RANGE_SQ = 1024.0;
 
@@ -37,13 +40,28 @@ final class Leap {
     private long rolled = -ROLL_TICKS;
 
     static boolean allowed(Companion c, LivingEntity target) {
-        if (PiglinGuard.applies(c, target)) return false;
-        return target instanceof Mob
-            && !(target instanceof Tameable tame && tame.isTamed())
-            && c.app.dummies.ownerIdOf(target) == null
-            && c.canFight()
-            && !c.restricted
-            && !facingPlayers(c);
+        Wolf w = c.wolf;
+        if (!(target instanceof Mob mob) || !CombatRules.validMob(mob)
+                || mob instanceof Enemy && !(mob instanceof Zombie)
+                || mob instanceof Tameable || mob.getTarget() == w || mob.isInsideVehicle()
+                || !mob.isOnGround() || mob.isInWater() || mob.getFireTicks() > 0
+                || mob.getNoDamageTicks() > 10 || c.app.dummies.ownerIdOf(target) != null
+                || !c.canFight() || c.restricted || c.emergencyRescue || c.kite != null
+                || c.counter || c.motion.airborne() || c.shoved.on(w, c.app.time)
+                || w.getHealth() < .85 * c.maxHP() || w.getNoDamageTicks() > 0
+                || w.isInLava() || w.getFireTicks() > 0 || w.isInPowderedSnow()
+                || c.app.combat.urgency.tracked(w.getUniqueId())) return false;
+        var gear = mob.getEquipment();
+        var damage = mob.getAttribute(Attribute.ATTACK_DAMAGE);
+        if (gear != null && (!gear.getItemInMainHand().getType().isAir() || !gear.getItemInOffHand().getType().isAir())
+                || damage != null && damage.getValue() > 4 || facingPlayers(c)) return false;
+        var at = mob.getLocation();
+        if (mob.getTarget() instanceof Player p && p.getWorld() == at.getWorld()
+                && p.getLocation().distanceSquared(at) < 16) return false;
+        var v = mob.getVelocity();
+        if (Math.hypot(v.getX(),v.getZ()) > .12) return false;
+        return at.getWorld().getNearbyLivingEntities(at, 4.5, 2.5, e -> e != mob && e != w
+            && (e instanceof Enemy || e instanceof Mob m && m.getTarget() == w)).isEmpty();
     }
 
     /** Whether this wolf or a packmate beside it has an enemy player around. */
@@ -85,8 +103,10 @@ final class Leap {
         if (!roll(now, wolf.getEntityId())
             || dx * dx + dz * dz < 1.0
             || c.nextAttack > now + BITE_LEAD
+            || Math.abs(from.getY() - to.getY()) > .1
             || !allowed(c, target)
             || !wolf.hasLineOfSight(target)
+            || !open(from, dx, dz)
             || !landing(c, from, dx, dz)) {
             return false;
         }
@@ -101,6 +121,21 @@ final class Leap {
     static boolean roll(long now, int id) {
         int mixed = ((int)(now / ROLL_TICKS) * 31 + id) * 0x9e3779b9;
         return Math.floorMod(mixed ^ mixed >>> 16, ROLL_SIDES) == 0;
+    }
+
+    /** Leave a step of room either side for the landing and any knockback.
+     * Breakout uses landing() alone because it can start against a wall. */
+    private static boolean open(Location from, double dx, double dz) {
+        double length = Math.hypot(dx, dz);
+        double x = dx / length, z = dz / length;
+        for (int i = 0; i <= 6; i++) {
+            Location q = from.clone().add(.5*i*x, 0, .5*i*z);
+            for (int side = -1; side <= 1; side++) {
+                Location p = side == 0 ? q : q.clone().add(side*z*.9, 0, -side*x*.9);
+                if (!Traversal.loaded(p) || !Landing.platform(p)) return false;
+            }
+        }
+        return true;
     }
 
     /** Every cell from here to the landing point must be plain, safe ground within one block of this height. */

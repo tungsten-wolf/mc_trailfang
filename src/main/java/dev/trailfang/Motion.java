@@ -44,6 +44,7 @@ final class Motion {
     /** The ground bonus on the wolf now, 0 while it follows, swims, sits or idles. */
     double stride;
     private Location landing, takeoff;
+    private long vault=-100, riseUntil, brakeUntil;
     final Fall fall = new Fall();
     private long launched;
     private int flightTicks = 12;
@@ -54,6 +55,10 @@ final class Motion {
     private long nextHop;
     private int climbStall;
     private UUID fleeingFrom;
+    private UUID pursuer;
+    private UUID lastCharge;
+    private long lastChargeAt;
+    private int lastFuse;
     private boolean descending;
     private boolean bombing;
     boolean needsRescue;
@@ -250,6 +255,8 @@ final class Motion {
         this.sprint(false);
         this.landing = null;
         this.descending = false;
+        this.pursuer = null;
+        this.lastCharge = null;
         this.fleeingFrom = null;
         this.blastOpponent = null;
         this.rollingCart = null;
@@ -308,6 +315,15 @@ final class Motion {
                 this.w.getTarget() instanceof Player p ? p.getUniqueId() :
                 BlastRisk.assessedOpponent(this.pet,this.app.time);
         boolean heat=hazard.kind()==Hazards.Kind.HEAT;
+        // A command can put fire in a cached route without sending a block
+        // event. Share the observed cell with the next search on first escape.
+        if (heat && !this.evading && this.app.atlas != null) {
+            Vector p = hazard.from();
+            var world = at.getWorld();
+            int x = p.getBlockX(), y = p.getBlockY(), z = p.getBlockZ();
+            if (y >= world.getMinHeight() && y < world.getMaxHeight() && world.isChunkLoaded(x >> 4, z >> 4))
+                this.app.atlas.changed(world.getBlockAt(x, y, z));
+        }
         boolean stuck=heat && this.evading && Pack.state(this.pet).progress.stuck(this.app.time,10);
         if(this.contact!=null && (!heat || this.contact.goal()!=this.pet.escape)) {
             if(this.contact.goal()==this.pet.escape)this.pet.escape=null;
@@ -322,7 +338,10 @@ final class Motion {
         if (!keepExisting && (!this.evading || this.app.time >= this.reevaluate || this.pet.escape == null || this.pet.escape.distanceSquared(at) < 0.8)) {
             Location prev = this.pet.escape;
             var plan = BlastExit.plan(this.pet,hazard,this.escapeFoe);
-            Location next = Hazards.exit(this.w, this.zones, hazard,plan);
+            Location next = heat && this.pet.goal!=null && this.pet.goal.route.leavingBanks(this.app.time)
+                && !(this.w.getTarget() instanceof Player) && !this.pet.shoved.on(this.w,this.app.time)
+                ? Heat.ahead(this.pet,at,this.zones) : null;
+            if (next==null) next = Hazards.exit(this.w, this.zones, hazard,plan);
             if (next == null) {
                 next = Hazards.fallbackExit(this.w, this.zones,plan);
             }
@@ -345,23 +364,31 @@ final class Motion {
         UUID cart = this.app.hazards.carts.single(hazard,this.zones,body);
         this.rollingCart = !this.evading || cart != null && cart.equals(this.rollingCart) ? cart : null;
         this.fleeingFuse = hazard.kind() == Hazards.Kind.CREEPER;
+        if (this.fleeingFuse) {
+            for (Creeper bomb : this.app.hazards.creepers(at)) {
+                if (bomb.getTarget() == this.w) {
+                    this.pursuer = bomb.getUniqueId();
+                    break;
+                }
+            }
+        }
         this.evading = true;
         this.blastOpponent = hazard.kind() == Hazards.Kind.TNT ? BlastRisk.assessedOpponent(this.pet,this.app.time) : null;
         this.blastRescue = imminent(hazard.kind(), hazard.clearance(body), hazard.eta(body), this.pet.escape == null);
         this.persistentDanger = true;
         // The panic of a burnt animal keeps the goals of this plugin from running, so this cannot wait for them.
-        if (hazard.kind() == Hazards.Kind.HEAT && (this.walkLedge(at) || WeakGround.leave(this.pet, at))) return;
+        if (heat && (this.walkLedge(at) || WeakGround.leave(this.pet,at) || Heat.turnAway(this.pet,at,hazard))) return;
         if (this.w.isInLava()) {
             this.w.setJumping(true);
         }
 
         if (this.pet.escape != null) {
             if (this.w.isInLava()) {
-                Vector out = this.pet.escape.toVector().subtract(at.toVector()).setY(0);
-                if (out.lengthSquared() > 0.02) {
-                    out.normalize().multiply(0.24);
-                    this.w.setVelocity(new Vector(out.getX(), Math.max(this.w.getVelocity().getY(), 0.34), out.getZ()));
-                }
+                // An exit chosen above the edge may point back across the gap.
+                // Check from the actual pool before the first swimming stroke.
+                Location shore = heat ? Lava.ledge(this.pet, at, this.pet.escape) : null;
+                if (shore != null) this.pet.escape = shore;
+                this.swimOut(at,this.pet.escape);
             } else if (this.w.isOnGround() && !this.airborne()) {
                 Vector direction = this.pet.escape.toVector().subtract(at.toVector()).setY(0);
                 if (!(direction.lengthSquared() < 0.02)) {
@@ -371,6 +398,14 @@ final class Motion {
                     }
                 }
             }
+        }
+    }
+
+    private void swimOut(Location at,Location exit) {
+        Vector out = exit.toVector().subtract(at.toVector()).setY(0);
+        if (out.lengthSquared() > 0.02) {
+            out.normalize().multiply(0.24);
+            this.w.setVelocity(new Vector(out.getX(), Math.max(this.w.getVelocity().getY(), 0.34), out.getZ()));
         }
     }
 
@@ -490,6 +525,11 @@ final class Motion {
     }
 
     private Location escapeRoute(Location at, Location enemy, Location owner, int length, MeleeSafety.Flight flight) {
+        return escapeRoute(at, enemy, owner, length, flight, false);
+    }
+
+    private Location escapeRoute(Location at, Location enemy, Location owner, int length, MeleeSafety.Flight flight,
+                                 boolean divert) {
         double angle = Math.atan2(at.getZ() - enemy.getZ(), at.getX() - enemy.getX());
         Location step = this.quickStep(at, angle);
         double before = at.distanceSquared(enemy);
@@ -509,7 +549,7 @@ final class Motion {
             double radius = outrun ? 15.5 : turnAway ? 14.5 : lance ? 13 : 11;
             double limit = Math.max(radius * radius, ownerSq + 1);
 
-            for (int turn : lance ? LURE : TURNS) {
+            for (int turn : lance ? LURE : divert ? EdgeEscape.TURNS : TURNS) {
                 double dir = angle + Math.toRadians(turn);
 
                 for (int n = length; n >= 1; n--) {
@@ -535,6 +575,10 @@ final class Motion {
                                 value *= 0.35;
                             }
 
+                            boolean end = divert && EdgeEscape.deadEnd(at, candidate);
+                            if (end) value *= .15;
+                            if (divert && EdgeEscape.across(at, candidate, owner)) value *= .25;
+
                             // Do not trade both exits for a fraction of a block when
                             // already clear. Close attacks and blasts still need distance.
                             boolean boxed = !this.blastRescue && Manners.pocket(candidate);
@@ -544,12 +588,19 @@ final class Motion {
                                 route = candidate;
                                 score = value;
                             }
-                            if (!boxed) break;
+                            if (!boxed && !end) break;
                         }
                     }
                 }
             }
 
+            if (divert && (route == null || at.distanceSquared(route) <= 3.25)) {
+                Location past = EdgeEscape.slip(this.pet, at, enemy, owner, before);
+                if (past != null) {
+                    this.nextEscape = this.app.time + Math.min(18, 3 * Math.round(at.distance(past)));
+                    return past;
+                }
+            }
             return route;
         }
 
@@ -569,21 +620,98 @@ final class Motion {
         this.fleeUntil = 0L;
     }
 
+    /** Stop the old escape path when the pursuer changes targets. A cold
+     * creeper may already be missing from the cell's list of lit fuses. */
+    private boolean watchCreeper(Player owner, Location at, Iterable<LivingEntity> enemies) {
+        if (owner == null || owner.getWorld() != at.getWorld() || this.pet.retreating
+                || this.pet.pressure.fleeing(this.app.time)) return false;
+        if (this.fleeingFrom != null && this.pet.escape != null && this.app.time < this.fleeUntil
+                && at.getWorld().getEntity(this.fleeingFrom) instanceof Creeper bomb && bomb.isValid()
+                && bomb.getTarget() == owner && !bomb.isIgnited()
+                && (bomb.getFuseTicks() <= 0 || CreeperRescue.outside(bomb, at))) {
+            this.fleeUntil = this.app.time;
+            this.fleeingFrom = null;
+            this.pet.escape = null;
+            this.w.getPathfinder().stopPathfinding();
+            if (bomb.getFuseTicks() <= 0 && this.pet.canFight() && this.pet.focus == null && this.w.getTarget() == null
+                    && !this.pet.called() && !this.pet.paused && !this.pet.diving.active
+                    && this.app.time >= this.pet.runUntil && this.pet.kite == null
+                    && !Cohesion.returning(this.pet, owner, this.pet.returning(owner))
+                    && bomb.getLocation().distanceSquared(owner.getLocation()) <= Math.min(64, this.app.cfg.chaseLimit * this.app.cfg.chaseLimit)
+                    && this.app.combat.rescue.sweep(this.pet, bomb)) return true;
+        }
+        // Stay clear until the fuse goes out. Check for competing hazards
+        // again next tick, before resuming an intercept or taking another step.
+        if (this.pet.sitHome != null || this.pet.restricted || this.pet.paused || !this.w.isOnGround()
+                || this.app.time < this.pet.recallUntil || this.airborne()) return false;
+        for (LivingEntity e : enemies) {
+            if (e instanceof Creeper bomb && bomb.isValid() && bomb.getTarget() == owner && !bomb.isIgnited()
+                    && bomb.getFuseTicks() > 0 && CreeperRescue.outside(bomb, at)
+                    && bomb.getLocation().distanceSquared(owner.getLocation()) < 81 && Landing.safeStep(at)) {
+                this.pet.escape = at;
+                this.pet.intercept = null;
+                this.nextEscape = 0;
+                this.fleeUntil = this.app.time + 1;
+                this.w.getPathfinder().stopPathfinding();
+                this.w.lookAt(bomb, 60, 30);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // A charged creeper can still be in the danger index as it stops
+    // hissing. Avoid running through the owner while the fuse unwinds.
+    private boolean slowing(Location at) {
+        var nearby = this.app.hazards.creepers(at);
+        if (nearby.size() != 1) return false;
+        Creeper bomb = nearby.getFirst();
+        if (!bomb.isValid() || !bomb.isPowered() || bomb.isIgnited() || bomb.getExplosionRadius() > 3) return false;
+        int fuse = bomb.getFuseTicks();
+        boolean cooling = bomb.getUniqueId().equals(this.lastCharge)
+            && CreeperFlight.cooling(this.app.time - this.lastChargeAt, this.lastFuse, fuse, bomb.getMaxFuseTicks());
+        this.lastCharge = bomb.getUniqueId();
+        this.lastChargeAt = this.app.time;
+        this.lastFuse = fuse;
+        if (!cooling || at.distanceSquared(bomb.getLocation()) < 64
+                || this.pet.sitHome != null || this.pet.retreating || this.pet.restricted
+                || this.pet.pressure.fleeing(this.app.time) || this.airborne() || !this.w.isOnGround()) return false;
+        Player owner = this.pet.owner();
+        if (owner == null || owner.getWorld() != at.getWorld() || owner.getLocation().distanceSquared(bomb.getLocation()) > 121
+                || bomb.getTarget() != this.w && bomb.getTarget() != owner || !Landing.safeStep(at)) return false;
+        this.pet.escape = at;
+        this.pet.intercept = null;
+        this.nextEscape = 0;
+        this.fleeUntil = this.app.time + 1;
+        if (this.w.getPathfinder().hasPath()) this.w.getPathfinder().stopPathfinding();
+        this.w.lookAt(bomb, 60, 30);
+        return true;
+    }
+
     void dangers() {
         Location at = this.w.getLocation();
         this.needsRescue = this.blastRescue = this.persistentDanger = false;
         this.zones = PackRelations.danger(this.app.hazards.scan(at), this.pet);
         boolean combatActive = this.w.getTarget() != null || this.pet.focus != null;
-        Hazards.Zone immediate = this.zones.isEmpty() ? null : Hazards.threat(BlastRisk.alert(this.zones, this.pet, at), Hazards.body(at), combatActive);
+        if (!combatActive && !this.zones.isEmpty() && this.pet.trek!=null && this.pet.trek.crossingGap())
+            this.zones=Heat.besideFall(at,this.zones);
+        boolean landing = this.pet.trek!=null && this.pet.trek.landing(this.app.time) && !this.w.isOnGround();
+        Hazards.Zone immediate = this.zones.isEmpty() ? null : Hazards.threat(BlastRisk.alert(this.zones, this.pet, at),
+            Hazards.body(at), combatActive || landing);
 
         if (immediate == null
             && (
                 this.w.isInLava()
                     || this.w.isInPowderedSnow()
-                    || Footing.heat(at.getWorld(), at.getX(), at.getY(), at.getZ(), this.w.getWidth() * 0.5 + 0.05)
+                    // A walking warning must not interrupt a turn in the air before
+                    // the movement guard (.035) has even reached the hot corner.
+                    || (Footing.heat(at.getWorld(), at.getX(), at.getY(), at.getZ(),
+                        this.w.getWidth() * 0.5 + (landing ? 0 : .05)) && !Heat.overhang(this.pet, at))
                     || GuardDuty.escape(at.getBlock().getType())
                     || GuardDuty.escape(at.clone().subtract(0.0, 1.0, 0.0).getBlock().getType())
-            ) && !WeakGround.settled(this.pet, at)) {
+            ) && !WeakGround.settled(this.pet, at)
+              && !(landing && (this.pet.trek.aboveHeat(this.w,at,this.app.time,this.w.getWidth()*.5)
+                    || this.pet.trek.finishLeap(this.w,this.app.time)))) {
             immediate = Hazards.localHeatZone(at);
             if (immediate != null) {
                 ArrayList<Hazards.Zone> combined = new ArrayList<>(this.zones.size() + 1);
@@ -611,10 +739,21 @@ final class Motion {
                 this.endDodge();
                 return;
             }
+            if (landing && !combatActive && immediate.kind()==Hazards.Kind.HEAT && this.w.isInLava()) {
+                Location bank=this.pet.trek.risingExit(this.pet,at,this.app.time);
+                if (bank!=null) {
+                    Lava.rememberPour(this.pet,at);
+                    this.w.setJumping(true);
+                    this.swimOut(at,bank);
+                    return;
+                }
+            }
+            if (immediate.kind() == Hazards.Kind.CREEPER && this.slowing(at)) return;
             this.dodge(at, immediate);
         } else {
             if (this.evading) {
                 if (this.pet.escape != null
+                    && !this.fleeingFuse
                     && !BlastRisk.cleared(this.pet, this.app.time, this.blastOpponent)
                     && !this.app.hazards.carts.stopped(this.rollingCart)
                     && this.app.time < this.fleeUntil
@@ -623,6 +762,7 @@ final class Motion {
                     return;
                 }
 
+                if (this.fleeingFuse) this.w.getPathfinder().stopPathfinding();
                 this.endDodge();
             }
 
@@ -644,6 +784,14 @@ final class Motion {
                 enemies.add(hunt.closest());
             }
 
+            // The cell index drops a creeper as soon as the fuse goes cold.
+            // Keep only the same live pursuer while it still targets this wolf.
+            if (this.pursuer != null) {
+                if (at.getWorld().getEntity(this.pursuer) instanceof Creeper b && b.isValid()
+                        && b.getTarget() == this.w && b.getLocation().distanceSquared(at) <= 225) enemies.add(b);
+                else this.pursuer = null;
+            }
+
             if (this.pet.retreating
                 && this.pet.danger != null
                 && this.app.time < this.pet.dangerUntil
@@ -657,7 +805,7 @@ final class Motion {
                     double d2 = e.getLocation().distanceSquared(at);
                     boolean creeper = e instanceof Creeper c
                         && Rules.fuse(c.getFuseTicks(), c.getMaxFuseTicks(), c.isIgnited())
-                        && d2 <= (c.isPowered() ? 100 : 64);
+                        && CreeperFlight.inBlast(c, owner, d2);
                     if ((
                             creeper
                                 || e instanceof Mob m
@@ -684,7 +832,7 @@ final class Motion {
 
             if (explosion) {
                 // A hunter may become primed between the cell scan and its attack.
-                if (this.app.combat.rescue.protect(this.pet, enemies)) return;
+                if (this.app.combat.rescue.protect(this.pet, enemies) || this.slowing(at)) return;
                 this.blastRescue = true;
             }
 
@@ -693,6 +841,7 @@ final class Motion {
                 if (this.pet.spearRun.evade(this.pet, owner, at, this.zones.isEmpty())) return;
             }
 
+            if (worst == null && this.watchCreeper(owner, at, enemies)) return;
             if (worst == null && this.app.combat.rescue.sweep(this.pet)) {
                 this.pet.escape = null;
             } else {
@@ -750,7 +899,20 @@ final class Motion {
                         Location threat = worst.getLocation();
                         MeleeSafety.Flight flight = hunter == null ? null : this.pet.melee.flight(this.pet, hunter, at, threat);
                         if (flight != null && (flight.restart() || flight.spear())) this.nextEscape = this.app.time + 2;
-                        Location route = this.escapeRoute(at, threat, !explosion && owner != null ? owner.getLocation() : null, 7, flight);
+                        Location route = worst instanceof Creeper bomb
+                            && (bomb.isPowered() || this.pursuer != null
+                                || hunt.count() <= 1 && this.pet.focus == null && this.w.getTarget() == null)
+                            ? CreeperFlight.step(this.pet, bomb, owner, at, threat) : null;
+                        if (route != null) {
+                            if (this.pet.escape != null && this.pet.escape.distanceSquared(route) > 9)
+                                this.w.getPathfinder().stopPathfinding();
+                            this.nextEscape = this.app.time + 4;
+                            this.fleeUntil = this.app.time + 3;
+                        } else {
+                            boolean divert = owner != null && !explosion && worst == hunt.closest()
+                                && this.pet.odds.pursuedBy(worst.getUniqueId());
+                            route = this.escapeRoute(at, threat, !explosion && owner != null ? owner.getLocation() : null, 7, flight, divert);
+                        }
                         if (route == null && !explosion && owner != null) {
                             route = this.escapeRoute(at, threat, null, 7, flight);
                         }
@@ -831,6 +993,7 @@ final class Motion {
     }
 
     boolean descend(Location goal, boolean fighting) {
+        if (!fighting && Decision.resting(this.pet)) return false;
         int limit = Math.min(this.app.cfg.maxDrop, FallGuard.limit(this.pet));
         if (limit >= 3
             && !this.airborne()
@@ -994,29 +1157,55 @@ final class Motion {
     }
 
     boolean cross(Location goal, boolean exact) {
-        long now = this.app.time;
-        if (!this.app.cfg.jump || now < this.cooldown || now < this.nextCross || this.airborne()
-                || !this.w.isOnGround() || this.w.isInLava() || this.w.getWidth() > .95 || this.w.getHeight() > 1.15)
-            return false;
-        this.nextCross = now + 2;
+        if (!canCross()) return false;
+        this.nextCross = this.app.time + 2;
         Location from = this.w.getLocation();
         Crossing.Plan plan = exact ? Crossing.exact(this.pet, from, goal) : Crossing.choose(this.pet, from, goal);
-        if (plan == null) return false;
+        return launch(from,plan,false);
+    }
+
+    boolean canCross() {
+        long now = this.app.time;
+        return this.app.cfg.jump && now >= this.cooldown && now >= this.nextCross && !this.airborne()
+            && this.w.isOnGround() && !this.w.isInLava() && this.w.getWidth() <= .95 && this.w.getHeight() <= 1.15;
+    }
+
+    boolean overWeak() {
+        return this.vault==this.launched && this.landing!=null && this.takeoff!=null && !this.w.isOnGround()
+            && this.app.time-this.launched<=this.flightTicks;
+    }
+
+    // One block up means a shorter flight. Wait for a planted step on the
+    // next terrace, then allow the usual grounded checks to consider the next rise.
+    boolean ascend(Location from, Crossing.Plan plan) {
+        if (!this.launch(from,plan,true)) return false;
+        this.cooldown=this.launched+this.flightTicks+1;
+        return true;
+    }
+
+    boolean launch(Location from, Crossing.Plan plan, boolean obstacle) {
+        if (plan == null || Decision.resting(this.pet)) return false;
+        long now = this.app.time;
+        if (obstacle) this.vault=now;
+        this.riseUntil=now+plan.hold();
         this.takeoff = from;
         this.landing = plan.landing();
         this.descending = false;
         this.launched = now;
         this.flightTicks = plan.ticks();
-        this.cooldown = now + Math.max(12, this.flightTicks + 1);
+        this.brakeUntil=plan.brake() ? now+this.flightTicks-4 : 0;
+        this.cooldown = now + Math.max(12, this.flightTicks + (obstacle && this.w.getTarget()==null ? 0 : 1));
         this.w.getPathfinder().stopPathfinding();
         this.w.lookAt(this.landing.clone().add(0,.35,0), 60F, 35F);
-        Vector launch = this.landing.toVector().subtract(from.toVector()).multiply(1.0 / this.flightTicks);
+        Vector launch = plan.hold()>0 ? new Vector() :
+            this.landing.toVector().subtract(from.toVector()).multiply(1.0 / this.flightTicks);
         this.w.setVelocity(launch.setY(.42));
         return true;
     }
 
     boolean jump(Location goal) {
         if (this.airborne()) return true;
+        if (Decision.resting(this.pet)) return false;
         if (this.pet.shoved.on(this.w, this.app.time)) return false;
         this.flightTicks = 12;
         if (this.app.cfg.jump
@@ -1141,6 +1330,8 @@ final class Motion {
                     && Crossing.changed(this.pet, this.landing)) {
                 Crossing.Plan escape = Crossing.redirect(this.pet, this.takeoff, this.landing, (int)age);
                 if (escape != null) {
+                    this.riseUntil=0;
+                    this.brakeUntil=0;
                     this.landing = escape.landing();
                     this.flightTicks = escape.ticks();
                 }
@@ -1149,7 +1340,9 @@ final class Motion {
             if (diff.length() > 4.5) {
                 this.landing = null;
             } else {
-                double speed = this.descending ? Math.min(0.28, diff.length() * 0.65) : Rules.gapSpeed(diff.length(), this.flightTicks - (int)age);
+                double speed = this.descending ? Math.min(0.28, diff.length() * 0.65) :
+                    this.app.time<this.riseUntil ? 0 :
+                    Crossing.targetSpeed(diff.length(),this.flightTicks-(int)age,this.app.time<this.brakeUntil);
                 if (diff.lengthSquared() > 1.0E-4) {
                     diff.normalize().multiply(speed);
                 }

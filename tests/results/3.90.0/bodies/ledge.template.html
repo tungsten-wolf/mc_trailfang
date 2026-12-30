@@ -1,0 +1,94 @@
+<style>
+#ledges{color:#eef6f4;--muted:#a7c0c0;--wolf:#7ce7cf;--foe:#ffc574;font:15px/1.5 system-ui,'Malgun Gothic',sans-serif;letter-spacing:-.01em;margin:18px auto;max-width:920px}#ledges *{box-sizing:border-box}
+#ledges .lstrip,#ledges .lbar,#ledges .lhead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#ledges .lstrip,#ledges .lhead{justify-content:space-between}
+#ledges .lbar{margin:10px 0;color:var(--muted);font-size:13px}
+#ledges .lbar output{min-width:68px;text-align:center;font-variant-numeric:tabular-nums;color:#fff}
+#ledges .lduo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#ledges .lpanel{border:1px solid #30454b;background:#132126;min-width:0;border-radius:14px;overflow:hidden}
+#ledges .lhead{padding:10px 14px;font-size:15px;font-weight:650;border-bottom:1px solid #2b3e44}
+#ledges .lpanel svg{display:block;width:100%;max-height:340px;background:#0e1a1f}
+#ledges .lfact{font-size:14px;padding:9px 13px;font-variant-numeric:tabular-nums;border-top:1px solid #30454b;color:#c8ddda}
+#ledges .lstat{margin:10px 0 5px;padding:11px 14px;border-left:3px solid var(--wolf);background:#17282d}
+#ledges .lbar input{flex:1;min-width:56px;accent-color:var(--wolf);height:23px;padding:0;cursor:pointer}
+#ledges .lstrip span{font-weight:650;font-size:14px}
+#ledges .lstrip label,#ledges .lnote{font-size:13px;color:var(--muted)}
+#ledges button,#ledges select{font:600 14px/1.35 system-ui;color:#eef6f4;background:#192d33;border:1px solid #415e64;border-radius:7px;padding:8px 12px;cursor:pointer}
+#ledges button{background:var(--wolf);color:#0e2225;min-width:70px}
+#ledges .lnote{margin:7px 0 0;line-height:1.65}
+@media(max-width:620px){#ledges .lduo{gap:6px}#ledges .lhead,#ledges .lfact{font-size:12px;padding:7px 8px}#ledges .lhead{flex-direction:column;align-items:flex-start;gap:1px}#ledges .lstrip{gap:5px}#ledges .lstrip span{font-size:12px}#ledges select{font-size:12px;padding:6px 7px}#ledges .lstrip label{font-size:12px}#ledges .lpanel{border-radius:9px}#ledges .lfact{letter-spacing:-.04em}#ledges .lstat{font-size:14px}}
+</style>
+<div id="ledges" role="group" aria-label="14번 지형 착지 시점 비교">
+  <div class="lstrip"><div><span style="color:var(--wolf)">● 늑대 발</span>　<span style="color:var(--foe)">▤ 파괴수 몸</span></div>
+  <label>시작 위치 <select id="ledgePick"><option value="0">11번</option><option value="1">49번</option></select></label></div>
+  <div class="lbar"><button id="ledgePlay" type="button">재생</button><input id="ledgeTime" type="range" min="1" max="12" step="1" value="11" aria-label="낙하 기록 틱"><output id="ledgeClock" for="ledgeTime"></output></div>
+  <div class="lduo"></div>
+  <p class="lstat"></p>
+  <p class="lnote">정면에서 본 한 칸 폭의 단면입니다. 격자 한 칸은 한 블록이고 0은 원래 발 높이입니다. 민트색 점은 발 가운데를 나타냅니다. 주황색 면은 이 단면에 투영한 파괴수의 몸입니다. 앞뒤 거리도 있어 그림에서 겹쳐 보여도 실제로 닿지 않을 수 있습니다. 피해 판정 후 착지 자세가 다음 틱에 기록되기도 합니다.</p>
+</div>
+<script>
+(()=>{
+ const d=__PROFILE__;
+ const box=document.getElementById('ledges'),get=s=>box.querySelector(s);
+ const slider=get('#ledgeTime'),play=get('#ledgePlay'),pick=get('#ledgePick');
+ const names=['몸 충돌 켬','몸 충돌 끔'];
+ get('.lduo').innerHTML=names.map(n=>'<div class="lpanel"><div class="lhead">'+n+'<span></span></div><svg viewBox="0 0 274 288" role="img"></svg><div class="lfact"></div></div>').join('');
+ const panels=[...box.querySelectorAll('.lpanel')],x=z=>137+39*z,y=h=>84-39*h;
+ const line=(ax,ay,bx,by,c,stroke=1)=>'<path d="M'+ax+' '+ay+'L'+bx+' '+by+'" fill="none" stroke="'+c+'" stroke-width="'+stroke+'"/>';
+ const rect=(a,b,w,h,fill,stroke='none')=>'<rect x="'+a+'" y="'+b+'" width="'+w+'" height="'+h+'" fill="'+fill+'" stroke="'+stroke+'"/>';
+ const tag=(a,b,o,c)=>'<text x="'+a+'" y="'+b+'" fill="'+c+'" text-anchor="middle" font-size="15" font-weight="550">'+o+'</text>';
+ let ground='';
+ for(let k=-2.5;k<=2.5;k++)ground+=line(x(k),y(2),x(k),y(-5),'#24363c');
+ for(let h=-5;h<=2;h++){
+   ground+=line(x(-2.5),y(h),x(2.5),y(h),h===0?'#789194':'#24363c');
+   if(h<1&&h>=-4)ground+=tag(18,y(h)+5,h===0?'0':'−'+(-h),'#b0c5c7');
+ }
+ for(const [z,h,b] of d.blocks){
+   const top=y(h),left=x(z-.5),fire=b==='lava';
+   ground+=rect(left+.6,top+.6,37.8,37.8,fire?'#9b452c':'#344b54');
+   ground+=line(left+1,top+1,left+38,top+1,fire?'#ff9761':'#7a9ca3',2);
+   if(fire)ground+=tag(x(z),top+25,'≈','#ffbb85');
+ }
+ const signed=v=>v===0?'0':v.toFixed(2).replace('-','−');
+ function draw(){
+   const t=+slider.value,model=d.pairs[+pick.value];
+   get('#ledgeClock').textContent=t+' / 12틱';
+   model.panes.forEach((a,j)=>{
+     const path=a.path.slice(0,t),p=path.at(-1),[,h,z,g,top,mid]=p,root=panels[j];
+     const svg=root.querySelector('svg'),status=root.querySelector('span');
+     const loss=a.events.reduce((s,r)=>s+(r[0]<=t?r[2]:0),0);
+     status.textContent=loss?'−'+loss+' HP':'피해 없음';
+     status.style.color=loss?'#ffae8c':'#94e9d3';
+     let art=ground;
+     if(top!=null){
+       let left=x(mid-a.width*.5),up=y(top+a.height);
+       art+=rect(left,up,a.width*39,a.height*39,'#fbb75a29','#ffc574');
+       art+=line(left,up+a.height*39,left+39*a.width,up+a.height*39,'#ffc574',2);
+     }
+     for(let k=1;k<t;k++)art+=line(x(path[k-1][2]),y(path[k-1][1]),x(path[k][2]),y(path[k][1]),'#7ce7cf',2.4);
+     for(const q of path)art+='<circle cx="'+x(q[2])+'" cy="'+y(q[1])+'" r="2.3" fill="#93e6d5"/>';
+     art+=line(x(z-.3),y(h)-.7,x(z+.3),y(h)-.7,'#7ce7cf',3);
+     art+='<circle cx="'+x(z)+'" cy="'+y(h)+'" r="6.4" fill="#7ce7cf" stroke="#10201f" stroke-width="2"/>';
+     art+=line(x(2.5),y(h),x(2.5)+6,y(h),'#87e6d0',2);
+     svg.innerHTML=art;
+     const state=t===1?'시작':g?'착지':'낙하 중';
+     const phrase=state+'　높이 '+signed(h);
+     root.querySelector('.lfact').textContent=phrase;
+     svg.setAttribute('aria-label',names[j]+' '+t+'틱 '+phrase+' '+status.textContent);
+   })
+ }
+ get('.lstat').textContent='같은 출발 조건 '+d.n+'쌍 중 '+d.deeper+'쌍에서 첫 착지가 3칸 아래에서 4칸 아래로 바뀌었습니다. 지형 피해는 몸 충돌을 켜면 '+d.hits+'판, 끄면 '+d.off+'판이었습니다.';
+ let timer;
+ function pause(){clearInterval(timer);timer=null;play.textContent='재생'}
+ play.onclick=()=>{
+   if(timer)return pause();
+   if(+slider.value>=11)slider.value=1;
+   draw();play.textContent='정지';
+   timer=setInterval(()=>{slider.value=+slider.value+1;draw();if(+slider.value>=12)pause()},290)
+ };
+ slider.oninput=()=>{pause();draw()};
+ pick.onchange=()=>{pause();draw()};
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+ draw();
+})();
+</script>

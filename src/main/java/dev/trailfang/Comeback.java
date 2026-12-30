@@ -77,6 +77,12 @@ final class Comeback implements Listener {
         });
     }
 
+    /** Read without counting a remote sighting as a new fight. */
+    static boolean repeated(UUID player, UUID owner, long now) {
+        Record r = records.get(new Key(player, owner));
+        return r != null && now - r.last <= REST && r.stubborn();
+    }
+
     /** Called while this household fights this opponent. */
     static boolean stubborn(UUID player, UUID owner, long now) {
         Key key = new Key(player, owner);

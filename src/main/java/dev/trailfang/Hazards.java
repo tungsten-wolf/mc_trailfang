@@ -188,6 +188,12 @@ final class Hazards implements Listener {
         return this.pours.containsKey(player);
     }
 
+    /** Fast negative check for a nearby ignition or flow. Confirm the edge in the live world. */
+    boolean changingHeat(Location at) {
+        return !heat.isEmpty() && heat.containsKey(new Cell(at.getWorld().getUID(), at.getBlockX() >> 4,
+            at.getBlockY() >> 4, at.getBlockZ() >> 4));
+    }
+
     /** Whether lava has spread or been poured near this place in the last four seconds. */
     boolean lavaMoves(Location at) {
         LinkedHashMap<Hazards.Hot, Long> recent = this.heat.get(new Hazards.Cell(at.getWorld().getUID(), at.getBlockX() >> 4, at.getBlockY() >> 4, at.getBlockZ() >> 4));
@@ -197,6 +203,28 @@ final class Hazards implements Listener {
                 if (h.type == Material.LAVA && entry.getValue() > this.tick && Math.abs(h.x - at.getBlockX()) <= 4 && Math.abs(h.z - at.getBlockZ()) <= 4) {
                     return true;
                 }
+            }
+        }
+        return false;
+    }
+
+    /** Is a fresh lava flow within a few strides at this height? recordHeat indexes each
+     * update four blocks either side of a cell boundary. Check the adjacent cells when
+     * the remaining four blocks of warning in the Nether would cross that boundary. */
+    boolean advancingLava(Location at) {
+        if (heat.isEmpty()) return false;
+        var world=at.getWorld();
+        int radius=world.getEnvironment()==World.Environment.NETHER ? 8 : 5;
+        int extra=radius-4, x=at.getBlockX(), y=at.getBlockY(), z=at.getBlockZ();
+        for (int i=(x-extra)>>4;i<=(x+extra)>>4;i++) for (int k=(z-extra)>>4;k<=(z+extra)>>4;k++) {
+            var group=heat.get(new Cell(world.getUID(),i,y>>4,k));
+            if (group==null) continue;
+            for (var e:group.entrySet()) {
+                Hot h=e.getKey();
+                if (h.type==Material.LAVA && e.getValue()>tick && Math.abs(h.y-y)<=2
+                        && (h.x-x)*(h.x-x)+(h.z-z)*(h.z-z)<=radius*radius
+                        && world.isChunkLoaded(h.x>>4,h.z>>4) && world.getBlockAt(h.x,h.y,h.z).getType()==Material.LAVA)
+                    return true;
             }
         }
         return false;

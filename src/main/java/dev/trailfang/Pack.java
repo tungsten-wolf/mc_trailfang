@@ -253,7 +253,7 @@ final class Pack implements Listener {
   if(!safe(c,h)){
    // Keep the order through a short-lived contact hazard. If the rose
    // remains, let the normal adjacent-post selection take over.
-   if(t-s.moved<60 || h==s.rosePost && t-s.moved<240 &&
+   if(t<c.postRepairUntil || t-s.moved<60 || h==s.rosePost && t-s.moved<240 &&
            GuardDuty.touching(h,w.getWidth()*.5,org.bukkit.Material.WITHER_ROSE))return;
    Location alt=replacement(c,h);
    if(alt==null){s.checkHome=t+40;return;}

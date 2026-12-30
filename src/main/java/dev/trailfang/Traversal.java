@@ -264,6 +264,16 @@ final class Traversal {
     // Only the horizontal walk may brush a low, upright point. Require
     // real footing underneath. Ordinary pads and dismounts exclude tips.
     static Location surface(Companion c,Location at,double up,double down,boolean transit,boolean crossing) {
+        return surface(c,at,up,down,transit,crossing,false);
+    }
+
+    // Jump endpoints may be close to magma. Keep a full body margin, and the normal
+    // wider exclusion zone for fire, lava, missiles and blast hazards.
+    static Location jumpPad(Companion c,Location at,double up,double down) {
+        return surface(c,at,up,down,false,false,true);
+    }
+
+    private static Location surface(Companion c,Location at,double up,double down,boolean transit,boolean crossing,boolean jumping) {
         if(!loaded(at) || !at.getWorld().getWorldBorder().isInside(at)) return null;
         BoundingBox wolf=c.wolf.getBoundingBox();
         double half=Math.max(wolf.getWidthX(),wolf.getWidthZ())*.5-EPS;
@@ -290,7 +300,8 @@ final class Traversal {
         if(!Double.isFinite(best)) return null;
         Location landing=at.clone();
         landing.setY(best);
-        if (c.wolf.collidesAt(landing) || hazard(c,landing)) return null;
+        if (c.wolf.collidesAt(landing) || (jumping ? c.hazardAt(landing,.09)
+                || Heat.touches(landing,half+.35) : hazard(c,landing))) return null;
         return landing;
     }
 

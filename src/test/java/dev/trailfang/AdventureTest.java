@@ -100,6 +100,24 @@ public final class AdventureTest {
         check(!Distress.reachable(2,false) && !Distress.reachable(4,true) && Distress.reachable(2,true),
             "a nearby endpoint separated by a solid wall does not reach the owner");
 
+        var pit = new RecallClock();
+        for (int i = 0; i < 60; i++) {
+            int phase = i % 15;
+            var cause = phase < 5 ? RecallClock.Cause.LAVA
+                : phase < 8 ? RecallClock.Cause.HAZARD : RecallClock.Cause.NONE;
+            check(!pit.refugeDue(i, cause, true), "the guard gets 60 ticks to escape naturally");
+        }
+        check(pit.refugeDue(60, RecallClock.Cause.LAVA, false), "bobbing over the same lava cannot reset rescue");
+        check(!pit.refugeDue(61, RecallClock.Cause.NONE, true), "no teleport during a clear airborne tick");
+        check(!pit.refugeDue(62, RecallClock.Cause.NONE, false), "standing on the bank clears danger");
+        check(!pit.refugeDue(63, RecallClock.Cause.LAVA, false), "another pit needs a fresh rescue timer");
+        for (int i = 64; i <= 74; i++) check(!pit.refugeDue(i, RecallClock.Cause.NONE, true), "air alone cannot recall");
+        for (int i = 75; i < 135; i++) check(!pit.refugeDue(i, RecallClock.Cause.LAVA, false), "the airborne grace expires");
+        check(pit.refugeDue(135, RecallClock.Cause.LAVA, false), "a fresh continuous emergency still works");
+        pit.landed(135);
+        for (int i = 136; i < 196; i++) check(!pit.refugeDue(i, RecallClock.Cause.LAVA, false), "landing clears old trouble");
+        check(pit.refugeDue(196, RecallClock.Cause.LAVA, false), "urgent lava ignores the ordinary return cooldown");
+
         var clock = new RecallClock();
         for (int i=0; i<14; i++) check(!clock.due(i,RecallClock.Cause.WINGS,0), "allow some walking time with wings");
         check(clock.due(14,RecallClock.Cause.WINGS,0), "equipped wings allow a prompt safe landing");

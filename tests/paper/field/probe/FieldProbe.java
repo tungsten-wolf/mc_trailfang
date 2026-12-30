@@ -26,7 +26,8 @@ import org.bukkit.plugin.java.JavaPlugin;
 /** Separate loaded lanes, new actors for each scene. The test world and all actors are disposable. */
 public final class FieldProbe extends JavaPlugin implements Listener {
     static final boolean WIDE = Boolean.getBoolean("trial.spear_wide");
-    static final int Y = Boolean.getBoolean("trial.nether") ? 144 : 120, SPACING = WIDE ? 96 : 80;
+    static final int Y = Boolean.getBoolean("trial.nether") ?
+        (System.getProperty("body.depth") == null ? 144 : 192) : 120, SPACING = WIDE ? 96 : 80;
     private static final int WARM = 56;
     private final List<Lane> lanes = new ArrayList<>();
     private final List<String> kinds = Arrays.asList(System.getProperty("scenes").split(","));
@@ -66,15 +67,30 @@ public final class FieldProbe extends JavaPlugin implements Listener {
     }
 
     private Lane scene(String kind, int number) {
+        if (kind.equals("BODY_SURVEY")) return new DeltaSurvey(this,kind,number);
+        if (kind.startsWith("BODY_") && System.getProperty("body.pack") != null)
+            return new PackBodyLane(this,kind,number);
+        if (kind.startsWith("BODY_")) return new BodyLane(this,kind,number);
         if (kind.startsWith("PLEA") || kind.startsWith("COAT") || kind.equals("SHEARS") || kind.equals("CRACK"))
             return new SoundLane(this, kind, number);
         if (kind.equals("GROVE") || kind.equals("GULLY")) return new GroveLane(this,kind,number);
+        if (kind.equals("PAWOPEN") || kind.equals("PAWLEDGE") || kind.equals("PAWNOTCH"))
+            return new PawFireLane(this,kind,number);
+        if (kind.endsWith("GROVE") || kind.endsWith("GULLY")) return new WildHeatLane(this,kind,number);
         if (kind.equals("IRONCHECK") || kind.equals("GOLDCHECK") || kind.equals("IRONPACE")
                 || kind.equals("GOLDPACE") || kind.equals("GOLDFALL"))
             return new SpearCalibration(this, kind, number);
         if (EntryLane.SCENES.contains(kind) || SpearTrial.SCENES.contains(kind)) return new EntryLane(this,kind,number);
         if (AtlasLane.SCENES.contains(kind)) return new AtlasLane(this, kind, number);
         if (RouteLane.SCENES.contains(kind)) return new RouteLane(this, kind, number);
+        if (RoughLane.SCENES.contains(kind)) return new RoughLane(this, kind, number);
+        if (IgnitionLane.SCENES.contains(kind)) return new IgnitionLane(this,kind,number);
+        if (SpreadLane.SCENES.contains(kind)) return Boolean.getBoolean("heat.pack")
+                ? new PackSpreadLane(this, kind, number) : new SpreadLane(this, kind, number);
+        if (StrollLane.SCENES.contains(kind)) return new StrollLane(this, kind, number);
+        if (ChoiceLane.SCENES.contains(kind)) return new ChoiceLane(this, kind, number);
+        if (IdleLane.SCENES.contains(kind)) return new IdleLane(this,kind,number);
+        if (ContactLane.SCENES.contains(kind)) return new ContactLane(this, kind, number);
         if (DimensionLane.SCENES.contains(kind)) return new DimensionLane(this, kind, number);
         if (FuseLane.SCENES.contains(kind)) return new FuseLane(this, kind, number);
         if (DirectionLane.SCENES.contains(kind)) return new DirectionLane(this, kind, number);
@@ -100,9 +116,10 @@ public final class FieldProbe extends JavaPlugin implements Listener {
 
     private void step() {
         try {
-            if (WIDE && prepared < repeat) {
+            boolean batch = WIDE || kinds.getFirst().startsWith("BODY_");
+            if (batch && prepared < repeat) {
                 // Prepare the larger arena in batches before recording any encounter.
-                for (int x=-2; x<=3; x++) for (int z=-3; z<=2; z++)
+                for (int x=-2; x<=3; x++) for (int z=(WIDE ? -3 : -2); z<=2; z++)
                     world.getChunkAt(x,(prepared*SPACING >> 4)+z).addPluginChunkTicket(this);
                 prepared++;
                 return;
@@ -121,7 +138,7 @@ public final class FieldProbe extends JavaPlugin implements Listener {
             if (time == -WARM) {
                 if (phase == 0) {
                     Bukkit.getServerTickManager().setTickRate(Integer.getInteger("rate", 80));
-                    if (!WIDE) for (int i = 0; i < repeat; i++)
+                    if (!batch) for (int i = 0; i < repeat; i++)
                         for (int x = -2; x <= 3; x++) for (int z = -2; z <= 2; z++)
                             world.getChunkAt(x, (i * SPACING >> 4) + z).addPluginChunkTicket(this);
                 }
@@ -257,6 +274,8 @@ public final class FieldProbe extends JavaPlugin implements Listener {
         abstract void play(int t);
         abstract int length();
 
+        boolean traced() { return TRACE && index == Integer.getInteger("trace.lane", 0); }
+
         void sample(int t) {
             if (!wolf.isValid()) return;
             if (wolf.getTarget() != null && !actors.contains(wolf.getTarget()))
@@ -270,7 +289,7 @@ public final class FieldProbe extends JavaPlugin implements Listener {
             ground = wolf.isOnGround();
             far = Math.max(far, a.getX());
             peak = Math.max(peak, a.getY() - Y);
-            if (TRACE && index == 0) app.getLogger().info(String.format(Locale.ROOT,
+            if (traced()) app.getLogger().info(String.format(Locale.ROOT,
                 "TRACE %s %d x%.3f y%.3f z%.3f vx%.3f vy%.3f vz%.3f ground=%s path=%s hp=%.1f target=%s",
                 kind, t, a.getX(), a.getY()-Y, a.getZ()-z-.5, wolf.getVelocity().getX(),
                 wolf.getVelocity().getY(), wolf.getVelocity().getZ(), ground, wolf.getPathfinder().hasPath(),
@@ -309,10 +328,27 @@ public final class FieldProbe extends JavaPlugin implements Listener {
             if (TRACE) app.getLogger().info("PORT " + kind + " " + tick + " " + end.toVector());
         }
 
+        double thermal;
+
         void hurt(EntityDamageEvent e, int tick) {
             if (e.getEntity() == wolf) {
                 wolfHits++;
                 damage += e.getFinalDamage();
+                switch (e.getCause()) {
+                    case FIRE, FIRE_TICK, LAVA -> {
+                        thermal += e.getFinalDamage();
+                        if (TRACE && e.getCause()!=EntityDamageEvent.DamageCause.FIRE_TICK) {
+                            app.getLogger().info("HEAT_HIT "+kind+" "+run+" "+tick+" "+e.getCause()
+                                +" "+f(wolf.getX())+" "+f(wolf.getY()-Y)+" "+f(wolf.getZ()-z-.5));
+                            if (e instanceof org.bukkit.event.entity.EntityDamageByBlockEvent hit && hit.getDamager()!=null) {
+                                var block=hit.getDamager();
+                                app.getLogger().info("HEAT_BLOCK "+kind+" "+run+" "+tick+" "+block.getType()
+                                    +" "+block.getX()+" "+(block.getY()-Y)+" "+(block.getZ()-z));
+                            }
+                        }
+                    }
+                    default -> { }
+                }
                 if (e instanceof EntityDamageByEntityEvent b && b.getDamager() instanceof Projectile) struck++;
             } else if (e.getEntity() == owner.bukkit) ownerHits++;
             else if (e instanceof EntityDamageByEntityEvent b && b.getDamager() == wolf) {
@@ -335,15 +371,52 @@ public final class FieldProbe extends JavaPlugin implements Listener {
             encounter.offspring(child);
     }
 
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void jump(com.destroystokyo.paper.event.entity.EntityJumpEvent event) {
+        if (lane(event.getEntity()) instanceof IdleLane rest && rest.wolf==event.getEntity() && time>=rest.request) {
+            rest.attempts++;
+            if (event.isCancelled()) rest.cancelled++;
+        }
+    }
+
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void launched(org.bukkit.event.entity.ProjectileLaunchEvent e) {
         if (lane(e.getEntity()) instanceof RangeLane encounter) encounter.fired(e.getEntity());
+    }
+
+    // Do not let a column of liquid below a clipped forest survive into the following trial.
+    @EventHandler(ignoreCancelled = true)
+    public void limitFlow(org.bukkit.event.block.BlockFromToEvent e) {
+        int i = (int)Math.round((double)e.getBlock().getZ() / SPACING);
+        if (i>=0 && i<lanes.size() && lanes.get(i) instanceof WildHeatLane wild
+                && !wild.inside(e.getToBlock())) e.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void flowed(org.bukkit.event.block.BlockFromToEvent e) {
         int i = (int)Math.round((double)e.getBlock().getZ() / SPACING);
         if (time > 0 && i >= 0 && i < lanes.size() && lanes.get(i) instanceof TrailLane trail) trail.flow(e);
+        if (e.getBlock().getType() == org.bukkit.Material.LAVA) spread(e.getToBlock(),true);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void lit(org.bukkit.event.block.BlockSpreadEvent e) {
+        if (e.getNewState().getType() == org.bukkit.Material.FIRE) spread(e.getBlock(),false);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void ignited(org.bukkit.event.block.BlockIgniteEvent e) {
+        if (e.getCause()!=org.bukkit.event.block.BlockIgniteEvent.IgniteCause.LAVA) return;
+        int i=(int)Math.round((double)e.getBlock().getZ()/SPACING);
+        if (time>0 && i>=0 && i<lanes.size() && lanes.get(i) instanceof IgnitionLane lane)
+            lane.spark(e.getBlock(),time);
+    }
+
+    private void spread(org.bukkit.block.Block block, boolean lava) {
+        int i = (int)Math.round((double)block.getZ() / SPACING);
+        if (time<=0 || i<0 || i>=lanes.size()) return;
+        if (lanes.get(i) instanceof SpreadLane lane) lane.spread(block,lava,time);
+        if (lanes.get(i) instanceof WildHeatLane wild) wild.spread(block,lava,time);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -352,6 +425,9 @@ public final class FieldProbe extends JavaPlugin implements Listener {
         if (entry != null && e.getEntity() instanceof Wolf w && e.getTo() != null) entry.port(l, time, w, e.getTo());
         if (l instanceof HomeLane home) home.crossingPort(e.getEntity(),e.getTo());
         if (l instanceof RouteLane route && route.mates.contains(e.getEntity())) route.packPorts++;
+        if (l instanceof RoughLane rough && e.getEntity() instanceof Wolf m && rough.mates.contains(m)) rough.ported.add(m);
+        if (l instanceof PackSpreadLane pack && e.getEntity() instanceof Wolf m && pack.mates.contains(m)) pack.ported.add(m);
+        if (l instanceof PackBodyLane pack && e.getTo() != null) pack.ported(e.getEntity(), time);
         if (l != null && l.wolf != null && e.getEntity().getUniqueId().equals(l.wolf.getUniqueId()) && e.getTo() != null) l.port(e.getTo(), time);
     }
 
@@ -363,6 +439,40 @@ public final class FieldProbe extends JavaPlugin implements Listener {
             l.shots++;
             e.setCancelled(true);
         }
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void separate(EntityDamageByEntityEvent e) {
+        if (lane(e.getEntity()) instanceof BodyLane body && body.silence(e)) e.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void impulse(io.papermc.paper.event.entity.EntityKnockbackEvent e) {
+        if (e.getEntity() instanceof Wolf && lane(e.getEntity()) instanceof BodyLane body
+                && body.wolf == e.getEntity()) body.impulse(time);
+        if (TrialStreams.enabled() && e.getEntity() instanceof org.bukkit.entity.Player
+                && lane(e.getEntity()) instanceof BodyLane body && body.owner.bukkit == e.getEntity()) {
+            body.ownerPushed();
+            var v=e.getKnockback();
+            getLogger().info("BODY_OWNER_PUSH "+body.kind+" "+body.run+" "+time+" "
+                    +Lane.f(v.getX())+" "+Lane.f(v.getY())+" "+Lane.f(v.getZ()));
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void brake(io.papermc.paper.event.entity.EntityMoveEvent event) {
+        if (event.isCancelled() && event.getEntity() instanceof Wolf && lane(event.getEntity()) instanceof BodyLane body
+                && body.wolf == event.getEntity()) body.brake(time,event.getFrom(),event.getTo());
+    }
+
+    // A plugin can still steer an unaware animal before the first tick. Hold
+    // its starting block only during setup, never after releasing the mob.
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void lineUp(io.papermc.paper.event.entity.EntityMoveEvent e) {
+        if (time>0 || !(e.getEntity() instanceof Wolf w)) return;
+        int i=(int)Math.round(w.getZ()/SPACING);
+        if(i>=0 && i<lanes.size() && lanes.get(i) instanceof BodyLane body && body.actors.contains(w)
+                && e.getFrom().distanceSquared(e.getTo())>1e-12) e.setCancelled(true);
     }
 
     @EventHandler(ignoreCancelled = true)

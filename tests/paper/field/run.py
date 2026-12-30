@@ -16,12 +16,16 @@ from lanes import PROPERTIES
 
 def run(args):
     home = HERE.parent / "adventure" if args.adventure else HERE
-    jar = args.jar.resolve()
+    source = args.jar.resolve()
     out = args.out.resolve()
     out.mkdir(exist_ok=False, parents=True)
     log = out / "server.log"
     with tempfile.TemporaryDirectory(prefix="paper-", dir=out, ignore_cleanup_errors=True) as temp:
         root = Path(temp)
+        # The release directory can be rebuilt while tests are running. Use
+        # the same snapshot for overrides, discovery restarts and the server.
+        jar = root / "under-test.jar"
+        shutil.copyfile(source, jar)
         for folder in ("libraries", "versions", "cache"):
             shutil.copytree(args.paper / folder, root / folder)
         server = args.paper / "server.jar"
@@ -30,11 +34,17 @@ def run(args):
         (root / "plugins").mkdir()
         restart = args.scenes in ("ARCHIVEHOME", "DISCOVERHOME")
         discover = args.scenes == "DISCOVERHOME"
-        if not discover:
+        contact_control = getattr(args, "body_control", None)
+        bare = contact_control == "paper"
+        if not discover and not bare:
             shutil.copyfile(jar, root / "plugins/TrailFang.jar")
         overrides = []
+        if contact_control == "brake":
+            overrides.append(("edge-knockback: true", "edge-knockback: false"))
         if getattr(args, "ground_only", False):
             overrides.append(("gap-jump: true", "gap-jump: false"))
+        if getattr(args, "avoid_weak", False):
+            overrides.append(("weak-ground: true", "weak-ground: false"))
         if getattr(args, "path_limit", None) is not None:
             overrides.append(("paths-per-tick: 14", f"paths-per-tick: {args.path_limit}"))
         if getattr(args, "old_routes", False):
@@ -65,7 +75,10 @@ def run(args):
                 (out / "scan-limit.txt").write_text(str(limit) + "\n", encoding="ascii")
         (root / "config").mkdir()
         (root / "config/paper-global.yml").write_text("update-checker:\n  enabled: false\n", encoding="ascii")
-        (root / "server.properties").write_text(PROPERTIES.replace("max-players=1", "max-players=200")
+        properties = PROPERTIES.replace("max-players=1", "max-players=200")
+        if getattr(args, "survey_seed", None) is not None:
+            properties = properties.replace("level-seed=78540\n", f"level-seed={args.survey_seed}\n")
+        (root / "server.properties").write_text(properties
             + "online-mode=false\nenforce-secure-profile=false\nspawn-monsters=false\n", encoding="ascii")
         libs = [*root.glob("versions/26.4/*.jar"), *root.glob("libraries/**/*.jar")]
         (root / "compile.args").write_text('-cp "' + os.pathsep.join(p.as_posix() for p in libs) + '"', encoding="utf8")
@@ -73,21 +86,36 @@ def run(args):
                         "-proc:none", "@compile.args", "-d", "classes", HERE.parent / "raid/probe/Fake.java",
                         *sorted((home / "probe").glob("*.java"))], cwd=root, check=True)
         with zipfile.ZipFile(root / "plugins/Probe.jar", "w") as z:
-            if discover:
+            if discover or bare:
                 descriptor = (home / "paper-plugin.yml").read_text(encoding="utf-8")
                 z.writestr("paper-plugin.yml", descriptor.replace("required: true", "required: false"))
             else:
                 z.write(home / "paper-plugin.yml", "paper-plugin.yml")
-            if {"GROVE", "GULLY"}.intersection(args.scenes.split(",")):
+            if any(k.endswith(("GROVE","GULLY")) for k in args.scenes.split(",")):
                 z.write(HERE.parents[2] / "tools/duel/guardlab/nature.dat.gz", "nature.dat.gz")
+            if any(k.startswith(("BODY_NATURAL_", "BODY_LEDGE_")) for k in args.scenes.split(",")):
+                crops = getattr(args, "body_crops", None) or HERE.parents[1] / "results/3.90.0/bodies/deltas.csv.gz"
+                payload = crops.read_bytes()
+                z.writestr("deltas.csv.gz", payload)
+                (out / "body-crops.sha256").write_text(hashlib.sha256(payload).hexdigest()+"\n", encoding="ascii")
             for f in (root / "classes").rglob("*.class"):
                 z.write(f, f.relative_to(root / "classes"))
         options = [f"-Dscenes={args.scenes}", f"-Drepeat={args.repeat}", f"-Drate={args.rate}",
                    f"-Doffset={args.offset}", f"-Dcycles={args.cycles}"]
         if getattr(args, "fixed_crop", False):
             options.append(f"-Dfixed.crop={args.offset}")
+        if getattr(args, "fixed_tag", None) is not None:
+            options.append(f"-Dfixed.tag={args.fixed_tag}")
+        if getattr(args, "range_bands", False):
+            options.append("-Drange.bands=true")
+        if getattr(args, "bank_fire", False):
+            options.append("-Dbank.fire=true")
+        if getattr(args, "raised_fire", False):
+            options.append("-Draised.fire=true")
         if args.timing:
             options.append("-Dtrailfang.measure=true")
+        if getattr(args, "chase_window", False):
+            options.extend(["-Dchase.window=true", "-Dmount=paired"])
         if getattr(args, "entry", False):
             options += ["-Dentry=true", f"-Dmount={args.mount}"]
             if args.frames:
@@ -117,10 +145,63 @@ def run(args):
             options.append("-Dtrial.plain_axe=true")
         if getattr(args, "nether", False):
             options.append("-Dtrial.nether=true")
+        if getattr(args, "body_site", None) is not None:
+            options.extend([f"-Dbody.site={args.body_site}", "-Dbody.vertical=true"])
+            (out / "body-site.txt").write_text(str(args.body_site)+"\n", encoding="ascii")
+        if getattr(args, "body_cover", False):
+            options.append("-Dbody.cover=true")
+        if getattr(args, "body_pack", None):
+            options.append(f"-Dbody.pack={args.body_pack}")
+            (out / "body-pack.txt").write_text(args.body_pack+"\n", encoding="ascii")
+        if contact_control == "resist":
+            options.append("-Dbody.resist=true")
+        if getattr(args, "body_seed", None) is not None:
+            ids = ",".join(str(919 + 647*i) for i in range(len(args.scenes.split(","))*args.cycles))
+            options.extend([f"-Dtrial.actor_seed={args.body_seed}", "-Dtrial.ambient_time=0",
+                            f"-Dtrial.wave_ids={ids}", "-Dtrial.release_gap=307"])
+            (out / "body-seed.txt").write_text(str(args.body_seed)+"\n", encoding="ascii")
+            if getattr(args, "body_depth", None):
+                options.append(f"-Dbody.depth={args.body_depth}")
+                (out / "body-depth.txt").write_text(args.body_depth+"\n", encoding="ascii")
+            if getattr(args, "body_endurance", False):
+                options.append("-Dbody.endurance=true")
+                (out / "body-endurance.txt").write_text("300\n", encoding="ascii")
+            if getattr(args, "body_slip", False):
+                options.append("-Dbody.slip=true")
+                (out / "body-slip.txt").write_text("yes\n", encoding="ascii")
+            if getattr(args, "body_rail", None):
+                options.append(f"-Dbody.rail={args.body_rail}")
+                (out / "body-rail.txt").write_text(args.body_rail+"\n", encoding="ascii")
+            if getattr(args, "body_gear", None):
+                options.append(f"-Dbody.gear={args.body_gear}")
+                (out / "body-gear.txt").write_text(args.body_gear+"\n", encoding="ascii")
+            if getattr(args, "body_contacts", None):
+                options.append(f"-Dbody.contacts={args.body_contacts}")
+                (out / "body-contacts.txt").write_text(args.body_contacts+"\n", encoding="ascii")
+            if getattr(args, "body_withdraw", None) is not None:
+                options.append(f"-Dbody.withdraw={args.body_withdraw}")
+                (out / "body-withdraw.txt").write_text(str(args.body_withdraw)+"\n", encoding="ascii")
+                if getattr(args, "body_deck", None):
+                    options.append(f"-Dbody.deck={args.body_deck}")
+                    (out / "body-deck.txt").write_text(args.body_deck+"\n", encoding="ascii")
+            if (args.scenes.startswith(("BODY_NATURAL_", "BODY_LEDGE_")) or getattr(args, "body_withdraw", None) is not None
+                    or getattr(args, "body_pack", None) or getattr(args, "body_rail", None)):
+                options.append(f"-Dtrial.sensor_seed={args.body_seed}")
+        if getattr(args, "dry_owner", False):
+            options.append("-Dheat.dryOwner=true")
+        if getattr(args, "heat_pack", False):
+            options.append("-Dheat.pack=true")
+            if getattr(args, "pack_trace_all", False):
+                options.append("-Dtrace.pack.all=true")
+            if getattr(args, "lead_stroll", False):
+                options.append("-Dheat.stroll=true")
+                if getattr(args, "walking_pace", False):
+                    options.append("-Dheat.walk=true")
         if args.extended_door:
             options.append("-Dextended.door=true")
         if args.trace:
             options += ["-Dtrace=true", "-Dverbose=true"]
+            options.append(f"-Dtrace.lane={getattr(args, 'trace_lane', 0)}")
         def launch(path, *flags):
             with path.open("wb") as stream:
                 subprocess.run(["java", "-Xms384m", "-Xmx2600m", "-XX:ActiveProcessorCount=3",
@@ -141,7 +222,12 @@ def run(args):
                 raise RuntimeError("Missing saved wolf roster")
             elif args.trace:
                 shutil.copyfile(root / "plugins/TrailFang/wolves.txt", out / "synthetic-roster.txt")
+        tested = "absent" if bare else hashlib.sha256((root / "plugins/TrailFang.jar").read_bytes()).hexdigest()
+        if contact_control:
+            (out / "body-control.txt").write_text(contact_control+"\n", encoding="ascii")
         launch(log)
+        if args.scenes == "BODY_SURVEY":
+            shutil.copyfile(root / "survey.gz", out / "survey.gz")
         if getattr(args, "entry", False):
             files = ["hits.csv.gz", "starts.csv.gz", "ports.csv.gz"]
             if (root / "weapons.csv.gz").exists():
@@ -161,6 +247,8 @@ def run(args):
         if args.timing:
             shutil.copyfile(root / "timing.csv", out / "timing.csv")
     lines = log.read_text(encoding="utf8", errors="replace").splitlines()
+    if bare and any("Enabling TrailFang" in line for line in lines):
+        raise RuntimeError("Paper-only control loaded TrailFang")
     rows = [line.split("PROBE ", 1)[1] for line in lines if "PROBE " in line]
     if (not rows or rows[-1] != "done" or any("ERROR]" in line or "PROBE FAIL" in line for line in lines)):
         raise RuntimeError(f"Failed measurements, see {log}")
@@ -174,7 +262,7 @@ def run(args):
             raise RuntimeError(f"Malformed result, see {log}")
     data = out / ("adventure.txt" if args.adventure else "trials.csv")
     data.write_text("\n".join(rows[:-1]) + "\n", encoding="utf8", newline="\n")
-    (out / "jar.sha256").write_text(hashlib.sha256(jar.read_bytes()).hexdigest() + "\n", encoding="ascii")
+    (out / "jar.sha256").write_text(tested + "\n", encoding="ascii")
     print(data, *rows[:-1], sep="\n")
 
 
@@ -190,6 +278,8 @@ if __name__ == "__main__":
     p.add_argument("--cycles", type=int, default=1, help="Repeat the whole field list with new actors and run numbers")
     p.add_argument("--rate", type=int, default=80)
     p.add_argument("--trace", action="store_true")
+    p.add_argument("--trace-lane", type=int, default=0,
+                   help="Zero-based field lane for TRACE positions and terrain diagnostics")
     p.add_argument("--entry", action="store_true", help="Record damage events with positions in field combat")
     p.add_argument("--mount", choices=["original", "foot", "jockey", "paired"], default="original",
                    help="Keep original spawn, dismount, supply a chicken, or pair positions and knockback resistance")
@@ -210,7 +300,12 @@ if __name__ == "__main__":
     p.add_argument("--run-ticks", type=int, help="Stop scripted owner input at this tick or the first hit")
     p.add_argument("--run-speed", type=float, help="Blocks per tick towards the mob, negative to run away")
     p.add_argument("--start-wounded", action="store_true", help="Start HUSKLOW at 15 HP before observation instead of reducing 40 to 15 at release")
-    p.add_argument("--nether", action="store_true", help="Run piglin entry trials on a flat platform in the Nether")
+    p.add_argument("--nether", action="store_true", help="Run piglin entry or spreading lava trials on a platform in the Nether")
+    p.add_argument("--dry-owner", action="store_true", help="Place the waiting owner four blocks farther beyond the falling lava")
+    p.add_argument("--heat-pack", action="store_true", help="Run three wolves behind a moving owner on level fire or lava courses")
+    p.add_argument("--pack-trace-all", action="store_true", help="Log all three wolves and the moving owner in every heat-pack lane")
+    p.add_argument("--lead-stroll", action="store_true", help="Request one path at 1.55 before the lava appears")
+    p.add_argument("--walking-pace", action="store_true", help="Set the pre-pour path speed to 1.0")
     p.add_argument("--wave-ids", help="Comma-separated first owner numbers, one per wave, for --actor-seed")
     p.add_argument("--lead", type=int, help="Let the test world run empty before a paired trial, in ticks")
     p.add_argument("--no-rescue", action="store_true", help="Set movement.emergency-rescue to false")
@@ -221,19 +316,61 @@ if __name__ == "__main__":
     p.add_argument("--extended-door", action="store_true", help="Observe BENDPASS for 220 ticks")
     p.add_argument("--local-scans", type=int, help="Override only the local scan limit in the disposable server")
     p.add_argument("--fixed-crop", action="store_true", help="Reuse the crop at --offset across all lanes and cycles")
+    p.add_argument("--fixed-tag", type=int, help="Repeat one TAGCHASE, TAGFRONT or TAGPOWER layout with independent actors")
+    p.add_argument("--range-bands", action="store_true", help="Cycle through short, original and long shooting distances")
+    p.add_argument("--bank-fire", action="store_true", help="Ignite the inner bank on the second airborne tick in CROSSGULLY")
+    p.add_argument("--raised-fire", action="store_true", help="Reproduce high fires on bank 234 or 257")
     p.add_argument("--ground-only", action="store_true", help="Disable only gap jumps")
+    p.add_argument("--avoid-weak", action="store_true", help="Disable deliberate contact with weak ground")
     p.add_argument("--path-limit", type=int, help="Override the path budget in the disposable server")
+    p.add_argument("--body-pack", choices=("solo", "pack"),
+                   help="Compare one follower with three with normal contact between all entities")
+    p.add_argument("--body-rail", choices="OPEN DECK SLAB CURB BARS FENCE WALL DOUBLE TRIPLE".split(),
+                   help="Side blocks and connected railings on the paired three-block bridge")
+    p.add_argument("--body-control", choices=["paper","brake","resist"],
+                   help="Body trials only. Omit TrailFang, disable combat.edge-knockback or give test wolves maximum knockback resistance")
+    p.add_argument("--survey-seed", type=int, help="Choose the disposable Nether seed for BODY_SURVEY")
+    p.add_argument("--body-crops", type=Path, help="Replay a different set of 24 surveyed basalt delta sites")
+    p.add_argument("--body-deck", choices=("long", "wide", "both"),
+                   help="Extend only the owner's end of the T bridge in a paired withdrawal trial")
+    p.add_argument("--body-contacts", choices=("both",),
+                   help="Measure both the wolf and monster pushing the stationary owner without collision exceptions")
+    p.add_argument("--body-gear", choices=("bare", "armor"),
+                   help="Record health and durability on a bare or fully armored wolf in paired terrain battles")
+    p.add_argument("--body-withdraw", type=int, choices=(0, 1, 111),
+                   help="Wide lava basin only. Owner stays still (0) or starts walking away on this tick")
+    p.add_argument("--body-site", type=int, choices=range(24), help="Repeat one crop and approach in all lanes")
+    p.add_argument("--body-depth", choices=("eight", "full"),
+                   help="Rebase paired trials to Y=192, with eight layers below the feet or all surveyed layers")
+    p.add_argument("--body-endurance", action="store_true",
+                   help="Watch 300 ticks on the complete survey and audit wolf/mob collision at every living tick")
+    p.add_argument("--body-slip", action="store_true",
+                   help="Start the seeded ravager pair at the first unsupported frame on ledge 14")
+    p.add_argument("--body-cover", action="store_true", help="Log the owner's damage, targets and movement orders")
+    p.add_argument("--body-seed", type=int, help="Match actor ID windows and individual random streams in cube or natural terrain comparisons")
     p.add_argument("--attack-ticks", type=int, help="Set the configured bite interval in the disposable server")
     p.add_argument("--old-entry", action="store_true", help="Disable only combat.melee-entry")
     p.add_argument("--old-routes", action="store_true", help="Disable only the new ground and jump search")
     p.add_argument("--disabled", action="store_true",
                    help="Use existing options to disable fast recall, projectile dodging and gap jumps")
     p.add_argument("--timing", action="store_true", help="Save the completed ticks from TrailFang diagnostics")
+    p.add_argument("--chase-window", action="store_true",
+                   help="Unridden husks at matching positions. Track the first injury and hits through bite + 60/90 ticks")
     opts = p.parse_args()
     if opts.path_limit is not None and not 1 <= opts.path_limit <= 80:
         p.error("path-limit 1..80")
-    if opts.fixed_crop and not set(opts.scenes.split(",")) <= {"GROVE", "GULLY"}:
-        p.error("--fixed-crop is only available for GROVE and GULLY")
+    if opts.fixed_crop and not set(opts.scenes.split(",")) <= {
+            "GROVE", "GULLY", "FIREGROVE", "LAVAGROVE", "FIREGULLY", "LAVAGULLY", "RUSHGULLY", "CROSSGULLY"}:
+        p.error("--fixed-crop is only available for forest and gully lanes")
+    if "CROSSGULLY" in opts.scenes.split(",") and (opts.scenes!="CROSSGULLY" or not opts.fixed_crop or opts.offset!=2438):
+        p.error("Use CROSSGULLY on its own with --fixed-crop --offset 2438")
+    if opts.bank_fire and opts.scenes!="CROSSGULLY":
+        p.error("--bank-fire requires CROSSGULLY")
+    if opts.raised_fire and (not opts.fixed_crop or
+            (opts.scenes,opts.offset) not in (("FIREGULLY",234),("LAVAGULLY",257))):
+        p.error("--raised-fire requires fixed FIREGULLY 234 or LAVAGULLY 257")
+    if "RUSHGULLY" in opts.scenes.split(",") and (opts.scenes!="RUSHGULLY" or not opts.fixed_crop or opts.offset!=253):
+        p.error("Use RUSHGULLY on its own with --fixed-crop --offset 253")
     if opts.ground_only and opts.disabled:
         p.error("--disabled already disables gap jumps")
     if opts.local_scans is not None and not 0 <= opts.local_scans <= 512:
@@ -284,9 +421,71 @@ if __name__ == "__main__":
             or not 1 <= opts.release_gap <= 4095
             or any(int(b)-int(a) <= opts.release_gap + opts.repeat for a, b in zip(ids, ids[1:]))):
         p.error("--release-gap needs a seeded Nether trial and spare IDs between waves")
-    if opts.nether and (not opts.entry or not set(opts.scenes.split(",")) <= {
+    lava_trials = not opts.entry and set(opts.scenes.split(",")) <= {
+        "LAVAFAN","LAVAFALL","LAVARUN","LAVAPASS","LAVARISE","LAVASEAM","LAVAHEAD","LAVASTEP","LAVACHUTE",
+        "LAVAPLAIN","LAVAVALLEY","LAVASURGE","LAVASKEW","LAVARAIN","LAVACREST","LAVADROP"}
+    body_trials = not opts.entry and all(k.startswith("BODY_") for k in opts.scenes.split(","))
+    if any(k.startswith("BODY_") and k.endswith("OFF") for k in opts.scenes.split(",")):
+        p.error("Body trials require physical collision between wolves, monsters and their owner")
+    if opts.survey_seed is not None and (opts.scenes != "BODY_SURVEY" or not opts.nether or not body_trials
+            or opts.adventure or not 0 < opts.survey_seed < 2**63):
+        p.error("--survey-seed needs a positive signed long and BODY_SURVEY in the isolated Nether")
+    if opts.body_crops and (not opts.nether or not body_trials or opts.adventure or not opts.body_crops.is_file()
+            or not all(k.startswith(("BODY_NATURAL_", "BODY_LEDGE_")) for k in opts.scenes.split(","))):
+        p.error("--body-crops needs a readable sample and only natural terrain or ledge trials")
+    if opts.body_control and (not body_trials or not opts.nether or opts.adventure):
+        p.error("--body-control requires BODY_ lanes in the isolated Nether")
+    if opts.body_site is not None and (not body_trials or not opts.nether or opts.adventure or not opts.trace):
+        p.error("--body-site requires BODY_ lanes with --nether --trace")
+    if opts.body_cover and (not body_trials or not opts.nether or not opts.trace or opts.body_control == "paper"):
+        p.error("--body-cover requires a TrailFang BODY_ trial with --nether --trace")
+    natural = all(k.startswith("BODY_NATURAL_") and k.endswith(("_FIGHT", "_FIGHTOFF"))
+                  for k in opts.scenes.split(","))
+    if opts.body_depth and (not natural or not opts.body_crops or opts.body_seed is None or opts.body_control
+                            or opts.body_site is not None or not opts.body_cover
+                            or bool(opts.body_gear) != opts.body_endurance
+                            or not all(k.endswith("_FIGHT") for k in opts.scenes.split(","))):
+        p.error("--body-depth requires natural combat with full collision and the corresponding --body-crops file")
+    if opts.body_endurance and opts.body_depth != "full":
+        p.error("--body-endurance needs --body-depth full and --body-gear")
+    if opts.body_deck and (opts.body_withdraw is None or opts.body_gear):
+        p.error("--body-deck requires --body-withdraw and the original equipment")
+    if opts.body_contacts and (not opts.body_gear or opts.body_withdraw != 0):
+        p.error("--body-contacts requires --body-gear and --body-withdraw 0")
+    if opts.body_gear and (opts.body_seed is None or opts.body_control
+            or opts.body_withdraw not in (None, 0) or not (natural or opts.body_withdraw == 0)
+            or not all(k.endswith(("_FIGHT", "_FIGHTOFF", "_HUNT")) for k in opts.scenes.split(","))):
+        p.error("--body-gear requires paired natural or stationary basin battles")
+    if opts.body_withdraw is not None and (opts.body_seed is None or opts.body_control
+            or not all(k.startswith(("BODY_BASINTEE_", "BODY_BASINRIM_")) and k.endswith(("_FIGHT", "_HUNT"))
+                       for k in opts.scenes.split(","))):
+        p.error("--body-withdraw requires seeded basin fights with wolf vs mob collisions on")
+    if opts.body_pack and (not opts.nether or not body_trials or opts.adventure or not opts.trace
+            or opts.body_seed is None or opts.body_control or opts.body_site is not None
+            or not all(k.startswith(("BODY_CROSS_", "BODY_CROSSWIDE_", "BODY_CROSSLAVA_"))
+                       and k.endswith(("_PASS", "_EMPTY_CLEAR")) for k in opts.scenes.split(","))):
+        p.error("--body-pack needs --nether --trace --body-seed and passive crossing lanes")
+    if opts.body_rail and (opts.body_seed is None or not opts.body_cover or opts.body_pack
+            or opts.body_control or opts.body_site is not None
+            or not all(k.startswith("BODY_CROSSWIDE_") and k.endswith("_PASS")
+                       or k.startswith("BODY_WIDE_") and k.endswith(("_FIGHT", "_HUNT"))
+                       for k in opts.scenes.split(","))):
+        p.error("--body-rail needs a seeded WIDE battle or CROSSWIDE pass with --body-cover")
+    ledge = (opts.body_site == 14 and not opts.body_control
+             and opts.scenes == "BODY_LEDGE_RAVAGER_PASS")
+    if opts.body_slip and (not ledge or opts.body_seed is None):
+        p.error("--body-slip needs a seeded, non-combat ravager pair on ledge 14")
+    if opts.body_seed is not None and (not (opts.body_cover or opts.body_pack) or not 0 <= opts.body_seed < 2**31
+            or opts.actor_seed is not None or opts.body_control not in (None, "resist") or opts.repeat > 24
+            or (not opts.body_pack and not opts.body_rail and not natural and not ledge and opts.body_withdraw is None and not all(
+                not k.startswith("BODY_NATURAL_") and ("_MAGMA_" in k or "_SLIME_" in k)
+                for k in opts.scenes.split(",")))):
+        p.error("--body-seed needs --body-cover or --body-pack and up to 24 compatible lanes")
+    if opts.body_control == "resist" and (opts.body_seed is None or not natural):
+        p.error("The knockback resistance control requires paired natural terrain combat")
+    if opts.nether and not lava_trials and not body_trials and (not opts.entry or not set(opts.scenes.split(",")) <= {
             "PIGSPEAR", "PIGPACK", "PIGHUNT", "PIGRUN", "PIGBLADE", "PIGLINE", "PIGTIP"}):
-        p.error("--nether requires piglin entry trials")
+        p.error("--nether requires piglin entry, body collision or spreading lava trials")
     if any(x is not None for x in (opts.layout, opts.opening, opts.split_tick)):
         if opts.scenes not in ("AXECHASE", "PIGHUNT", "PIGRUN") or opts.layout is None or opts.layout < 0 or opts.actor_seed is None:
             p.error("Fixed layouts require AXECHASE, PIGHUNT or PIGRUN, --layout and --actor-seed")
@@ -299,6 +498,31 @@ if __name__ == "__main__":
         p.error("--observe 2..600 and --frames are for field --entry only")
     if opts.timing and opts.adventure:
         p.error("--timing is only available for field lanes")
+    if opts.trace_lane and (not opts.trace or opts.adventure or not 0 <= opts.trace_lane < opts.repeat):
+        p.error("--trace-lane requires --trace and a field lane below --repeat")
+    if opts.chase_window and (opts.adventure or opts.entry or
+                              not set(opts.scenes.split(",")) <= {"HOTCHASE", "SLOPECHASE"}):
+        p.error("--chase-window is for the HOTCHASE and SLOPECHASE field lanes only")
+    if opts.pack_trace_all and not (opts.heat_pack and opts.trace):
+        p.error("--pack-trace-all requires --heat-pack --trace")
+    if opts.lead_stroll and not (opts.heat_pack and opts.scenes=="LAVAHEAD" and not opts.nether):
+        p.error("--lead-stroll requires --heat-pack and LAVAHEAD in the Overworld")
+    if opts.walking_pace and not opts.lead_stroll:
+        p.error("--walking-pace requires --lead-stroll")
+    if opts.dry_owner and (not opts.nether or opts.heat_pack or opts.scenes not in ("LAVASTEP","LAVACREST")):
+        p.error("--dry-owner requires a single Nether LAVASTEP or LAVACREST course")
+    if opts.heat_pack:
+        flat = {"LAVAPLAIN","LAVASURGE","LAVARAIN","LAVADROP"}
+        if not opts.nether:
+            flat.update(("BRUSHFIRE","FIRENEAR","FIRESQUEEZE","FIREWIND","LAVAFAN","LAVARUN","LAVAHEAD"))
+        if opts.adventure or opts.entry or not set(opts.scenes.split(",")) <= flat:
+            p.error("--heat-pack needs level spread courses with enough room for the owner")
+    if opts.range_bands and (not set(opts.scenes.split(",")) <= {"ARCHER", "CROSSFIRE", "RAIDER"}
+                             or opts.adventure):
+        p.error("--range-bands is for ARCHER, CROSSFIRE and RAIDER")
+    if opts.fixed_tag is not None and (not 0 <= opts.fixed_tag <= 2147483647 or
+            opts.scenes not in ("TAGCHASE", "TAGFRONT", "TAGPOWER") or opts.adventure or opts.entry):
+        p.error("--fixed-tag requires one TAG scene and a nonnegative Java int")
     if not 20 <= opts.rate <= 120 or not 1 <= opts.repeat <= 40 or opts.offset < 0:
         p.error("rate 20..120, repeat 1..40, offset >= 0")
     if not 1 <= opts.cycles <= 10 or opts.adventure and opts.cycles != 1:

@@ -69,6 +69,19 @@ final class CreeperRescue {
         return loss >= 8 || loss >= Math.max(1, health * .60);
     }
 
+    /** Once a charged creeper has been pushed far away, closing in again
+     * can keep a natural fuse burning. Still help a player at lethal risk. */
+    static boolean leaveRoom(boolean charged, boolean forced, double ownerSq, double distance, double loss, double hp) {
+        return charged && !forced && ownerSq > 8*8 && distance > REACH && loss < hp;
+    }
+
+    // A full-size normal blast reaches six blocks. Leave space for the
+    // body and for the next step, even when the fuse is winding down.
+    static final double STANDOFF = 7.25;
+    static boolean outside(Creeper bomb, Location at) {
+        return !bomb.isPowered() && bomb.getExplosionRadius() <= 3 && bomb.getLocation().distanceSquared(at) > STANDOFF*STANDOFF;
+    }
+
     static boolean timely(double distance, int left, long cooldown) {
         int travel = distance <= REACH ? 0 : 7 + (int)Math.ceil((distance - REACH) / RUN);
         return distance <= FAR && left > 0 && cooldown < left && left >= travel;
@@ -139,8 +152,10 @@ final class CreeperRescue {
         }
         shields.expire(app.time);
     }
-    boolean skip(UUID owner,Creeper bomb,long now){
-        return shields.skip(owner,bomb.getUniqueId(),now);
+    boolean skipRescue(UUID owner,Creeper bomb,long now){
+        // Only a lit fuse asks for cover. Preserve the observed blocking
+        // window across ignition so the very first lit tick can use it.
+        return (bomb.isIgnited() || bomb.getFuseTicks()>0) && shields.skip(owner,bomb.getUniqueId(),now);
     }
     private record Pair(UUID player, UUID creeper) {}
     private final Map<Pair,Double> estimates = new HashMap<>();
@@ -166,7 +181,7 @@ final class CreeperRescue {
             double d = here.distanceSquared(mob.getLocation());
             if (d > (mob.isPowered() ? 144 : 49)) continue;
             blasts++;
-            if (d > FAR*FAR || spent(mob) || skip(c.ownerId, mob, c.app.time)
+            if (d > FAR*FAR || spent(mob) || skipRescue(c.ownerId, mob, c.app.time)
                     || CombatRules.protectedMob(mob) || mob.isMarkedInvulnerable()) continue;
             double loss = cost(p, mob);
             if (loss <= 0) continue;
@@ -183,19 +198,20 @@ final class CreeperRescue {
 
     private boolean possible(Companion c,Player owner,Creeper enemy) {
         Wolf wolf=c.wolf;
-        if (owner==null || c.sitHome!=null || c.paused || c.retreating || c.restricted || c.pressure.fleeing(c.app.time)
+        if (enemy.getTarget()==wolf || owner==null || c.sitHome!=null || c.paused || c.retreating || c.restricted || c.pressure.fleeing(c.app.time)
                 || c.motion.airborne() || c.escape!=null && !c.motion.fleeingFuse || c.app.time<c.recallUntil
                 || !wolf.isAdult() || !wolf.isTicking() || !c.free() || !c.ownedBy(owner)
                 || wolf.getWorld()!=enemy.getWorld() || owner.getWorld()!=enemy.getWorld() || !owner.isOnline()
                 || c.intercept!=null && c.intercept!=enemy || enemy.isMarkedInvulnerable()
                 || CombatRules.protectedMob(enemy) || enemy.isAlliedTo(owner) || wolf.isAlliedTo(enemy)
-                || skip(owner.getUniqueId(),enemy,c.app.time)) return false;
+                || skipRescue(owner.getUniqueId(),enemy,c.app.time)) return false;
         Location at=enemy.getLocation(), here=wolf.getLocation();
         int left=enemy.getMaxFuseTicks()-enemy.getFuseTicks();
         double distance=at.distance(here), hp=wolf.getHealth()/c.maxHP();
         if (!timely(distance,left,c.nextAttack-c.app.time) || !wolf.hasLineOfSight(enemy)
                 || distance > REACH && WingLanding.waiting(owner, c.app.time)) return false;
         double loss=cost(owner,enemy);
+        if (leaveRoom(enemy.isPowered(),enemy.isIgnited(),at.distanceSquared(owner.getLocation()),distance,loss,owner.getHealth())) return false;
         boolean major=serious(loss,owner.getHealth());
         if ((!major && loss<4) || hp<.5) return false;
         if (distance>REACH && (wolf.isInWater() || !Footing.clear(here,at) || !c.motion.safePath(here,at))) return false;
@@ -297,6 +313,15 @@ final class CreeperRescue {
     }
 
     private static final double SWEEP=11;
+
+    static boolean inPatrol(Creeper mob, double distanceSq, double radius, double limit) {
+        double range = Math.min(SWEEP, Math.min(radius, limit));
+        return distanceSq <= range*range && !mob.isInvisible() && mob.getFuseTicks() <= 0 && !mob.isIgnited();
+    }
+
+    static boolean unwatched(Companion c, Creeper mob) {
+        return mob.getTarget() != c.wolf && !c.wolf.isAlliedTo(mob);
+    }
     private record Sweep(UUID wolf,long time) {}
     private final Map<UUID,Sweep> sweeps=new HashMap<>();
 
@@ -311,8 +336,14 @@ final class CreeperRescue {
      * Leave flyovers alone. Once the fuse burns the rules above take over.
      */
     boolean sweep(Companion c) {
+        return sweep(c, null);
+    }
+
+    // A wolf whose pursuer just turned on the owner is still missing from
+    // the guard assignment. Allow it to check that single urgent threat now.
+    boolean sweep(Companion c, Creeper returning) {
         // Orders are given to wolves without a task, so one on its way here is no longer the guard.
-        if (!c.guardDuty && !(c.intercept instanceof Creeper) || strike!=null || c.sitHome!=null) return false;
+        if (returning==null && !c.guardDuty && !(c.intercept instanceof Creeper) || strike!=null || c.sitHome!=null) return false;
         Player owner=c.owner();
         Wolf wolf=c.wolf;
         if (owner==null || c.retreating || c.restricted || c.pressure.fleeing(c.app.time) || c.motion.airborne()
@@ -321,17 +352,27 @@ final class CreeperRescue {
                 || WingLanding.waiting(owner, c.app.time)) return false;
         Location at=owner.getLocation();
         Creeper best=null;
-        double near=SWEEP*SWEEP;
-        for (Creeper mob:at.getWorld().getNearbyEntitiesByType(Creeper.class,at,SWEEP)) {
+        double near=Double.POSITIVE_INFINITY;
+        var candidates = returning == null ? at.getWorld().getNearbyEntitiesByType(Creeper.class,at,SWEEP) : List.of(returning);
+        for (Creeper mob:candidates) {
             double d=mob.getLocation().distanceSquared(at);
-            if (d>=near || mob.getTarget()!=owner || mob.getFuseTicks()>0 || mob.isIgnited() || mob.isMarkedInvulnerable()
-                    || CombatRules.protectedMob(mob) || mob.isAlliedTo(owner) || skip(owner.getUniqueId(),mob,c.app.time)
-                    || wolf.isAlliedTo(mob) || !wolf.hasLineOfSight(mob) || !free(mob,c)) continue;
-            if (!behind(at.getDirection(),mob.getLocation().toVector().subtract(at.toVector()))
-                    && (d > (mob.isPowered()?64:31.36) || owner.isBlocking()
-                        || !serious(BlastRisk.creeper(owner,mob,1.8),owner.getHealth()))) continue;
+            if (d>SWEEP*SWEEP || mob.getFuseTicks()>0 || mob.isIgnited() || mob.isMarkedInvulnerable()
+                    || CombatRules.protectedMob(mob) || mob.isAlliedTo(owner)
+                    || !unwatched(c,mob) || !wolf.hasLineOfSight(mob) || !free(mob,c)) continue;
+            Vector toward=mob.getLocation().toVector().subtract(at.toVector());
+            boolean aimed=mob.getTarget()==owner;
+            boolean urgent=aimed && (behind(at.getDirection(),toward)
+                || d <= (mob.isPowered()?64:31.36)
+                    && serious(BlastRisk.creeper(owner,mob,1.8),owner.getHealth()));
+            // An intercept already owns movement, so its wolf no longer
+            // enters the next assignment round. Renew only that same target.
+            if (!urgent && (!c.guardDuty && c.intercept!=mob || c.focus!=null || wolf.getTarget()!=null || c.called()
+                    || !inPatrol(mob,d,c.app.cfg.guardRadius,c.app.cfg.chaseLimit))) continue;
+            // The owner in immediate danger takes precedence over a free hit.
+            double score=d+(urgent ? 0 : aimed ? SWEEP*SWEEP : 2*SWEEP*SWEEP);
+            if (score>=near) continue;
             best=mob;
-            near=d;
+            near=score;
         }
         if (best==null) return false;
         sweeps.put(best.getUniqueId(),new Sweep(wolf.getUniqueId(),c.app.time));
@@ -339,7 +380,8 @@ final class CreeperRescue {
         c.fetch=null;
         if (c.intercept!=best) c.cueGrowl(c.app.time);
         c.intercept=best;
-        if (Tactics.touches(wolf,best) && c.app.time>=c.nextAttack && !CombatRules.waitHit(c,best)) bite(c,owner,best);
+        if (Tactics.touches(wolf,best) && c.app.time>=c.nextAttack && !CombatRules.waitHit(c,best)
+                && unwatched(c,best) && best.getFuseTicks()<=0 && !best.isIgnited()) bite(c,owner,best);
         return true;
     }
 

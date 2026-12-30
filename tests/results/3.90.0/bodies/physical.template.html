@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>밀림과 낙하 · TrailFang 3.90.0</title>
+<style>
+:root{--ink:#172e2c;--muted:#4f6965;--line:#d5ded8;--sea:#05614f;--teal:#30d5ad;--old:#ffbb75;--sky:#abbcf8;--paper:#f1f3ed;--alert:#9b420c;--pale:#ddf0e4}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.62 "Pretendard","Malgun Gothic",sans-serif;font-variant-numeric:tabular-nums;word-break:keep-all;overflow-wrap:anywhere}
+main,header{width:min(1160px,94%);margin:auto}
+header{display:flex;align-items:center;justify-content:space-between;padding:22px 0;gap:15px}
+header strong{font:800 14px/1.3 monospace;letter-spacing:.09em}
+small,.hint{font-size:13px;color:var(--muted)}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(26px,3.7vw,42px);line-height:1.25;letter-spacing:-.045em;margin-bottom:10px}
+h2{font-size:23px;line-height:1.4;letter-spacing:-.045em}h3{font-size:17px}
+strong{font-weight:750}
+button,select{font:inherit;color:inherit;border-radius:8px;border:1px solid #bdcdc5;background:#fff;cursor:pointer;min-height:41px;padding:6px 12px;max-width:100%}
+select{background:#f9fbfc;font-weight:650}
+button:hover,select:hover{border-color:var(--sea);background:#eefbf3}button:focus-visible,select:focus-visible,.scroll:focus-visible{outline:3px solid #ef902c;outline-offset:2px}
+button[aria-pressed=true]{background:var(--sea);color:white;border-color:var(--sea)}
+button:disabled,select:disabled{cursor:default;opacity:.55}
+section{background:#fff;border:1px solid var(--line);border-radius:18px;margin:0 0 18px;padding:clamp(16px,2.2vw,30px);min-width:0}
+.lead{position:relative;background:#123a35;color:#f4faf5;border:none;overflow:hidden}
+.lead p{color:#cee1d9;max-width:780px}
+.eyebrow{font-size:12px;font-weight:750;letter-spacing:.12em;color:#88ecd1;margin-bottom:8px}
+.tag{border-radius:20px;background:#285049;color:#ceffef;padding:5px 12px;display:inline-flex;align-items:center;gap:7px}
+.tag:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--teal)}
+.barHead,.fields,.row,.field,.labels{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.row,.barHead{justify-content:space-between}
+.fields{margin:18px 0;align-items:end}
+.field{gap:5px;align-items:stretch;flex-direction:column;font-size:14px;font-weight:600}
+.field.grow{flex:1 1 220px}
+.tabs{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.labels{font-size:13px;color:#def1eb}
+.tileLine{width:32px;height:6px;border-radius:3px;background:var(--c)}
+.score{margin-top:22px;padding-top:19px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px;border-top:1px solid #ffffff35}
+.score .value{font-size:clamp(23px,3vw,40px);line-height:1.25;font-weight:720;color:var(--c);margin:4px 0}
+.score small{color:#cee1d9}
+.score .name{font-size:15px;font-weight:700;white-space:nowrap}
+.track{position:relative;height:6px;background:#34605b;border-radius:3px;overflow:hidden;margin:10px 0 6px}
+.track span{display:block;width:var(--w);height:100%;background:var(--c)}
+.callout{padding:14px 17px;background:#edf6ef;color:#174b41;border-left:4px solid var(--sea);border-radius:3px 10px 10px 3px;margin-top:12px}
+.scroll{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin}
+table{border-collapse:separate;border-spacing:0;min-width:100%;white-space:nowrap;line-height:1.45;font-size:14px}
+th,td{font-weight:500;padding:12px 10px;text-align:right;border-bottom:1px solid #dde6df}
+th{background:#f3f6f4;font-weight:650;color:#3d5851}
+tr>:first-child{position:sticky;left:0;text-align:left;background:#fff;z-index:1;font-weight:650}
+thead th:first-child{background:#f3f6f4}
+tr:last-child td{border:0}
+td.hot{color:var(--alert);font-weight:750;background:#fff2e7}
+tbody tr.current td{font-weight:680;background:#e5f5e9}
+.breath{margin:12px 0 14px}
+.matrix{min-width:720px;table-layout:fixed;width:100%;text-align:center}
+.matrix th,.matrix td{padding:3px;text-align:center;border:0}
+.matrix thead th{padding:10px 4px;background:#fff}
+.matrix tr>:first-child{width:154px;text-align:left}
+.matrix td button{width:100%;min-width:0;font-size:14px;line-height:1.3;border:1px solid transparent;background:var(--fill);min-height:39px;padding:6px 0;font-weight:650}
+.matrix .select td{background:#e6f4ec}
+.matrix button:hover,.matrix button:focus-visible{border-color:var(--sea)}
+.matrix button.chosen{border:2px solid var(--sea);box-shadow:0 0 0 1px #fff inset}
+.mini{font-weight:700;border:1px solid #bfd3cd;background:#f1f8f3;border-radius:8px;padding:6px 9px}
+.rank{font-size:12px;font-weight:700;color:var(--sea);margin-right:10px;vertical-align:middle}
+.cases{display:grid;grid-template-columns:repeat(12,1fr);gap:5px;margin:18px 0}
+.cases button{padding:6px 0;font-size:14px;display:flex;flex-direction:column;align-items:center;gap:5px}
+.cases button div{display:flex;gap:4px}
+.cases i{width:7px;height:7px;background:#abbcb5;border-radius:50%}
+.cases i.mark{background:#f78e32;outline:1px solid #804017}
+.cases button[aria-pressed=true] i.mark{background:#ffbe79;outline:1px solid #ffbe79}
+.trace{border-top:1px solid var(--line);margin-top:18px;padding:16px 0 2px}
+.trace svg{width:100%;min-width:540px;display:block}
+.trace text{font:13px sans-serif;fill:var(--muted)}
+.trace p{font-size:14px;padding:4px 0}
+.trace b,.legend b{font-weight:600}
+.legend{display:flex;align-items:center;flex-wrap:wrap;gap:6px 16px;font-size:13px}
+.legend b:before{content:"";display:inline-block;width:8px;height:8px;border-radius:6px;background:var(--dot);margin-right:6px}
+.trace em{color:var(--alert);font-style:normal;font-weight:700}
+.trace strong{font-size:16px}
+details summary{cursor:pointer;font-weight:700}details p{margin-top:10px}
+footer{margin:16px 0 35px;color:var(--muted);font-size:13px}
+[hidden]{display:none!important}
+@media(max-width:740px){
+body{font-size:14px}header{padding:13px 0}header small{font-size:12px;text-align:right}header strong{font-size:12px}
+h2{font-size:20px}.score{gap:10px}.score .name{font-size:13px}.score small{font-size:11px}
+.cases{grid-template-columns:repeat(6,1fr)}
+.tabs{width:100%}.tabs button{flex:1;font-size:13px;padding:7px}
+.fields .field{flex:1 1 118px}.fields .field.grow{flex-basis:100%}
+tr>:first-child{box-shadow:3px 0 4px #103b3710}
+.matrix tr>:first-child{width:134px}.trace strong{font-size:15px}
+.barHead{align-items:start}.barHead .tag{font-size:12px}
+}
+@media(prefers-reduced-motion:no-preference){.track span{transition:width .2s}}
+</style>
+</head>
+<body>
+<header><strong>TRAILFANG / 3.90.0</strong><small>Paper 26.4 · 오프라인 관측 기록</small></header>
+<main>
+<section class="lead">
+<div class="barHead"><div class="eyebrow">큰 몹 5종  /  지형 15종</div><span class="tag">모든 판에서 몸 충돌 유지</span></div>
+<h1>어디에서 늑대가 밀려 다쳤을까?</h1>
+<p>다리와 현무암 삼각주에서 몸으로 밀릴 때와 공격을 맞을 때를 나눠 관찰했습니다. 충돌 예외를 두지 않고 두 개체가 살아 있는 동안 매 틱 확인했습니다.</p>
+<div id="score" class="score" aria-live="polite"></div>
+</section>
+<section>
+<div class="row"><h2><span class="rank">01</span>같은 출발점에서 비교</h2><button id="reset">전체 지형으로</button></div>
+<div class="fields">
+<div class="field grow"><span>상황</span><div class="tabs" id="modes" role="group" aria-label="상황"><button data-id="PASS">공격 없는 밀림</button><button data-id="FIGHT">실제 전투</button><button data-id="CLEAR">몹 없음</button></div></div>
+<label class="field">지형<select id="floor"></select></label><label class="field">상대<select id="mob"></select></label>
+<label class="field">강조할 항목<select id="metric"></select></label>
+</div>
+<p class="hint breath" id="scope"></p>
+<div id="compare" class="scroll" tabindex="0" aria-label="세 조건의 측정값"></div>
+<div id="finding" class="callout"></div>
+<p class="hint breath">지형 피해는 불, 용암, 마그마 블록 또는 낙하로 한 번 이상 다친 판 수입니다. 하강은 발이 출발점보다 1.01칸 넘게 낮아진 경우입니다. 순간이동이 있었던 판도 포함합니다.</p>
+</section>
+<section id="matrixPanel">
+<div class="row"><h2><span class="rank">02</span>다리와 비탈의 위험도</h2><div class="tabs" role="group" id="versions" aria-label="위험도 표에 쓸 버전"></div></div>
+<p class="hint breath" id="matrixTip"></p>
+<div class="scroll" id="matrix" tabindex="0" aria-label="15개 지형과 5종의 측정값"></div>
+</section>
+<section id="sample">
+<div class="row"><h2><span class="rank">03</span>한 판씩 살펴보기</h2><button id="up">비교표 보기 ↑</button></div>
+<div class="fields"><label class="field">출발 지형<select id="trialFloor"></select></label>
+<label class="field">상대<select id="trialMob"></select></label>
+<span id="selection" class="mini"></span></div>
+<p id="dots" class="hint"></p>
+<div id="numbers" class="cases" role="group" aria-label="출발 번호"></div>
+<div class="legend"><b style="--dot:#168772">몸 겹침</b><b style="--dot:#9069ba">직격</b><b style="--dot:#b57e22">하강</b><b style="--dot:#bd4814">지형 피해</b><b style="--dot:#206fa3">순간이동</b></div>
+<div id="timelines" aria-live="polite"></div>
+</section>
+<section><details><summary>시험 범위와 수치 해석</summary>
+<p id="audit"></p>
+<p>각 판은 최대 110틱입니다. 체력 40의 성체 늑대 한 마리와 모의 주인으로 시작했습니다. 공격이 없는 시험에서는 앞을 지나는 몹만 전진시키고 양쪽의 공격을 막았습니다. 전투에서는 몹이 늑대를 먼저 노리게 한 뒤 AI에 맡겼습니다. 철 골렘은 적대 상태로 출발했습니다.</p>
+<p>세 조건의 출발 위치와 몸 크기를 대조했습니다. 같은 번호에서 시작해도 경로와 공격 시점은 달라집니다. 몸이 겹친 기록은 그 틱에 두 충돌 상자가 겹쳤다는 뜻입니다. 어느 쪽이 얼마나 밀었는지, 겹침이 뒤이은 피해의 원인인지는 시점만으로 확정할 수 없습니다. 한 틱보다 짧은 접촉은 기록에서 빠질 수 있습니다.</p>
+<p>현무암 삼각주 표본은 네더 월드에서 용암 옆 12곳과 낭떠러지 옆 12곳을 골라 지면 아래 8칸까지 복제했습니다. 나머지는 비교용으로 만든 지형입니다. 별도 장기 시험과 장비 비교는 종합 관측 기록에 있습니다.</p>
+</details></section>
+<footer>TrailFang · 오프라인 보고서 · 1초는 정상 속도에서 20틱입니다. 가속 시험이므로 모든 시점은 서버의 게임 틱으로 표시합니다.</footer>
+</main>
+<script>
+'use strict';
+const D=__CONTACT__;
+const $=id=>document.getElementById(id), number=n=>n.toLocaleString('ko-KR');
+const C={paper:'#abbcf8','3.89.0':'#ffbb75','3.90.0':'#30d5ad'};
+const vnames={paper:'Paper 단독','3.89.0':'3.89.0','3.90.0':'3.90.0'};
+const floors={ALL:'전체 지형',NATURAL:'현무암 삼각주',TEE:'T자 다리 중앙',RIM:'T자 다리 끝',BRIDGE:'한 칸 다리',WIDE:'세 칸 다리',RAIL:'한 칸 난간',TALL:'두 칸 난간',HIGH:'세 칸 난간',FLAT:'평지',PINCH:'현무암 길 끝',POOL:'현무암 교차로',DELTA:'현무암 좁은 길',CROSS:'추종 · 한 칸 다리',CROSSWIDE:'추종 · 세 칸 다리',CROSSLAVA:'추종 · 용암 옆'};
+const names={ALL:'다섯 종',SLIME:'슬라임',MAGMA:'마그마 큐브',IRON:'철 골렘',RAVAGER:'파괴수',HOGLIN:'호글린',EMPTY:'없음'};
+const labels={hazard:'지형 피해',lava:'용암 진입',thermal:'열 피해',falls:'낙하 피해',lower:'하강',deaths:'늑대 사망',ownerHurt:'주인 피해',overlap:'몸 겹침',attacked:'늑대 직격',ports:'순간이동'};
+const what={PASS:'몹이 전진하는 동안 직접 공격만 막았습니다.',FIGHT:'처음에 몹이 늑대를 노렸고 이후 양쪽 AI에 맡겼습니다.',CLEAR:'같은 길에 몹을 두지 않았습니다.'};
+const events={FALL:'낙하',HOT_FLOOR:'마그마 블록',LAVA:'용암',FIRE:'불',FIRE_TICK:'연소',ENTITY_ATTACK:'근접',ENTITY_SWEEP_ATTACK:'휩쓸기',CONTACT:'접촉',DROWNING:'익사',SUFFOCATION:'질식',PROJECTILE:'투사체'};
+const heat=new Set(['LAVA','FIRE','FIRE_TICK']), terrain=new Set([...heat,'FALL','HOT_FLOOR']);
+const lookup=(...parts)=>parts.join('|');
+const book=new Map(D.rows.map(r=>[lookup(r.version,r.floor,r.mob,r.mode),r]));
+const trials=new Map(D.trials.map(t=>{
+ const r=Object.fromEntries(D.keys.map((k,i)=>[k,t[i]]));
+ return [lookup(r.version,r.floor,r.mob,r.mode,r.run),r];
+}));
+let mode='PASS',version='3.90.0',run=1,metric='hazard';
+function select(id,pairs,chosen){
+ $(id).replaceChildren(...pairs.map(k=>new Option(k[1],k[0])));$(id).value=chosen;
+}
+select('floor',Object.entries(floors),'ALL');
+select('trialFloor',D.floors.map(f=>[f,floors[f]]),'NATURAL');
+for(const id of ['mob','trialMob'])select(id,(id==='mob'?['ALL',...D.mobs]:D.mobs).map(m=>[m,names[m]]),id==='mob'?'ALL':'RAVAGER');
+select('metric',Object.entries(labels),metric);
+const group=(parent,active)=>$(parent).querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===active));
+const item=(v,f,m)=>book.get(lookup(v,f,m,mode));
+const getRun=(v,index,f=$('trialFloor').value,m=$('trialMob').value)=>trials.get(lookup(v,f,mode==='CLEAR'?'EMPTY':m,mode,index));
+function flag(r){
+ switch(metric){
+ case 'hazard':return r.damage.some(d=>terrain.has(d[1]));
+ case 'thermal':return r.heatAt>0;
+ case 'lava':return r.lavaTicks>0;
+ case 'falls':return r.fallAt>0;
+ case 'attacked':return r.firstHit>0;
+ case 'lower':return r.cliff>0;
+ case 'overlap':return r.touch>0;
+ case 'ports':return r.firstPort>0;
+ case 'ownerHurt':return r.ownerHits>0;
+ case 'deaths':return r.lost>0;
+ }
+}
+function draw(){
+ const empty=mode==='CLEAR',f=$('floor').value,m=empty?'EMPTY':$('mob').value;
+ metric=$('metric').value;
+ const rows=D.versions.map(v=>item(v,f,m));
+ group('modes',mode);group('versions',version);
+ $('matrixPanel').hidden=empty;
+ $('mob').disabled=$('trialMob').disabled=empty;
+ $('score').innerHTML=rows.map(r=>{
+  const n=r[metric],pct=100*n/r.n;
+  return '<article style="--c:'+C[r.version]+'"><div class="name">'+vnames[r.version]+'</div><div class="value">'+number(n)+'<small> / '+number(r.n)+'판</small></div><div class="track"><span style="--w:'+pct+'%"></span></div><small>'+labels[metric]+' '+pct.toFixed(1)+'%</small></article>';
+ }).join('');
+ $('scope').textContent=floors[f]+' · '+(empty?'몹 없는 대조군':names[m])+' · '+what[mode];
+ const fields=['n',metric,...Object.keys(labels).filter(key=>key!==metric)];
+ $('compare').innerHTML='<table><thead><tr><th>조건</th>'+fields.map(k=>'<th>'+(labels[k]||'시도')+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr class="'+(r.version==='3.90.0'?'current':'')+'"><td>'+vnames[r.version]+'</td>'+fields.map(k=>'<td class="'+(k===metric?'hot':'')+'">'+number(r[k])+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+ let oldOnly=0,newOnly=0,both=0;
+ for(const floor of (f==='ALL'?D.floors:[f]))for(const kind of (m==='ALL'?D.mobs:[m]))for(let i=0;i<24;i++){
+  const a=flag(getRun('3.89.0',i,floor,kind)),b=flag(getRun('3.90.0',i,floor,kind));
+  if(a&&b)both++;else if(b)newOnly++;else if(a)oldOnly++;
+ }
+ const r=rows[2];
+ const note=empty?'':mode==='PASS'?'지형 피해 '+r.hazard+'판 중 첫 피해 이전이나 같은 틱에 몸이 겹친 경우는 '+r.touchBefore+'판입니다.':'지형 피해 '+r.hazard+'판 중 첫 위험 신호까지 직격과 넉백이 기록된 경우는 '+r.directBefore+'판입니다. 몸이 겹친 기록이 전혀 없는 경우는 '+r.withoutTouch+'판입니다.';
+ $('finding').innerHTML='<strong>'+labels[metric]+' · 같은 번호 비교</strong><br>3.89.0에서만 '+number(oldOnly)+'판, 3.90.0에서만 '+number(newOnly)+'판, 두 버전에서 모두 '+number(both)+'판입니다. '+note;
+ if(!empty)matrix(f,m);
+ $('dots').textContent='출발 번호별로 왼쪽부터 Paper 단독, 3.89.0, 3.90.0입니다. 주황색 점은 ‘'+labels[metric]+'’이 발생한 조건입니다.';
+ $('numbers').innerHTML=Array.from({length:24},(_,i)=>{
+  const h=D.versions.filter(v=>flag(getRun(v,i)));
+  return '<button data-id="'+i+'" aria-label="'+i+'번, '+labels[metric]+(h.length?' 기록 '+h.map(v=>vnames[v]).join(', '):' 없음')+'">'+i+'<div aria-hidden="true">'+D.versions.map(v=>'<i class="'+(h.includes(v)?'mark':'')+'"></i>').join('')+'</div></button>';
+ }).join('');
+ drawRecord();
+}
+function matrix(f,m){
+ $('matrixTip').textContent=vnames[version]+'의 '+labels[metric]+' 판 수입니다. 칸마다 24판을 비교했습니다. 숫자를 누르면 해당 조합의 사례로 이동합니다.';
+ const fill=n=>n?'hsl(30 87% '+(94-29*Math.sqrt(n/24))+'%)':'#eef3ef';
+ $('matrix').innerHTML='<table class="matrix"><thead><tr><th>지형</th>'+D.mobs.map(x=>'<th>'+names[x]+'</th>').join('')+'</tr></thead><tbody>'+D.floors.map(x=>'<tr class="'+(x===f?'select':'')+'"><th scope="row">'+floors[x]+'</th>'+D.mobs.map(y=>{
+  const value=item(version,x,y)[metric];
+  return '<td><button aria-label="'+floors[x]+' '+names[y]+' '+labels[metric]+' '+value+'판" style="--fill:'+fill(value)+'" class="'+(x===f&&y===m?'chosen':'')+'" data-x="'+x+'" data-y="'+y+'">'+value+'</button></td>';
+ }).join('')+'</tr>').join('')+'</tbody></table>';
+}
+function drawRecord(){
+ group('numbers',String(run));
+ $('selection').textContent=(mode==='CLEAR'?'몹 없음':names[$('trialMob').value])+' · '+run+'번';
+ $('timelines').innerHTML=D.versions.map(v=>{
+  const r=getRun(v,run);
+  const danger=r.damage.filter(e=>terrain.has(e[1]));
+  const sum=danger.reduce((n,e)=>n+e[2],0);
+  const end=r.lost>0?'<em>'+r.ticks+'틱에 '+(events[r.fatal]||r.fatal)+' 피해로 사망</em>':'110틱까지 생존';
+  const ts=[['몸 겹침',r.touch,'#168772'],['직격',r.firstHit,'#9069ba'],['하강',r.cliff,'#b57e22'],['지형 피해',danger.length?danger[0][0]:-1,'#bd4814'],['순간이동',r.firstPort,'#206fa3']];
+  const point=t=>100+6.5*t;
+  let svg='<svg viewBox="0 0 850 141" role="img" aria-label="'+vnames[v]+' 사건별 타임라인">';
+  for(let t=0;t<=110;t+=10)svg+='<text x="'+point(t)+'" y="13" text-anchor="middle">'+t+'</text><path d="M'+point(t)+' 20v116" stroke="#e2e9e5"/>';
+  svg+='<rect x="'+point(0)+'" y="20" width="'+(point(r.ticks)-point(0))+'" height="116" fill="'+C[v]+'" opacity=".09"/>';
+  ts.forEach(([label,time,c],index)=>{
+   const y=32+index*23;
+   svg+='<text x="0" y="'+(y+4)+'">'+label+'</text><path d="M100 '+y+'h715" stroke="#cbd9d0"/>';
+   if(time>0)svg+='<circle cx="'+point(time)+'" cy="'+y+'" r="5" fill="'+c+'"/>';
+  });
+  for(const [tick,cause,amount] of r.damage){
+   const y=terrain.has(cause)?101:55;
+   if(terrain.has(cause)||cause==='ENTITY_ATTACK')svg+='<circle cx="'+point(tick)+'" cy="'+y+'" r="'+Math.min(8,2+Math.sqrt(amount))+'" fill="'+(y===101?'#bd4814':'#9069ba')+'"><title>'+tick+'틱 · '+(events[cause]||cause)+' · '+amount+' HP</title></circle>';
+  }
+  svg+='</svg>';
+  const line=ts.filter(x=>x[1]>0).sort((a,b)=>a[1]-b[1]).map(x=>x[1]+'틱 '+x[0]).join(' → ')||'기록된 접촉, 직격, 하강, 지형 피해, 순간이동이 없습니다.';
+  const injury=r.damage.map(([t,c,n])=>t+'틱 '+(events[c]||c)+' '+n+' HP').join(' · ')||'없음';
+  return '<article class="trace"><div class="row"><strong>'+vnames[v]+'</strong><b>'+end+'</b></div><p>'+line+'</p><div class="scroll" tabindex="0">'+svg+'</div><p>최대 하강 '+Math.max(0,-r.minY)+'칸 · 용암 안 '+r.lavaTicks+'틱 · 지형 피해 합계 '+Number(sum.toFixed(2))+' HP · 주인 피격 '+r.ownerHits+'회</p><details class="hint"><summary>피해와 충돌 검사 내역</summary>두 개체가 모두 살아 있는 '+r.verifiedTicks+'틱 동안 충돌 상태를 확인했습니다. 늑대 피해 기록은 '+(injury==='없음'?'없습니다.':'다음과 같습니다.<p>'+injury+'</p>')+'</details></article>';
+ }).join('');
+}
+function firstCase(){
+ const candidates=Array.from({length:24},(_,i)=>i);
+ run=candidates.find(i=>flag(getRun(version,i)))??candidates.find(i=>D.versions.some(v=>flag(getRun(v,i))))??0;
+}
+function sync(){
+ if($('floor').value!=='ALL')$('trialFloor').value=$('floor').value;
+ if($('mob').value!=='ALL')$('trialMob').value=$('mob').value;
+ metric=$('metric').value;
+ firstCase();draw();
+}
+$('versions').innerHTML=D.versions.map(v=>'<button data-id="'+v+'">'+vnames[v]+'</button>').join('');
+$('versions').onclick=e=>{if(e.target.dataset.id){version=e.target.dataset.id;sync()}};
+$('modes').onclick=e=>{if(e.target.dataset.id){mode=e.target.dataset.id;sync()}};
+for(const key of ['mob','floor','metric'])$(key).onchange=sync;
+for(const key of ['trialFloor','trialMob'])$(key).onchange=()=>{firstCase();draw()};
+$('numbers').onclick=e=>{const b=e.target.closest('button');if(b){run=Number(b.dataset.id);drawRecord()}};
+$('up').onclick=()=>window.scrollTo(0,0);
+$('matrix').onclick=e=>{
+ const b=e.target.closest('button');if(!b)return;
+ $('floor').value=b.dataset.x;$('mob').value=b.dataset.y;sync();$('sample').scrollIntoView({block:'start'});
+};
+$('reset').onclick=()=>{$('floor').value=$('mob').value='ALL';mode='PASS';$('metric').value='hazard';version='3.90.0';$('trialFloor').value='NATURAL';$('trialMob').value='RAVAGER';run=1;draw()};
+$('audit').textContent='총 '+number(trials.size)+'판, 개체 둘의 몸 충돌을 검사한 시간은 합계 '+number(D.trials.reduce((s,t)=>s+t[D.keys.indexOf('verifiedTicks')],0))+'틱입니다. 몹이 없는 판은 검사 틱 수에 포함하지 않습니다. 피해는 이벤트 수치라 마지막 일격이 남은 체력보다 클 수 있습니다.';
+draw();
+</script>
+</body>
+</html>

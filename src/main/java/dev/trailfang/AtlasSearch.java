@@ -14,9 +14,27 @@ final class AtlasSearch {
     enum Way { WALK, HOP, DROP, LEAP, SWIM, CLIMB }
     enum End { FOUND, CLOSED, LIMIT }
 
-    /** The middle of a block and the height of the feet. The way is the one that leads here. */
-    record Pad(double x, double y, double z, Mode mode, Way way, double ticks, boolean edge) {}
-    record Request(int x, int z, double y, int gx, int gz, double gy, boolean jump, boolean climb, boolean dive, int limit) {}
+    /** Usually the block centre. A rising leap can use the two facing edges instead. */
+    record Pad(double x, double y, double z, Mode mode, Way way, double ticks, boolean edge) {
+        boolean onRim() {
+            return x!=AtlasBody.floor(x)+.5 || z!=AtlasBody.floor(z)+.5;
+        }
+
+        Pad atRim(double x,double z) {
+            return new Pad(x,y,z,mode,way,ticks,true);
+        }
+    }
+    record Request(int x, int z, double y, int gx, int gz, double gy, boolean jump, boolean climb, boolean dive,
+                   int leapDrop, int limit, int leapDetour, boolean spreading) {
+        Request(int x, int z, double y, int gx, int gz, double gy, boolean jump, boolean climb, boolean dive,
+                int leapDrop, int limit, int leapDetour) {
+            this(x,z,y,gx,gz,gy,jump,climb,dive,leapDrop,limit,leapDetour,false);
+        }
+        Request(int x, int z, double y, int gx, int gz, double gy, boolean jump, boolean climb, boolean dive,
+                int leapDrop, int limit) {
+            this(x, z, y, gx, gz, gy, jump, climb, dive, leapDrop, limit, 0);
+        }
+    }
     record Result(End end, List<Pad> pads, double ticks, int expanded) {}
 
     /** Ticks for one block. Walking is what a wolf that catches up with its owner does. */
@@ -66,7 +84,10 @@ final class AtlasSearch {
             int n = this.poll();
             if (this.done[n]) continue;
             this.done[n] = true;
-            if (this.arrived(n)) return new Result(End.FOUND, this.route(n), this.cost[n], expanded);
+            if (this.arrived(n)) {
+                var path = this.route(n);
+                return new Result(End.FOUND, path, path.getLast().ticks(), expanded);
+            }
             if (++expanded > this.ask.limit) return new Result(End.LIMIT, List.of(), 0, expanded);
             if ((expanded & 255) == 0 && Thread.currentThread().isInterrupted()) return new Result(End.LIMIT, List.of(), 0, expanded);
             switch (Mode.values()[this.mode[n]]) {
@@ -113,6 +134,34 @@ final class AtlasSearch {
                 Way.values()[this.how[i]], this.cost[i], this.edge[i]));
         }
         Collections.reverse(pads);
+        // The preference affects path selection only. Keep the same arrival
+        // estimate and recall timeout on a route with an unavoidable jump.
+        if (ask.leapDetour != 0) {
+            double preference = 0;
+            for (int i = 1; i < pads.size(); i++) {
+                Pad p = pads.get(i);
+                if (p.way == Way.LEAP) preference += ask.leapDetour * WALK;
+                if (preference != 0) pads.set(i, new Pad(p.x, p.y, p.z, p.mode, p.way, p.ticks - preference, p.edge));
+            }
+        }
+        // Keep one search node per block. Only reconstruct the sub-block
+        // positions for a rising leap that could not start at the centre.
+        for (int i=1;i<pads.size();i++) {
+            Pad lip=pads.get(i-1), end=pads.get(i);
+            if (end.way()!=Way.LEAP || lip.way()!=Way.WALK) continue;
+            int dx=(int)(end.x()-lip.x()),dz=(int)(end.z()-lip.z());
+            if (Math.hypot(dx,dz)<=REACH*AtlasBody.flight(end.y()-lip.y())) continue;
+            Rim path=rim(AtlasBody.floor(lip.x()),lip.y(),AtlasBody.floor(lip.z()),dx,dz,end.y());
+            if (path!=null) {
+                pads.set(i-1,lip.atRim(path.x,path.z));
+                pads.set(i,end.atRim(path.a,path.b));
+                // A second leap was tested from the centre of this block.
+                // Keep a short walk in between, even if the landing and the
+                // next takeoff share a column. Both positions are on plain ground.
+                if (i + 1 < pads.size() && pads.get(i + 1).way == Way.LEAP)
+                    pads.add(++i, new Pad(end.x, end.y, end.z, Mode.GROUND, Way.WALK, end.ticks + 1, true));
+            }
+        }
         return List.copyOf(pads);
     }
 
@@ -238,13 +287,31 @@ final class AtlasSearch {
 
     /** Extra time for a place beside something hot. With that on both sides it is no way at all. */
     private double heat(int x, int y, int z) {
+        // While swimming the shoulders ride one cell above the river bed.
+        // A fire on the bank can spread into the air above the water.
+        if (this.body.at(x,y,z).water) {
+            // Avoid a sequence of drops to the river bed while a surface path exists.
+            if (this.body.at(x,y+1,z).water) return SWIM*2;
+            if (this.body.hotLip(x,y+1,z)) return 24;
+        }
         boolean near = false;
         for (int i = 0; i < 4; i++) if (this.hot(x + DX[i], y, z + DZ[i])) {
             if (this.hot(x - DX[i], y, z - DZ[i])) return Double.POSITIVE_INFINITY;
             near = true;
         }
         for (int i = 4; i < 8 && !near; i++) near = this.body.at(x + DX[i], y, z + DZ[i]).danger;
-        return near ? 8 : 0;
+        // A dry shoulder further around the rim often avoids several rejected
+        // steps. Retain a way out for an animal already within the margin.
+        // A new flow can claim the next row while walking to the lip.
+        // Leave a one-step buffer if there is enough width on the bank.
+        if (!near && ask.spreading) {
+            for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) {
+                if (Math.max(Math.abs(i),Math.abs(j)) != 2) continue;
+                var edge = body.at(x + i, y, z + j);
+                if (edge == AtlasCell.FLOW || edge == AtlasCell.LAVA) return 9;
+            }
+        }
+        return !near ? 0 : this.body.hotLip(x,y,z) ? 32 : 8;
     }
 
     private double turn(int n, int dx, int dz) {
@@ -360,7 +427,31 @@ final class AtlasSearch {
         }
     }
 
+    private record Rim(double x,double z,double a,double b) {}
+
+    // On a rise of one block the ninth vertical step is already the landing.
+    // Launch 0.03 inside the lip and aim 0.15 inside the far bank. Even with
+    // a one-cell stagger this fits nine strides of at most REACH. Start
+    // nearly centred on the short axis so the rear paws stay in the takeoff
+    // lane until they rise above adjacent fuel on the third vertical step.
+    private Rim rim(int x,double y,int z,int dx,int dz,double t) {
+        if (Math.max(Math.abs(dx),Math.abs(dz))!=4 || Math.min(Math.abs(dx),Math.abs(dz))>1
+                || t!=y+1 || y!=(int)y || !this.body.plain(x,(int)y,z) || !this.body.plain(x+dx,(int)t,z+dz)) return null;
+        double sx=x+.5+Math.signum(dx)*(Math.abs(dx)==4 ? .47 : .01);
+        double sz=z+.5+Math.signum(dz)*(Math.abs(dz)==4 ? .47 : .01);
+        double ax=x+dx+.5-Math.signum(dx)*(Math.abs(dx)==4 ? .35 : .39);
+        double az=z+dz+.5-Math.signum(dz)*(Math.abs(dz)==4 ? .35 : .39);
+        if (!this.body.free(sx,sz,y,y+AtlasBody.TALL) || !this.body.free(ax,az,t,t+AtlasBody.TALL)) return null;
+        return new Rim(sx,sz,ax,az);
+    }
+
     private void leaps(int n, int x, int z, double feet, double base, int open) {
+        base += ask.leapDetour * WALK;
+        // A river bed is a walking node too, but a floating wolf cannot push
+        // off it until it sinks. Prefer a dry lip if there is one nearby.
+        AtlasCell lip=this.body.at(x,AtlasBody.floor(feet),z);
+        if (lip.water && lip.boxes.length==0) base+=48;
+        boolean hot=this.body.hotLip(x,AtlasBody.floor(feet),z);
         for (int dx = -4; dx <= 4; dx++) for (int dz = -4; dz <= 4; dz++) {
             int far = Math.max(Math.abs(dx), Math.abs(dz));
             if (far < 2 || dx * dx + dz * dz > 20) continue;
@@ -368,14 +459,32 @@ final class AtlasSearch {
             int i = Math.abs(dx) >= Math.abs(dz) ? (dx > 0 ? 0 : 2) : (dz > 0 ? 1 : 3);
             int j = Math.abs(dx) == Math.abs(dz) ? (dz > 0 ? 1 : 3) : i;
             if ((open & 1 << i) == 0 || (open & 1 << j) == 0) continue;
+            if (hot && this.body.hotLip(x,AtlasBody.floor(feet),z,dx,dz)) continue;
             int a = x + dx, b = z + dz;
-            double t = this.body.stand(a, b, feet - SOFT, feet + 1.01);
+            double t = this.body.stand(a, b, feet - this.ask.leapDrop, feet + 1.01);
             if (Double.isNaN(t)) continue;
             int ticks = AtlasBody.flight(t - feet);
             double distance = Math.hypot(dx, dz);
-            if (ticks == 0 || distance / ticks > REACH) continue;
+            if (ticks==0 || this.body.hotLip(a,AtlasBody.floor(t),b)) continue;
+            if (distance/ticks>REACH) {
+                // Do not shift the destination of a previous leap. Both
+                // shoulders must be cool even before the launch is adjusted.
+                if (hot || this.how[n]!=Way.WALK.ordinal()) continue;
+                Rim q=rim(x,feet,z,dx,dz,t);
+                if (q==null || Math.hypot(q.a-q.x,q.b-q.z)>ticks*REACH || this.body.burning(x,z,a,b,feet)
+                    || !this.body.arc(q.x,feet,q.z,q.a,t,q.b,ticks)
+                    || this.body.hotDiagonal(q.x, q.z, q.a, q.b, feet)) continue;
+                double price=base+ticks+14+distance*.5+this.heat(a,AtlasBody.floor(t),b);
+                this.visit(a,b,round(t),Mode.GROUND,Way.LEAP,n,price);
+                continue;
+            }
             double price = base + ticks + 5 + distance * .5 + this.heat(a, AtlasBody.floor(t), b);
-            if (this.body.arc(x + .5, feet, z + .5, a + .5, t, b + .5, ticks) && !this.body.burning(x, z, a, b, feet)) this.visit(a, b, round(t), Mode.GROUND, Way.LEAP, n, price);
+            // A jump adds its rise above takeoff to the descent. Prefer a lower
+            // takeoff or a higher landing if either is within a short detour.
+            if (feet-t>2.01) price+=24;
+            if (this.body.arc(x + .5, feet, z + .5, a + .5, t, b + .5, ticks) && !this.body.burning(x, z, a, b, feet)
+                    && !this.body.hotDiagonal(x + .5, z + .5, a + .5, b + .5, feet))
+                this.visit(a, b, round(t), Mode.GROUND, Way.LEAP, n, price);
         }
     }
 
@@ -392,10 +501,11 @@ final class AtlasSearch {
         }
         for (int i = 0; i < 4; i++) {
             int a = x + DX[i], b = z + DZ[i];
-            if (this.surface(a, y, b) && top && this.fits(a, y, b)) this.visit(a, b, 16 * y, Mode.WATER, Way.SWIM, n, base + SWIM);
+            if (this.surface(a, y, b) && top && this.fits(a, y, b)) this.visit(a, b, 16 * y, Mode.WATER, Way.SWIM, n, base + SWIM + this.heat(a,y,b));
             double t = this.body.stand(a, b, y - .5, y + (top ? 1.01 : .6));
             if (!Double.isNaN(t) && this.body.free(x + .5, z + .5, Math.max(y, t), t + AtlasBody.TALL))
-                this.visit(a, b, round(t), Mode.GROUND, t > y + .6 ? Way.HOP : Way.WALK, n, base + SWIM + (t > y + .6 ? 4 : 0));
+                this.visit(a, b, round(t), Mode.GROUND, t > y + .6 ? Way.HOP : Way.WALK, n, base + SWIM + (t > y + .6 ? 4 : 0)
+                    + this.heat(a,AtlasBody.floor(t),b));
             else if (top && this.ask.climb && this.body.at(a, y, b).climb && this.fits(a, y, b))
                 this.visit(a, b, 16 * y, Mode.CLIMB, Way.CLIMB, n, base + SWIM);
             else if (top && !this.body.at(a, y, b).water && this.body.at(a, y - 1, b).water && this.surface(a, y - 1, b) && this.fits(a, y - 1, b))
@@ -404,8 +514,13 @@ final class AtlasSearch {
         if (top) for (int i = 4; i < 8; i++) {
             int a = x + DX[i], b = z + DZ[i];
             if (this.surface(a, y, b) && this.surface(a, y, z) && this.surface(x, y, b)
-                    && this.fits(a, y, b) && this.fits(a, y, z) && this.fits(x, y, b))
-                this.visit(a, b, 16 * y, Mode.WATER, Way.SWIM, n, base + SWIM * 1.4142);
+                    && this.fits(a, y, b) && this.fits(a, y, z) && this.fits(x, y, b)) {
+                // A diagonal can graze a bank even though both cell centres
+                // are dry. Let the two shoulders contribute their heat cost.
+                double heat = Math.max(this.heat(a, y, b),
+                    Math.max(this.heat(a, y, z), this.heat(x, y, b)));
+                this.visit(a, b, 16 * y, Mode.WATER, Way.SWIM, n, base + SWIM * 1.4142 + heat);
+            }
         }
         if (this.ask.climb && this.body.at(x, y + 1, z).climb && this.fits(x, y + 1, z))
             this.visit(x, z, 16 * (y + 1), Mode.CLIMB, Way.CLIMB, n, base + CLIMB);

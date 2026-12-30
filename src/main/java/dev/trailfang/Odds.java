@@ -3,6 +3,7 @@ package dev.trailfang;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.UUID;
 import org.bukkit.Material;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
@@ -13,11 +14,11 @@ import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 
 /**
- * Whether a wolf that several mobs hunt at once should stand its ground.
+ * Whether a hunted wolf should stand its ground.
  *
  * Compares the damage it can expect to take until the hunters are dead with the
- * health it can spend. A lone hunter never triggers this. The ordinary health
- * threshold already covers that case.
+ * health it can spend. A lone hunter normally uses the health threshold.
+ * Reconsider a strong, wide pursuer after contact if a shove can cost the footing.
  */
 final class Odds {
     /** Hits per second that one hunter lands. It swings once a second, but knockback and movement make most miss. */
@@ -34,21 +35,58 @@ final class Odds {
     }
 
     private boolean leaving;
+    private UUID single;
     private int count;
     private long at = -REFRESH;
 
     boolean leave(Companion c, Urgency.Hunt hunt) {
         long now = c.app.time;
-        if (hunt.count() < 2) {
+        Mob hunter = hunt.count() == 1 ? hunt.closest() : null;
+        if (hunt.count() < 2 && !exposed(c, hunter, now)) {
             this.leaving = false;
+            this.single = null;
             this.count = 0;
-        } else if (hunt.count() != this.count || now < this.at || now - this.at >= REFRESH) {
+            return false;
+        }
+
+        UUID id = hunter == null ? null : hunter.getUniqueId();
+        boolean changed = id != null && !id.equals(this.single);
+        if (changed || hunt.count() != this.count || now < this.at || now - this.at >= REFRESH) {
+            this.single = id;
             this.count = hunt.count();
             this.at = now;
-            this.leaving = leave(this.leaving, loss(foes(c, hunt.mobs()), strength(c, hunt.mobs())), spare(c));
+            // Armor survives a blow, but it cannot keep the wolf on a ledge.
+            // For this one heavy pursuer, count only the protection usable
+            // on the first blow. On normal ground the pack still gets full credit.
+            List<Foe> foes = foes(c, hunt.mobs());
+            double cap = hunter == null ? Double.POSITIVE_INFINITY : foes.getFirst().damage();
+            this.leaving = leave(!changed && this.leaving, loss(foes, strength(c, hunt.mobs())), spare(c, cap));
         }
 
         return this.leaving;
+    }
+
+    boolean pursuedBy(UUID hunter) {
+        return this.leaving && this.single != null && this.single.equals(hunter);
+    }
+
+    static boolean heavy(Mob mob) {
+        return mob.getWidth() >= 1.2 && value(mob, Attribute.ATTACK_DAMAGE, 0) >= 7;
+    }
+
+    private static boolean exposed(Companion c, Mob mob, long now) {
+        if (mob == null || mob.getTarget() != c.wolf || c.sitHome != null
+                || !c.app.cfg.meleeEntry || c.app.cfg.hitboxMeshCombat || c.paused || c.transferring
+                || c.diving.active || mob.getWorld() != c.wolf.getWorld()) return false;
+        UUID id = mob.getUniqueId();
+        // The last attacker is remembered for 80 ticks. Only use the first 40 here.
+        boolean hit = id.equals(c.danger) && c.dangerUntil >= now + 40;
+        if (!hit && !c.memory.recent(id, now)) return false;
+        if (!heavy(mob) || mob.getHealth() <= 2 * CombatRules.estimatedHit(c)
+                || !CombatRules.validMob(mob) || CombatRules.ranged(mob) || SpearSpace.armed(mob)
+                || !c.free() || c.wolf.isInWater() || c.wolf.isInLava() || c.hasNearbyHostilePlayer(24)) return false;
+        var at = c.wolf.getLocation();
+        return at.distanceSquared(mob.getLocation()) <= 49 && EdgeEscape.exposed(at, c.wolf.isOnGround());
     }
 
     static boolean leave(boolean leaving, double loss, double spare) {
@@ -128,13 +166,13 @@ final class Odds {
     }
 
     /** Health above the retreat threshold, plus what intact vanilla wolf armor still absorbs. */
-    private static double spare(Companion c) {
+    private static double spare(Companion c, double cap) {
         double coat = 0.0;
         EntityEquipment kit = c.wolf.getEquipment();
         ItemStack body = kit == null ? null : kit.getItem(EquipmentSlot.BODY);
         double share = c.app.armor == null ? 0 : c.app.armor.share(body);
         if (share > 0) {
-            coat = Vitals.remaining(body) * Vitals.durability(body);
+            coat = Math.min(Vitals.remaining(body) * Vitals.durability(body), cap * share);
             if (share < 1) coat = Math.min(coat, c.wolf.getHealth() * share / (1 - share));
         }
 

@@ -24,7 +24,7 @@ final class Precision {
     }
 
     static long next(long planned,Companion c,Location from,Location end,boolean escaping,
-                     boolean rushing,boolean resting,boolean fighting,boolean stealth,Vector tunnel) {
+                     boolean rushing,boolean resting,boolean fighting,boolean stealth,Vector tunnel,boolean routing) {
         if(c.retreating && c.fetch!=null && !c.goal.followingOwner() && !fighting &&
                 !escaping && !rushing && !resting && !stealth && c.sitHome==null &&
                 c.escape==null && c.intercept==null && c.kite==null) {
@@ -54,6 +54,9 @@ final class Precision {
         }
         var state=Pack.state(c);
         if(tunnel==null && (fighting || c.goal.followingOwner()) && state.precision.mesh.move(c,from,end,speed,fighting))return Long.MAX_VALUE;
+        if(routing && (c.goal.route.avoidBanks(c,from,end,speed,fighting)
+                || !fighting && c.goal.route.uphill(c,from,end,speed)
+                || c.goal.surface.move(c,from,end,fighting)))return Long.MAX_VALUE;
         Location heading=c.far.heading(from,end,c.app.time);
         if(tunnel==null && c.far.leads(c.wolf.getPathfinder(),from,heading,end,c.app.time))return planned;
         end=heading;

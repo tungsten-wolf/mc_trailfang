@@ -15,14 +15,14 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from lanes import PROPERTIES
 
-PROBES = {'TeamProbe': 15, 'HornProbe': 8, 'SeatProbe': 11, 'PushProbe': 9, 'EdgeProbe': 2, 'RescueProbe': 19}
+PROBES = {'TeamProbe': 15, 'HornProbe': 8, 'SeatProbe': 11, 'PushProbe': 9, 'EdgeProbe': 2, 'RescueProbe': 20}
 
 
-EXTRA = {'WatchProbe': 17, 'WildProbe': 6, 'BoatProbe': 11, 'SquadProbe': 7, 'GearProbe': 8, 'ShellProbe': 9,
+EXTRA = {'WatchProbe': 17, 'WildProbe': 6, 'HerdProbe': 3, 'BoatProbe': 11, 'SquadProbe': 7, 'SquadProbe-local': 7, 'GearProbe': 8, 'ShellProbe': 9,
          'TemperamentProbe': 3, 'TemperamentProbe-lenient': 3, 'TemperamentProbe-exclusive': 3}
 
 
-def run(paper, jar, out, extended=False):
+def run(paper, jar, out, extended=False, *, cases=None, jvm=()):
     out.mkdir(parents=True, exist_ok=False)
     digest = hashlib.sha256(jar.read_bytes()).hexdigest()
     server = paper / 'server.jar' if (paper / 'server.jar').exists() else paper / 'paper.jar'
@@ -37,7 +37,8 @@ def run(paper, jar, out, extended=False):
         subprocess.run(['javac', '-J-Dfile.encoding=UTF-8', '-nowarn', '--release', '25', '-proc:none',
                         '-encoding', 'UTF-8', '-d', classes, '@compile.args', *sorted((HERE/'probe').glob('*.java'))],
                        cwd=home, check=True)
-        cases = PROBES | EXTRA if extended else PROBES
+        if cases is None:
+            cases = PROBES | EXTRA if extended else PROBES
         for name, expected in cases.items():
             probe, _, temper = name.partition('-')
             extra = [f'-Dtemper={temper}'] if temper else []
@@ -49,6 +50,10 @@ def run(paper, jar, out, extended=False):
             shutil.copyfile(server, root / 'paper.jar')
             shutil.copyfile(paper / 'eula.txt', root / 'eula.txt')
             shutil.copyfile(jar, plugins / 'TrailFang.jar')
+            if name == 'SquadProbe-local':
+                (plugins / 'TrailFang').mkdir()
+                (plugins / 'TrailFang/config.yml').write_text(
+                    'combat:\n  guard-pursuit-distance: 0\n  guard-skirmish: false\n', encoding='utf-8')
             if hashlib.sha256((plugins / 'TrailFang.jar').read_bytes()).hexdigest() != digest:
                 raise ValueError('JAR changed during test')
             with zipfile.ZipFile(plugins / 'Probe.jar', 'w') as z:
@@ -63,7 +68,7 @@ def run(paper, jar, out, extended=False):
             (root / 'config/paper-global.yml').write_text('update-checker:\n  enabled: false\n', encoding='ascii')
             log = out / (name + '.log')
             with log.open('wb') as stream:
-                subprocess.run(['java', *extra, '-XX:ActiveProcessorCount=3', '-Xms384m', '-Xmx2G', '-jar',
+                subprocess.run(['java', *jvm, *extra, '-XX:ActiveProcessorCount=3', '-Xms384m', '-Xmx2G', '-jar',
                                 'paper.jar', '--nogui'], cwd=root, stdout=stream, stderr=subprocess.STDOUT,
                                stdin=subprocess.DEVNULL, timeout=480, check=True)
             text = log.read_text(encoding='utf-8', errors='replace')

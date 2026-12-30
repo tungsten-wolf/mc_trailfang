@@ -13,6 +13,11 @@ final class RouteLane extends FieldProbe.Lane {
     static final Set<String> SCENES = Set.of("FLATROAD", "BACKTRACK", "FORKPAD", "SIDELIP", "ROOFLIP",
         "DOGLEG", "RISER", "TURNPIER", "SIDEWALK", "TRENCH", "SWITCHBANK", "STONEPASS", "WINDING",
         "BARRICADE", "UNDERPASS", "BLINDEND", "BURNPIT", "RETURNING", "NOBRIDGE",
+        "WIDEFIRE", "WIDELAVA", "WIDEBREAK", "WIDECLOSE", "WIDEFLARE", "WIDEPOUR",
+        "WIDESPARK", "WIDEDRIP", "WIDECINDER", "WIDESTREAM",
+        "WIDEIGNITE", "WIDEBUCKET", "FLOORCUT", "FLOORFIRE", "FLOORLAVA",
+        "EDGESHORT", "EDGEDEEP", "EDGESIDE", "EDGELOW",
+        "RIMUP", "RIMSHIFT", "RIMFIRE", "RIMLAVA", "RIMROOF", "RIMWIDE", "RIMBREAK", "RIMIGNITE", "RIMPOUR",
         "RIVERBED", "RIDGES", "FORKCHASE", "HUNTPIER", "WALKFORK", "FORKRETURN", "AIRRETURN",
         "MOVEBRIDGE", "PACKPIERS", "PACKTREK", "CURVEDBANK", "LOWGATE", "TIPTOE",
         "ALPINE", "QUARRY", "LAVAARCH", "FOUNDRY", "SPIRALHILL", "BURIED", "LOSTLIP", "CRUMBLE",
@@ -26,6 +31,10 @@ final class RouteLane extends FieldProbe.Lane {
     double travel;
     int back, lastMove, targetTicks, turned, firstTarget = -1;
     int packArrival = -1, packFalls, packPorts, packBurns;
+    int airTicks, release, changedZ, stationaryAir, longestAir;
+    int landAt=-1;
+    double landingHeight, landingSide, fallDamage;
+    double editX, editZ;
     final java.util.List<Wolf> mates = new java.util.ArrayList<>();
     Husk enemy;
     Location before;
@@ -36,6 +45,14 @@ final class RouteLane extends FieldProbe.Lane {
     }
 
     @Override int length() { return 170; }
+
+    private boolean later() { return kind.equals("WIDECINDER") || kind.equals("WIDESTREAM"); }
+    private boolean corner() { return kind.equals("WIDESPARK") || kind.equals("WIDEDRIP") || later(); }
+    private boolean downhill() { return kind.startsWith("EDGE"); }
+    private boolean rising() { return kind.startsWith("RIM"); }
+    private boolean changeRim() {
+        return kind.equals("RIMBREAK") || kind.equals("RIMIGNITE") || kind.equals("RIMPOUR");
+    }
 
     void strip(int from, int to, int y, int a, int b, Material type) {
         fill(from, to, y, Math.min(a*sign,b*sign), Math.max(a*sign,b*sign), type);
@@ -64,9 +81,38 @@ final class RouteLane extends FieldProbe.Lane {
 
     @Override void build() {
         deck(-7, 4, 5);
+        if (rising()) {
+            height=1;
+            // The far bank is a block higher. Test a straight jump, a staggered
+            // one, a burning shoulder and three courses the wolf must refuse.
+            if (kind.equals("RIMSHIFT")) {
+                strip(4,4,-1,-5,5,Material.AIR);
+                pad(4,4,1,1);
+                strip(8,8,0,2,2,Material.STONE);
+                strip(9,22,0,-5,5,Material.STONE);
+            } else if (kind.equals("RIMFIRE")) {
+                deck(5,5,5);
+                pad(6,6,3,5);
+                strip(5,5,0,4,4,Material.FIRE);
+                strip(9,9,0,3,5,Material.STONE);
+                strip(10,22,0,-5,5,Material.STONE);
+            } else {
+                strip(kind.equals("RIMWIDE")?9:8,22,0,-5,5,Material.STONE);
+                if (kind.equals("RIMLAVA")) strip(5,7,-2,-6,6,Material.LAVA);
+                if (kind.equals("RIMROOF")) strip(6,7,2,-6,6,Material.STONE);
+            }
+            return;
+        }
+        if (downhill()) {
+            height = kind.equals("EDGESHORT") ? -2 : -3;
+            strip(8,22,height-1,-5,5,Material.STONE);
+            if (kind.equals("EDGESIDE")) strip(8,11,height,2,4,Material.STONE);
+            return;
+        }
         deck(12, 22, 6);
         switch (kind) {
             case "FLATROAD", "RETURNING" -> deck(5, 11, 5);
+            case "FLOORCUT", "FLOORFIRE", "FLOORLAVA" -> deck(5, 8, 5);
             case "RIVERBED", "RIDGES" -> islands();
             case "ALPINE", "QUARRY" -> {
                 strip(3,4,0,-5,5,Material.STONE);
@@ -286,7 +332,17 @@ final class RouteLane extends FieldProbe.Lane {
                 deck(7, 11, 5);
                 fill(5, 6, -3, -6, 6, Material.LAVA);
             }
-            case "NOBRIDGE" -> deck(8, 11, 5);
+            case "NOBRIDGE", "WIDEFIRE", "WIDELAVA", "WIDEBREAK", "WIDECLOSE", "WIDEFLARE", "WIDEPOUR",
+                    "WIDEIGNITE", "WIDEBUCKET" -> deck(8, 11, 5);
+            case "WIDESPARK", "WIDEDRIP", "WIDECINDER", "WIDESTREAM" -> {
+                // A diagonal approach like the one by the burning forest ledge. The
+                // hot corner appears behind the far shoulder just after the wolf jumps.
+                deck(5,5,5);
+                pad(6,6,3,5);
+                pad(9,9,3,5);
+                deck(10,11,5);
+                strip(6,6,0,4,4,Material.FIRE);
+            }
             default -> throw new IllegalArgumentException(kind);
         }
     }
@@ -294,6 +350,7 @@ final class RouteLane extends FieldProbe.Lane {
     @Override void spawn() throws Exception {
         owner = fake(0, 1.5, 0);
         wolf = pet(.38 + (run % 7)*.035, ((run*7 % 11)-5)*.065*sign);
+        if (kind.equals("EDGELOW")) wolf.setHealth(1);
         wolf.setAware(false);
         if (kind.equals("PACKPIERS") || kind.equals("PACKTREK")) {
             for (int i : new int[]{-1,1}) {
@@ -329,6 +386,57 @@ final class RouteLane extends FieldProbe.Lane {
             owner.place(hunt ? 15.5 : 17.5, Y + height, z+.5, true);
             for (Wolf m : mates) m.setAware(true);
             if (hunt) hunt();
+        }
+        // Change the approach, not the distant jump. Commands can alter a floor
+        // without a BlockBreakEvent to invalidate the copied route.
+        if (kind.startsWith("FLOOR") && shots==0 && ports==0 && wolf.isValid()
+                && wolf.getX()>=4.05+.15*(run%8)) {
+            Location p=wolf.getLocation();
+            editX=p.getX();
+            editZ=p.getZ()-z-.5;
+            release=t;
+            if (kind.equals("FLOORCUT")) strip(6,7,-1,-1,1,Material.AIR);
+            else {
+                if (kind.equals("FLOORFIRE")) block(6,-1,0,Material.NETHERRACK);
+                world.getBlockAt(6,Y,z).setType(kind.equals("FLOORFIRE") ? Material.FIRE : Material.LAVA,true);
+            }
+            shots++;
+        }
+        // Change one tile across a three-block gap after the wolf has actually taken off.
+        // Neither the planned destination nor any plugin state controls the stimulus.
+        if ((kind.startsWith("WIDE") || changeRim()) && shots == 0 && wolf.getX() < 8 && wolf.getX() > 3
+                && !wolf.isOnGround() && wolf.getY() > Y+.30
+                && ++airTicks == (kind.equals("WIDEFLARE") || kind.equals("WIDEPOUR") ? 2+run%8
+                        : later() ? 3+run/2%4 : corner() ? 1+run/2%2 : 1)) {
+            int lane = wolf.getLocation().getBlockZ();
+            changedZ = lane-z;
+            release = t;
+            switch (kind) {
+                case "RIMBREAK" -> world.getBlockAt(8,Y,lane).setType(Material.AIR,false);
+                case "RIMIGNITE" -> world.getBlockAt(8,Y+1,lane).setType(Material.FIRE,false);
+                case "RIMPOUR" -> world.getBlockAt(8,Y+1,lane).setType(Material.LAVA,false);
+                case "WIDEIGNITE", "WIDEBUCKET" -> {
+                    // Unavoidable placement. Measure whether a direct hit
+                    // also costs the landing. No natural spread in this test.
+                    var cell=wolf.getLocation().getBlock();
+                    if (!wolf.getBoundingBox().overlaps(org.bukkit.util.BoundingBox.of(cell)))
+                        throw new IllegalStateException("missed the body on takeoff");
+                    cell.setType(kind.equals("WIDEIGNITE") ? Material.FIRE : Material.LAVA,false);
+                }
+                case "WIDESPARK", "WIDEDRIP", "WIDECINDER", "WIDESTREAM" -> {
+                    changedZ = 3*sign;
+                    strip(6,6,0,3,3,kind.equals("WIDESPARK") || kind.equals("WIDECINDER") ? Material.FIRE : Material.LAVA);
+                }
+                case "WIDEFIRE", "WIDEFLARE" -> world.getBlockAt(8,Y,lane).setType(Material.FIRE,false);
+                case "WIDELAVA", "WIDEPOUR" -> world.getBlockAt(8,Y,lane).setType(Material.LAVA,false);
+                case "WIDEBREAK" -> world.getBlockAt(8,Y-1,lane).setType(Material.AIR,false);
+                case "WIDECLOSE" -> { for (int y=0; y<3; y++) world.getBlockAt(8,Y+y,lane).setType(Material.STONE,false); }
+            }
+            shots++;
+        }
+        if (corner() && release>0 && t==release+28) {
+            strip(6,6,0,3,4,Material.AIR);
+            previousEdits=-1;
         }
         if (kind.equals("WALKFORK")) owner.place(Math.min(21.5,12.5+.20*t),Y,z+.5, true);
         if (kind.equals("CURVEDBANK")) {
@@ -397,13 +505,29 @@ final class RouteLane extends FieldProbe.Lane {
             field(pilot,"search") != null ? "search" : field(pilot,"route") != null ? "route" :
             field(pilot,"destination") != null ? "quota" : "native";
         Location aim = (Location)field(pilot,"stride");
+        try {
+            var trek=field(pet,"trek");
+            var pads=(java.util.List<?>)field(trek,"pads");
+            int next=(int)field(trek,"next");
+            if (pads!=null && next<pads.size()) {
+                Object to=pads.get(next);
+                action+=" atlas "+field(to,"way")+" "+f((double)field(to,"x"))+" "+f((double)field(to,"z")-z-.5)
+                    +" fly="+field(trek,"flying")+" at="+field(trek,"at");
+            }
+        } catch (NoSuchFieldException ignored) { } // Historical builds have no Atlas.
         return action+" i"+field(pilot,"cursor")+" t"+field(pilot,"issued")+" r"+field(pilot,"retry")+
             (aim==null?"":" aim "+f(aim.getX())+" "+f(aim.getZ()-z-.5));
     }
 
-    private final boolean record = Boolean.getBoolean("trace") && index == 0;
+    private final boolean record = traced();
     private boolean inspect = record;
     private int previousEdits = -1;
+
+    @Override void hurt(org.bukkit.event.entity.EntityDamageEvent e,int tick) {
+        super.hurt(e,tick);
+        if (e.getEntity()==wolf && e.getCause()==org.bukkit.event.entity.EntityDamageEvent.DamageCause.FALL)
+            fallDamage+=e.getFinalDamage();
+    }
 
     // Run-length encoded horizontal rows. Store the actual scripted map only when it changes.
     private void layout(int t) {
@@ -444,6 +568,15 @@ final class RouteLane extends FieldProbe.Lane {
         }
         if (!wolf.isValid() || ports > 0 || reached > 0) return;
         Location pos = wolf.getLocation();
+        if ((downhill() || rising()) && ground && pos.getX()>7 && landAt<0) {
+            landAt=t;
+            landingHeight=pos.getY()-Y;
+            landingSide=pos.getZ()-z-.5;
+        }
+        if (corner()) {
+            stationaryAir = !ground && pos.distanceSquared(before)<1e-8 ? stationaryAir+1 : 0;
+            longestAir = Math.max(longestAir,stationaryAir);
+        }
         double step = Math.hypot(pos.getX()-before.getX(), pos.getZ()-before.getZ());
         travel += step;
         if (pos.getX() < before.getX() - .04) back++;
@@ -455,11 +588,19 @@ final class RouteLane extends FieldProbe.Lane {
     }
 
     @Override String header() {
-        return HEADER + ",travel,backTicks,lastMove,firstTarget,targetTicks,turned,packArrival,packPorts,packFalls,packBurns";
+        return HEADER + ",travel,backTicks,lastMove,firstTarget,targetTicks,turned,packArrival,packPorts,packFalls,packBurns"
+            + (kind.startsWith("WIDE") || rising() ? ",release,airTicks,changedZ,thermalDamage"
+               : Boolean.getBoolean("trace") ? ",thermalDamage" : "") + (corner() ? ",hover" : "")
+            + (kind.startsWith("FLOOR") ? ",editAt,editX,editZ" : "")
+            + (downhill() || rising() ? ",landAt,landingHeight,landingSide,fallDamage" : "");
     }
 
     @Override String row() {
         return super.row() + "," + f(travel) + "," + back + "," + lastMove + "," + firstTarget + "," + targetTicks
-            + "," + turned + "," + packArrival + "," + packPorts + "," + packFalls + "," + packBurns;
+            + "," + turned + "," + packArrival + "," + packPorts + "," + packFalls + "," + packBurns
+            + (kind.startsWith("WIDE") || rising() ? ","+release+","+airTicks+","+changedZ+","+f(thermal)
+               : Boolean.getBoolean("trace") ? ","+f(thermal) : "") + (corner() ? ","+longestAir : "")
+            + (kind.startsWith("FLOOR") ? ","+release+","+f(editX)+","+f(editZ) : "")
+            + (downhill() || rising() ? ","+landAt+","+f(landingHeight)+","+f(landingSide)+","+f(fallDamage) : "");
     }
 }

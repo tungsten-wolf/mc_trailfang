@@ -15,7 +15,7 @@ final class Motive {
         // Keeping out of harm.
         JUKE, DODGE, ARROW, WITHDRAW, RECOVER, LAVA, HAZARD, LEAP, WALL_EXIT, WAY_DOWN, KEEP_OFF, SHORE_WAIT,
         // Getting over the ground.
-        VAULT, SHORTCUT, PUDDLE, BANK, NARROW, DETOUR, STEP, FREE,
+        VAULT, SHORTCUT, PUDDLE, BANK, NARROW, DETOUR, STEP, PATROL, POST_RETURN, FREE,
         // Why a wolf within reach does not bite yet.
         FRONT, GRACE, ANGLE
     }

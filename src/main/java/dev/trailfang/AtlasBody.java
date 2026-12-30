@@ -97,6 +97,26 @@ final class AtlasBody {
         return Double.NaN;
     }
 
+    record Missing(int x, int z) {}
+
+    // A straightened walk can skip several pads. The far end may still be
+    // there after a command or a spreading fire removes the next foothold.
+    // Recheck only the next few strides, including both shoulders.
+    Missing interruption(double x, double y, double z, double tx, double tz) {
+        double dx = tx - x, dz = tz - z, length = Math.hypot(dx, dz);
+        if (length < .02) return null;
+        double reach = Math.min(1.45, length);
+        int n = (int) Math.ceil(reach / .25);
+        for (int i = 1; i <= n; i++) {
+            double u = reach * i / (length * n), px = x + dx * u, pz = z + dz * u;
+            double top = floorAt(px, pz, y - STEP, y + STEP);
+            if (Double.isNaN(top) || bad(floor(px), floor(pz), top) || !free(px, pz, top, top + TALL))
+                return new Missing(floor(px), floor(pz));
+            y = top;
+        }
+        return null;
+    }
+
     /** A full block with two empty ones above it. */
     boolean plain(int x, int y, int z) {
         return cells.at(x, y - 1, z).cube && cells.at(x, y, z).clear && cells.at(x, y + 1, z).clear;
@@ -159,17 +179,107 @@ final class AtlasBody {
     /** The whole body along a jump, tick by tick. The server moves it up before it moves it on. */
     boolean arc(double x0, double y0, double z0, double x1, double y1, double z1, int ticks) {
         double y = y0, v = .42;
+        int lastX=0, lastZ=0, lastRight=0, lastBack=0, lastLow=0, lastHigh=0;
         for (int i = 1; i <= ticks; i++) {
             double next = i == ticks ? y1 : y + v;
             double low = Math.min(y, next), high = Math.max(y, next) + TALL;
             for (int k = 0; k <= 1; k++) {
                 double u = (i - 1 + k) / (double) ticks;
-                if (!free(x0 + (x1 - x0) * u, z0 + (z1 - z0) * u, i == ticks || i == 1 ? Math.max(low, i == 1 ? y0 : y1) : low, high)) return false;
+                double x=x0+(x1-x0)*u, z=z0+(z1-z0)*u;
+                if (!free(x,z,low,high)) return false;
+                // Horizontal motion happens at the new height. The rear paw
+                // sweeps vertically at the old position, not the new one.
+                double margin=HALF+.02;
+                int left=floor(x-margin), right=floor(x+margin), front=floor(z-margin), back=floor(z+margin);
+                int foot=floor((k==0?low:next)+EPS), head=floor((k==0?high:next+TALL)-EPS);
+                if (i==1 && k==0 || left!=lastX || right!=lastRight || front!=lastZ || back!=lastBack
+                        || foot!=lastLow || head!=lastHigh) {
+                    if (spill(left,right,front,back,foot,head)) return false;
+                    lastX=left; lastRight=right; lastZ=front; lastBack=back; lastLow=foot; lastHigh=head;
+                }
             }
             y = next;
             v = (v - .08) * .98;
         }
         return true;
+    }
+
+    // A steering correction uses the air drag of a dry jump. Check both
+    // direct contact and fluid that could reach it from a neighbour.
+    boolean dryAir(double x, double z, double low, double high) {
+        if (!free(x, z, low, high)) return false;
+        int left = floor(x - HALF), right = floor(x + HALF), front = floor(z - HALF), back = floor(z + HALF);
+        int feet = floor(low + EPS), head = floor(high - EPS);
+        for (int i = left; i <= right; i++) for (int j = front; j <= back; j++)
+            for (int h = feet; h <= head; h++) if (cells.at(i, h, j).water) return false;
+        return !spill(left, right, front, back, feet, head);
+    }
+
+    // A flow can advance sideways into the body between takeoff and touchdown.
+    // Only a neighbour of the actual flight volume, at that tick's height, counts.
+    private boolean spill(int left,int right,int front,int back,int low,int high) {
+        for (int x=left;x<=right;x++) for (int z=front;z<=back;z++) for (int y=low;y<=high;y++) {
+            if (!cells.at(x,y,z).clear) continue;
+            AtlasCell above=cells.at(x,y+1,z);
+            if (above==AtlasCell.LAVA || above==AtlasCell.FLOW || sideways(x-1,y,z) || sideways(x+1,y,z)
+                    || sideways(x,y,z-1) || sideways(x,y,z+1)) return true;
+        }
+        return false;
+    }
+
+    // Fluid already spilling down a shaft does not start a new fan in midair.
+    // The occupied column remains forbidden at every height.
+    private boolean sideways(int x,int y,int z) {
+        AtlasCell cell=cells.at(x,y,z);
+        return cell==AtlasCell.LAVA || cell==AtlasCell.FLOW && cells.at(x,y-1,z).boxes.length>0;
+    }
+
+    // A pad at a block centre needs the same dry margin as Heat.arc. Check the
+    // copied world during search too, so the next request can find a different lip.
+    boolean hotLip(int x, int y, int z) {
+        return hotLip(x,y,z,0,0);
+    }
+
+    // The only heat from which a launch can open the distance without
+    // crossing an edge is a flame diagonally behind the takeoff.
+    static boolean behind(int x,int z,int dx,int dz) {
+        return Math.abs(x)==1 && Math.abs(z)==1 && x*dx<=0 && z*dz<=0 && (dx!=0 || dz!=0);
+    }
+
+    boolean hotLip(int x,int y,int z,int dx,int dz) {
+        for (int i=x-1;i<=x+1;i++) for (int j=z-1;j<=z+1;j++)
+            for (int h=y-1;h<=y+1;h++) {
+                AtlasCell cell=cells.at(i,h,j);
+                if (cell==AtlasCell.FIRE && h==y && behind(i-x,j-z,dx,dz)) continue;
+                if (cell==AtlasCell.FIRE || cell==AtlasCell.HOT || cell==AtlasCell.LAVA || cell==AtlasCell.FLOW) return true;
+            }
+        return false;
+    }
+
+    // Match the column sweep in Heat.arc when choosing a diagonal. Its
+    // shoulders can pass over a flame hidden below a neighbouring ledge
+    // even though the centre line only crosses air and stone.
+    boolean hotDiagonal(double x, double z, double a, double b, double feet) {
+        if (x == a || z == b) return false;
+        int foot = floor(feet), top = floor(feet + 1.28 + TALL);
+        double half = HALF + .12;
+        int n = (int)Math.ceil(Math.hypot(a - x, b - z) * 5);
+        int left = 0, right = -1, back = 0, front = -1;
+        for (int i = 0; i <= n; i++) {
+            double px = x + (a - x) * i / n, pz = z + (b - z) * i / n;
+            int lo = floor(px - half), hi = floor(px + half);
+            int near = floor(pz - half), far = floor(pz + half);
+            for (int u = lo; u <= hi; u++) for (int v = near; v <= far; v++) {
+                if (u >= left && u <= right && v >= back && v <= front) continue;
+                for (int h = top; h >= foot - 12; h--) {
+                    AtlasCell cell = cells.at(u, h, v);
+                    if (cell == AtlasCell.FIRE || cell == AtlasCell.HOT || cell == AtlasCell.LAVA || cell == AtlasCell.FLOW) return true;
+                    if (h < foot && (cell.boxes.length > 0 || cell.water)) break;
+                }
+            }
+            left = lo; right = hi; back = near; front = far;
+        }
+        return false;
     }
 
     /** Nobody jumps over fire or lava. The next push of a mob would be the last. */

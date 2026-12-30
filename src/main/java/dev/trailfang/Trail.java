@@ -164,6 +164,9 @@ final class Trail implements Listener {
         if(e.getFinalDamage()<=0)return;
         Companion c=app.pets.get(e.getEntity().getUniqueId());
         if(c==null || c.wolf!=e.getEntity())return;
+        if (c.goal!=null) c.goal.crossing.damaged(e);
+        if (c.trek!=null && (e.getCause()==EntityDamageEvent.DamageCause.FIRE || e.getCause()==EntityDamageEvent.DamageCause.LAVA))
+            c.trek.struck(c.wolf.getLocation(),app.time);
         switch(e.getCause()) {
             case FALL, CONTACT, HOT_FLOOR, LAVA, FIRE, FREEZE, SUFFOCATION -> warn(c,c.wolf.getLocation(),true);
             default -> { }

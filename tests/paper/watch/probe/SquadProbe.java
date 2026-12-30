@@ -177,6 +177,8 @@ public final class SquadProbe extends JavaPlugin {
     }
 
     private void report() {
+        boolean patrol = Bukkit.getPluginManager().getPlugin("TrailFang").getConfig()
+            .getInt("combat.guard-pursuit-distance", 0) > 64;
         for (Lane l : this.lanes) {
             boolean all = java.util.Arrays.stream(l.up).allMatch(v -> v >= 0), home = java.util.Arrays.stream(l.back).allMatch(v -> v >= 0);
             boolean ok = switch (l.kind) {
@@ -185,7 +187,11 @@ public final class SquadProbe extends JavaPlugin {
                 case THIEF -> all && java.util.Arrays.stream(l.up).allMatch(v -> v < 210);
                 case MARCH -> all && l.spread >= 0 && l.spread < 5;
                 case TWO -> all && l.both * 4 < l.fighting;
-                case HOME -> all && home && java.util.Arrays.stream(l.far).max().orElse(0) - java.util.Arrays.stream(l.far).min().orElse(0) < 8;
+                // With remote pursuit, only two continue beyond Lure.STAY.
+                // The fixture heals every bite, so they abandon this chase.
+                case HOME -> all && home && (patrol ? java.util.Arrays.stream(l.far).filter(d -> d > 50).count() == 2
+                        && java.util.Arrays.stream(l.far).min().orElseThrow() < 42
+                    : java.util.Arrays.stream(l.far).max().orElse(0) - java.util.Arrays.stream(l.far).min().orElse(0) < 8);
                 case TEAMS -> Math.max(l.far[0], l.far[1]) > 50 && Math.min(l.far[0], l.far[1]) > 45 && Math.max(l.far[2], l.far[3]) < 42;
                 case APART -> l.up[0] >= 0;
             };

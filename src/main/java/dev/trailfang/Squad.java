@@ -158,6 +158,9 @@ final class Squad {
     }
 
     private static boolean joins(Companion m, Player p) {
+        if (m.patrol != null) return false; // the outing staggers its own departures
+        if (m.wolf.getLocation().distanceSquared(p.getLocation()) > Companion.SENTRY_SIGHT_RADIUS * Companion.SENTRY_SIGHT_RADIUS
+                && of(m).members.stream().anyMatch(c -> GuardPatrol.range(c, p) > 0)) return false;
         double range = PursuitPolicy.limit(m, p) - PursuitPolicy.SLACK;
         return m.grudge.foes.contains(p.getUniqueId()) && Reputation.guard(m, p) && m.app.time >= m.recallUntil
             && !Rules.sentryRetreat(m.retreating, m.wolf.getHealth() / m.maxHP(), m.app.cfg.retreat, m.bag.hasFood())

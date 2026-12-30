@@ -1,0 +1,16 @@
+--- a/src/main/java/dev/trailfang/Odds.java
++++ b/src/main/java/dev/trailfang/Odds.java
+@@ -58,6 +58 @@
+-            // Armor survives a blow, but it cannot keep the wolf on a ledge.
+-            // For this one heavy pursuer, count only the protection usable
+-            // on the first blow. On normal ground the pack still gets full credit.
+-            List<Foe> foes = foes(c, hunt.mobs());
+-            double cap = hunter == null ? Double.POSITIVE_INFINITY : foes.getFirst().damage();
+-            this.leaving = leave(!changed && this.leaving, loss(foes, strength(c, hunt.mobs())), spare(c, cap));
++            this.leaving = leave(!changed && this.leaving, loss(foes(c, hunt.mobs()), strength(c, hunt.mobs())), spare(c));
+@@ -169 +164 @@
+-    private static double spare(Companion c, double cap) {
++    private static double spare(Companion c) {
+@@ -175 +170 @@
+-            coat = Math.min(Vitals.remaining(body) * Vitals.durability(body), cap * share);
++            coat = Vitals.remaining(body) * Vitals.durability(body);

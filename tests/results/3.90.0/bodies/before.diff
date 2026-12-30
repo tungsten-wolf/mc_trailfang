@@ -1,0 +1,23 @@
+--- a/src/main/java/dev/trailfang/TrailFang.java
++++ b/src/main/java/dev/trailfang/TrailFang.java
+@@ -564,3 +564,2 @@
+-                        boolean stop = burn || edge || sculk || intoShaft;
+-                        if (stop || EdgeStop.crowd(c, from, to, half)) {
+-                            EdgeStop.brake(c, event, from, to, !stop);
++                        if (burn || edge || sculk || intoShaft) {
++                            event.setCancelled(true);
+--- a/src/main/java/dev/trailfang/Trek.java
++++ b/src/main/java/dev/trailfang/Trek.java
+@@ -840,12 +839,0 @@
+-    // A route may own the steering while a second body pushes across its edge.
+-    // Only override a walking step if it crosses a block boundary away from the next pad.
+-    boolean offCourse(Location from, Location to) {
+-        if (this.pads == null || this.flying || this.next >= this.pads.size()) return false;
+-        Pad aim = this.pads.get(this.next);
+-        if (aim.mode() != Mode.GROUND || (aim.way() != Way.WALK && aim.way() != Way.HOP)) return false;
+-        return crossesAway(from.getX(), to.getX(), aim.x()) || crossesAway(from.getZ(), to.getZ(), aim.z());
+-    }
+-
+-    static boolean crossesAway(double from, double to, double aim) {
+-        return Location.locToBlock(from) != Location.locToBlock(to) && (aim - from) * (to - from) <= 0;
+-    }

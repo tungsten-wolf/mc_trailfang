@@ -12,9 +12,8 @@ import org.bukkit.Location;
 import org.bukkit.World;
 
 /**
- * The chunks that hungry or bereaved guards keep loaded. This is the one place where TrailFang loads a chunk
- * for something else than calling a wolf to its owner. Only chunks that exist already are loaded, never more
- * than the limit for the whole server, and each camp gives its chunks back when it is done or its time is over.
+ * Shared, bounded chunk tickets for hunting, evacuation, patrol and post recovery.
+ * Only existing chunks are read. A moving team releases its previous steps.
  */
 final class WildChunks {
     private static final int AT_ONCE = 4;
@@ -82,8 +81,12 @@ final class WildChunks {
 
     private void arrived(Roster.Region r, Chunk chunk) {
         this.pending.remove(r);
-        // Without a chunk the entry stays, so that the camp does not ask for it again.
-        if (chunk != null && this.holders.containsKey(r)) this.take(chunk.getWorld(), r);
+        // Keep a missing chunk in the map so a camp never polls ungenerated
+        // terrain. A known chunk may have unloaded between callback and tick.
+        if (chunk == null || !this.holders.containsKey(r)) return;
+        World world = Bukkit.getWorld(r.world());
+        if (world != null && chunk.getWorld() == world && world.isChunkLoaded(r.x(), r.z())) this.take(world, r);
+        else this.holders.remove(r);
     }
 
     private void take(World world, Roster.Region r) {
@@ -92,9 +95,17 @@ final class WildChunks {
     }
 
     void release(Object camp) {
+        retain(camp, Set.of());
+    }
+
+    boolean holds(Roster.Region r) {
+        return this.held.contains(r);
+    }
+
+    void retain(Object camp, Set<Roster.Region> keep) {
         for (Iterator<Map.Entry<Roster.Region, Set<Object>>> it = this.holders.entrySet().iterator(); it.hasNext(); ) {
             var entry = it.next();
-            if (!entry.getValue().remove(camp) || !entry.getValue().isEmpty()) continue;
+            if (keep.contains(entry.getKey()) || !entry.getValue().remove(camp) || !entry.getValue().isEmpty()) continue;
             it.remove();
             this.give(entry.getKey());
         }

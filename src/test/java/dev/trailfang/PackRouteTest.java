@@ -446,7 +446,7 @@ public final class PackRouteTest {
                 return method.invoke(delegate,args);
             });
         Location start = new Location(world,2.5,-36,2.5);
-        RouteGround ground = new RouteGround(q.c,start,false,false);
+        RouteGround ground = new RouteGround(q.c,start,false,null);
         var floor = new RouteSearch.Pad(2,-36*16,2);
         check(floor.equals(ground.at(start)), "negative y floor");
         int before = reads[0];
@@ -454,16 +454,295 @@ public final class PackRouteTest {
         check(ground.stand(-1,floor.y(),2)==null && !ground.gap(16,floor.y(),2)
             && ground.stand(2,floor.y(),16)==null && reads[0]==before, "unloaded edge is not a gap");
         check(ground.at(start.clone().add(0,.5,0))==null, "airborne start");
-        var wide = new RouteGround(q.c,start,true,true);
+        var wide = new RouteGround(q.c,start,true,null);
         check(wide.stand(0,floor.y(),2)==null && wide.stand(2,floor.y(),2)!=null, "wide shoulder");
         q.lane.stage.game.blocks.put(CombatScenarioTest.cell(5,64,2),Material.LAVA);
-        RouteGround hot = new RouteGround(q.c,start,false,true);
+        RouteGround hot = new RouteGround(q.c,start,false,null);
         check(hot.stand(5,floor.y(),2)==null && hot.stand(4,floor.y(),2)==null
             && hot.stand(3,floor.y(),2)!=null, "lava and shoulder buffer");
         var end = new RouteSearch.Pad(10,floor.y(),3);
         var search = new RouteSearch(hot,floor,end,true);
         check(search.advance(100)==RouteSearch.Status.FOUND && search.path().stream().noneMatch(s ->
             Math.abs(s.pad().x()-5)<=1 && Math.abs(s.pad().z()-2)<=1), "cut through a hot shoulder");
+    }
+
+    private static void terrain() throws Exception {
+        var base=new BoundingBox(0,0,0,1,.5,1);
+        var upper=new BoundingBox(.5,.5,0,1,1,1);
+        var corner=new BoundingBox(.5,.5,.5,1,1,1);
+        var opposite=new BoundingBox(0,.5,0,.5,1,.5);
+        check(RouteGround.composite(Material.OAK_STAIRS,new BoundingBox[]{base,upper},.335)==16,
+            "two adjacent paws carry the body on a tread");
+        check(RouteGround.composite(Material.OAK_STAIRS,new BoundingBox[]{corner,base},.335)<0,
+            "one high corner cannot carry the wolf");
+        check(RouteGround.composite(Material.STONE,new BoundingBox[]{opposite,base,corner},.335)<0,
+            "diagonal corners are not a continuous tread");
+        check(RouteGround.composite(Material.OAK_STAIRS,new BoundingBox[]{upper},.335)<0,
+            "missing lower step");
+        check(RouteGround.composite(Material.POINTED_DRIPSTONE,new BoundingBox[]{base,upper},.335)<0,
+            "point is never a stable pad");
+        check(WeakGround.spare(18,40) && !WeakGround.spare(17.99,40)
+            && WeakGround.spare(10,20) && !WeakGround.spare(9.99,20), "reserve after a short strip");
+        check(WeakGround.is(Material.SWEET_BERRY_BUSH) && WeakGround.is(Material.MAGMA_BLOCK)
+            && !WeakGround.is(Material.LAVA) && !WeakGround.is(Material.FIRE)
+            && !WeakGround.is(Material.CACTUS), "weak ground whitelist");
+        double pace=3.12/12, distance=0;
+        for (int i=1;i<=12;i++) {
+            distance+=pace;
+            if (i==8) check(distance>2.32,"hind paws have cleared the raised lid before descent");
+            if (i<12) pace=Crossing.drift(pace,3.12-distance,12-i,i==1,true);
+        }
+        check(Math.abs(distance-3.12)<.001 && pace<.16,"brake inside the checked landing area");
+        var zone=new Heat.Banks(-8,-3,-8,3,-36,-36,4,-16,0,1,0);
+        check(zone.covers(-9,-37,-6) && !zone.covers(-9,-38,-6)
+            && !zone.covers(-9,-36,-7) && zone.covers(-8,-36,0),"negative bank bounds");
+        var flow=new Heat.Banks(8,1,8,1,64,64,9,1,0,17,0);
+        check(!flow.covers(1,64,0) && flow.covers(2,64,0) && !flow.covers(1,64,-1),
+            "a wolf within a projected front may move away from the source");
+        Queries q=new Queries();
+        var animal=q.lane.stage.wolf();
+        animal.at.set(4.25,64,.5);
+        Location from=animal.at.clone(), goal=from.clone().add(12,0,0);
+        var blocks=q.lane.stage.game.blocks;
+        q.tick();
+        check(ObstacleJump.plan(q.c,from,goal,1,0,12)==null,"never vault a player");
+        animal.target=null;
+        check(ObstacleJump.plan(q.c,from,goal,1,0,12)==null,"no jumping on flat ground");
+        check(Heat.closing(from,goal)==null,"do not turn a dry path into a detour");
+        blocks.put(CombatScenarioTest.cell(10,64,2),Material.LAVA);
+        var single=Heat.closing(from,goal);
+        check(single!=null && single.covers(10,64,0),"a source two blocks away can flood the landing");
+        q.lane.stage.game.levels.put(CombatScenarioTest.cell(10,64,2),3);
+        check(Heat.closing(from,goal)==null,"a shallow fringe does not start another full projection");
+        blocks.put(CombatScenarioTest.cell(10,64,-2),Material.LAVA);
+        q.lane.stage.game.levels.put(CombatScenarioTest.cell(10,64,-2),3);
+        var closing=Heat.closing(from,goal);
+        check(closing!=null && closing.covers(10,64,0) && !closing.covers(10,64,7),
+            "opposite flows close the centre but leave a dry shoulder");
+        blocks.put(CombatScenarioTest.cell(10,64,1),Material.STONE);
+        check(Heat.closing(from,goal)==null,"retaining wall blocks inward flow");
+        q.lane.stage.game.levels.clear();
+        blocks.remove(CombatScenarioTest.cell(10,64,-2));
+        check(Heat.closing(from,goal)==null,"a screened source does not reach the route");
+        blocks.remove(CombatScenarioTest.cell(10,64,1));
+        blocks.remove(CombatScenarioTest.cell(10,64,2));
+        blocks.put(CombatScenarioTest.cell(10,64,0),Material.LAVA);
+        check(Heat.closing(from,goal)!=null,"direct source on a running line");
+        blocks.remove(CombatScenarioTest.cell(10,64,0));
+        blocks.put(CombatScenarioTest.cell(10,64,1),Material.FIRE);
+        var shoulder=from.clone().add(6,0,-.3);
+        var closer=shoulder.clone().add(0,0,.35);
+        check(Heat.crowding(shoulder,closer) && !Heat.crowding(closer,shoulder)
+            && !Heat.crowding(closer,closer.clone().add(.25,0,0)), "move alongside or away, never deeper into a hot margin");
+        blocks.put(CombatScenarioTest.cell(10,63,0),Material.RED_WOOL);
+        var fuel=from.clone().add(6,0,0);
+        check(Heat.closing(from,goal)!=null && Heat.exposed(from,fuel),
+            "fire one block aside threatens wool during a stroll");
+        check(!Heat.exposed(fuel,fuel.clone().subtract(1,0,0)), "do not interrupt walking away");
+        blocks.remove(CombatScenarioTest.cell(10,63,0));
+        check(!Heat.exposed(from,fuel), "stone without fuel keeps its normal stroll checks");
+        blocks.put(CombatScenarioTest.cell(10,63,0),Material.RED_WOOL);
+        check(Heat.exposed(from,fuel.clone().subtract(1,0,0)), "check the edge of a combustible floor");
+        blocks.remove(CombatScenarioTest.cell(10,64,1));
+        for (int side : new int[]{-1,1}) {
+            blocks.put(CombatScenarioTest.cell(10,63,side),Material.LAVA);
+            var channel=Heat.closing(from,goal);
+            check(channel!=null && channel.covers(10,64,0) && !channel.covers(10,64,-4*side),
+                "an open channel can ignite its wool bank, leaving a dry bypass");
+            blocks.put(CombatScenarioTest.cell(10,64,side),Material.STONE);
+            check(Heat.closing(from,goal)==null, "do not project fire through a stone cover");
+            blocks.remove(CombatScenarioTest.cell(10,64,side));
+            blocks.remove(CombatScenarioTest.cell(10,63,0));
+            check(Heat.closing(from,goal)==null, "no ignition warning along an unbroken stone bank");
+            blocks.put(CombatScenarioTest.cell(10,63,0),Material.RED_WOOL);
+            blocks.remove(CombatScenarioTest.cell(10,63,side));
+        }
+        blocks.remove(CombatScenarioTest.cell(10,63,0));
+        movingHeat(q,from,goal);
+        var ledge=from.clone().add(.25,0,0);
+        var far=ledge.clone().add(3,0,0);
+        check(Crossing.forwardLip(q.c,ledge,far,12)!=null
+            && Crossing.forwardLip(q.c,ledge,ledge.clone().add(2,0,0),12)==null,
+            "take a later stride on the same long-gap takeoff only");
+        blocks.put(CombatScenarioTest.cell(5,66,0),Material.STONE);
+        q.tick();
+        check(Crossing.forwardLip(q.c,ledge,far,12)==null,"never pass through a mid-gap roof");
+        blocks.remove(CombatScenarioTest.cell(5,66,0));
+        blocks.put(CombatScenarioTest.cell(5,63,0),Material.MAGMA_BLOCK);
+        blocks.put(CombatScenarioTest.cell(6,63,0),Material.MAGMA_BLOCK);
+        q.tick();
+        var jump=ObstacleJump.plan(q.c,from,goal,1,0,12);
+        check(jump!=null && jump.ticks()==12 && jump.landing().getX()>7.4
+            && jump.landing().getX()<=7.8,"flight across two blocks of magma");
+        check(new RouteGround(q.c,from,false,closing).at(ledge)==null,
+            "bank detours leave clearance at a second hot edge");
+        check(new RouteGround(q.c,from,false,closing).at(ledge.clone().subtract(1,0,0))!=null,
+            "dry shoulder outside the magma margin stays available");
+        animal.target=q.lane.walker.entity;
+        check(ObstacleJump.plan(q.c,from,goal,1,0,12)==null,"no obstacle jump in PvP");
+        animal.target=null;
+        blocks.put(CombatScenarioTest.cell(5,66,0),Material.STONE);
+        q.tick();
+        check(ObstacleJump.plan(q.c,from,goal,1,0,12)==null,"low roof at the apex");
+        blocks.remove(CombatScenarioTest.cell(5,66,0));
+        blocks.put(CombatScenarioTest.cell(4,65,0),Material.STONE);
+        q.tick();
+        check(ObstacleJump.plan(q.c,from,goal,1,0,12)==null,"the first vertical step also needs headroom");
+        blocks.remove(CombatScenarioTest.cell(4,65,0));
+        blocks.put(CombatScenarioTest.cell(7,64,0),Material.WITHER_ROSE);
+        q.tick();
+        check(ObstacleJump.plan(q.c,from,goal,1,0,12)==null,"no withering landing after weak ground");
+        blocks.remove(CombatScenarioTest.cell(7,64,0));
+        for (var danger : List.of(Material.LAVA,Material.FIRE,Material.SOUL_FIRE,Material.LAVA_CAULDRON)) {
+            blocks.put(CombatScenarioTest.cell(6,64,0),danger);
+            q.tick();
+            check(ObstacleJump.plan(q.c,from,goal,1,0,12)==null,"no leap across "+danger);
+        }
+        blocks.remove(CombatScenarioTest.cell(6,64,0));
+        blocks.put(CombatScenarioTest.cell(8,63,0),Material.AIR);
+        q.tick();
+        check(ObstacleJump.plan(q.c,from,goal,1,0,12)==null,"landing needs supported stopping room");
+    }
+
+    private static void movingHeat(Queries q, Location from, Location goal) {
+        var blocks=q.lane.stage.game.blocks;
+        var levels=q.lane.stage.game.levels;
+        check(Heat.fuel(Material.LEAF_LITTER) && !Heat.fuel(Material.STONE),"fire in leaf litter");
+        blocks.put(CombatScenarioTest.cell(6,64,0),Material.FIRE);
+        Vector stride=new Vector(.16,0,0);
+        check(Heat.spreadAhead(q.c,from,stride)==null,"stone on the approach does not carry fire");
+        blocks.put(CombatScenarioTest.cell(5,64,0),Material.LEAF_LITTER);
+        var warning=Heat.spreadAhead(q.c,from,stride);
+        check(warning!=null && warning.from().getBlockX()==6 && warning.kind()==Hazards.Kind.HEAT,
+            "warn before the next patch of litter ignites");
+        check(Heat.spreadAhead(q.c,from,new Vector(-.16,0,0))==null
+            && Heat.spreadAhead(q.c,from,new Vector(0,0,.16))==null
+            && Heat.spreadAhead(q.c,from,new Vector())==null,"keep the retreat and parallel lane open");
+        blocks.put(CombatScenarioTest.cell(6,64,0),Material.SOUL_FIRE);
+        check(Heat.spreadAhead(q.c,from,stride)==null,"soul fire still needs the direct check, not a spread prediction");
+        blocks.remove(CombatScenarioTest.cell(5,64,0));
+        var lavaAhead=CombatScenarioTest.cell(6,64,0);
+        blocks.put(lavaAhead,Material.LAVA);
+        var initial=Heat.spreadAhead(q.c,from,stride);
+        check(initial!=null && initial.from().getBlockX()==6 && initial.radius()==Hazards.heatRadius(Material.LAVA),
+            "a walk chosen before a pour must turn before the first flow event");
+        q.c.retreating=true;
+        check(Heat.spreadAhead(q.c,from,stride)==null,"a possible spill alone should not redirect an active retreat");
+        q.c.retreating=false;
+        q.c.escape=goal;
+        check(Heat.spreadAhead(q.c,from,stride)==null,"do not replace an existing escape with a predicted spill");
+        q.c.escape=null;
+        check(Heat.spreadAhead(q.c,from,new Vector(-.16,0,0))==null && Heat.spreadAhead(q.c,from,new Vector(0,0,.16))==null,
+            "a covered side or receding source should not stop dry parallel travel");
+        blocks.put(CombatScenarioTest.cell(5,64,0),Material.STONE);
+        check(Heat.spreadAhead(q.c,from,stride)==null,"a wall blocks the first spill");
+        blocks.remove(CombatScenarioTest.cell(5,64,0));
+        levels.put(lavaAhead,6);
+        check(Heat.spreadAhead(q.c,from,stride)==null,"do not extrapolate a settled fringe");
+        levels.remove(lavaAhead);
+        blocks.remove(lavaAhead);
+        var shoulder=from.clone().add(.25,0,0);
+        var walker=q.lane.stage.wolf();
+        var oldRoute=walker.route;
+        for (int side : new int[]{-1,1}) {
+            var source=CombatScenarioTest.cell(6,64,side);
+            blocks.put(source,Material.LAVA);
+            walker.route=List.of();
+            check(Heat.spreadAhead(q.c,shoulder,stride)==null,"do not project an ended walk past its stop");
+            walker.route=List.of(goal);
+            var warningSide=Heat.spreadAhead(q.c,shoulder,stride);
+            check(warningSide!=null && warningSide.from().getBlockZ()==side,
+                "the lane next to a fresh source can fill on the first fluid tick");
+            check(Heat.spreadAhead(q.c,shoulder.clone().add(0,.9,0),new Vector(.16,.2,0))==null,
+                "the last part of a high step leaves the lower row behind");
+            blocks.put(lavaAhead,Material.STONE);
+            check(Heat.spreadAhead(q.c,shoulder,stride)==null,"a solid bank blocks side flow");
+            blocks.remove(lavaAhead);
+            levels.put(source,5);
+            check(Heat.spreadAhead(q.c,shoulder,stride)==null,"parallel travel past the edge of a flow");
+            levels.remove(source);
+            blocks.remove(source);
+        }
+        walker.route=oldRoute;
+        blocks.put(CombatScenarioTest.cell(2,64,0),Material.LAVA);
+        check(Heat.spreadAhead(q.c,from,new Vector(-.11,0,0))!=null,"the opposite approach also sees the leading edge");
+        blocks.remove(CombatScenarioTest.cell(2,64,0));
+        Location high=from.clone().add(0,1.1,0);
+        blocks.put(CombatScenarioTest.cell(4,64,0),Material.FIRE);
+        check(Heat.belowFlight(high,.34,.85) && !Heat.belowFlight(from,.34,.85),"clear a flame only above its full height");
+        blocks.put(CombatScenarioTest.cell(3,65,0),Material.LAVA);
+        check(!Heat.belowFlight(high,.34,.85),"a raised side flow can still touch the paws");
+        blocks.remove(CombatScenarioTest.cell(4,64,0));
+        blocks.remove(CombatScenarioTest.cell(3,65,0));
+        Location downhill=goal.clone().subtract(0,4,0);
+        blocks.put(CombatScenarioTest.cell(10,61,0),Material.LAVA);
+        check(Heat.closing(from,downhill)==null,"a pool under intact rock is not an exposed bank");
+        for (int y=62; y<=63; y++) blocks.put(CombatScenarioTest.cell(10,y,0),Material.AIR);
+        var bank=Heat.closing(from,downhill);
+        check(bank!=null && bank.covers(10,61,0) && !bank.covers(10,64,0),
+            "a descending approach measures the front at its own elevation");
+        blocks.put(CombatScenarioTest.cell(9,64,1),Material.LAVA);
+        var both=Heat.closing(from,downhill);
+        check(both!=null && both.covers(9,64,1) && both.covers(10,61,0) && !both.covers(10,66,0),
+            "a lower source cannot hide the upper rim of a cascade");
+        blocks.remove(CombatScenarioTest.cell(9,64,1));
+        for (int y=61; y<=63; y++) blocks.remove(CombatScenarioTest.cell(10,y,0));
+
+        var world=from.getWorld();
+        blocks.put(CombatScenarioTest.cell(10,64,1),Material.LAVA);
+        blocks.put(CombatScenarioTest.cell(10,63,1),Material.LAVA);
+        var stream=new Hazards.Zone(Hazards.Kind.HEAT,new Vector(10.5,64.5,1.5),new Vector(),
+            Hazards.heatRadius(Material.LAVA),0);
+        var shot=new Hazards.Zone(Hazards.Kind.SHOT,new Vector(10.5,64.5,1.5),new Vector(1,0,0),1,3);
+        var warnings=List.of(stream,shot);
+        levels.put(CombatScenarioTest.cell(10,63,1),8);
+        blocks.put(CombatScenarioTest.cell(10,62,1),Material.AIR);
+        check(Heat.besideFall(from,warnings)==warnings,"lava source always keeps its full alert");
+        levels.put(CombatScenarioTest.cell(10,64,1),3);
+        var aside=Heat.besideFall(from,warnings);
+        check(aside.get(0).radius()==1.35 && aside.get(1)==shot && warnings.get(0).radius()==2.65,
+            "flow drains into a shaft without changing the shared alerts");
+        blocks.remove(CombatScenarioTest.cell(10,62,1));
+        check(Heat.besideFall(from,warnings)==warnings,"short fall onto solid rock can spread sideways");
+        blocks.put(CombatScenarioTest.cell(10,63,1),Material.AIR);
+        check(!Heat.draining(world.getBlockAt(10,64,1)),"one empty cell is not an open shaft");
+        blocks.put(CombatScenarioTest.cell(10,62,1),Material.AIR);
+        check(Heat.draining(world.getBlockAt(10,64,1)),"a fresh flow above an open shaft");
+        blocks.put(CombatScenarioTest.cell(10,63,1),Material.LAVA);
+        blocks.put(CombatScenarioTest.cell(10,62,1),Material.LAVA);
+        levels.put(CombatScenarioTest.cell(10,62,1),12);
+        check(Heat.draining(world.getBlockAt(10,64,1)),"a continuous falling column drains");
+        blocks.put(CombatScenarioTest.cell(9,64,1),Material.LAVA);
+        var source=world.getBlockAt(9,64,1);
+        check(Heat.outlet(source,from) && !Heat.outlet(source,goal),"the column must drain away from the approach");
+        blocks.put(CombatScenarioTest.cell(9,64,0),Material.LAVA);
+        check(!Heat.outlet(source,from),"a second lateral flow overrides the draining side");
+        blocks.remove(CombatScenarioTest.cell(9,64,0));
+        blocks.remove(CombatScenarioTest.cell(9,64,1));
+        levels.put(CombatScenarioTest.cell(10,63,1),6);
+        check(!Heat.draining(world.getBlockAt(10,64,1)),"a horizontal bend can still advance");
+        for (int y=62; y<=64; y++) {
+            blocks.remove(CombatScenarioTest.cell(10,y,1));
+            levels.remove(CombatScenarioTest.cell(10,y,1));
+        }
+
+        Hazards fresh=new Hazards();
+        fresh.tick(100);
+        var across=new Location(world,15.5,64,.5);
+        blocks.put(CombatScenarioTest.cell(20,64,0),Material.LAVA);
+        check(!fresh.advancingLava(across),"a settled pool does not hurry a waiting wolf");
+        blocks.put(CombatScenarioTest.cell(21,64,0),Material.LAVA);
+        fresh.flow(new org.bukkit.event.block.BlockFromToEvent(world.getBlockAt(21,64,0),BlockFace.WEST));
+        blocks.remove(CombatScenarioTest.cell(21,64,0));
+        check(fresh.advancingLava(across) && fresh.changingHeat(goal),
+            "new lava reaches across the chunk border and the alert bucket");
+        check(!fresh.advancingLava(across.clone().add(0,3,0)),"floor separation limits the warning");
+        blocks.remove(CombatScenarioTest.cell(20,64,0));
+        check(!fresh.advancingLava(across),"do not hurry after a flow has been removed");
+        blocks.put(CombatScenarioTest.cell(20,64,0),Material.LAVA);
+        fresh.tick(180);
+        check(!fresh.advancingLava(across) && !fresh.changingHeat(goal),"expires after four seconds");
+        blocks.remove(CombatScenarioTest.cell(20,64,0));
     }
 
     private static void routeQuota() throws Exception {
@@ -906,6 +1185,7 @@ public final class PackRouteTest {
         bait();
         RouteSearchTest.verify();
         routeGround();
+        terrain();
         routeQuota();
         check(CombatScenarioTest.FAILURES.isEmpty(), "errors during simulation " + CombatScenarioTest.FAILURES);
         System.out.println("PackRouteTest PASSED (" + checks + " checks)");

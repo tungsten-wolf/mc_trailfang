@@ -1,0 +1,9 @@
+version,suite,scene,ownerX,trials,withEvent,ownerHurt,ownerHeatDeaths,reunited,thermal,ported,lost,reunitedAfterDeath
+3.89.0,nether,LAVASTEP,17.5,32,32,32,32,4,0,0,0,0
+3.89.0,drystep,LAVASTEP,21.5,32,32,0,0,17,0,0,0,0
+3.89.0,falls,LAVACREST,17.5,32,32,32,29,22,0,0,0,0
+3.89.0,drycrest,LAVACREST,21.5,32,32,0,0,17,0,0,0,0
+3.90.0,nether,LAVASTEP,17.5,32,32,32,32,32,0,0,0,0
+3.90.0,drystep,LAVASTEP,21.5,32,32,0,0,32,0,0,0,0
+3.90.0,falls,LAVACREST,17.5,32,32,32,29,32,0,0,0,0
+3.90.0,drycrest,LAVACREST,21.5,32,32,0,0,32,0,0,0,0

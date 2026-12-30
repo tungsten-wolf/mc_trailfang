@@ -103,13 +103,24 @@ final class Atlas {
         return (long) cx << 32 | cz & 0xFFFFFFFFL;
     }
 
+    // A short crossing can close while copies for a large detour are queued.
+    // Try the nearby banks first. Keep the usual full search for long trips.
+    static int firstMargin(AtlasSearch.Request ask) {
+        int span = Math.max(Math.abs(ask.x() - ask.gx()), Math.abs(ask.z() - ask.gz()));
+        return ask.jump() && span <= 24 ? 8 : MARGIN;
+    }
+
+    static void area(java.util.Set<Long> wanted, AtlasSearch.Request ask, int margin) {
+        int x1 = Math.min(ask.x(), ask.gx()) - margin >> 4, x2 = Math.max(ask.x(), ask.gx()) + margin >> 4;
+        int z1 = Math.min(ask.z(), ask.gz()) - margin >> 4, z2 = Math.max(ask.z(), ask.gz()) + margin >> 4;
+        for (int x = x1; x <= x2; x++) for (int z = z1; z <= z2; z++) wanted.add(key(x, z));
+    }
+
     /** Null when too much is waiting already. */
     Job ask(World world, AtlasSearch.Request ask, long now) {
         if (this.waiting.size() + this.running.size() >= MOST_WAITING) return null;
         Job job = new Job(world, ask, now);
-        int x1 = Math.min(ask.x(), ask.gx()) - MARGIN >> 4, x2 = Math.max(ask.x(), ask.gx()) + MARGIN >> 4;
-        int z1 = Math.min(ask.z(), ask.gz()) - MARGIN >> 4, z2 = Math.max(ask.z(), ask.gz()) + MARGIN >> 4;
-        for (int x = x1; x <= x2; x++) for (int z = z1; z <= z2; z++) job.wanted.add(key(x, z));
+        area(job.wanted, ask, firstMargin(ask));
         this.waiting.add(job);
         this.pump();
         return job;
@@ -132,10 +143,17 @@ final class Atlas {
             this.total += job.nanos;
             this.slowest = Math.max(this.slowest, job.nanos);
             // The way may lead through chunks that nobody had copied. Then look again with those.
-            if (found.end() == AtlasSearch.End.CLOSED && job.rounds < ROUNDS) {
+            boolean local = firstMargin(job.ask) < MARGIN;
+            if (found.end() == AtlasSearch.End.CLOSED && job.rounds < ROUNDS + (local ? 1 : 0)) {
                 World world = org.bukkit.Bukkit.getWorld(job.world);
                 job.missing.removeIf(k -> world == null || !world.isChunkLoaded((int) (k >> 32), (int) (long) k));
                 if (!job.missing.isEmpty()) {
+                    // A missing neighbour was closed to the worker. Restore all
+                    // three ordinary rounds, still at most six copies per tick.
+                    if (local && job.rounds == 1) {
+                        area(job.wanted, job.ask, MARGIN);
+                        job.wanted.removeAll(job.ground.keySet());
+                    }
                     job.wanted.addAll(job.missing);
                     job.missing.clear();
                     job.found = null;

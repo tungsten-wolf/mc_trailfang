@@ -1,0 +1,1007 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>다리와 현무암 삼각주에서의 밀림 · TrailFang 3.90.0</title>
+<style>
+:root{color-scheme:dark;--bg:#0e1518;--surface:#172226;--rim:#334347;--ink:#f0f5f3;--soft:#adbfbe;--ice:#76dfcd;--gold:#ffcb7b;--red:#ff967a;--muted:#77908f}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 system-ui,"Malgun Gothic",sans-serif;letter-spacing:-.018em;font-variant-numeric:tabular-nums;word-break:keep-all}
+main{width:min(1160px,94vw);margin:auto;padding:32px 0 52px}h1,h2,h3,p{margin:0}h1{font-size:clamp(28px,4.2vw,46px);letter-spacing:-.055em;line-height:1.3;margin:15px 0 12px}h2{font-size:23px;letter-spacing:-.045em}h3{font-size:16px}
+p,small{color:var(--soft)}small{font-size:13px}.caps{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.12em;color:var(--ice)}
+.top,.row,.titles,.filters,.controls,.legend,.score,.strip{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.top,.titles,.row,.strip{justify-content:space-between}
+.top{padding-bottom:14px;border-bottom:1px solid var(--rim)}.titles{margin:32px 0 13px}.titles span{color:var(--ice);font-size:14px;margin-right:9px}.legend{gap:16px;font-size:13px;color:var(--soft)}.legend i{display:inline-block;background:var(--c);height:9px;width:9px;border-radius:2px;margin-right:6px}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:11px;margin-top:22px}.metric,article,.well{border:1px solid var(--rim);background:var(--surface);border-radius:14px;min-width:0;overflow:hidden}
+.metric{padding:15px 19px}.big{font-size:32px;line-height:1.4;letter-spacing:-.06em;font-weight:720}.big em{font-size:14px;color:var(--soft);font-weight:500;font-style:normal;letter-spacing:0;margin-left:5px}
+.good{color:var(--ice)}.bad{color:var(--red)}.gold{color:var(--gold)}
+button,select,input{font:inherit;color:var(--ink);max-width:100%}button,select{border-radius:9px;background:#213136;border:1px solid #43565a;padding:8px 12px;cursor:pointer}button:hover,select:hover{background:#2b4144}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--ice);outline-offset:2px}
+option{background:#162328}#play{background:var(--ice);color:#112322;border-color:var(--ice);font-weight:700;min-width:76px}#play:hover{background:#a3eedf}.controls{margin:14px 0;gap:7px}.controls input{accent-color:var(--ice);flex:1;min-width:120px;cursor:pointer}.controls output{min-width:69px;text-align:center}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}.replay header{padding:13px 15px}.replay .legend{padding:0 15px 12px}.diagram{width:100%;height:auto;display:block;background:#111b1d}.facts{padding:13px 15px;min-height:100px}.summary{color:var(--soft);font-size:13px}.events{min-height:35px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;margin-top:4px}.events button,.jump{border-radius:6px;padding:2px 7px;line-height:1.7;font-size:13px}.events .past{color:var(--gold);border-color:#705035}
+.caption{margin:10px 0;color:var(--soft);font-size:14px}.filters{margin-bottom:13px}label{display:flex;align-items:center;gap:7px;color:var(--soft);font-size:14px}.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px;white-space:nowrap;text-align:right}th,td{padding:9px 14px;border-bottom:1px solid var(--rim)}th{color:var(--soft);font-size:13px;font-weight:600}tr:last-child td{border:0}td:first-child, th:first-child{text-align:left;position:sticky;left:0;background:var(--surface)}td:first-child{font-weight:630}tbody tr:hover td{background-color:#203238}td.bar{background-image:linear-gradient(90deg,#85432e77 var(--amt),transparent var(--amt))}td.risk{color:var(--gold);font-weight:650}
+.explain{border-left:2px solid var(--ice);padding:4px 13px;margin:14px 0;font-size:14px}.notice{margin:17px 0;padding:16px 18px}.notice p+p{margin-top:9px}summary{font-weight:630;cursor:pointer;margin:0 0 5px}.end{margin-top:25px;border-top:1px solid var(--rim);padding-top:14px}
+@media(max-width:740px){main{padding-top:18px}.pair{grid-template-columns:1fr}.metric{padding:10px}.big{font-size:24px}.metrics{gap:6px}.metric small{font-size:12px}.facts{min-height:auto}.controls output{min-width:auto}.controls #scrub{order:8;flex-basis:100%}#scenario{width:100%}.filters{gap:6px}.filters label{flex:1 1 48%}.filters select{flex:1;min-width:0}.titles{margin-top:25px}.legend{gap:10px}th,td{padding:9px}body{font-size:14px}}@media(max-width:470px){.metric:last-child{grid-column:1/-1}.metrics{grid-template-columns:1fr 1fr}.top{gap:6px}.top small{font-size:11px}}
+.switch{display:flex;gap:10px;flex-wrap:wrap;max-width:100%}#browse{border-color:#478175;color:var(--ice)}
+#siteFilters{padding:13px 16px;background:#142326}#siteFilters .filters{margin-bottom:5px}#nextCase:disabled{opacity:.48;cursor:default}
+@media(max-width:670px){.switch{width:100%}#siteFilters label{flex-basis:100%}#siteFilters select{flex:1}#browse{width:100%}}
+.repeat-grid{display:grid;grid-template-columns:repeat(12,1fr);gap:6px;margin:12px 0 14px}
+.repeat-grid button{display:grid;align-content:space-between;text-align:left;gap:2px;padding:6px 10px;background:linear-gradient(to top,#8c4839a8 var(--risk),#1a2a2d var(--risk));font-size:16px;font-weight:650}
+.repeat-grid small{color:#cfdddc;font-size:12px;font-weight:400}
+.repeat-grid button:hover,.repeat-grid button[aria-pressed=true]{border-color:var(--ice);box-shadow:inset 0 0 0 1px var(--ice)}
+@media(max-width:950px){.repeat-grid{grid-template-columns:repeat(8,1fr)}}
+@media(max-width:670px){.repeat-grid{grid-template-columns:repeat(6,1fr)}.repeat-grid button{padding:6px}.repeat-grid small{font-size:11px}}
+@media(max-width:370px){.repeat-grid{grid-template-columns:repeat(4,1fr)}}
+.top select{font-size:13px;padding:5px 10px}#what{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#score summary{cursor:pointer;color:var(--ice);font-weight:650}
+#score{padding:12px 15px;margin-top:12px}#score .filters{margin-top:13px}
+#score .earlier{color:var(--soft)}.stepUp{color:var(--red);font-weight:700}.stepDown{color:var(--ice);font-weight:700}
+#score .scroll{margin:0 -8px}#score p{margin:8px 0}
+.backLink{position:fixed;bottom:13px;right:14px;z-index:2;border-radius:100%;box-shadow:0 2px 14px #0004;color:var(--ice);width:40px;height:40px;padding:0}
+@media print{#backToTop,#jumpTo{display:none}}
+</style>
+</head>
+<body><main>
+<div class="top"><div class="caps">TRAILFANG / 3.90.0</div><div id="what"><small id="total"></small><select id="jumpTo" aria-label="항목으로 이동"></select></div></div>
+<button type="button" aria-label="맨 위로" title="맨 위로" id="backToTop" class="backLink" hidden>↑</button>
+<h1>큰 몹과 마주친 늑대는 어디로 밀릴까?</h1>
+<p>늑대와 몹은 서로 밀립니다. 공격이 없는 몸싸움과 공격 넉백을 나눠 봤습니다. ‘충돌 끔’은 원인을 구분하려고 이전에 별도 측정한 대조 기록입니다. 게임에 적용되는 기능은 없습니다.</p>
+<section id="metrics" class="metrics"></section>
+<details id="score" class="well">
+<summary>다섯 종류를 한눈에 비교하기 · 3.89.0 → 3.90.0</summary>
+<div class="filters">
+<label>지형<select id="scoreFloor"></select></label>
+<label>조건<select id="scoreMode"></select></label>
+</div>
+<p class="caption">선택한 조건의 같은 출발 번호끼리 비교합니다. 각 칸의 왼쪽은 3.89.0, 오른쪽은 3.90.0의 판 수입니다. 지형 피해는 열·낙하·마그마 블록 피해를 합쳐 한 판에 한 번만 셉니다.</p>
+<div id="scoreTable" class="scroll"></div>
+<p class="caption">세 칸 넘게 내려가도 중간에 착지하면 다치지 않을 수 있습니다. 제자리에서 높이 떠올랐다가 내려와도 낙하 피해가 생깁니다. 주인 피격은 모든 원인을 포함합니다.</p>
+</details>
+<div class="titles"><h2><span>01</span>같은 출발점, 두 기록</h2>
+<div class="switch"><button id="browse" type="button" aria-controls="siteFilters" aria-expanded="false">현무암 24곳 직접 비교</button><select id="scenario" aria-label="비교 사례"></select></div></div>
+<div id="siteFilters" class="well" hidden>
+<div class="filters">
+<label>상대<select id="chooseMob"></select></label>
+<label>비교<select id="chooseTest"></select></label>
+<label>지점<select id="chooseSite"></select></label>
+<button type="button" id="nextCase">다음 피해 사례</button></div>
+<small id="caseStats"></small></div>
+<div class="strip"><div class="legend"><span><i style="--c:var(--ice)"></i>늑대</span><span><i style="--c:var(--gold)"></i>몹</span><span><i style="--c:#c95731"></i>용암</span><span><i style="--c:#a897c8"></i>낙하 기록</span></div><small id="origin"></small></div>
+<div class="controls">
+<button id="play">재생</button><button id="prev" aria-label="한 틱 뒤로">−1</button><button id="next" aria-label="한 틱 앞으로">+1</button>
+<input type="range" min="1" max="110" value="52" id="scrub" aria-label="관측 틱">
+<output id="tick" for="scrub"></output><select id="pace" aria-label="재생 속도"><option value="200">0.25배</option><option value="100" selected>0.5배</option><option value="50">1배</option></select>
+</div>
+<div class="pair"><article id="left" class="replay"></article><article id="right" class="replay"></article></div>
+<p class="explain" id="note"></p>
+<p class="caption">위는 출발 지형과 실측 위치입니다. 아래 그래프에서 민트색은 늑대 발 높이, 금색 점선은 몹 충돌 상자의 윗면입니다. 두 높이 모두 출발 발판을 0으로 봅니다. 보라색 선은 오른쪽 눈금으로 읽는 누적 낙하 거리입니다. 기록된 사건을 누르면 해당 틱으로 이동합니다.</p>
+<div class="titles"><h2><span>02</span>지형별 위험</h2><small>표를 좌우로 밀어 세부 항목을 볼 수 있습니다.</small></div>
+<div class="filters"><label>환경<select id="version"></select></label><label>조건<select id="mode"></select></label><label>몹<select id="mob"></select></label></div>
+<div id="overview" class="well scroll"></div><p id="context" class="caption"></p>
+<details class="well notice" id="versionChange">
+<summary>3.89.0과 같은 출발 위치에서 새로 일어난 사고</summary>
+<p class="caption">위 표의 조건과 몹을 사용합니다. ‘이전만’은 3.89.0, ‘현재만’은 3.90.0에서만 일어난 판입니다. 지형과 처음 위치가 같아도 몹의 다음 행동과 산책 경로는 달라질 수 있습니다.</p>
+<label>비교할 사건<select id="eventType"><option value="hazard">늑대 지형 피해</option><option value="deaths">늑대 사망</option><option value="owner">주인 피해</option><option value="lava">용암 진입</option><option value="lower">1.01칸 초과 하강</option><option value="ports">순간이동</option></select></label>
+<div id="versionPairs" class="scroll"></div>
+</details>
+<div class="titles"><h2><span>03</span>이전 대조군과의 차이</h2><label>지형<select id="floor"></select></label></div>
+<div id="compare" class="well scroll"></div>
+<p class="caption">조건별로 같은 출발점을 썼습니다. 몹 AI와 공격 피해에는 무작위성이 있습니다. 충돌을 끈 과거 대조군도 몸의 위치가 겹치거나 전투 중에 직접 공격을 받을 수 있습니다.</p>
+<div class="titles"><h3>선택한 지형에서 늑대를 먼저 노린 전투</h3><small>3.90.0 · 몸 충돌 켬 · 몹별 24판</small></div>
+<div id="losses" class="well scroll"></div>
+<p class="caption">사망 원인은 마지막 피해 이벤트로 구분했습니다. 예를 들어 공격을 맞아 체력이 줄어든 뒤 용암에 닿아 죽었다면 열 피해 사망으로 셉니다. 직격은 늑대가 상대에게 한 번 이상 직접 피해를 받은 판입니다. 최초 표적은 바뀔 수 있습니다.</p>
+<div class="titles"><h2><span>04</span>파괴수 반복 시험</h2></div>
+<div id="repeats" class="well scroll"></div>
+<p class="caption">지점별로 파괴수의 공격을 막고 몸 충돌을 켜서 32회씩 반복했습니다. 1번은 용암 옆에서 제동이 반복된 곳, 14번은 파괴수가 아래에서 올라오는 곳, 23번은 진행 방향 옆에 낭떠러지가 있는 곳입니다. 이 지점들은 첫 시험에서 사고가 난 뒤 골랐습니다.</p>
+<div class="titles"><h3>14번에서 가장자리에 더 가깝게 서면</h3><label>출발점<select id="edgeGroup"></select></label></div>
+<div id="margin" class="well scroll"></div>
+<p class="caption">발이 바닥에 닿은 채 늑대 중심을 끝선 안쪽과 바깥쪽 0.125칸에 두고 파괴수를 지나가게 했습니다. 공격은 껐습니다. 늑대가 먼저 멀어지면 파괴수와 닿지 않을 수도 있습니다.</p>
+<div id="moreLip" hidden>
+<div class="titles"><h3>14번 · 파괴수와 닿을 때까지 같은 길을 걸었나요?</h3>
+<label>개체 시드<select id="lipSeed"><option value="ALL">둘 다</option><option>40459</option><option>108377</option></select></label></div>
+<div class="well scroll" id="lipTable"></div>
+<p class="caption">판을 짝지어 파괴수와 늑대 사이의 몸 충돌만 끄거나 켰습니다. ‘일치’는 게임에서 처음 두 몸이 겹친 틱이 같고 그때까지 양쪽 개체의 모든 표본 위치가 0.001칸 단위로 같았던 쌍입니다. ‘켰을 때만’은 켠 쪽에서만 지형 피해가 생긴 쌍입니다.</p>
+<div class="titles"><h3>이미 발이 끝에서 벗어난 순간에 시작하면</h3></div>
+<div class="well scroll" id="slipTable"></div>
+__LEDGE__
+<div class="filters"><button type="button" id="slip11">11번의 위치로 시작</button><button type="button" id="slip49">49번의 위치로 시작</button></div>
+<p class="caption">위의 끝선 비교 64판에서 다친 두 늑대의 좌표와 초기 속도를 사용했습니다. 몹과 늑대의 위치를 맞추고 처음부터 발밑 지지면을 없앴습니다. 실제 걷기 중 이 위치에 도달하는 빈도를 보여 주는 수치는 아닙니다.</p>
+</div>
+<div class="titles"><h3>다른 사고 지점의 이전 대조 기록</h3><label>버전<select id="resVersion"></select></label></div>
+<div id="residual" class="well scroll"></div>
+<p class="caption">배열이 같은 지점에서 몹이 없는 조건은 32회, 몹이 있는 조건은 다섯 종 각각 32회입니다. 첫 측정과는 별개의 반복 시험입니다.</p>
+<div class="titles"><h2><span>05</span>서버 기본 속도에서 다시 보기</h2><label>검사 조건<select id="normalMode"></select></label></div>
+<div id="clockTable" class="well scroll"></div>
+<p id="clockSummary" class="caption"></p>
+<div class="titles"><h2><span>06</span>용암 옆에서 늑대가 주인을 지켰나요?</h2><div class="filters"><label>먼저 노린 대상<select id="coverTarget"><option value="FIGHT">늑대</option><option value="HUNT">주인</option></select></label><label>구분<select id="coverGroup"></select></label></div></div>
+<div id="protection" class="well scroll"></div>
+<p class="caption">별도로 실시한 현무암 길 네 곳의 전투입니다. 최초 표적을 지정한 뒤에는 몹이 자유롭게 표적을 바꿀 수 있습니다. 주인 피격은 피해가 발생한 판 수이고, 첫 물기 전은 그중 첫 피해를 입을 때까지 늑대가 한 번도 물지 못한 판 수입니다. 몹 타격 횟수는 주인이 상대 몹에게 직접 맞은 횟수를 모두 더했습니다. 회피와 표적은 각각 늑대가 피하는 상태이거나 몹을 겨냥한 시간을 판당 평균으로 표시했습니다.</p>
+<div class="titles"><h2><span>07</span>15초 동안 좁은 다리에서 버티면</h2></div>
+<p class="caption">다리 양옆으로 용암을 8칸씩 넓혔습니다. 두 시점의 수치는 같은 판을 110틱과 300틱에 각각 집계한 결과입니다. 주인은 제자리에 서서 반격하지 않습니다. 공격 넉백은 네 조건에서 모두 허용했습니다.</p>
+<div class="filters">
+<label>상대<select id="basinMob"></select></label>
+<label>출발점<select id="basinFloor"></select></label>
+<label>최초 표적과 몸 충돌<select id="basinMode"></select></label>
+</div>
+<div id="basin" class="well scroll"></div>
+<p class="caption">생존 틱은 사망 시점까지, 주인 무피해 틱은 첫 피해 직전까지의 평균입니다. 각 판에서 최대 300틱까지 셉니다. 사후 피격은 늑대가 죽은 다음 틱부터 주인이 처음 맞은 판입니다. 위 사례 목록의 15초 기록에도 주인의 첫 피해를 표시했습니다.</p>
+<div class="titles"><h2><span>08</span>큐브가 주인을 용암으로 밀었나요?</h2></div>
+<p class="caption">T자 다리에서 마주친 큐브가 늑대나 주인을 밀 수 있는지 각각 바꿨습니다. 두 버전에서 조건마다 출발 번호 96개를 맞춰 110틱씩 시험했습니다. 공격과 그에 따른 넉백은 항상 허용했습니다.</p>
+<div class="filters">
+<label>상대<select id="cubeMob"></select></label>
+<label>최초 표적<select id="cubeTarget"></select></label>
+<label>큐브와 주인 몸 충돌<select id="cubeOwner"><option value="1">켬</option><option value="0">끔</option></select></label>
+</div>
+<div id="cubes" class="well scroll"></div>
+<p class="caption">주인 피격은 모든 원인을 포함합니다. 열 피해보다 앞선 직격과 수평 넉백은 서로 겹칠 수 있습니다. ‘이 버전만’은 같은 출발 번호로 다른 버전에서는 주인이 맞지 않은 판입니다. ‘늑대 쪽만’과 ‘주인 쪽만’은 각각 해당 몸 충돌 설정 하나만 뒤집었을 때 주인이 맞지 않은 판입니다. 난수 시작값과 버전별 엔티티 번호를 맞춰도 실제 공격 경로는 달라질 수 있습니다.</p>
+<div class="titles"><h2><span>09</span>착지한 뒤 마지막 발이 미끄러지면</h2>
+<label>시험 조건<select id="driftFloor"></select></label></div>
+<p class="caption">마그마 큐브와 닿지 않은 17번 사고를 따라 만들었습니다. 폭 한 칸 바닥의 끝에 선 늑대에게 출발 속도를 한 번만 줬습니다. 양쪽 가장자리와 여섯 속도를 세 번씩 시험했습니다. 이 표에서는 몹이 등장하지 않습니다.</p>
+<div id="drifts" class="well scroll"></div>
+<p class="caption">‘걸어서 복귀’는 피해나 순간이동에 앞서 20틱 이내에 발 전체가 원래 폭 한 칸 위에 다시 올라온 판입니다. 회복 시간은 해당 판에서 가장 늦게 돌아온 틱입니다. ‘아래로’에는 마른 턱을 걸어 내려간 경우도 포함합니다.</p>
+<div class="titles"><h2><span>10</span>같은 현무암 지점에서 열 번 싸운다면</h2>
+<label>상대<select id="repeatMob"></select></label></div>
+<p class="caption">3.90.0에서 몸 충돌을 켰을 때 늑대가 열·마그마·낙하 피해를 입은 판 수입니다. 각 지점을 누르면 그 자리에 선 10판씩을 비교합니다. 다른 지점을 누르거나 선택을 해제할 수 있습니다.</p>
+<div id="riskTiles" class="repeat-grid" role="group" aria-label="현무암 24곳의 지형 피해"></div>
+<div class="row"><strong id="repeatTitle" aria-live="polite"></strong><div class="switch"><button id="allSites">24곳 합계</button><button id="toSite" hidden>같은 곳의 첫 실험 다시 보기 ↑</button></div></div>
+<p class="caption" id="repeatNote"></p>
+<div id="revisit" class="well scroll"></div>
+<p class="caption">‘저항 1’ 두 줄은 같은 3.90.0에서 시험용 늑대의 넉백 저항 속성만 0에서 최댓값 1로 올린 별도 대조군입니다. 배포본의 능력치는 바뀌지 않았습니다. 이 저항이 모든 밀림을 없애지는 않습니다. 저항, 몸 충돌, 몹의 직접 피해를 구분해 보세요.</p>
+<p class="caption">늑대부터 노린 전투에서 몹과 늑대의 몸 충돌만 바꿨습니다. ‘이쪽만’은 충돌 설정을 바꾸면 지형 피해가 없던 판이고 ‘양쪽’은 두 조건에서 모두 피해가 난 판입니다. ‘넉백 선행’은 처음 위험이 기록된 틱이나 그 전에 넉백이 관측된 판입니다. 피해량은 직접 타격을 뺀 지형 피해의 합계입니다. 6 HP 이상인 판은 따로 셉니다. 개체별 난수와 호글린의 첫 탐지 시점은 맞췄지만 전투 도중 다른 선택을 할 수 있습니다.</p>
+<section id="moreSites" hidden>
+<div class="titles"><h2><span>11</span>다른 네 월드에서도 같은 결과가 나올까?</h2></div>
+<p class="caption">앞에서 본 24곳과 다른 현무암 삼각주 96곳입니다. 월드당 용암 근처 12곳, 낭떠러지 근처 12곳을 같은 방식으로 골랐습니다. 통과는 상대별로 한 번씩, 전투는 다섯 번씩 시도했습니다.</p>
+<div class="filters">
+<label>월드 시드<select id="otherSeed"></select></label>
+<label>상대<select id="otherMob"></select></label>
+<label>상황<select id="otherMode"><option value="FIGHT">늑대 표적</option><option value="PASS">공격 없이 통과</option><option value="CLEAR">몹 없음</option></select></label>
+</div>
+<p class="explain" id="otherReport" aria-live="polite"></p>
+<div id="otherTable" class="well scroll"></div>
+<p class="caption">늑대와 몹의 몸 충돌을 유지했습니다. ‘피해 지점’은 한 번이라도 지형 피해가 발생한 장소 수입니다. ‘이 버전만’은 같은 출발 번호의 다른 버전에서는 지형 피해가 없던 판입니다. 각 행의 수치는 겹칠 수 있습니다.</p>
+</section>
+<section id="moreContact" hidden>
+<div class="titles"><h3>마그마 큐브가 지나간 16번 지점</h3>
+<label>상대<select id="pressMob"></select></label></div>
+<p class="caption">시드 28657에서 몸이 겹치고 10틱 뒤 1 HP를 잃은 곳입니다. 이 지점을 골라 가속 시험 32회와 마그마 큐브의 20 TPS 시험 24회를 따로 진행했습니다. 두 조건 모두 공격은 막았습니다.</p>
+<div id="pressTable" class="well scroll"></div>
+<div class="row"><p class="caption" id="pressRate"></p><button type="button" id="toContact">16번의 마그마 큐브 재생</button></div>
+</section>
+<section id="moreWalk" hidden>
+<div class="titles"><h2><span>12</span>주인이 다리를 따라 네 칸 물러난다면</h2></div>
+<p class="caption">넓은 용암 위 T자 다리에서 300틱 동안 지켜봤습니다. 주인은 정지하거나, 첫 틱부터 또는 111틱부터 한 틱에 0.2칸씩 20틱 동안 걷습니다. 맞거나 밀리거나 발판을 잃으면 걸음을 멈춥니다. 끝까지 걸을 수 없었던 판도 셌습니다.</p>
+<div class="filters">
+<label>상대<select id="walkMob"></select></label>
+<label>최초 표적<select id="walkTarget"><option value="FIGHT">늑대</option><option value="HUNT">주인</option></select></label>
+<label>출발점<select id="walkFloor"><option value="ALL">두 곳 합계</option><option value="BASINTEE">중앙</option><option value="BASINRIM">끝</option></select></label>
+<label>주인 뒤 발판<select id="walkDeck"></select></label>
+</div>
+<div id="walkTable" class="well scroll"></div>
+<p id="platformText" class="explain" aria-live="polite"></p>
+<div class="titles"><h3>똑같이 네 칸 물러나고 발판만 바꾸면</h3></div>
+<div id="deckTable" class="well scroll"></div>
+<p class="caption">T자 교차로와 늑대 쪽은 그대로 두고 주인 쪽 마지막 세 칸을 바꿨습니다. 폭은 1칸 또는 7칸, 길이는 그대로 두거나 6칸을 덧댔습니다. 난간이 없는 같은 바닥입니다. 각 행에서 출발 번호와 첫 표적은 같습니다. ‘주인 피해’는 300틱 동안 주인이 한 번이라도 피해를 입은 판입니다. 상대 몹에게 직접 맞은 판과 열 피해를 입은 판은 겹칠 수 있습니다. ‘직격 뒤 열 피해’는 두 사건의 첫 시점을 비교해 직격이 한 틱 이상 앞선 경우입니다.</p>
+<p class="caption">‘추가 사망’과 ‘생존 전환’은 같은 출발 번호의 정지 조건과 비교합니다. ‘초반 차이’는 110틱 안에 주인이 맞았는지가 달라진 판입니다. 늦게 걷는 조건에서는 걷기 시작하기 전에도 결과가 바뀔 수 있어, 이 수치를 함께 봐야 합니다.</p>
+</section>
+<section id="moreGear" hidden>
+<div class="titles"><h2><span>13</span>갑옷이 있으면 얼마나 덜 다칠까?</h2></div>
+<p class="caption">같은 장소에서 맨몸과 내구도가 가득 찬 늑대 갑옷을 비교했습니다. ‘아래로’는 시작 높이보다 1.01칸 넘게 내려간 판, ‘용암’은 서버에서 실제로 용암 안에 있었던 판입니다. 체력 손실은 시작 체력 40과 마지막 체력의 차이입니다. 사망은 40 HP로 계산합니다.</p>
+<div class="filters">
+<label>상대<select id="coatMob"></select></label>
+<label>버전<select id="coatVersion"></select></label>
+<label>지형<select id="coatFloor"><option value="NATURAL">현무암 삼각주 24곳 · 110틱</option><option value="BASINTEE">T자 중앙 · 300틱</option><option value="BASINRIM">T자 끝 · 300틱</option></select></label>
+</div>
+<div id="coatTable" class="well scroll"></div>
+<p class="caption" id="coatText" aria-live="polite"></p>
+<details class="well notice"><summary>철수 시점과 첫 피해를 비교하기</summary>
+<p class="caption">해당 동작이 한 번이라도 나온 판에서 첫 시각의 중앙값을 구했습니다. 괄호 안은 관측 판 수입니다. 공격이 늑대 갑옷에 흡수돼도 직접 공격 이벤트가 있으면 포함합니다. ‘순간이동 후 주인 피격’은 늑대의 첫 순간이동 다음 틱부터 주인이 처음 맞은 경우입니다.</p>
+<div class="scroll" id="gearTimes"></div>
+</details>
+<p class="caption">현무암에서는 늑대를 첫 표적으로 두고 늑대와 몹 사이의 몸 충돌을 바꿨습니다. 다리에서는 모든 충돌을 허용한 채 첫 표적을 바꿨습니다. 갑옷 파손은 늑대가 살아 있는 동안 빈 슬롯을 관측했을 때 셉니다. ‘여기서만’은 같은 번호로 반대 장비 조건에서는 살았던 경우입니다.</p>
+<div id="repeatArmor" hidden>
+<div class="titles"><h3>갑옷 판단만 바꿔 다른 개체로 다시 싸우면</h3><label>지형<select id="repeatField"><option value="BRIDGE">T자 다리 · 300틱</option><option value="NATURAL">현무암 삼각주 · 110틱</option></select></label></div>
+<p class="caption">위에서 선택한 몹을 두 개의 다른 난수 시드로 비교합니다. 각 줄은 같은 지형과 개체를 쓴 조정 전후의 판 수입니다. 양쪽 모두 새 늑대 갑옷을 입었습니다. 다리는 두 출발점과 두 최초 표적을 합치고, 현무암에서는 늑대를 먼저 노렸습니다. 모두 몸이 부딪힙니다.</p>
+<div class="well scroll" id="repeatTable"></div>
+<p class="caption" id="repeatArmorNote"></p>
+</div>
+</section>
+<section id="moreShoulder" hidden>
+<div class="titles"><h2><span>14</span>주인을 다리에서 민 쪽은 누구일까?</h2></div>
+<p class="caption">늑대가 새 갑옷을 입고 주인은 가만히 있습니다. 주인과 몸이 부딪칠 수 있는 상대를 바꿨습니다. 늑대와 몹은 항상 서로 밀 수 있습니다. 몹의 공격과 넉백도 그대로입니다.</p>
+<div class="filters">
+<label>상대<select id="pushMob"></select></label>
+<label>최초 표적<select id="pushMode"><option value="FIGHT">늑대</option><option value="HUNT">주인</option></select></label>
+<label>출발점<select id="pushPlace"><option value="BASINTEE">T자 중앙</option><option value="BASINRIM">T자 끝</option><option value="ALL">두 곳 합계</option></select></label>
+<label>버전<select id="pushVersion"></select></label>
+</div>
+<div id="pushTable" class="well scroll"></div>
+<p class="explain" id="pushNotes" aria-live="polite"></p>
+<p class="caption">‘늑대 표적’은 주인과 몹이 처음 겹쳤을 때 몹이 늑대를 노린 판입니다. ‘열 피해만’은 상대 몹의 직격 없이 열 피해를 받은 판입니다. 충돌을 꺼도 두 몸은 같은 곳을 통과할 수 있습니다.</p>
+<div class="row">
+<button type="button" id="pushReplay">파괴수와 주인 충돌을 끄면</button>
+<button type="button" id="changeReplay">같은 자리에서 철수 시점 비교</button>
+</div>
+</section>
+<section id="morePits" hidden>
+<div class="titles"><h2><span>15</span>경비 늑대 밑의 바닥이 꺼지면</h2>
+<label>주인<select id="pitGuard"><option value="GUARD">접속 중</option><option value="GUARD_AWAY">접속 종료</option></select></label></div>
+<p class="caption">경비 늑대가 용암에 떨어진 뒤 위아래로 움직일 때 구조 대기 시간이 어떻게 달라지는지 비교합니다. 몹이 없는 별도 시험입니다. 150틱에 돌바닥을 복구했습니다. 각 버전의 첫 시도를 한 틱씩 볼 수 있습니다.</p>
+<div class="controls"><label for="pitClock">추락 후</label><input id="pitClock" type="range" min="1" max="170" value="65" step="1"><output id="pitTick" for="pitClock"></output></div>
+<div id="pitTable" class="well scroll"></div>
+<p class="caption" id="pitText"></p>
+<div id="postTable" class="well scroll"></div>
+<p class="caption" id="postText"></p>
+</section>
+<section id="moreColumn" hidden>
+<div class="titles"><h2><span>16</span>세 마리가 줄지어 건너면</h2></div>
+<p class="caption">주인이 25틱에 걸쳐 여섯 칸을 걸었습니다. 앞 늑대의 시작 위치를 고정하고 뒤에 두 마리를 1.1칸 간격으로 세웠습니다. 늑대와 몹, 동료, 주인 사이 모든 몸 충돌을 켰습니다.</p>
+<div class="filters">
+<label>길<select id="columnFloor"><option value="CROSS">한 칸 다리</option><option value="CROSSWIDE">세 칸 다리</option><option value="CROSSLAVA">현무암 길</option><option value="ALL">세 지형 합산</option></select></label>
+<label>통과 조건<select id="columnMode"><option value="PASS">몹과 몸 충돌</option><option value="CLEAR">몹 없음</option></select></label>
+<label>몹<select id="columnMob"></select></label>
+</div>
+<div id="columnTable" class="well scroll"></div>
+<div class="filters"><button id="lineFall">세 칸 다리 · 앞 늑대의 추락</button>
+<button id="linePack">한 칸 다리 · 세 마리 위치</button>
+<button id="lineHeat">현무암 길 · 세 마리 위치</button></div>
+<p class="caption" id="columnNote"></p>
+<p class="caption">110틱 안에 건너편의 평평한 바닥에 처음 설 때까지 순간이동하지 않았으면 걸어서 건넌 것으로 셉니다. 내려간 판은 어느 한 마리라도 출발점보다 1.01칸 넘게 낮아진 경우입니다. 몸이 겹치기만 해도 겹침으로 기록합니다. 겹침만으로 밀린 방향은 알 수 없습니다.</p>
+</section>
+<section id="moreRails" hidden>
+<div class="titles"><h2><span>17</span>다리 양쪽에 무엇을 놓을까?</h2><small>단면 그림은 길 가운데의 실제 충돌 높이와 폭 기준입니다.</small></div>
+<p class="caption">세 칸짜리 길의 양옆에 한 줄씩 더 놓았습니다. 난간의 효과와 길이 넓어진 효과를 구분하려고 다섯 칸 바닥만 놓은 조건도 같이 재봤습니다. 길 아래 여섯 칸에 용암이 있습니다.</p>
+<div class="filters">
+<label>버전<select id="railVersion"><option>3.90.0</option><option>3.89.0</option></select></label>
+<label>상황<select id="railMode"><option value="FIGHT">늑대를 노린 전투</option><option value="HUNT">주인을 노린 전투</option><option value="PASS">싸우지 않고 통과</option></select></label>
+<label>상대<select id="railMob"></select></label>
+<label>개체 시드<select id="railSeed"><option value="ALL">둘 다</option><option>91381</option><option>6043</option></select></label>
+</div>
+<div id="railTable" class="well scroll"></div>
+<p class="caption" id="railText" aria-live="polite"></p>
+<p class="caption">높이는 바닥부터 충돌면 위까지, 폭은 바닥 높이에서 두 충돌면 사이에 남는 공간입니다. 늑대가 위로 튕겼다가 제자리에 내려와도 낙하 피해를 입을 수 있습니다. 같은 판에서 여러 사건이 생길 수 있습니다.</p>
+</section>
+<section id="moreDepth" hidden>
+<div class="titles"><h2><span>18</span>삼각주의 바닥을 더 깊게 복원하면?</h2><small>원래 지형 24곳 · 개체 시드 2개 · 몸 충돌 유지</small></div>
+<p class="caption">발밑 여덟 칸에서 자른 지형과 네더의 Y 18까지 14~46칸을 복원한 지형을 비교했습니다. 두 시험 모두 출발 지면을 Y 192에 두었습니다. 위쪽 16개 층은 같습니다. 몹은 늑대를 먼저 노렸습니다.</p>
+<div class="filters">
+<label>상대<select id="depthMob"></select></label>
+<label>비교 항목<select id="depthMode"><option value="short">110틱 · 지하 복원</option><option value="long">300틱 · 복원 후 갑옷 비교</option></select></label>
+<label>개체 시드<select id="depthSeed"><option value="ALL">둘 다</option><option>78540</option><option>92137</option></select></label>
+</div>
+<div id="depthTable" class="well scroll"></div>
+<div id="depthLife" class="well scroll" hidden></div>
+<p class="caption" id="depthNote" aria-live="polite"></p>
+<div id="depthFalls" class="well scroll"></div>
+<p class="caption">첫 낙하 피해의 직전 지상 위치와 피해 다음 틱의 지상 위치를 비교합니다. 사망이나 순간이동 등으로 확인할 수 없는 판은 높이 비교에서 뺐습니다. ‘직격 직후’는 마지막으로 땅에 있던 틱의 바로 전 틱에 근접 공격을 맞은 판입니다. 그 공격만으로 떨어졌다고 단정할 수는 없습니다.</p>
+</section>
+<details class="well notice"><summary>시험 조건과 제한</summary>
+<p>기본 시험은 방어구 없는 성체 늑대 한 마리, 체력 40, 시작점당 110틱입니다. 시작 위치를 고정한 다음 늑대의 인식을 켭니다. 통과 시험에서 몹만 전진시키고 양쪽 공격은 취소합니다. 전투와 주인 추격 시험은 최초 표적만 정하고 AI에 맡깁니다. 철 골렘에는 적대 상태를 설정했습니다.</p>
+<p>현무암 삼각주는 같은 시드에서 고른 24곳을 복제했습니다. 12곳은 용암 옆, 12곳은 낭떠러지 옆입니다. 월드 전체를 무작위로 표본 추출한 결과는 아닙니다. 다른 다리와 현무암 길은 조건을 직접 맞춘 시험장입니다.</p>
+<p>열 피해는 화염·연소·용암 피해 이벤트를 셉니다. 용암 속에 있던 틱 수와는 다릅니다. 마그마 블록은 별도 집계합니다. 사망은 원인을 가리지 않고 세며, 낙하 피해는 실제 피해 이벤트만 셉니다. 한 판에서 여러 지표가 함께 나타날 수 있습니다.</p>
+<p>사례는 두 쪽에서 관측된 같은 출발 번호 중 왼쪽의 열 또는 낙하 피해가 큰 사례를 우선합니다. 따라서 전체 발생률은 표를 보세요. 늑대 위치는 틱 시작 시점, 피해는 해당 틱의 이벤트입니다. 순간이동·사망 이후 경로는 연결하지 않습니다.</p></details>
+<div class="end"><small>TrailFang · Paper 26.4 · 오프라인 관측 기록 · 시작점 기준 상대 좌표 · 시간 단위는 게임 틱</small></div>
+</main>
+<script>
+'use strict';
+const D=__PAYLOAD__, $=id=>document.getElementById(id);
+const mobs={ALL:'다섯 종',SLIME:'슬라임',MAGMA:'마그마 큐브',IRON:'철 골렘',RAVAGER:'파괴수',HOGLIN:'호글린',EMPTY:'몹 없음'};
+const modes={PASS:'통과 · 충돌 켬',OFF:'통과 · 이전 대조군',FIGHT:'전투 · 충돌 켬',FIGHTOFF:'전투 · 이전 대조군',HUNT:'주인 표적 · 충돌 켬',HUNTOFF:'주인 표적 · 이전 대조군',CLEAR:'몹 없는 대조군'};
+const contacts={both:'늑대와 몹',wolf:'늑대만',mob:'몹만',neither:'둘 다 끔'};
+const versions={'3.90.0':'3.90.0',beforeArmor:'철수 조정 전',beforeRefuge:'구조 대기 수정 전',resist:'저항 1 · 실험용',beforeCoast:'관성 제동 전',before:'제동 수정 전',brakeOnly:'제동만 수정',onBank:'조기 이탈 전',paper:'Paper 단독','3.89.0':'3.89.0',brake:'넉백 직후에도 제동'};
+const names={COAST:'착지 후 밀림',INWARD:'발판 안쪽으로',COOLED:'용암을 뺀 턱',BASINTEE:'넓은 용암 위 T자 중앙',BASINRIM:'넓은 용암 위 T자 끝',LEDGE:'현무암 가장자리',NATURAL:'현무암 삼각주',TEE:'T자 다리 중앙',RIM:'T자 다리 끝',BRIDGE:'한 칸 다리',WIDE:'세 칸 다리',RAIL:'한 칸 난간',TALL:'두 칸 난간',HIGH:'세 칸 난간',FLAT:'평지',PINCH:'현무암 길 끝',POOL:'현무암 교차로',DELTA:'현무암 좁은 길',CROSS:'추종 · 한 칸 다리',CROSSWIDE:'추종 · 세 칸 다리',CROSSLAVA:'추종 · 용암 옆',DROP8:'여덟 블록 낙하'};
+const causes={LAVA:'용암',FALL:'낙하',FIRE:'불',FIRE_TICK:'연소',HOT_FLOOR:'마그마 블록',ENTITY_ATTACK:'공격',ENTITY_SWEEP_ATTACK:'휩쓸기',CRAMMING:'끼임',SUFFOCATION:'질식'};
+const fmt=x=>x.toLocaleString('ko-KR'), num=x=>Number(x).toFixed(1);
+function choices(id,pairs,pick){const el=$(id);el.replaceChildren(...pairs.map(([k,name])=>new Option(name,k)));if(pairs.some(([k])=>k===pick))el.value=pick}
+const agg=(rows,field)=>rows.reduce((s,r)=>s+r[field],0);
+
+const metric=(name,value,denom,sub,cls)=>'<div class="metric"><small>'+name+'</small><div class="big '+cls+'">'+value+'<em>/ '+denom+'판</em></div><small>'+sub+'</small></div>';
+const stat=(series,version,mode,floor,mob='ALL')=>D.board.find(r=>r.series===series&&r.version===version&&r.mode===mode&&r.floor===floor&&r.mob===mob);
+let native=stat('main','3.90.0','PASS','NATURAL'),bare=stat('main','paper','PASS','NATURAL');
+let old=stat('site','3.89.0','PASS','NATURAL','RAVAGER'),newer=stat('site','3.90.0','PASS','NATURAL','RAVAGER');
+let tee=D.basin.find(g=>g.version==='3.90.0'&&g.floor==='ALL'&&g.mode==='FIGHT'&&g.mob==='RAVAGER');
+$('metrics').innerHTML=metric('현무암 · 통과 중 지형 피해',bare.hazard+' → '+native.hazard,native.n,'Paper 단독 → 3.90.0','good')+
+metric('파괴수 · 1번 지점 반복 사망',old.deaths+' → '+newer.deaths,newer.n,'3.89.0 → 3.90.0','good')+
+metric('T자 다리 · 파괴수전 사망',tee.dead300,tee.n,'3.90.0 · 15초 전투 · 넓은 용암 위','bad');
+function table(rows,columns,hot){
+ const head=columns.map(([key,title])=>'<th scope="col">'+title+'</th>').join('');
+ const lines=rows.map(row=>'<tr>'+columns.map(([key])=>{
+  const n=row[key], bar=key===hot&&n, risk=n>0&&['deaths','falls','thermal'].includes(key);
+  return '<td class="'+(risk?'risk ':'')+(bar?'bar':'')+'" style="--amt:'+(bar?100*n/row.n:0)+'%">'+n+'</td>';
+ }).join('')+'</tr>').join('');
+ return '<table><thead><tr>'+head+'</tr></thead><tbody>'+lines+'</tbody></table>';
+}
+const columns=[['name','지형'],['n','시도'],['overlap','몸 겹침'],['attacked','직격'],['thermal','열 피해'],['falls','낙하 피해'],['fallsNoLower','시작 높이 유지¹'],['hotFloor','마그마 블록'],['hazard','지형 피해'],['deaths','늑대 사망'],['ports','순간이동'],['ownerHurt','주인 피격']];
+choices('version',['3.90.0','3.89.0','before','brakeOnly','onBank','beforeCoast','paper','brake'].map(k=>[k,versions[k]]));
+choices('mob',Object.entries(mobs).filter(([k])=>k!=='EMPTY'));
+function mainRows(v){
+ return D.board.filter(r=>v==='brake'?r.series==='brake':(r.series==='main'||r.series==='hunt')&&r.version===v);
+}
+function controls(){
+ const keys=mainRows($('version').value).map(r=>r.mode);
+ choices('mode',Object.entries(modes).filter(([k])=>keys.includes(k)),$('mode').value);
+ renderTable();
+}
+function renderTable(){
+ const mode=$('mode').value,v=$('version').value;
+ $('mob').disabled=mode==='CLEAR';
+ const m=mode==='CLEAR'?'EMPTY':$('mob').value;
+ const z=mainRows(v).filter(r=>r.mode===mode&&r.mob===m).map(r=>({...r,name:names[r.floor]}));
+ const total={name:'전체'};
+ for(const [k] of columns.slice(1))total[k]=agg(z,k);
+ $('overview').innerHTML=table([...z,total],columns,'hazard');
+ const versionsReady=(v==='3.90.0'||v==='3.89.0')&&!mode.startsWith('HUNT');
+ $('versionChange').hidden=!versionsReady;
+ if(versionsReady){
+  const k=$('eventType').value;
+  const rows=D.extra.changes.filter(r=>r.mob===m&&r.mode===mode).map(r=>{
+   const a=r[k+'Old'],b=r[k+'New'],both=r[k+'Both'];
+   return {name:names[r.floor],n:r.n,before:a+both,after:b+both,a,b,both,neither:r.n-a-b-both};
+  });
+  const sum={name:'전체'};
+  for(const tag of ['n','before','after','a','b','both','neither'])sum[tag]=agg(rows,tag);
+  $('versionPairs').innerHTML=table([...rows,sum],[['name','지형'],['n','짝 수'],['before','3.89.0'],['after','3.90.0'],['a','이전만'],['b','현재만'],['both','둘 다'],['neither','둘 다 없음']],'b');
+ }
+ $('context').textContent=(v==='brake'?'공격으로 밀린 직후에도 제동하는 설정입니다. ':'')+
+ '지형 피해는 열·낙하·마그마 블록 피해 중 하나라도 발생한 판입니다. ¹ 낙하 피해가 났지만 관측된 발 높이가 출발점보다 낮아진 적이 없는 판입니다. 호글린이 평지에서 띄운 경우도 포함됩니다. '+
+ (v==='brakeOnly'?'몸이 밀릴 때의 제동만 고친 중간 버전입니다. 용암보다 높고 단단한 발판에 서 있어도 피하는 경우가 있었습니다. ':'')+
+ (v==='onBank'?'낮은 용암 옆의 발판까지 고치고 큰 몹과 교전한 뒤 일찍 빠지는 판단을 넣기 전의 중간 버전입니다. ':'')+
+ (v==='beforeCoast'?'발을 걸친 채 멈춘 뒤 용암 쪽으로 미끄러지는 현상을 고치기 전입니다. ':'')+
+ (mode.startsWith('HUNT')?'최초 표적을 주인으로 설정했습니다. 주인이 한 번이라도 피해를 받은 판은 '+total.n+'판 중 '+agg(z,'ownerHurt')+'판입니다.':'');
+}
+function compare(){
+ const f=$('floor').value,v='3.90.0';
+ const z=mainRows(v).filter(r=>r.floor===f&&r.mob==='ALL').map(r=>({...r,name:modes[r.mode]}));
+ $('compare').innerHTML=table(z,[['name','3.90.0'],...columns.slice(1)],'hazard');
+ const fights=mainRows(v).filter(r=>r.floor===f&&r.mode==='FIGHT'&&r.mob!=='ALL').map(r=>({...r,name:mobs[r.mob]}));
+ $('losses').innerHTML=table(fights,[['name','상대'],['overlap','몸 겹침'],['attacked','직격'],['ownerHurt','주인 피격'],['thermal','열 피해'],['falls','낙하 피해'],['deaths','총 사망'],['fatalAttack','공격 사망'],['fatalHeat','열 피해 사망'],['fatalFall','낙사']],'deaths');
+}
+choices('floor',Object.entries(names).filter(([k])=>mainRows('3.90.0').some(r=>r.floor===k)));
+$('version').onchange=controls;$('mode').onchange=renderTable;$('mob').onchange=renderTable;$('floor').onchange=compare;
+$('eventType').onchange=renderTable;
+controls();compare();
+const sites={site:1,ledge:14,margin:14,ridge:23,site4:4,site9:9,site11:11,site20:1,ridge20:23};
+const rr=D.board.filter(r=>['site','ridge','ledge'].includes(r.series)&&r.mode==='PASS'&&r.mob==='RAVAGER')
+ .sort((a,b)=>a.series===b.series?['3.89.0','before','brakeOnly','onBank','3.90.0'].indexOf(a.version)-['3.89.0','before','brakeOnly','onBank','3.90.0'].indexOf(b.version):sites[a.series]-sites[b.series])
+ .map(r=>({...r,name:sites[r.series]+'번'+' · '+versions[r.version]}));
+$('repeats').innerHTML=table(rr,[['name','지점 · 버전'],['n','시도'],['overlap','몸 겹침'],['thermal','열 피해'],['falls','낙하 피해'],['fallDamage','총 낙하 피해량'],['deaths','늑대 사망'],['ports','순간이동'],['ownerHurt','주인 피격']],'deaths');
+choices('edgeGroup',[['both','모두'],['inside','안쪽 0.125칸'],['outside','바깥쪽 0.125칸']]);
+function showMargin(){
+ const rows=D.edge.filter(r=>r.start===$('edgeGroup').value)
+  .map(r=>({...r,name:versions[r.version]+' · '+modes[r.mode]}));
+ $('margin').innerHTML=table(rows,[['name','버전 · 조건'],...columns.slice(1)],'hazard');
+}
+$('edgeGroup').onchange=showMargin;showMargin();
+
+choices('resVersion',['3.90.0','3.89.0','before','brakeOnly','onBank'].map(k=>[k,versions[k]]));
+function updateResidual(){
+ const repeatRows=D.board.filter(r=>r.version===$('resVersion').value&&['site4','site9','site11'].includes(r.series)&&['ALL','EMPTY'].includes(r.mob))
+  .map(r=>({...r,name:sites[r.series]+'번 · '+modes[r.mode]}));
+ $('residual').innerHTML=table(repeatRows,[['name','지점 · 조건'],...columns.slice(1)],'hazard');
+}
+$('resVersion').onchange=updateResidual;updateResidual();
+choices('coverGroup',[['ALL','네 지형 전체'],...['PINCH','POOL','DELTA','CROSSLAVA'].map(k=>[k,names[k]]),
+ ...Object.keys(mobs).filter(k=>k!=='ALL'&&k!=='EMPTY').map(k=>[k,mobs[k]])]);
+function updateCover(){
+ const k=$('coverGroup').value;
+ const rows=D.protection.filter(r=>r.mode===$('coverTarget').value).filter(r=>k==='ALL'?r.floor==='ALL'&&r.mob==='ALL':r.mob===k||r.floor===k)
+  .map(r=>({...r,n:r.rounds,name:versions[r.version],deaths:r.lost}));
+ $('protection').innerHTML=table(rows,[['name','버전'],['n','시도'],['hurt','주인 피격'],['beforeBite','첫 물기 전'],['directHits','몹 타격 횟수'],['meanEscape','회피 틱'],['meanTarget','표적 틱'],['thermal','열 피해'],['falls','낙하 피해'],['deaths','늑대 사망'],['port','순간이동']],'hurt');
+}
+$('coverTarget').onchange=updateCover;$('coverGroup').onchange=updateCover;updateCover();
+choices('normalMode',['PASS','FIGHT'].map(k=>[k,modes[k]]));
+function normalTable(){
+ const series=['site20','ridge20','tee20'];
+ const list=D.board.filter(r=>series.includes(r.series)&&r.mob==='RAVAGER'&&r.mode===$('normalMode').value)
+   .map(r=>({...r,name:(r.series==='tee20'?names[r.floor]:sites[r.series]+'번')+' · '+versions[r.version]}));
+ list.sort((a,b)=>series.indexOf(a.series)-series.indexOf(b.series)||a.floor.localeCompare(b.floor));
+ $('clockTable').innerHTML=table(list,[['name','지점 · 버전'],...columns.slice(1)],'hazard');
+}
+$('normalMode').onchange=normalTable;normalTable();
+$('clockSummary').textContent='파괴수만 따로 20 TPS로 설정해 '+D.pace.length+'개 묶음을 실행했습니다. 각 묶음에서 첫 틱과 110번째 틱 사이를 측정한 실제 속도는 '+Math.min(...D.pace).toFixed(2)+'~'+Math.max(...D.pace).toFixed(2)+' TPS였습니다. 전투 조건은 T자 다리 두 곳에서만 확인했습니다.';
+
+choices('basinMob', Object.entries(mobs).filter(([k])=>k!=='EMPTY'),'RAVAGER');
+choices('basinFloor', [['ALL','두 출발점 합계'],['BASINTEE',names.BASINTEE],['BASINRIM',names.BASINRIM]]);
+choices('basinMode',[['FIGHT','늑대 · 켬'],['FIGHTOFF','늑대 · 끔'],['HUNT','주인 · 켬'],['HUNTOFF','주인 · 끔']]);
+function showBasin(){
+ const list=D.basin.filter(r=>r.floor===$('basinFloor').value && r.mode===$('basinMode').value && r.mob===$('basinMob').value)
+   .map(r=>({...r,name:versions[r.version]}));
+ $('basin').innerHTML=table(list,[['name','버전'],['n','판'],['heat110','열 피해 110틱'],['heat300','300틱'],['falls','낙하 피해'],['dead110','사망 110틱'],['dead300','300틱'],['survival','생존 틱'],['hurt110','주인 피격 110틱'],['hurt300','300틱'],['ownerLate','사후 피격'],['ownerDirect','주인 직격'],['ownerHeat','첫 피해가 열'],['ownerSafe','주인 무피해 틱'],['ports','순간이동']],'dead300');
+}
+for(const id of ['basinFloor','basinMob','basinMode'])$(id).onchange=showBasin;
+showBasin();
+
+choices('cubeMob', ['MAGMA','SLIME'].map(k=>[k,mobs[k]]));
+choices('cubeTarget', [['FIGHT','늑대'],['HUNT','주인']]);
+function showCubes(){
+ const filter=$('cubeTarget').value;
+ const rows=D.cubes.filter(r=>r.mob===$('cubeMob').value && r.mode===filter && r.ownerContact===+$('cubeOwner').value)
+   .map(r=>({...r,position:r.floor==='TEE'?'중앙':'끝',collision:r.wolfContact?'켬':'끔'}))
+   .sort((a,b)=>b.floor.localeCompare(a.floor)||b.wolfContact-a.wolfContact||a.version.localeCompare(b.version));
+ $('cubes').innerHTML=table(rows,[['position','T자 다리'],['collision','늑대 충돌'],['version','버전'],['n','판'],['hurt','주인 피격'],['directHurt','직격'],['ownerHeat','열 피해'],['directThenHeat','직격 후 열'],['pushedThenHeat','넉백 후 열'],['newHere','이 버전만'],['onlyThisCollision','늑대 쪽만'],['onlyThisOwner','주인 쪽만'],['thermal','늑대 열 피해'],['lost','늑대 사망']],'hurt');
+}
+for(const id of ['cubeMob','cubeTarget','cubeOwner'])$(id).onchange=showCubes;
+showCubes();
+
+choices('driftFloor', [['COAST','용암 쪽으로 밀림'],['COOLED','같은 위치 · 용암 없음'],['INWARD','발판 안쪽으로 이동']]);
+function driftTable(){
+ const rows=['3.89.0','beforeCoast','3.90.0'].map(v=>{
+  const sub=D.drifts.filter(r=>r.version===v&&r.floor===$('driftFloor').value), full=sub.filter(r=>r.within20);
+  return {version:versions[v],n:sub.length,thermal:agg(sub,'heat'),ports:agg(sub,'port'),stopped:agg(sub,'brake'),
+     below:agg(sub,'below'),back:full.length,last:full.length?Math.max(...full.map(r=>r.firstFull)):'—'};
+ });
+ $('drifts').innerHTML=table(rows,[['version','버전'],['n','판'],['thermal','열 피해'],['ports','순간이동'],['stopped','제동'],['below','아래로'],['back','걸어서 복귀'],['last','최대 회복 틱']],'thermal');
+}
+$('driftFloor').onchange=driftTable;
+driftTable();
+
+let active, t=52, running=0, cards=[], maxFall=4, limit=110, deep=false;
+const ice='#76dfcd',gold='#ffcb7b',fade='#a3b9b7',violet='#b9a4eb',white='#f0f5f3';
+function cut(info){return info.series.startsWith('contact16')?D.extra.site.field:D.terrain[sites[info.series]??(Number(info.run)%24)]}
+function ground(info,i,z){
+ let f=info.floor;
+ if(f==='NATURAL'||f==='LEDGE')return cut(info).tiles[(z+6)*15+i+1];
+ if(f==='FLAT')return [0,0];
+ if(['COAST','COOLED','INWARD'].includes(f)){
+  if(i!==5&&i!==7)return [0,0];
+  return f==='COOLED'?[-1,0]:[0,1];
+ }
+ if(f==='DROP8')return i<=2?[0,0]:[-8,0];
+ const a=Math.abs(z);
+ if(f==='CROSSLAVA'){
+  if(i>21)return [-16,3];
+  const pattern=((i*29+a*13+Math.floor(+info.run/2)*7)%17+17)%17;
+  if(!z||i<4||a===10||i>=13)return [0,0];
+  if(a>1&&pattern>5)return [a>2&&pattern>=9?(pattern-8)%4+1:0,0];
+  return [0,a>1&&pattern===5?2:1];
+ }
+ if(f==='CROSS'||f==='CROSSWIDE'){
+  if(i<=3||i>=14)return a<=6?[0,0]:[-6,1];
+  return a<=(f==='CROSS'?0:1)?[0,0]:[-6,1];
+ }
+ if(f==='TEE'||f==='RIM'||f.startsWith('BASIN')){
+  if(i===6&&a<=9||i>6&&i<=13&&a===0||i>=14&&i<=22&&a<=6)return [0,0];
+  const half=f.startsWith('BASIN')?19:11;
+  return i>22||a>half?[-16,3]:a===half||i===22?[-6,0]:[-6,1];
+ }
+ if(i<=3||a<=1)return [0,0];
+ if(a===2&&i<=13)return [f==='RAIL'?1:f==='TALL'?2:3,0];
+ return [-6,1];
+}
+function frame(side,obj){
+ const i=obj.info, root=$(side);
+ const title=(i.series==='brake'?versions.brake:i.series==='resist'?versions.resist:versions[i.version]);
+ const packName=i.group==='pack'?'세 마리':'한 마리';
+ const status=i.collision?'주인과 충돌 · '+contacts[i.collision]:i.series==='column'?packName+' · '+modes[i.mode]:modes[i.mode];
+ root.innerHTML='<header class="row"><h3>'+title+'</h3><small>'+status+'</small></header><canvas class="diagram" width="1080" height="780" role="img" aria-label="늑대 실측 위치와 높이 그래프"></canvas><div class="facts"><div class="summary"></div><div class="events"></div></div>';
+ const canvas=root.querySelector('canvas'), ctx=canvas.getContext('2d');ctx.scale(2,2);
+ const events=root.querySelector('.events');
+ const marks=[];
+ const mark=(time,label)=>{
+  const btn=document.createElement('button');btn.textContent=time+'틱 '+label;btn.onclick=()=>{stop();paint(time)};
+  events.append(btn);marks.push([btn,time]);
+ };
+ const items=[];
+ if(+i.touch>0)items.push([+i.touch,'첫 겹침']);
+ const apex=obj.p.reduce((p,q)=>p[2]>=q[2]?p:q);
+ if(apex[2]>=1.5 && (+i.firstPort<0 || apex[0]<+i.firstPort))items.push([apex[0],'발 최고점 +'+apex[2].toFixed(2)+'칸']);
+ if(obj.b.length)items.push([obj.b[0][0],'첫 제동']);
+ if(+i.knockBefore>0)items.push([+i.knockBefore,'넉백']);
+ if(+i.firstPort>0)items.push([+i.firstPort,'순간이동']);
+ for(const [time,why,n]of obj.h)items.push([time,(causes[why]||why)+(obj.foot?' 이벤트 ':' −')+n]);
+ if(+i.contact>0)items.push([+i.contact,'주인과 몹 첫 겹침']);
+ if(+i.shift>0)items.push([+i.shift,'주인 첫 이동']);
+ if(+i.drop>0)items.push([+i.drop,'주인 하강']);
+ if(+i.ownerFirst>0)items.push([+i.ownerFirst,'주인 첫 피해 · '+(causes[i.ownerCause]||i.ownerCause)]);
+ items.sort((a,b)=>a[0]-b[0]).forEach(([time,label])=>mark(time,label));
+ if(!marks.length)events.textContent='접촉·제동·피해 없음';
+ return {obj,ctx,marks,summary:root.querySelector('.summary')};
+}
+function paintSide({obj,ctx:c,marks,summary}){
+ const i=obj.info,n=Math.min(t,obj.p.length),p=obj.p[n-1],drop=obj.f[n-1],dead=+i.lost&&t>=obj.p.length;
+ const owner=obj.foot?.[t-1],blue='#65c4ff';
+ const tag=(s,x,y,color=fade,weight=14,align='left')=>{
+  c.fillStyle=color;c.font='500 '+weight+'px system-ui, sans-serif';c.textAlign=align;c.fillText(s,x,y)
+ };
+ const box=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h)};
+ const path=(list,pt,color,thick=2,breaks=false)=>{
+  c.beginPath();c.strokeStyle=color;c.lineWidth=thick;let last;
+  for(const v of list){let a=pt(v);if(!a){last=null;continue}
+   const hop=breaks&&last&&Math.hypot(a[0]-last[0],a[1]-last[1])>45;
+   if(last&&!hop)c.lineTo(...a);else c.moveTo(...a);last=a;
+  }c.stroke()
+ };
+ c.clearRect(0,0,540,390);box(0,0,540,390,'#111b1d');
+ const file=i.series==='column',junction=['TEE','RIM','BASINTEE','BASINRIM'].includes(i.floor);
+ const unit=file?11.25:junction?9.25:18;
+ const span=file?10:junction?12:6, lo=junction?-3:-1, hi=file?22:junction?25:13;
+ const x=a=>14+(a-lo)*unit,z=b=>12+(b+span+.5)*unit;
+ for(let k=-span;k<=span;k++)for(let j=lo;j<=hi;j++){
+  const [h,type]=ground(i,j,k);
+  const color=type===1?'#a94427':type===2?'#955724':type===3?'#101719':'hsl(182 11% '+(26+2.7*h)+'%)';
+  box(x(j),z(k-.5),unit-1,unit-1,color);
+  if(type===0&&h&&h>=-5)tag((h>0?'+':'')+h,x(j+.5),z(k)+3.5,'#acbebd',10,'center');
+ }
+ c.save();c.beginPath();c.rect(x(lo),z(-span-.5),270,234);c.clip();
+ const hist=obj.p.slice(0,n);
+ path(hist,u=>u[9]==null?null:[x(u[9]),z(u[11])],gold,1.7,true);
+ path(hist,u=>[x(u[1]),z(u[3])],ice,2.7,true);
+ if(p[9]!=null){
+  const a=x(p[9]),b=z(p[11]),sz=+i.width*unit;
+  box(a-sz/2,b-sz/2,sz,sz,'#ffcb7b39');c.strokeStyle=gold;c.lineWidth=1.7;c.strokeRect(a-sz/2,b-sz/2,sz,sz)
+ }
+ if(owner){
+  path(obj.foot.slice(0,t),u=>u[1]?[x(u[2]),z(u[4])]:null,blue,2.5,true);
+  if(owner[1]){
+   const px=x(owner[2]),pz=z(owner[4]);
+   c.beginPath();c.moveTo(px,pz-7);c.lineTo(px+6,pz);c.lineTo(px,pz+7);c.lineTo(px-6,pz);c.closePath();
+   c.fillStyle=blue;c.fill();c.strokeStyle='#132123';c.stroke();
+  }
+ }
+ for(const [index,tail] of (obj.tails||[]).entries()){
+  const q=tail[t-1];if(!q)continue;
+  c.beginPath();c.arc(x(q[1]),z(q[3]),4.3,0,2*Math.PI);c.fillStyle=index?blue:violet;c.fill();
+  c.strokeStyle='#132123';c.lineWidth=1.2;c.stroke();
+ }
+ const xx=x(p[1]),zz=z(p[3]);
+ c.beginPath();c.arc(xx,zz,5.4,0,2*Math.PI);c.fillStyle=dead?'#ff8266':ice;c.fill();c.strokeStyle='#132123';c.lineWidth=1.6;c.stroke();c.restore();
+ tag('발 높이',305,31);tag((p[2]>0?'+':'')+p[2].toFixed(2)+' 블록',305,61,ice,24);
+ if(owner){
+  tag('주인 발 높이',305,91);tag(owner[1]?owner[3].toFixed(2)+' 블록':'기록 종료',305,119,blue,23);
+ }else{
+  tag('누적 낙하 거리',305,91);tag(drop?drop[1].toFixed(2)+' 블록':'별도 측정 없음',305,119,violet,drop?23:17);
+ }
+ tag('남은 체력',305,149);tag(dead?'사망':num(p[7])+' / 40',305,175,dead?'#ff987e':white,22);
+ box(305,186,203,5,'#39484b');box(305,186,203*(dead?0:p[7]/40),5,ice);
+ tag('X '+p[1].toFixed(2)+'   Z '+p[3].toFixed(2),305,210);
+ tag(p[9]==null?'몹 없음':'몹 윗면 '+(p[10]+Number(i.height)).toFixed(2)+' 블록',305,229,gold);
+ if(owner)tag('파괴수 표적 · '+({O:'주인',W:'늑대',N:'미지정 또는 기타'}[obj.target[t-1]]||'없음'),305,248,blue);
+ else tag('제동 '+obj.b.filter(u=>u[0]<=t).length+'회',305,248,fade);
+ const tx=j=>45+(j-1)*442/(limit-1), y=v=>266+(4-v)*(deep?4.35:7.2),fy=v=>354-v*86/maxFall;
+ for(const value of (deep?[4,0,-4,-8,-12,-16]:[4,0,-4,-8])){
+  box(45,y(value),442,1,'#304145');tag(''+value,34,y(value)+4,fade,12,'right')
+ }
+ for(const tick of (limit===300?[1,50,110,150,200,250,300]:[1,25,50,75,100,110]))tag(tick,tx(tick),377,fade,12,'center');
+ if(obj.f.length){
+  tag(maxFall,495,272,violet,12);tag('0',495,357,violet,12);
+  path(obj.f,u=>[tx(u[0]),fy(u[1])],violet)
+ }
+ c.save();c.beginPath();c.rect(43,260,446,102);c.clip();
+ c.setLineDash([4,3]);
+ path(obj.p,u=>u[9]==null?null:[tx(u[0]),y(u[10]+Number(i.height))],gold,1.4,true);
+ c.setLineDash([]);
+ path(obj.p,u=>[tx(u[0]),y(u[2])],ice,2.2,true);
+ if(owner)path(obj.foot,u=>u[1]?[tx(u[0]),y(u[3])]:null,blue,2.1);
+ c.restore();
+ for(const [time] of obj.h)box(tx(time)-1,260,2,10,'#ff967a');
+ box(tx(t),259,1.5,99,'#f4fdf7');
+ summary.textContent='전체 기록  ·  겹침 '+i.overlaps+'틱   ·  '+(obj.foot?'열 피해 이벤트 ':'열 피해 ')+num(i.thermal)+'   ·  낙하 피해 '+num(i.fallDamage)+'   ·  직격 '+i.direct+'회   ·  순간이동 '+i.ports+'회';
+ for(const [button,time] of marks)button.classList.toggle('past',time<=t);
+}
+function paint(time){
+ t=Math.min(limit,Math.max(1,Math.round(time)));$('scrub').value=t;$('tick').textContent=t+' / '+limit+'틱';
+ for(const c of cards)paintSide(c)
+}
+function stop(){clearInterval(running);running=0;$('play').textContent=t===limit?'다시 재생':'재생'}
+function go(){
+ if(running){stop();return}if(t>=limit)paint(1);
+ $('play').textContent='일시정지';running=setInterval(()=>{paint(t+1);if(t>=limit)stop()},+$('pace').value)
+}
+const pairs=[
+ ['통과 · 충돌 켬과 끔','3.90.0','PASS','3.90.0','OFF'],
+ ['전투 · 충돌 켬과 끔','3.90.0','FIGHT','3.90.0','FIGHTOFF'],
+ ['주인 표적 · 충돌 켬과 끔','3.90.0','HUNT','3.90.0','HUNTOFF'],
+ ['통과 · 이전 버전과 비교','3.89.0','PASS','3.90.0','PASS'],
+ ['전투 · 이전 버전과 비교','3.89.0','FIGHT','3.90.0','FIGHT'],
+ ['통과 · Paper와 비교','paper','PASS','3.90.0','PASS'],
+ ['전투 · Paper와 비교','paper','FIGHT','3.90.0','FIGHT'],
+ ['통과 · 제동만 수정한 경우','brakeOnly','PASS','3.90.0','PASS'],
+ ['전투 · 제동만 수정한 경우','brakeOnly','FIGHT','3.90.0','FIGHT'],
+ ['통과 · 조기 이탈 도입 전과 비교','onBank','PASS','3.90.0','PASS'],
+ ['전투 · 조기 이탈 도입 전과 비교','onBank','FIGHT','3.90.0','FIGHT'],
+ ...['3.89.0','brakeOnly','onBank','paper'].flatMap(v=>[[versions[v]+' · 통과 충돌 비교',v,'PASS',v,'OFF'],
+  ...v==='paper'?[]:[[versions[v]+' · 전투 충돌 비교',v,'FIGHT',v,'FIGHTOFF']]])
+];
+choices('chooseMob',Object.entries(mobs).filter(([k])=>k!=='EMPTY'&&k!=='ALL'),'RAVAGER');
+choices('chooseTest',pairs.map(([title],j)=>[String(j),title]),'1');
+function expand(row){
+ const p=row.path.map((values,j)=>{
+  const [x,y,z,hp,mx,my,mz]=values.map(n=>n==null?null:n/1000);
+  return [j+1,x,y,z,null,null,null,hp,null,mx,my,mz];
+ });
+ return {...row,p};
+}
+function both(site){
+ const [,v,m,u,n]=pairs[+$('chooseTest').value];
+ const get=(ver,mode)=>D.paths[[ver,$('chooseMob').value,mode,site].join('/')];
+ return [get(v,m),get(u,n)];
+}
+const hit=r=>r.h.length>0;
+const environment=r=>+r.info.thermal>0||+r.info.fallDamage>0||r.h.some(e=>e[1]==='HOT_FLOOR');
+function decide(){
+ const [a,b]=both(+$('chooseSite').value);
+ const status=row=>{
+  const i=row.info;
+  return [i.lost==='1'?'사망 ('+(causes[i.fatal]||i.fatal)+')':'생존','주인 피격 '+i.ownerHits+'회',
+          +i.touch>0?'첫 겹침 '+i.touch+'틱':'겹침 없음'].join(' · ');
+ };
+ return {left:expand(a),right:expand(b),note:'왼쪽은 '+status(a)+' / 오른쪽은 '+status(b)};
+}
+let cases=[];
+function selectSites(){
+ const label=r=>environment(r)?'지형 피해':+r.info.lost?'사망':hit(r)?'직격':'무피해';
+ const sites=D.terrain.map((_,j)=>both(j));
+ cases=sites.flatMap(([a,b],j)=>environment(a)||environment(b)?[j]:[]);
+ if(!cases.length)cases=sites.flatMap(([a,b],j)=>hit(a)||hit(b)?[j]:[]);
+ const options=sites.map(([a,b],j)=>[String(j),j+'번 · '+label(a)+' / '+label(b)]);
+ choices('chooseSite',options,$('chooseSite').value||String(cases[0]??0));
+ $('nextCase').disabled=cases.length===0;
+ const incidents=k=>sites.filter(z=>environment(z[k])).length;
+ $('caseStats').textContent='지형 피해는 24판 중 왼쪽 '+incidents(0)+'판, 오른쪽 '+incidents(1)+'판입니다. 지점별 결과는 왼쪽 / 오른쪽 순서입니다.';
+}
+$('chooseSite').onchange=pick;
+$('chooseMob').onchange=$('chooseTest').onchange=()=>{selectSites();pick()};
+$('nextCase').onclick=()=>{
+ if(!cases.length)return;
+ $('chooseSite').value=String(cases.find(j=>j>+$('chooseSite').value)??cases[0]);pick();
+};
+$('browse').onclick=()=>{
+ const open=$('siteFilters').hidden;
+ $('siteFilters').hidden=!open;$('scenario').hidden=open;
+ $('browse').setAttribute('aria-expanded',String(open));
+ $('browse').textContent=open?'추천 사례로 돌아가기':'현무암 24곳 직접 비교';
+ if(open)selectSites();
+ pick();
+};
+function pick(){
+ stop();active=$('siteFilters').hidden?D.views[+$('scenario').value]:decide();
+ cards=[frame('left',active.left),frame('right',active.right)];
+ const i=active.left.info;
+ limit=i.series==='basin'?300:110;$('scrub').max=limit;
+ deep=cards.some(c=>c.obj.p.some(p=>p[2]<-8.5));
+ let where=names[i.floor];if(i.floor==='NATURAL'||i.floor==='LEDGE'){const u=cut(i);where+=' · 원본 바닥 '+[u.x,u.y,u.z].join(', ')}
+ $('origin').textContent=mobs[i.mob]+(i.mob==='EMPTY'?'':' · 폭 '+Number(i.width)+'칸')+' · '+where+' · #'+i.run;
+ $('note').textContent=active.note;
+ maxFall=Math.max(4,Math.ceil(Math.max(0,...cards.flatMap(c=>c.obj.f.map(v=>v[1])))/4)*4);
+ const ev=active.left.h.find(e=>e[1]==='FALL'||e[1]==='LAVA')||active.left.h[0];
+ const other=active.right.h[0];
+ paint(active.left.foot&&i.contact>0?+i.contact:i.series==='site'?65:ev?ev[0]:other?other[0]:+i.touch>0?+i.touch+6:35);stop()
+}
+choices('scenario',D.views.map((v,j)=>[String(j),v.name]));
+$('scenario').onchange=pick;$('play').onclick=go;
+$('prev').onclick=()=>{paint(t-1);stop()};$('next').onclick=()=>{paint(t+1);stop()};
+$('pace').onchange=()=>{if(running){stop();go()}};
+$('scrub').oninput=e=>{paint(+e.target.value);stop()};
+choices('repeatMob',Object.entries(mobs).filter(([key])=>!['ALL','EMPTY'].includes(key)),'HOGLIN');
+let repeatedSite=-1;
+function deltaRows(){
+ const rows=D.repeated.filter(r=>r.mob===$('repeatMob').value);
+ const ref=rows.filter(r=>r.mode==='FIGHT' && r.version==='3.90.0');
+ const display=rows.filter(r=>r.site===repeatedSite)
+        .map(r=>({...r, name:versions[r.version], facing:r.mode==='FIGHT'?'켬':'끔', deaths:r.lost}));
+ const current=ref.find(r=>r.site===repeatedSite);
+ const full=repeatedSite<0, place=D.terrain[repeatedSite];
+ const label=full?'현무암 24곳':repeatedSite+'번 · 원본 바닥 '+[place.x,place.y,place.z].join(', ');
+ $('repeatTitle').textContent=mobs[current.mob]+' · '+label;
+ $('toSite').hidden=full;
+ $('repeatNote').textContent='몸 충돌을 켠 '+current.n+'판 중 지형 피해가 3.89.0에서만 난 경우는 '+current.saved+'판, 3.90.0에서만 난 경우는 '+current.newRisk+'판입니다. 3.90.0에서 낙하 피해가 난 '+current.falls+'판 중 '+current.sameLevelFalls+'판은 발의 높이가 출발점 밑으로 내려간 적이 없었습니다.';
+ for(const [j,node] of [...$('riskTiles').children].entries()){
+  const r=ref.find(v=>v.site===j);
+  node.setAttribute('aria-pressed', String(j===repeatedSite));
+  node.setAttribute('aria-label',j+'번 지점, '+r.n+'판 중 지형 피해 '+r.hazard+'판');
+  node.style.setProperty('--risk',(100*r.hazard/r.n)+'%');
+  node.innerHTML='<small>'+j+'번</small>'+r.hazard;
+ }
+ $('revisit').innerHTML=table(display,[['name','버전과 대조군'],['facing','몸 충돌'],['n','판'],['hazard','지형 피해'],['harm','지형 피해량'],['light','1 HP'],['sixPlus','6 HP 이상'],['thisOnly','이쪽만'],['both','양쪽'],['knockFirst','넉백 선행'],['noOverlap','겹침 없이 피해'],['thermal','열 피해'],['falls','낙하'],['deaths','늑대 사망'],['owners','주인 피격'],['ports','순간이동'],['allDamage','모든 피해량']],'hazard');
+}
+for(let i=0;i<D.terrain.length;i++){
+ const b=document.createElement('button');
+ b.onclick=()=>{repeatedSite=i===repeatedSite?-1:i;deltaRows()};
+ $('riskTiles').appendChild(b);
+}
+$('allSites').onclick=()=>{repeatedSite=-1;deltaRows()};
+$('toSite').onclick=()=>{
+ if(repeatedSite<0)return;
+ if($('siteFilters').hidden)$('browse').click();
+ $('chooseMob').value=$('repeatMob').value;
+ $('chooseTest').value=String(pairs.findIndex(([,a,m,b,n])=>a==='3.89.0'&&b==='3.90.0'&&m==='FIGHT'&&n==='FIGHT'));
+ selectSites();$('chooseSite').value=String(repeatedSite);pick();
+ $('chooseSite').focus({preventScroll:true});
+ $('siteFilters').scrollIntoView({block:'start'});
+};
+$('repeatMob').onchange=deltaRows;
+deltaRows();
+const {other,walk,pits,seats}=D.extra;
+const groups=Object.entries(mobs).filter(([key])=>key!=='EMPTY');
+let supplemental=0;
+if(other){
+ $('moreSites').hidden=false;
+ const seeds=[...new Set(other.map(r=>r.world))].filter(k=>k!=='ALL');
+ choices('otherSeed',[['ALL','전체'],...seeds.map(k=>[k,k])]);
+ choices('otherMob',groups);
+ supplemental+=agg(other.filter(r=>r.world==='ALL'&&['ALL','EMPTY'].includes(r.mob)),'n');
+ function otherSummary(){
+  const seed=$('otherSeed').value,key=$('otherMode').value,empty=key==='CLEAR',mob=empty?'EMPTY':$('otherMob').value;
+  $('otherMob').disabled=empty;
+  const rows=['3.89.0','3.90.0'].map(v=>{
+   const r=other.find(a=>a.world===seed&&a.mob===mob&&a.mode===key&&a.version===v);
+   return {...r,name:v+' · '+(empty?'몹 없음':'충돌 켬')};
+  });
+  const [a,b]=rows;
+  $('otherReport').textContent=(empty?'몹 없음':mobs[mob]+' · 충돌 켬')+'  /  각 '+fmt(a.n)+'판 중 지형 피해 '+a.hazard+' → '+b.hazard+'판, 늑대 사망 '+a.deaths+' → '+b.deaths+'판, 주인 피격 '+a.ownerHurt+' → '+b.ownerHurt+'판';
+  $('otherTable').innerHTML=table(rows,[['name','비교 조건'],['n','시도'],['hazard','지형 피해'],['affectedSites','피해 지점'],['sixPlus','6 HP 이상'],['falls','낙하'],['thermal','열'],['hotFloor','마그마'],['deaths','사망'],['ownerHurt','주인 피격'],['thisVersionOnly','이 버전만'],['ports','순간이동']],'hazard');
+ }
+ for(const id of ['otherSeed','otherMob','otherMode'])$(id).onchange=otherSummary;
+ otherSummary();
+}
+if(walk){
+ $('moreWalk').hidden=false;
+ choices('walkMob',groups,'RAVAGER');
+ const shapes={plain:'기본 · 1 × 3',long:'길게 · 1 × 9',wide:'넓게 · 7 × 3',both:'넓고 길게 · 7 × 9'};
+ choices('walkDeck',Object.entries(shapes).filter(([s])=>walk.some(r=>r.deck===s)));
+ supplemental+=agg(walk.filter(r=>r.mob==='ALL'&&r.floor==='ALL'),'n');
+ function moves(){
+  const deck=$('walkDeck').value;
+  const matches=walk.filter(v=>v.mode===$('walkTarget').value&&v.floor===$('walkFloor').value&&v.mob===$('walkMob').value);
+  const rows=[0,1,111].map(t=>{
+   const r=matches.find(v=>v.start===t&&v.deck===deck);
+   return {...r,name:t===0?'정지':t===1?'바로 이동':'111틱부터',complete:t?r.complete:'—'};
+  });
+  $('walkTable').innerHTML=table(rows,[['name','출발'],['n','시도'],['hurt300','주인 피해'],['ownerDirect','주인 직격'],['heatAny','주인 열 피해'],['directThenHeat','직격 뒤 열 피해'],['dead300','늑대 사망'],['heat300','늑대 열 피해'],['survival','생존 틱'],['complete','4칸 완주'],['addedDeaths','추가 사망'],['avoidedDeaths','생존 전환'],['changedBefore','초반 차이']],'hurt300');
+  $('platformText').textContent='주인 쪽 마지막 발판에서 바로 걸어간 뒤 중심부터 끝까지 '+(['both','long'].includes(deck)?'7.5':'1.5')+'칸이 남습니다. 이 조건에서 늑대가 죽은 뒤 처음 맞은 판은 '+rows[1].ownerLate+'판입니다.';
+  const results=matches.filter(v=>v.start===1).map(r=>({...r,name:shapes[r.deck]}));
+  $('deckTable').innerHTML=table(results,[['name','주인 쪽 발판'],['n','시도'],['hurt300','주인 피해'],['ownerDirect','주인 직격'],['heatAny','주인 열 피해'],['directThenHeat','직격 뒤 열 피해'],['ownerLate','늑대 사후 피격'],['dead300','늑대 사망'],['heat300','늑대 열 피해'],['complete','4칸 완주'],['ownerSafe','주인 무피해 틱']],'heatAny');
+ }
+ for(const id of ['walkMob','walkTarget','walkFloor','walkDeck'])$(id).onchange=moves;
+ moves();
+}
+if(D.extra.site){
+ $('moreContact').hidden=false;
+ const {stats,pace}=D.extra.site;
+ supplemental+=agg(stats,'n');
+ choices('pressMob',Object.entries(mobs).filter(([m])=>m!=='ALL'),'MAGMA');
+ function recap(){
+  const rows=stats.filter(s=>s.mob===$('pressMob').value).map(s=>({...s,
+   name:versions[s.version]+' · '+(s.series==='contact16'?'가속':'20 TPS')+' · '+({PASS:'충돌 켬',OFF:'충돌 끔',CLEAR:'몹 없음'}[s.mode])}));
+  $('pressTable').innerHTML=table(rows,[['name','조건'],['n','시도'],['overlap','몸 겹침'],['lower4','4칸 이상 아래'],['hazard','지형 피해'],['sinceContact','접촉이 먼저¹'],['falls','낙하 피해'],['fallDamage','총 낙하 HP'],['deaths','사망'],['ports','순간이동']],'hazard');
+ }
+ $('pressMob').onchange=recap;
+ $('pressRate').textContent='¹ 지형 피해 판 중 첫 위험 이전이나 같은 틱에 몸이 겹친 판입니다. 20 TPS 설정의 실제 속도는 '+num(Math.min(...pace))+'~'+num(Math.max(...pace))+' TPS입니다.';
+ $('toContact').onclick=()=>{
+  if(!$('siteFilters').hidden)$('browse').click();
+  $('scenario').value=String(D.views.findIndex(v=>v.left.info.series==='contact16-source'));
+  pick();$('scenario').focus({preventScroll:true});$('scenario').scrollIntoView({block:'start'});
+ };
+ recap();
+}
+if(D.extra.gear){
+ $('moreGear').hidden=false;
+ const rows=D.extra.gear;
+ supplemental+=agg(rows.filter(r=>r.mob==='ALL'),'n');
+ choices('coatVersion',[...new Set(rows.map(r=>r.version))].map(v=>[v,v]));
+ choices('coatMob',groups);
+ function protectionByGear(){
+  const site=$('coatFloor').value;
+  const summary=(site==='NATURAL'?['FIGHT','FIGHTOFF']:['FIGHT','HUNT']).flatMap(mode=>
+   ['bare','armor'].map(gear=>{
+    const r=rows.find(x=>x.version===$('coatVersion').value&&x.floor===site&&x.mob===$('coatMob').value&&x.mode===mode&&x.gear===gear);
+    const start=site==='NATURAL'?(mode==='FIGHT'?'충돌 켬':'충돌 끔'):(mode==='FIGHT'?'늑대 표적':'주인 표적');
+    return {...r,name:start+' · '+(gear==='bare'?'맨몸':'갑옷'),loss:Number(r.loss).toFixed(2),broken:gear==='bare'?'—':r.broken};
+   }));
+  $('coatTable').innerHTML=table(summary,[['name','조건'],['n','시도'],['lower','아래로'],['lava','용암'],['longLava','용암 20틱 이상'],['hit','체력 감소'],['loss','평균 HP 손실'],['deaths','사망'],['deathsOnly','여기서만 사망'],['broken','갑옷 파손'],['owner','주인 피해'],['ownerDirect','주인 직격'],['ownerHeat','주인 열 피해'],['ports','순간이동']],'deaths');
+  const armored=summary[1];
+  const times=summary.map(row=>{
+   const first=k=>row[k+'Count']?row[k+'Median']+'틱 ('+row[k+'Count']+')':'—';
+   return {...row,exit:first('leave'),contact:first('hit'),burn:first('heat')};
+  });
+  $('gearTimes').innerHTML=table(times,[['name','조건'],['exit','철수 시작'],['contact','첫 직격'],['burn','첫 열 피해 이벤트'],['heat110','110틱 내 열 피해 이벤트'],['portFirst','순간이동 후 주인 피격'],['late','사망 후 주인 피격']]);
+  $('coatText').textContent='늑대 표적 · 몸 충돌 켬 · 갑옷 착용 조건에서 용암에 들어간 '+armored.lava+'판 가운데 '+armored.full+'판은 체력 40으로 끝났습니다. 이 조건 전체의 평균 피해 이벤트 합계는 '+num(armored.nominal)+', 실제 평균 체력 손실은 '+armored.loss+' HP입니다. 이벤트 값에는 갑옷이 흡수한 피해가 포함될 수 있습니다.';
+ }
+ $('coatMob').onchange=protectionByGear;
+ $('coatVersion').onchange=protectionByGear;
+ $('coatFloor').onchange=protectionByGear;
+ protectionByGear();
+}
+if(D.extra.armorRepeat){
+ const trials=D.extra.armorRepeat;
+ supplemental+=agg(trials.filter(r=>r.mob==='ALL'),'n');
+ $('repeatArmor').hidden=false;
+ function armorTrial(){
+  const mob=$('coatMob').value,where=$('repeatField').value;
+  const data=trials.filter(r=>r.mob===mob&&r.area===where);
+  const rows=data.map(r=>({...r,name:versions[r.version]}));
+  $('repeatTable').innerHTML=table(rows,[['seed','난수 시드'],['name','철수 판단'],['n','시도'],['owner','주인 피해'],['ownerDirect','직격'],['ownerHeat','열 피해'],['ownerOnly','여기서만 주인 피해'],['lava','늑대 용암 진입'],['hit','늑대 체력 감소'],['deaths','사망'],['deathsOnly','여기서만 사망']],'owner');
+  const current=rows.filter(r=>r.version==='3.90.0');
+  $('repeatArmorNote').textContent='‘여기서만’은 같은 번호의 반대편에서는 없었던 결과입니다. '+mobs[mob]+' 상대로 두 시드에서 3.90.0을 사용한 '+agg(current,'n')+'판 중 새로 주인이 피해를 받은 판은 '+agg(current,'ownerOnly')+'판, 새로 늑대가 죽은 판은 '+agg(current,'deathsOnly')+'판입니다. 직격과 열 피해는 같은 판에서 함께 나타날 수 있습니다.';
+ }
+ $('repeatField').onchange=armorTrial;
+ $('coatMob').addEventListener('change',armorTrial);
+ armorTrial();
+}
+if(D.extra.shoulder){
+ $('moreShoulder').hidden=false;
+ const all=D.extra.shoulder.rows;
+ const variants=[...new Set(all.map(r=>r.version))];
+ supplemental+=agg(all.filter(r=>r.mob==='ALL'&&r.floor==='ALL'),'n');
+ choices('pushVersion',variants.map(v=>[v,versions[v]]),'beforeArmor');
+ choices('pushMob',groups,'RAVAGER');
+ function causesOfFall(){
+  const place=$('pushPlace').value,version=$('pushVersion').value;
+  const matches=all.filter(r=>r.mob===$('pushMob').value&&r.mode===$('pushMode').value&&r.version===version&&r.floor===place);
+  const rows=['both','wolf','mob','neither'].map(flag=>({...matches.find(x=>x.flag===flag),name:contacts[flag]}));
+  $('pushTable').innerHTML=table(rows,[['name','주인과 충돌'],['n','시도'],['hurt','주인 피해'],['attacks','주인 직격'],['heatOnly','열 피해만'],['shifted','위치 이동'],['lower','1칸 넘게 하강'],['versusMob','몹과 겹침'],['versusWolf','늑대와 겹침'],['aimsAtWolf','늑대 표적'],['wolfLava','늑대 용암'],['wolfDead','늑대 사망']],'hurt');
+  $('pushNotes').textContent='몸 충돌이 모두 켜진 '+rows[0].n+'판 중 '+rows[0].chain+'판에서 늑대의 순간이동 → 늑대를 노린 몹과 주인의 첫 겹침 → 주인의 수평 이동 → 하강 → 열 피해 순으로 관측됐습니다. 직접 맞은 판은 이 수에서 뺐습니다. 순간이동과 겹침 또는 겹침과 수평 이동이 같은 틱인 경우도 포함합니다.';
+  $('pushReplay').onclick=()=>jumpToPush(x=>x.left.info.version===version&&x.left.info.floor===(place==='ALL'?'BASINTEE':place)&&x.right.info.collision==='wolf');
+  $('pushReplay').textContent='파괴수 · '+(place==='BASINRIM'?'끝':'중앙')+'에서 주인과의 충돌 비교';
+ }
+ function jumpToPush(include){
+  stop();if(!$('siteFilters').hidden)$('browse').click();
+  $('scenario').value=String(D.views.findIndex(x=>x.left.foot&&include(x)));
+  pick();$('scenario').focus({preventScroll:true});$('scenario').scrollIntoView({block:'start'});
+ }
+ $('changeReplay').hidden=variants.length<2;
+ $('changeReplay').onclick=()=>jumpToPush(x=>x.left.info.version!==x.right.info.version);
+ for(const k of ['pushMob','pushVersion','pushPlace','pushMode'])$(k).onchange=causesOfFall;
+ causesOfFall();
+}
+if(D.extra.column){
+ $('moreColumn').hidden=false;
+ const all=D.extra.column;
+ supplemental+=agg(all.filter(r=>r.floor==='ALL'&&(r.mob==='ALL'||r.mob==='EMPTY')),'checks');
+ choices('columnMob',groups,'ALL');
+ function columnStats(){
+  const mode=$('columnMode').value,floor=$('columnFloor').value,empty=mode==='CLEAR';
+  $('columnMob').disabled=empty;
+  const target=empty?'EMPTY':$('columnMob').value;
+  const names={solo:'한 마리',pack:'세 마리'};
+  const rows=all.filter(r=>r.mode===mode&&r.floor===floor&&r.mob===target).map(r=>({...r,n:r.checks,name:names[r.group]}));
+  $('columnTable').innerHTML=table(rows,[['version','버전'],['name','무리'],['n','시도'],['leadWalk','선두 건넘'],['allWalk','전원 건넘'],['lower','하강'],['lava','용암 진입'],['hurt','지형 피해'],['ported','순간이동'],['mobTouch','몹과 겹침'],['mateTouch','늑대끼리 겹침'],['dead','사망 마릿수']],'allWalk');
+  const p=rows.find(r=>r.version==='3.90.0'&&r.group==='pack');
+  const s=rows.find(r=>r.version==='3.90.0'&&r.group==='solo');
+  $('columnNote').textContent='3.90.0에서 한 마리로 출발했을 때는 '+s.leadDown+'판, 세 마리였을 때는 '+p.leadDown+'판에서 선두가 한 칸 넘게 내려갔습니다. 세 마리 시험에 참여한 '+p.wolves+'마리 중 '+p.injured+'마리가 지형 피해를 입었습니다. 선두와 뒤쪽 늑대가 다친 판은 각각 '+p.leadHurt+'판과 '+p.rearHurt+'판입니다.';
+ }
+ for(const key of ['columnMode','columnFloor','columnMob'])$(key).onchange=columnStats;
+ for(const [key,floor] of [['lineFall','CROSSWIDE'],['linePack','CROSS'],['lineHeat','CROSSLAVA']]){
+  $(key).onclick=()=>{
+   stop();if(!$('siteFilters').hidden)$('browse').click();
+   $('scenario').value=String(D.views.findIndex(v=>v.left.info.series==='column'&&v.left.info.floor===floor));
+   pick();$('scenario').focus({preventScroll:true});$('scenario').scrollIntoView({block:'start'});
+  };
+ }
+ columnStats();
+}
+if(D.extra.lip){
+ $('moreLip').hidden=false;
+ const lip=D.extra.lip;
+ supplemental+=2*agg(lip.filter(r=>r.seed==='ALL'||r.start.startsWith('frame')),'n');
+ const labels={inside:'안쪽',outside:'바깥쪽',frame11:'11번',frame49:'49번'};
+ function compareLip(rows){
+  const values=rows.map(r=>({...r,name:r.version+' · '+labels[r.start],depth:r.otherCliff+' → '+r.cliff,
+   injury:r.otherHurt+' → '+r.hurt,loss:r.otherDamage+' → '+r.damage}));
+  return table(values,[['name','버전 · 위치'],['n','비교 쌍'],['matched','일치'],['depth','3칸 초과 하강 · 끔 → 켬'],['injury','지형 피해 · 끔 → 켬'],['onOnly','켰을 때만'],['matchedOnly','그중 일치'],['loss','낙하 피해량 · 끔 → 켬']],'onOnly');
+ }
+ const showLip=()=>{$('lipTable').innerHTML=compareLip(lip.filter(r=>r.seed===$('lipSeed').value))};
+ $('lipSeed').onchange=showLip;showLip();
+ $('slipTable').innerHTML=compareLip(lip.filter(r=>r.start.startsWith('frame')));
+ for(const id of [11,49])$('slip'+id).onclick=()=>{
+  stop();if(!$('siteFilters').hidden)$('browse').click();
+  $('scenario').value=String(D.views.findIndex(v=>v.left.info.pairedLip&&v.left.info.series==='ledge'&&v.name.includes('· '+id+'번')));
+  pick();paint(1);$('scenario').focus({preventScroll:true});$('scenario').scrollIntoView({block:'start'});
+ };
+}
+if(D.extra.rails){
+ const records=D.extra.rails;
+ $('moreRails').hidden=false;
+ supplemental+=agg(records.filter(r=>r.mob==='ALL'&&r.seed==='ALL'),'n');
+ const labels={OPEN:'세 칸 바닥',DECK:'다섯 칸 바닥',SLAB:'반 블록',CURB:'한 단',BARS:'철창',FENCE:'진홍빛 울타리',WALL:'흑암 담장',DOUBLE:'두 단',TRIPLE:'세 단'};
+ choices('railMob',groups,'ALL');
+ function section(r){
+  const rect=(x,y,w,h,color)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="'+color+'"/>';
+  const thickness=(4-r.width)*10, h=r.height*10;
+  let pieces=rect(10,30,30,8,'#87b3ba');
+  if(r.rail!=='OPEN')pieces+=rect(0,30,10,8,'#5c787e')+rect(40,30,10,8,'#5c787e');
+  if(h)pieces+=rect(5-thickness/2,30-h,thickness,h,'#ffb468')+rect(45-thickness/2,30-h,thickness,h,'#ffb468');
+  return '<svg width="50" height="38" viewBox="0 0 50 38" aria-hidden="true" style="vertical-align:middle;margin-right:9px">'+pieces+'</svg>';
+ }
+ function rails(){
+  const mode=$('railMode').value,pass=mode==='PASS';
+  const data=records.filter(r=>r.version===$('railVersion').value&&r.mob===$('railMob').value&&r.seed===$('railSeed').value&&r.mode===mode);
+  const rows=Object.keys(labels).map(k=>{
+   const r=data.find(q=>q.rail===k);
+   return {...r,name:section(r)+labels[k],cross:r.median<0?'—':r.median+'틱'};
+  });
+  const main=[['name','다리 단면'],['n','시도']];
+  const result=pass?[['walked','직접 건넘'],['cross','중앙값']]:[['deaths','늑대 사망'],['owner','주인 피해']];
+  const common=[['hazard','지형 피해'],['heat','열 피해'],['fall','낙하 피해'],['lower','하강'],['ports','순간이동']];
+  const details=pass?[['contact','몸 겹침']]:[['direct','늑대 직격'],['bites','물기 횟수']];
+  $('railTable').innerHTML=table(rows,[...main,...result,...common,...details,['height','높이'],['width','폭']],pass?'hazard':'deaths');
+  $('railText').textContent=pass?'주인이 25틱 동안 여섯 칸 전진했습니다. 110틱 안에 순간이동 없이 처음 건너편 바닥을 디딘 경우만 직접 건넌 것으로 셌고 이때 걸린 시간의 중앙값을 표시합니다.':'주인은 다리 시작 쪽에 서 있고 최초 표적만 정했습니다. 한 판에 110틱씩 지켜봤습니다. 물기는 횟수로, 나머지 전투 항목은 한 번이라도 일어난 판 수로 셉니다. 하강은 출발점보다 1.01칸 넘게 낮아진 경우입니다.';
+ }
+ for(const id of ['railMob','railVersion','railMode','railSeed'])$(id).onchange=rails;
+ rails();
+}
+if(D.extra.depth){
+ const records=D.extra.depth;
+ $('moreDepth').hidden=false;
+ supplemental+=agg(records.filter(r=>r.mob==='ALL'&&r.seed==='ALL'),'n');
+ choices('depthMob',groups,'HOGLIN');
+ function compareDepth(){
+  const long=$('depthMode').value==='long',seed=$('depthSeed').value,mob=$('depthMob').value;
+  const wanted=records.filter(r=>r.mob===mob&&r.seed===seed);
+  const labels=long?{bare:'맨몸',armor:'갑옷'}:{eight:'8칸',full:'복원'};
+  const rows=['3.89.0','3.90.0'].flatMap(version=>Object.entries(labels).map(([profile,label])=>{
+   const r=wanted.find(q=>q.version===version&&q.profile===profile);
+   return {...r,name:version+' · '+label,down:Math.abs(r.lowest)+'칸'};
+  }));
+  const major=long?[['name','복원 · 300틱'],['n','시도'],['lost110','110틱 내 사망'],['lateDeath','이후 사망'],['lost','전체 사망'],['injured','체력 감소'],['owners','주인 피해']]:[['name','깊이 · 110틱'],['n','시도'],['lost','늑대 사망'],['owners','주인 피해']];
+  $('depthTable').innerHTML=table(rows,[...major,['hazard','지형 피해'],['fall','낙하 피해'],['heat','열 피해'],['lava','용암 진입'],['eight','8칸 이상 하강'],['deeper','8칸 초과'],['floor','인공 바닥 높이 도달'],['down','최대 하강']],'lost');
+  $('depthLife').hidden=!long;
+  $('depthLife').innerHTML=long?table(rows,[['name','생존 경과'],['lava110','110틱 내 용암'],['afterLava','그중 110틱 뒤 사망'],['lavaLost','용암에 들어간 뒤 사망'],['fatalHeat','열 피해로 사망'],['endLava','마지막 틱 용암 속 생존'],['broken','갑옷 파손'],['ports','순간이동'],['ownerLate','늑대 사후 첫 주인 피해']],'fatalHeat'):'';
+  $('depthFalls').innerHTML=table(rows,[['name','첫 낙하 피해'],['fall','다친 판'],['prior','직격 선행'],['afterHit','직격 직후'],['measured','높이 확인'],['lower','낮은 곳 착지'],['level','제 높이 착지'],['fallHp','모든 낙하 피해 합계(HP)']],'fall');
+  const r=rows[3];
+  $('depthNote').textContent=long?'3.90.0에서 갑옷을 입은 쪽만 죽은 경우는 '+r.referenceLostOnly+'판, 맨몸일 때만 죽은 경우는 '+r.referenceLostGone+'판입니다. 늑대의 실제 체력과 내구도를 따로 읽었습니다. 110틱과 300틱은 별도 실행이므로 여기서는 300틱 시험 안에서만 사망 시점을 나눴습니다. 용암에 들어간 뒤에도 다른 이유로 죽을 수 있습니다.':'3.90.0의 같은 출발 번호를 비교했습니다. 지하를 복원했을 때만 지형 피해를 받은 경우는 '+r.referenceHazardOnly+'판, 8칸에서 자른 경우에만 다친 경우는 '+r.referenceHazardGone+'판입니다. 최대 하강은 출발 높이에서 가장 낮게 내려간 깊이입니다.';
+ }
+ for(const id of ['depthMob','depthMode','depthSeed'])$(id).onchange=compareDepth;
+ compareDepth();
+}
+if(pits){
+ $('morePits').hidden=false;
+ function rescue(){
+  const t=Number($('pitClock').value),kind=$('pitGuard').value;
+  $('pitTick').textContent=t+' / 170틱';
+  const trials=pits.filter(r=>r.guard===kind);
+  const rows=trials.filter(r=>!r.attempt).map(r=>{
+   const v=r.version,group=trials.filter(s=>s.version===v),p=r.path[t-1];
+   return {name:v==='beforeRefuge'?'대기 수정 전':v,hp:p?p[4]:0,height:p?p[2].toFixed(2):'—',
+    state:!p?'사망':p[6]?'용암 속':p[7]?'앉음':p[8]?'지면':p[2]>=-.1?'지면 높이':'공중',
+    elapsed:p&&p[9]!=='NONE'?Math.max(0,p[11]-p[10])+'틱':'—',out:r.out<0?'실패':r.out+'틱',
+    deaths:group.filter(s=>s.died>0).length,n:group.length};
+  });
+  $('pitTable').innerHTML=table(rows,[['name','조건'],['hp','남은 HP'],['height','상대 높이'],['state','상태'],['elapsed','구조 대기'],['out','처음 나온 시각'],['n','반복 횟수'],['deaths','반복 중 사망']]);
+  $('pitText').textContent='구조 대기는 현재 위험을 처음 기록한 뒤 지난 틱입니다. 용암 위로 잠시 떠도 아래에 바로 용암이 있다면 대기를 이어갑니다. 대시(—)는 대기가 없거나 측정할 수 없는 경우입니다. 각 조건의 사망은 세 번을 모두 셌습니다.';
+  if(!seats)return;
+  const posts=[['beforePost',true,'자리 수정 전'],['3.90.0',true,'바닥 복구'],['3.90.0',false,'복구 안 함']].map(([v,repair,name])=>{
+   const cases=seats.filter(r=>r.version===v&&r.repair===repair&&r.guard===kind),ok=cases.filter(r=>r.status==='ok');
+   return {name,n:cases.length,level:cases.filter(r=>r.seatAt20==='4.00/0.00/3.00').length,seated:ok.length,
+     last:ok.length?Math.max(...ok.map(r=>r.seated))+'틱':'—',fallback:repair?'—':Math.max(...ok.map(r=>r.replacement)).toFixed(2)+'칸'};
+  });
+  $('postTable').innerHTML=table(posts,[['name','추가 시험'],['n','시도'],['level','원래 자리 기억'],['seated','다시 앉음'],['last','마지막 성공'],['fallback','대체 위치 최대 거리']],'seated');
+  $('postText').textContent='추락 20틱 뒤 기억한 경비 자리를 확인했습니다. 바닥을 복구하면 원래 자리에서 1.2칸 미만, 그대로 두면 6칸 이내의 불이 꺼진 마른 돌바닥에 앉아야 성공입니다.';
+ }
+ $('pitClock').oninput=rescue;$('pitGuard').onchange=rescue;
+ rescue();
+}
+$('total').textContent='Paper 26.4 · 총 '+fmt(D.rounds+supplemental)+'판 · 5종'+(pits?' · 구조 시험 별도':'');
+const options=Array.from(document.querySelectorAll('main h2')).filter(h=>!h.closest('[hidden]'));
+choices('jumpTo',[['','관측 항목으로 이동'], ...options.map((el,i)=>[String(i),el.innerText.replace(/^(\d\d)/,'$1  ')])]);
+$('jumpTo').onchange=()=>{
+ const select=$('jumpTo');
+ if(select.value==='')return;
+ const h=options[Number(select.value)];
+ select.value='';stop();h.tabIndex=-1;h.focus({preventScroll:true});h.scrollIntoView({block:'start'});
+};
+$('backToTop').onclick=()=>{stop();$('jumpTo').focus({preventScroll:true});window.scrollTo(0,0)};
+window.addEventListener('scroll',()=>{$('backToTop').hidden=window.scrollY<800},{passive:true});
+const fields=Array.from(new Set(D.board.filter(g=>g.series==='main'&&g.version==='3.90.0').map(g=>g.floor)));
+choices('scoreFloor',[['ALL','15개 기본 지형'],...(other?[['NEW','다른 월드 96곳']]:[]),...fields.map(f=>[f,names[f]])]);
+function score(){
+ const zone=$('scoreFloor').value;
+ const last=$('scoreMode').value||'FIGHT';
+ const options=zone==='NEW'?['FIGHT','PASS']:['FIGHT','FIGHTOFF','PASS','OFF'];
+ if($('scoreMode').options.length!==options.length){
+   choices('scoreMode',options.map(m=>[m,modes[m]]),options.includes(last)?last:last==='OFF'?'PASS':'FIGHT');
+ }
+ const mode=$('scoreMode').value;
+ const cols=[['hazard','지형 피해'],['deaths','늑대 사망'],['ownerHurt','주인 피격'],['below3','3칸 초과 하강'],['lava','용암 속'],['ports','순간이동']];
+ const head='<thead><tr><th scope="col">상대</th><th scope="col">버전당</th>'+cols.map(([,name])=>'<th scope="col">'+name+'</th>').join('')+'</tr></thead>';
+ const body=groups.map(([m,label])=>{
+  const sample=v=>(zone==='NEW'?other:D.board).filter(r=>r.version===v&&r.mode===mode&&r.mob===m&&(zone==='NEW'?r.world==='ALL':r.series==='main'&&(zone==='ALL'||r.floor===zone)));
+  const old=sample('3.89.0'),now=sample('3.90.0');
+  if(!old.length||!now.length||agg(old,'n')!==agg(now,'n'))throw Error('missing pair '+zone+' '+m);
+  return '<tr><td>'+label+'</td><td>'+fmt(agg(now,'n'))+'</td>'+cols.map(([k])=>{
+   const a=agg(old,k),b=agg(now,k),tone=a<b?'stepUp':a>b?'stepDown':'';
+   return '<td><span class="earlier">'+fmt(a)+' → </span><span class="'+tone+'">'+fmt(b)+'</span></td>';
+  }).join('')+'</tr>';
+ }).join('');
+ $('scoreTable').innerHTML='<table>'+head+'<tbody>'+body+'</tbody></table>';
+}
+$('scoreFloor').onchange=score;$('scoreMode').onchange=score;score();
+pick();
+</script></body></html>

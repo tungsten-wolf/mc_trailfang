@@ -9,6 +9,8 @@ import dev.trailfang.AtlasSearch.Way;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Random;
+import org.bukkit.Location;
+import org.bukkit.util.Vector;
 
 /** Ways through walls, floors, water and gaps, without a server. */
 public final class AtlasTest {
@@ -39,7 +41,7 @@ public final class AtlasTest {
         }
 
         Result go(int gx, double gy, int gz, boolean jump, boolean climb) {
-            return new AtlasSearch(new AtlasBody(this), new Request(0, 0, 0, gx, gz, gy, jump, climb, true, 24000)).run();
+            return new AtlasSearch(new AtlasBody(this), new Request(0, 0, 0, gx, gz, gy, jump, climb, true, 2, 24000)).run();
         }
     }
 
@@ -61,7 +63,13 @@ public final class AtlasTest {
         steps();
         ladder();
         gaps();
+        risingEdges();
         fire();
+        brokenStride();
+        followDetour();
+        movingBank();
+        shortSearch();
+        airTurn();
         water();
         closed();
         flight();
@@ -126,9 +134,70 @@ public final class AtlasTest {
         // A low roof over the gap stops the jump.
         Ground low = start().fill(6, 16, -1, -1, -3, 3, STONE).fill(-3, 16, 1, 1, -3, 3, STONE);
         check(low.go(12, 0, 0).end() == End.CLOSED, "low roof");
+        Ground drop = start().fill(7,17,-4,-4,-4,4,STONE);
+        check(drop.go(13,-3,0).end()==End.CLOSED,"a jump three down costs health");
+        drop.fill(7,10,-3,-3,2,4,STONE);
+        Result safer=drop.go(13,-3,0);
+        check(safer.end()==End.FOUND && safer.pads().stream().anyMatch(p->p.way()==Way.LEAP && p.y()==-2),
+            "choose a raised shoulder before descending the last block");
+    }
+
+    private static void risingEdges() {
+        for (int dx=-1;dx<=1;dx++) for (int dz=-1;dz<=1;dz++) {
+            if (Math.abs(dx)+Math.abs(dz)!=1) continue;
+            for (int side=-1;side<=1;side++) {
+                Ground g=new Ground();
+                int ax=4*dx-side*dz,az=4*dz+side*dx;
+                for (int i=0;i<=4;i++) {
+                    g.fill(-i*dx,-i*dx,-1,-1,-i*dz,-i*dz,STONE);
+                    g.fill(ax+i*dx,ax+i*dx,0,0,az+i*dz,az+i*dz,STONE);
+                }
+                int x=ax+3*dx,z=az+3*dz;
+                Result r=g.go(x,1,z);
+                check(r.end()==End.FOUND && uses(r,Way.LEAP),"rising gap from both sides of each axis");
+                Pad a=r.pads().get(0),b=r.pads().get(1);
+                int ticks=AtlasBody.flight(b.y()-a.y());
+                check(a.onRim() && b.onRim() && ticks==9 && Math.hypot(b.x()-a.x(),b.z()-a.z())<=ticks*AtlasSearch.REACH,
+                    "take off and land within ordinary reach");
+                double lateral=dx==0 ? a.x()+2*(b.x()-a.x())/ticks : a.z()+2*(b.z()-a.z())/ticks;
+                check(Math.abs(lateral-.5)+AtlasBody.HALF+.035<.5,
+                    "stay clear of ignitable litter beside the launch for two strides");
+                double px=b.x()-(b.x()-a.x())/ticks,pz=b.z()-(b.z()-a.z())/ticks;
+                AtlasBody body=new AtlasBody(g);
+                check(body.floorAt(px,pz,.99,1.01)==1 && body.arc(a.x(),0,a.z(),b.x(),1,b.z(),ticks),
+                    "front paws already supported before the final horizontal stride");
+                check(g.go(x,1,z,false,true).end()==End.CLOSED,"rising gap respects disabled jumps");
+                g.fill(-2,2,-2,-2,-2,2,AtlasCell.LAVA);
+                check(g.go(x,1,z).end()==End.CLOSED,"do not launch over a hot pit");
+            }
+        }
+        Ground g=start().fill(7,15,0,0,-3,3,STONE);
+        g.fill(4,6,2,2,-4,4,STONE);
+        check(g.go(11,1,0).end()==End.CLOSED,"no rising leap into low roof");
+        g.fill(4,6,2,2,-4,4,AtlasCell.AIR).fill(7,7,0,0,-3,3,AtlasCell.shape(.4,0,.4,.6,1,.6));
+        check(g.go(11,1,0).end()==End.CLOSED,"a post cannot carry the leading paws");
     }
 
     private static void fire() {
+        AtlasBody rim=new AtlasBody(new Ground().fill(5,5,0,0,4,4,AtlasCell.FIRE));
+        check(rim.hotLip(6,0,3) && !rim.hotLip(6,0,3,3,0) && rim.hotLip(6,0,3,3,1)
+            && rim.hotLip(6,0,4,3,0),"only a trailing corner opens the way");
+        check(new AtlasBody(new Ground().fill(5,5,0,0,4,4,AtlasCell.LAVA)).hotLip(6,0,3,3,0),
+            "lava is not a trailing flame");
+        check(new AtlasBody(new Ground().fill(5,5,0,0,4,4,AtlasCell.HOT)).hotLip(6,0,3,3,0),
+            "soul fire is not a trailing flame");
+        Ground ledge=new Ground().fill(6,6,1,1,-4,-4,AtlasCell.LAVA);
+        AtlasBody body=new AtlasBody(ledge);
+        check(!body.hotLip(5,0,-2) && !body.hotLip(9,0,-3)
+            && !body.arc(5.5,0,-1.5,9.5,0,-2.5,12),
+            "a flow can meet a diagonal leap even with two dry ends");
+        check(body.arc(5.5,0,-1.5,9.5,0,-1.5,12),"keep the parallel dry flight");
+        ledge.fill(6,6,1,1,-4,-4,AtlasCell.FLOW);
+        check(body.arc(5.5,0,-1.5,9.5,0,-2.5,12),"a draining column only occupies its own shaft");
+        ledge.fill(6,6,0,0,-4,-4,STONE);
+        check(!body.arc(5.5,0,-1.5,9.5,0,-2.5,12),"a flow can spread at the foot of the shaft");
+        ledge.fill(6,6,1,1,-4,-4,AtlasCell.AIR).fill(7,7,3,3,-2,-2,AtlasCell.LAVA);
+        check(!body.arc(5.5,0,-1.5,9.5,0,-1.5,12),"lava can fall onto the apex");
         Ground g = start().fill(6, 16, -1, -1, -3, 3, STONE).fill(4, 5, -4, -4, -9, 9, AtlasCell.HOT);
         check(g.go(12, 0, 0).end() == End.CLOSED, "nobody jumps over lava");
         g = start().fill(4, 16, -1, -1, -3, 3, STONE).fill(6, 9, 0, 0, -3, -1, AtlasCell.HOT).fill(6, 9, 0, 0, 1, 3, AtlasCell.HOT);
@@ -136,6 +205,131 @@ public final class AtlasTest {
         g = start().fill(4, 16, -1, -1, -3, 3, STONE).fill(6, 9, 0, 0, -3, 0, AtlasCell.HOT);
         Result r = g.go(12, 0, 0);
         check(r.end() == End.FOUND && r.pads().stream().noneMatch(p -> p.x() > 6 && p.x() < 10 && p.z() < 2), "but round one, with room");
+    }
+
+    private static void brokenStride() {
+        var map = new Ground().fill(3, 10, -1, -1, -1, 1, STONE);
+        var body = new AtlasBody(map);
+        check(body.interruption(5.1, 0, .5, 8.5, .5) == null, "intact approach");
+        map.fill(6, 7, -1, -1, 0, 0, AtlasCell.AIR);
+        var gap = body.interruption(5.1, 0, .5, 8.5, .5);
+        check(gap != null && gap.x() == 6 && gap.z() == 0, "stop before a broken step even with a valid goal");
+        map.fill(6, 7, -1, -1, 0, 0, STONE).fill(6, 6, 0, 0, 0, 0, AtlasCell.FIRE);
+        check(body.interruption(5.1, 0, .5, 8.5, .5) != null, "fire on the approach");
+        map.fill(6, 6, 0, 0, 0, 0, SLAB);
+        check(body.interruption(5.1, 0, .5, 8.5, .5) == null, "still walk onto a slab");
+        var tree = new Ground().fill(6, 6, 4, 4, -5, -5, STONE).fill(6, 6, 2, 2, -4, -4, AtlasCell.FIRE);
+        var bank = new AtlasBody(tree);
+        check(bank.hotDiagonal(6.5, -4.5, 10.5, -2.5, 5), "a diagonal shoulder passes above a low flame");
+        check(!bank.hotDiagonal(6.5, -4.5, 9.5, -4.5, 5), "straight across stays clear");
+        tree.fill(6, 6, 3, 3, -4, -4, STONE);
+        check(!bank.hotDiagonal(6.5, -4.5, 10.5, -2.5, 5), "covered fire below a floor");
+    }
+
+    private static void followDetour() {
+        Ground map = new Ground().fill(0, 5, -1, -1, -3, 3, STONE).fill(8, 15, -1, -1, -3, 3, STONE);
+        var body = new AtlasBody(map);
+        var calm = new Request(0, 0, 0, 14, 0, 0, true, false, false, 2, 24000, FollowPace.LEAP_DETOUR);
+        var forced = new AtlasSearch(body, calm).run();
+        check(uses(forced, Way.LEAP) && Math.abs(forced.ticks()-map.go(14,0,0).ticks()) < .01,
+            "unavoidable gap keeps its travel estimate");
+        map.fill(6, 7, -1, -1, 3, 3, STONE);
+        var around = new AtlasSearch(body, calm).run();
+        check(around.end() == End.FOUND && !uses(around, Way.LEAP) && uses(map.go(14,0,0), Way.LEAP),
+            "only an ordinary follow prefers the short bypass");
+    }
+
+    private static void movingBank() {
+        var calm = new Request(0, 0, 0, 12, 0, 0, false, false, false, 2, 24000);
+        var flow = new Request(0, 0, 0, 12, 0, 0, false, false, false, 2, 24000, 0, true);
+        for (int sign : new int[]{1,-1}) for (AtlasCell hot : new AtlasCell[]{AtlasCell.LAVA,AtlasCell.FLOW}) {
+            Ground map = new Ground().fill(0,12,-1,-1,-2,2,STONE).fill(6,6,0,0,2*sign,2*sign,hot);
+            var still = new AtlasSearch(new AtlasBody(map),calm).run();
+            var moving = new AtlasSearch(new AtlasBody(map),flow).run();
+            check(still.end()==End.FOUND && still.pads().stream().allMatch(p->p.z()==.5),
+                "stationary pool two rows away needs no detour");
+            check(moving.end()==End.FOUND && moving.pads().stream().anyMatch(p->sign*(p.z()-.5)<0),
+                "leave one more block for a fresh flow");
+            map.fill(0,12,-1,-1,-2,2,AtlasCell.AIR).fill(0,12,-1,-1,0,0,STONE);
+            var only = new AtlasSearch(new AtlasBody(map),flow).run();
+            check(only.end()==End.FOUND && !uses(only, Way.LEAP),
+                "keep the only safe dry path open");
+        }
+    }
+
+    private static void shortSearch() {
+        var near = new Request(0, 0, 0, 17, 0, 0, true, false, false, 2, 24000);
+        var local = new java.util.HashSet<Long>();
+        Atlas.area(local, near, Atlas.firstMargin(near));
+        check(local.size() == 6 && local.contains(Atlas.key(-1, -1)) && local.contains(Atlas.key(1, 0)),
+            "copy both banks including negative coordinates in one tick");
+        var far = new Request(0, 0, 0, 0, -25, 0, true, false, false, 2, 24000);
+        var walk = new Request(0, 0, 0, 17, 0, 0, false, false, false, 2, 24000);
+        check(Atlas.firstMargin(far) == 20 && Atlas.firstMargin(walk) == 20, "ordinary full search");
+        Atlas.area(local, near, Atlas.firstMargin(far));
+        check(local.size() == 20 && local.contains(Atlas.key(2, -2)), "room for a wide detour on retry");
+    }
+
+    // A recorded leap across a wooded gully and its reflection. The trailing
+    // paw descends through the corner at (7,0,3) before moving clear of it.
+    private static void airTurn() {
+        int age = 3, ticks = AtlasBody.flight(0);
+        double y = 0, vy = .42;
+        for (int i = 0; i < age; i++) {
+            y += vy;
+            vy = (vy - .08) * .98;
+        }
+        for (int side : new int[] {1, -1}) {
+            // Recorded second tick at the lip of a wooded gully. A new fire
+            // can appear one block higher on the neighbouring wall next tick.
+            var lip = new Location(null, 6.078, .7532, .5 + side * 2.131);
+            var velocity = new Vector(.342 * .91, (.3332 - .08) * .98, side * .087 * .91);
+            var far = new Pad(9.5, 0, .5 + side * 3, Mode.GROUND, Way.LEAP, ticks, false);
+            var forest = new Ground().fill(9, 9, -1, -1, side * 3, side * 3, STONE);
+            var view = new AtlasBody(forest);
+            check(AirTurn.choose(view, lip, velocity, far, 2, ticks, null) == null, "no turn without a source");
+            for (var source : new AtlasCell[] {AtlasCell.FIRE, AtlasCell.LAVA, AtlasCell.FLOW}) {
+                forest.fill(6, 6, 0, 0, side * 4, side * 4, source);
+                var early = AirTurn.choose(view, lip, velocity, far, 2, ticks, null);
+                check(early != null && early.dz() * side < 0, "anticipate raised fire on either side");
+                var step = Motion.steerAir(velocity, early.heading(), Trek.airControl(2));
+                check(Math.abs(step.getY() - velocity.getY()) < 1e-8, "do not change the jump height");
+                forest.fill(6, 6, 1, 1, side * 3, side * 3, AtlasCell.FIRE);
+                var next = lip.clone().add(step);
+                var after = new Vector(step.getX() * .91, (step.getY() - .08) * .98, step.getZ() * .91);
+                check(AirTurn.choose(view, next, after, far, 3, ticks, early) == early, "still clear after ignition");
+                forest.fill(6, 6, 1, 1, side * 3, side * 3, AtlasCell.AIR);
+            }
+            double dx = (9.5 - 5.336) / ticks, dz = side * (3 - 1.874) / ticks;
+            var at = new Location(null, 5.336 + age * dx, y, .5 + side * 1.874 + age * dz);
+            var v = new Vector(dx * .91, vy, dz * .91);
+            var pad = new Pad(9.5, 0, .5 + side * 3, Mode.GROUND, Way.LEAP, ticks, false);
+            var g = new Ground().fill(9, 9, -1, -1, side * 3, side * 3, STONE);
+            var body = new AtlasBody(g);
+            check(AirTurn.choose(body, at, v, pad, age, ticks, null) == null, "keep a dry approach straight");
+            g.fill(6, 6, 0, 0, side * 4, side * 4, AtlasCell.FIRE);
+            var turn = AirTurn.choose(body, at, v, pad, age, ticks, null);
+            check(turn != null && side * turn.dz() < 0 && turn.until() <= age + 4, "briefly turn away from the spreading flame");
+            g.fill(6, 6, 0, 0, side * 3, side * 3, AtlasCell.FIRE);
+            var square = AirTurn.choose(body, at, v, pad, age, ticks, null);
+            check(square != null && square.dz() == 0 && square.until() == age + 5, "clear both neighbouring flames");
+            g.fill(6, 6, 0, 0, side * 3, side * 3, AtlasCell.AIR);
+            var moved = Motion.steerAir(v, turn.heading(), Trek.airControl(age));
+            check(Math.abs(moved.getY() - vy) < 1e-8 && moved.distance(v) <= .100001 && turn.heading().length() <= .390001,
+                "same gravity, maximum air steering and speed");
+            g.fill(7, 7, 0, 0, side * 3, side * 3, AtlasCell.FIRE);
+            check(AirTurn.choose(body, at, v, pad, age, ticks, turn) == turn, "still clear after the observed spread");
+            check(AirTurn.choose(body, at, v, pad.atRim(9.2, pad.z()), age, ticks, turn) == null, "preserve rim targeting");
+            g.fill(9, 9, -1, -1, side * 3, side * 3, AtlasCell.AIR);
+            check(AirTurn.choose(body, at, v, pad, age, ticks, turn) == null, "do not commit when the pad disappears");
+            g.fill(9, 9, -1, -1, side * 3, side * 3, STONE);
+            for (var block : new AtlasCell[]{STONE, AtlasCell.CLOSED, AtlasCell.LAVA, AtlasCell.WATER}) {
+                g.fill(7, 7, 1, 1, -5, 5, block);
+                check(AirTurn.choose(body, at, v, pad, age, ticks, turn) == null, "a changed path cancels the turn");
+            }
+            g.fill(7, 7, 1, 1, -5, 5, AtlasCell.AIR).fill(7, 7, 2, 2, -5, 5, AtlasCell.FLOW);
+            check(AirTurn.choose(body, at, v, pad, age, ticks, turn) == null, "a flow above the body can drop into the turn");
+        }
     }
 
     private static void water() {
@@ -147,6 +341,19 @@ public final class AtlasTest {
         check(uses(r, Way.SWIM), "and across it");
         Ground fall = start().fill(4, 12, -1, 5, -3, 3, STONE).fill(4, 4, 0, 5, 0, 0, AtlasCell.WATER);
         check(fall.go(9, 6, 0).end() == End.FOUND, "up a waterfall");
+        Ground river = start().fill(4,10,-3,-3,-3,3,STONE).fill(4,10,-2,-1,-3,3,AtlasCell.WATER)
+            .fill(11,19,-1,-1,-3,3,STONE).fill(5,8,0,0,1,1,AtlasCell.HOT);
+        Result swim = river.go(16,0,0);
+        check(swim.end()==End.FOUND && uses(swim,Way.SWIM)
+                && swim.pads().stream().noneMatch(p->p.y() < -1),"swim above a sunken river bed");
+        check(swim.pads().stream().noneMatch(p->p.x()>4 && p.x()<10 && p.z()>0 && p.z()<3),
+            "paddle clear of a burning bank");
+        Ground shore = start().fill(4,6,-2,-2,-2,2,STONE).fill(4,6,-1,-1,-2,2,AtlasCell.WATER)
+            .fill(6,6,-1,-1,-1,-1,STONE).fill(9,16,-1,-1,-2,2,STONE);
+        Result leave = shore.go(14,0,0);
+        check(leave.end()==End.FOUND && uses(leave,Way.LEAP),"leave the river before a gap");
+        for(int i=1;i<leave.pads().size();i++) if(leave.pads().get(i).way()==Way.LEAP)
+            check(leave.pads().get(i-1).y()==0,"prefer to jump from a dry lip");
     }
 
     private static void closed() {
@@ -184,7 +391,8 @@ public final class AtlasTest {
                 check(body.free(b.x(), b.z(), b.y(), b.y() + .85), "room at every place");
                 check(!Double.isNaN(body.floorAt(b.x(), b.z(), b.y() - .1, b.y() + .1)), "ground at every place");
                 if (b.way() == Way.LEAP)
-                    check(body.arc(a.x(), a.y(), a.z(), b.x(), b.y(), b.z(), AtlasBody.flight(b.y() - a.y())), "open leaps");
+                    check(body.arc(a.x(), a.y(), a.z(), b.x(), b.y(), b.z(), AtlasBody.flight(b.y() - a.y())),
+                        "open leaps in terrain " + run + " from " + a + " to " + b);
                 check(a.y() - b.y() <= 3.01, "no fall that hurts");
             }
         }

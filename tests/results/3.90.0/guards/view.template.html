@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>TrailFang 3.90.0 · 경비대의 선택</title>
+<style>
+:root{--paper:#f6f8f3;--ink:#163936;--sub:#526d65;--line:#d5e1d9;--deep:#133430;--green:#006b4f;--lime:#cbf87b;--old:#9ecbff;--red:#ad411d;--ember:#ffab82;font:16px/1.64 "Pretendard","Malgun Gothic",system-ui,sans-serif;color:var(--ink);background:var(--paper);word-break:keep-all;font-variant-numeric:tabular-nums}
+*{box-sizing:border-box}body,h1,h2,h3,p{margin:0}button,select,input{font:inherit;color:inherit;accent-color:var(--green)}button,select{background:#fff;border:1px solid var(--line);border-radius:10px;min-height:42px;cursor:pointer;padding:6px 14px;font-weight:700}button:hover,select:hover{border-color:#35826b}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #dc7827;outline-offset:2px}button[aria-pressed=true]{color:#fff;background:var(--deep);border-color:var(--deep)}header,main,footer{width:min(1080px,92%);margin:auto}
+header{padding:26px 0 20px} .mark,.bar,nav,.choices,.controls,.tokens,.meta,.version{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.mark{font-size:15px;font-weight:900;letter-spacing:.06em}.mark svg{width:32px;height:32px}.mark small{font-weight:600;font-size:12px;letter-spacing:.04em;color:var(--sub);margin-left:auto}
+h1{font-size:clamp(30px,5vw,48px);line-height:1.2;letter-spacing:-.055em;margin:23px 0 8px}h2{font-size:23px;line-height:1.45;letter-spacing:-.04em}h3{font-size:18px}p,small{color:var(--sub)}small{font-size:13px}nav{margin-top:22px}nav button{flex:1;border-radius:12px;white-space:nowrap;min-height:46px}
+.card{background:#fff;border:1px solid var(--line);border-radius:20px;padding:22px;margin:0 0 16px;overflow:hidden}.bar{justify-content:space-between;margin-bottom:12px}.bar p{font-size:14px}.choices{margin:14px 0 16px}.choices select{max-width:100%}.choices label{font-size:14px;font-weight:700}.cap{font-size:12px;font-weight:800;letter-spacing:.08em;color:var(--green);margin-bottom:5px}.stage{color:white;background:var(--deep);border-radius:15px;padding:18px 20px;position:relative;overflow:hidden}.stage p,.stage small{color:#d0e2d9}.tokens{font-size:13px;gap:16px}.tokens b{color:var(--lime)}.tokens i{font-style:normal;color:var(--ember)}.tokens .old{color:var(--old)}.watch{margin-left:auto;color:white;font-size:20px}.controls{margin:12px 0 4px}.controls input{flex:1;min-width:84px;cursor:pointer}.controls output{font-size:14px;font-weight:700;min-width:90px;text-align:right}#play{background:var(--green);color:#fff;border:0;min-width:92px}
+.track{position:relative;height:30px;margin:0 2px}.track:before{content:"";position:absolute;top:50%;width:100%;background:#46645d;height:2px}.track .wolf,.track .person,.track .post{position:absolute;top:50%;transform:translate(-50%,-50%)}.wolf{width:18px;height:17px;color:var(--lime);clip-path:polygon(0 0,35% 22%,65% 22%,100% 0,100% 58%,70% 100%,30% 100%,0 58%);background:currentColor;z-index:2}.wolf:after{content:"";position:absolute;background:#112d28;top:44%;width:3px;height:3px;left:22%;box-shadow:7px 0 #112d28}.wolf.sit{opacity:.78;transform:translate(-50%,-50%) scale(.84)}.past .wolf{color:var(--old)}.person{width:11px;height:11px;top:30%;background:var(--ember);border:1px solid #e47540;transform:translate(-50%,-50%) rotate(45deg)!important;z-index:3}.post{height:23px;width:24px;border:1px dashed #a9bcae;border-radius:5px}.axis{display:flex;justify-content:space-between;margin:2px 7px 4px 91px;color:#c9dbd1;font-size:12px}.group{display:grid;grid-template-columns:80px auto;align-items:center;padding:10px 10px 10px 0;border-top:1px solid #40625a}.group b{font-size:15px;color:var(--lime)}.past b{color:var(--old)}.group small{display:block;font-size:12px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:16px}.stats article{border:1px solid var(--line);background:#f8faf7;border-radius:12px;padding:12px 15px}.stats strong{display:block;font-size:clamp(20px,3vw,27px);line-height:1.4}.stats p{font-size:13px}.count{font-size:13px;font-weight:700;display:block;margin-bottom:4px}.guide{border-left:3px solid #9bcba8;padding-left:13px;margin:16px 0 2px;font-size:15px}.fine{font-size:13px;margin-top:10px}.scroll{overflow:auto;margin-top:12px;overscroll-behavior-inline:contain}table{border-collapse:collapse;width:100%;font-size:14px;white-space:nowrap;text-align:right}th,td{padding:10px 12px;border-bottom:1px solid #e5ebe6}th{font-size:13px;color:var(--sub);background:#f3f6f2}td:first-child,th:first-child{text-align:left}tr.active{background:#edfadf}td button{min-height:34px;padding:2px 8px;border-radius:6px;background:none;border:0;text-align:left;color:var(--green);text-decoration:underline;text-underline-offset:4px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.version span{font-size:13px}.version b{color:var(--lime)}.past .version b{color:var(--old)}.entry{display:flex;gap:12px;justify-content:space-between;align-items:baseline;margin:10px 0 3px;font-size:14px}.entry strong{font-size:21px}.rail{background:#365850;height:8px;overflow:hidden;border-radius:4px}.rail i{display:block;height:100%;background:var(--lime);border-radius:4px}.past .rail i{background:var(--old)}.menu{margin:16px 0;display:flex;gap:8px;flex-wrap:wrap}.menu button{font-size:14px;min-height:40px}.bad{color:var(--red)}.good{color:var(--green)}.meta{font-size:13px;color:var(--sub);margin-top:12px}footer{padding:8px 0 40px;color:var(--sub);font-size:13px}details{margin:14px 0 0}summary{cursor:pointer;font-weight:700}
+@media(max-width:680px){header{padding-top:16px}.mark small{font-size:10px}.card{padding:15px;border-radius:16px}.stage{padding:14px 15px}.stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.stats article{padding:10px}.grid{grid-template-columns:1fr}nav,.menu{gap:6px}nav button,.menu button{padding:6px 9px;font-size:13px}.group{grid-template-columns:62px auto}.group b{font-size:13px}.group small{font-size:10px}.axis{margin-left:66px}.tokens{font-size:12px;gap:10px}.watch{font-size:15px}.controls{gap:8px}.controls button{padding:5px 9px}#play{min-width:72px}.controls output{min-width:54px}.guide{font-size:14px}h2{font-size:20px}.choices select{flex:auto;min-width:0;width:140px}.choices{gap:7px}.track .wolf{width:16px;height:16px}th,td{padding:9px 8px}table{font-size:13px}}
+</style>
+<header>
+<div class="mark"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" fill="#133430" rx="8"/><path fill="#cbf87b" d="M6 6l7 5h6l7-5v13l-7 7h-6l-7-7z"/><path fill="#133430" d="M9 14l5 2v2l-5-1zm14 0l-5 2v2l5-1zm-10 6h6l-3 4z"/></svg> TRAILFANG <small>Paper 26.4　/　3.89.0 → 3.90.0</small></div>
+<h1>경비대는 언제 돌아올까?</h1>
+<p>같은 출발 조건에서 늑대가 얼마나 쫓아가고, 몇 마리가 돌아오는지 비교했습니다.</p>
+<nav aria-label="실험 선택"><button data-id="patrol" aria-pressed="true">장거리 추격</button><button data-id="duel" aria-pressed="false">세 마리 대 한 명</button><button data-id="post" aria-pressed="false">경비 복귀</button></nav>
+</header>
+<main>
+<section id="patrol">
+<div class="card">
+<div class="bar"><div><div class="cap">01　/　경비 자리에서 출발</div><h2 id="caseTitle"></h2></div><select id="lane" aria-label="추격 상황"></select></div>
+<p id="scenario"></p>
+<div id="sameRange" class="choices" role="group" aria-label="같은 590블록에서 조건 비교"></div>
+<div class="stage" style="margin-top:16px">
+<div class="tokens"><b>▼ 늑대</b><i>◆ 상대</i><span>□ 경비 자리</span><strong class="watch" id="current"></strong></div>
+<div class="axis"><span>0</span><span id="middle"></span><span id="limit"></span></div>
+<div id="positions"></div>
+<small>100틱마다 기록한 전진 거리입니다. 한 줄에 한 마리씩 표시하며 좌우 이동은 생략합니다. 가운데는 추격 거리를 500블록에 고정한 실험판입니다.</small>
+</div>
+<div class="controls"><button id="play">재생</button><input type="range" id="time" step="100" min="0" aria-label="관측 시점"><output for="time" id="elapsed"></output></div>
+<div class="stats" id="patStats"></div>
+<p class="guide" id="patText"></p>
+<p class="fine" id="patRadius"></p>
+</div>
+<div class="card"><h2>출동 조건 31가지</h2><p class="fine">상황 이름을 누르면 위에서 경로를 볼 수 있습니다. 출동은 경비 자리에서 10블록을 넘긴 늑대 수입니다. 여러 번 출동해도 같은 늑대는 한 번만 셉니다. 최대 거리와 물기는 3.89.0 → 3.90.0 순입니다.</p><div class="scroll" id="patTable"></div></div>
+</section>
+<section id="duel" hidden>
+<div class="card"><div class="cap">02　/　40 HP 경비 늑대 세 마리</div><h2>무장한 상대와의 80초</h2><div class="menu" id="gear"></div><div id="maps" class="choices"></div><p id="mapDesc"></p><div class="grid" id="chart" style="margin-top:16px"></div>
+<p class="guide" id="fightNote"></p><p class="fine">경비대와 상대가 맞붙은 뒤의 대련입니다. 장거리 출동 판단과는 별도로 기록했습니다. 실제 이용자 대신 반응 시간과 행동이 정해진 봇과 싸웠습니다.</p></div>
+<div class="card"><h2>교대 견제만 끄면 어떻게 될까요?</h2>
+<p class="fine">3.90.0에서 교대 견제 설정 하나만 바꿔 같은 출발 번호로 한 번 더 겨뤘습니다. 전투가 시작된 뒤의 결과이며, 경비대 파견 설정은 양쪽 모두 켜져 있습니다.</p>
+<div class="scroll" id="controlTable"></div>
+<p class="fine">각 판의 봇은 같은 전술로 시작해도 중간 움직임과 전투 결과가 달라질 수 있습니다.</p></div>
+<div class="card"><h2>다른 출발 번호에서도 같은가요?</h2>
+<p class="fine">각 전술을 출발 번호 0~15와 16~31로 나눴습니다. 두 버전 모두 96 × 96블록의 같은 평지에서 측정했습니다. 연속 피격과 휩쓸기는 여러 마리가 각각 맞을 수 있습니다.</p>
+<div class="scroll" id="batches"></div></div>
+<div class="card" id="extraCard" hidden>
+<h2>새 출발 번호로 다시 겨룬 32판</h2>
+<p class="fine">32~63번은 위 합계에 넣지 않았습니다. 장비와 전술은 그대로 두고 새로운 출발 배치에서 두 버전을 비교했습니다.</p>
+<div class="scroll" id="extraTable"></div><p class="fine" id="extraPorts"></p></div>
+<div class="card"><h2>반응이 빠른 상대는 얼마나 위험한가요?</h2>
+<p class="fine">같은 판들을 상대의 반응 속도로 다시 나눴습니다. 짝수 번호의 봇은 더 빨리 돌아보고 조준 오차도 작습니다. 다른 조건도 함께 바뀌므로 반응 시간만의 효과로 해석할 수는 없습니다.</p>
+<div class="scroll" id="reaction"></div>
+<p class="guide" id="lossList"></p></div>
+<div class="card"><h2>같은 출발 번호끼리 비교</h2><p class="fine">왼쪽이 3.89.0, 오른쪽이 3.90.0입니다. 늑대 사망은 마리 수로, 피격은 직접 공격과 휩쓸기를 합쳐 셌습니다.</p><div class="scroll" id="duelTable"></div></div>
+</section>
+<section id="post" hidden>
+<div class="card"><div class="cap">03　/　청크를 다시 열고 같은 늑대 확인</div><h2>너무 멀리 나간 경비의 귀환</h2><p class="guide">경비 자리를 기억한 늑대가 96블록 이상 떨어진 채 언로드되면 마지막 청크와 경비 자리를 확인합니다. 원래 자리와 주변이 모두 위험하면 안전한 곳이 생긴 뒤에만 이동합니다.</p><div id="postStats" class="stats"></div><div class="scroll" id="returnTable"></div>
+<p class="fine">지연 시간은 언로드부터 순간이동까지의 서버 틱입니다. 실험용 늑대는 출발 거리가 달라지지 않도록 이동 속도만 0으로 설정했습니다. 3.89.0은 열 조건 모두 이 기능으로 이동하지 않았습니다.</p></div>
+</section>
+<footer>TrailFang · 격리된 Paper 평지 서버에서 측정한 기록입니다. 20 TPS에서 20틱은 1초입니다. 가속 시험의 실제 소요 시간과 다릅니다. 무작위 움직임과 전투 결과는 반복할 때 달라질 수 있습니다.</footer>
+</main>
+<script>
+"use strict";
+const data=__TABLES__;
+const el=id=>document.getElementById(id), list=s=>Array.from(document.querySelectorAll(s));
+const [old,now]=['3.89.0','3.90.0'];
+const fixed='fixed500';
+const oldControl=key=>data.pursuit.find(r=>r.scene===key && r.version===fixed);
+const cases={
+ FRESH:['590블록 · 건강한 세 마리','충분한 전력에 후방 경비까지 남길 수 있습니다. 아래에서 같은 거리에 있는 적을 다른 조건으로 비교해 보세요.'],
+ PAIR:['590블록 · 두 마리','적은 그대로지만 두 마리가 모두 떠나면 경비 자리가 빕니다.'],
+ TIRED:['590블록 · 체력 75%','세 마리 모두 40 HP 중 30 HP로 출발을 판단합니다.'],
+ CAMP:['590블록 · 가까운 리스폰','적이 전투 장소 바로 옆에서 리스폰할 수 있습니다.'],
+ POSTGONE:['후방 경비 부상','120틱에 남은 경비의 체력이 16 HP로 내려가 계속 유지됩니다.'],
+ MOMENT:['후방 경비의 일시 부상','120틱에 후방 경비의 체력이 16 HP로 떨어졌다가 12틱 뒤 40 HP로 회복됩니다.'],
+ NEWCAMP:['원거리에서 리스폰 변경','120틱에 상대의 리스폰 지점이 전투 장소 옆으로 바뀝니다.'],
+ RECOVER:['후방 경비 회복','처음에는 한 마리가 16 HP입니다. 160틱에 40 HP로 회복합니다.'],
+ SWAY:['경계에서 왕복','상대가 610~642블록 사이를 두 번 왕복한 뒤 멈춥니다. 추격대가 도중에 돌아서는지 확인합니다.'],
+ EXTEND:['계속 멀어지는 적','상대가 610블록에서 720블록까지 틱당 0.4블록씩 멀어집니다.'],
+ TOWARD:['멀리서 접근하는 적','720블록부터 590블록까지 걸어오는 상대에게 언제 출발하는지 봅니다.'],
+ OUTSIDE:['720블록에서 정지','건강한 세 마리가 있고 상대는 720블록 떨어진 자리에 그대로 있습니다.'],
+ REAPPEAR:['유인 뒤 재접근','90틱에 165블록에서 502블록으로 순간이동한 뒤 1,470틱에 160블록으로 돌아옵니다.'],
+ LONG:['499블록에서 출동','세 마리 중 몇 마리가 자리를 지키는지 확인합니다. 경비 자리와 상대 사이에 언로드된 청크가 있습니다.'],
+ EDGE:['500블록 · 단독 경비','단독 경비가 상대와 정확히 500블록 떨어져 있습니다.'],
+ OUT:['501블록 · 세 마리','세 마리가 같은 적을 기억합니다. 고정판의 추격 한도를 한 블록 넘겼습니다.'],
+ CHASE:['달아나는 상대','상대가 18블록 앞에서 출발해 최대 580틱 동안 매 틱 0.255블록씩 멀어집니다.'],
+ SOLO:['혼자 지키는 늑대','갑옷을 입지 않은 적이 145블록 떨어져 있습니다.'],
+ MIXED:['한 마리만 적으로 기억','세 마리 중 한 마리만 적으로 기억하는 상황입니다.'],
+ ARMOR:['중무장한 적','네더라이트 갑옷과 도끼, 방패를 갖춘 상대입니다.'],
+ SWAP:['추격 중 장비 교체','120틱에 상대가 네더라이트 장비와 방패를 듭니다.'],
+ WOUND:['출동한 동료의 부상','120틱에 출동한 경비의 체력을 15로 낮췄습니다. 마지막 한 마리가 나중에 혼자 떠나는지도 봅니다.'],
+ BED:['가까운 리스폰 지점','단독 경비가 보는 상대의 리스폰 지점이 전투가 예상되는 장소에 있습니다.'],
+ NEWBED:['리스폰 지점 변경','120틱에 상대가 늑대의 경비 자리를 리스폰 위치로 지정합니다.'],
+ NEUTRAL:['적대하지 않는 방문자','방문자가 출동 반경에 있지만, 늑대 어느 쪽도 적으로 기억하지 않습니다.'],
+ INVISIBLE:['보이지 않는 적','상대에게 투명 상태를 적용했습니다.'],
+ FOLLOW:['주인을 따라가는 늑대','서서 따라가는 늑대의 행동과 경비 늑대의 행동을 구분합니다.'],
+ FORGIVE:['적대 해제','120틱에 상대에 대한 적대 기록을 지웠습니다.'],
+ RETURN:['관전 모드 전환','340틱에 상대가 관전 모드로 바뀝니다.'],
+ FLIER:['비행 시작','120틱에 상대가 비행을 시작합니다.'],
+ LURE:['순간이동으로 유인','90틱에 상대가 165블록에서 502블록으로 순간이동합니다.']};
+const records=(table,scene)=>[old,now].map(v=>data[table].find(r=>r.scene===scene&&r.version===v));
+const td=(h,body)=>'<table><thead><tr>'+h.map(x=>'<th scope="col">'+x+'</th>').join('')+'</tr></thead><tbody>'+body.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+const card=(name,v,prev)=>'<article><span class="count">'+name+'</span><strong>'+v+'</strong><p>'+prev+'</p></article>';
+const num=x=>Number(x.toFixed(1)).toLocaleString('ko-KR');
+const time=t=>t<0?'없음':num(t)+'틱';
+const pair=(a,b)=>a+' → '+b;
+const tabs=list('nav button');
+let timer,scene='FRESH',scale,frames,duelGear='best',map='all';
+function pause(){clearInterval(timer);timer=undefined;el('play').textContent='재생'}
+tabs.forEach(button=>button.addEventListener('click',()=>{
+ pause(); for(const b of tabs){const on=button===b;el(b.dataset.id).hidden=!on;b.setAttribute('aria-pressed',on)}
+}));
+const lane=el('lane'),slider=el('time');
+for(const [key,[name]] of Object.entries(cases))lane.add(new Option(name,key));
+function position(x){return Math.max(0,Math.min(100,x*100/scale))+'%'}
+function tick(){
+ const t=+slider.value, rows=frames.filter(r=>r.tick===t);
+ el('current').textContent=t.toLocaleString('ko-KR')+'틱';
+ el('elapsed').textContent=num(t/20)+'초';
+ el('positions').innerHTML=[old,fixed,now].map((v,k)=>{
+  const units=rows.filter(r=>r.version===v);
+  return '<div class="group '+(k===2?'':'past')+'"><div><b>'+(v===fixed?'고정 500':v)+'</b><small>'+units.filter(u=>u.sitting).length+' / '+units.length+' 착석</small></div><div>'+
+  units.map((u,i)=>'<div class="track"><span class="post" style="left:0"></span><span class="wolf '+(u.sitting?'sit':'')+'" style="left:'+position(u.x)+'" title="'+(i+1)+'번 늑대 · '+num(u.x)+'블록"></span><span class="person" style="left:'+position(u.player)+'" title="상대 · '+num(u.player)+'블록"></span></div>').join('')+'</div></div>'
+ }).join('');
+}
+function selectLane(name){
+ pause();scene=lane.value=name;
+ const [a,b]=records('pursuit',name);
+ const control=oldControl(name);
+ groupMenu('sameRange',['FRESH','PAIR','TIRED','CAMP'],{FRESH:'590블록 · 세 마리',PAIR:'두 마리',TIRED:'체력 75%',CAMP:'가까운 리스폰'},name,selectLane);
+ frames=data.positions.filter(r=>r.scene===name);
+ scale=Math.ceil(Math.max(b.range,a.max,b.max,control.max,...frames.map(r=>r.player))/10)*10;
+ el('limit').textContent=scale+'블록';el('middle').textContent=scale/2;
+ el('caseTitle').textContent=cases[name][0];el('scenario').textContent=cases[name][1];
+ slider.max=Math.max(...frames.map(r=>r.tick));
+ slider.value=Math.min(+slider.max,Math.round((b.contact>0?b.contact:b.back>0?b.back/2:400)/100)*100);
+ let summary=card('출동한 늑대',b.sent+' / '+b.wolves,'기존 '+a.sent+'마리');
+ summary+=card('최대 이동 거리',num(b.max)+'블록','기존 '+num(a.max)+'블록');
+ summary+=card('첫 물기',time(b.contact),'기존 '+time(a.contact));
+ summary+=card(b.second>0?'첫 전원 복귀':'전원 복귀',time(b.back),'기존 '+time(a.back));
+ el('patStats').innerHTML=summary;
+ el('patRadius').textContent='고정 500블록판은 '+control.sent+'마리 출동, '+control.bites+'회 물기, 최대 '+num(control.max)+'블록 이동. '+(b.launch?'3.90.0의 출동 시점 거리 기준은 약 '+num(b.launch)+'블록, 추격 중 가장 넓어진 범위는 약 '+num(b.high)+'블록이었습니다.':'3.90.0에서 별도의 장거리 추격대가 출발하지 않았습니다.')+(b.second>0?' 재출동은 '+time(b.second)+'에 관측했습니다.':'');
+ el('patText').textContent=name==='FOLLOW'?'주인을 따라가는 늑대에게는 경비 자리가 없습니다.':
+ b.sent?'3.90.0에서 모든 늑대가 경비 자리 8블록 밖에 있던 시간은 '+b.empty+'틱입니다. '+b.bites+'회 물었고 순간이동은 '+b.ports+'회였습니다. 마지막에는 '+b.home+'마리가 원래 자리로 돌아와 앉았습니다.':'3.90.0에서는 경비대를 보내지 않았습니다.';
+ list('#patTable tbody tr').forEach(r=>r.classList.toggle('active',r.querySelector('button').dataset.lane===name));
+ tick()
+}
+el('patTable').innerHTML=td(['상황','시작 거리','기존 출동','고정 500','새 출동','최대 거리','물기 횟수','3.90.0 첫 복귀'],Object.keys(cases).map(k=>{
+ const [a,b]=records('pursuit',k);
+ return ['<button data-lane="'+k+'">'+cases[k][0]+'</button>',b.range+'블록',a.sent,oldControl(k).sent,b.sent,pair(num(a.max),num(b.max)),pair(a.bites,b.bites),b.sent?time(b.back):'–']
+}));
+list('[data-lane]').forEach(b=>b.onclick=()=>{selectLane(b.dataset.lane);el('patrol').scrollIntoView({block:'start'})});
+lane.onchange=()=>selectLane(lane.value);slider.oninput=()=>{pause();tick()};
+el('play').onclick=()=>{
+ if(timer){pause();return}
+ if(+slider.value>=+slider.max)slider.value=0;
+ el('play').textContent='정지';tick();
+ timer=setInterval(()=>{slider.value=+slider.value+100;tick();if(+slider.value>=+slider.max)pause()},360)
+};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+selectLane(scene);
+const armor={none:'갑옷 없음',iron:'철',diamond:'다이아몬드',best:'보호 IV 네더라이트'};
+const maps={all:'전체',human:'시야와 반응 지연',open:'전방위 감지',dash:'치고 빠지기',rebirth:'12블록 옆 리스폰',work:'광석 채굴'};
+const info={all:'장비마다 실험한 상황이 다릅니다. 같은 장비에서 두 버전의 결과를 비교하세요.',human:'늑대를 알아채는 시간과 시선 이동에 지연이 있는 상대입니다.',open:'시야 밖의 늑대도 즉시 파악하는 상대입니다.',dash:'거리를 벌렸다가 달려들어 한 대씩 노리는 상대입니다.',rebirth:'쓰러진 상대가 40틱 뒤 가까운 침대에서 같은 장비로 다시 출발합니다. 상대를 쓰러뜨린 횟수는 복귀 횟수로 표시합니다.',work:'상대는 광석 하나를 캐는 데 60틱이 걸리며 늑대를 상대하는 동안 작업을 멈춥니다.'};
+function groupMenu(id,names,label,active,action){
+ const parent=el(id);parent.replaceChildren();
+ for(const name of names){
+  const b=document.createElement('button');b.textContent=label[name];b.dataset.key=name;
+  b.setAttribute('aria-pressed',String(name===active));b.onclick=()=>{action(name);parent.querySelector('[data-key="'+name+'"]').focus({preventScroll:true})};
+  parent.appendChild(b)
+ }
+}
+function duel(){
+ const rows=data.summary.filter(r=>r.gear===duelGear);
+ groupMenu('gear',Object.keys(armor),armor,duelGear,g=>{duelGear=g;map='all';duel()});
+ groupMenu('maps',['all',...new Set(rows.map(r=>r.map).filter(k=>k!=='all'))],maps,map,m=>{map=m;duel()});
+ el('mapDesc').textContent=info[map]+(duelGear==='best'?' 상대는 날카로움 V 네더라이트 검을 들었습니다.':'');
+ const pairRows=[old,now].map(v=>rows.find(r=>r.version===v&&r.map===map)),[a,b]=pairRows;
+ const points=[['dead','늑대 사망','마리'],['wiped','늑대 전멸','판'],['received','늑대 피격','회'],['bites','물기','회']];
+ if(map==='work')points.push(['ore','상대가 캔 광석','개']);
+ else if(map==='rebirth')points.push(['revivals','상대 복귀','회']);
+ else {points.push(['wins','늑대 승리','판']);if(map==='all'&&duelGear==='best')points.push(['ore','상대가 캔 광석','개'])}
+ el('chart').innerHTML=pairRows.map((g,k)=>'<div class="stage '+(k?'':'past')+'"><div class="version"><b>'+g.version+'</b><span>'+g.rounds+'판</span></div>'+points.map(([key,label,unit])=>
+ '<div class="entry"><span>'+label+'</span><strong>'+num(g[key])+unit+'</strong></div><div class="rail"><i style="width:'+100*g[key]/Math.max(1,a[key],b[key])+'%"></i></div>').join('')+
+ '<div class="meta"><small>사망이 나온 판 '+g.deathsIn+' · 시간 종료 '+g.timeouts+'판</small></div></div>').join('');
+ const boxes=data.combat.filter(r=>r.gear===duelGear&&(map==='all'||r.map===map));
+ const games=boxes.filter(g=>g.version===old).map(s=>[s,boxes.find(x=>x.version===now&&x.map===s.map&&x.seed===s.seed)]);
+ const newLoss=games.filter(([s,t])=>!s.dead&&t.dead).length, saved=games.filter(([s,t])=>s.dead&&!t.dead).length;
+ el('fightNote').textContent='같은 번호에서 기존에 늑대를 잃었다가 모두 살린 경우는 '+saved+'판, 반대로 새로 사망이 나온 경우는 '+newLoss+'판입니다. '+(map==='rebirth'||(map==='all'&&['none','iron','best'].includes(duelGear))?'리스폰을 반복하는 상대를 잡아도 즉시 승리로 끝나지 않습니다. ':'')+'생존을 우선하면 공격 횟수나 승리 수도 줄 수 있습니다.';
+ const value=(s,t,k)=>pair(s[k],t[k]);
+ const work=map==='work', rebirth=map==='rebirth';
+ const test=work?r=>r.ore:rebirth?r=>r.revivals:r=>Number(r.result==='wolves');
+ const disabled=data.off.find(r=>r.gear===duelGear&&r.map===map);
+ el('controlTable').innerHTML=td(['교대 견제','판 수',...points.map(p=>p[1])],
+  [disabled,b].map((r,i)=>[i?'켜짐 · 기본':'꺼짐',r.rounds,...points.map(p=>r[p[0]])]));
+ const split=(label,groups,sample=games)=>td([label,'각 판 수','사망','전멸','피격','물기',work?'채굴':rebirth?'복귀':'승리'],groups.map(([name,accept])=>{
+  const rounds=sample.filter(([s])=>accept(s.seed));
+  const total=(fn,i)=>rounds.reduce((a,p)=>a+fn(p[i]),0);
+  return [name,rounds.length,...[r=>r.dead,r=>Number(r.dead===3),r=>r.direct+r.sweep,r=>r.bites,test].map(fn=>pair(total(fn,0),total(fn,1)))];
+ }));
+ el('batches').innerHTML=split('출발 번호',[['0~15',i=>i<16],['16~31',i=>i>=16]]);
+ el('reaction').innerHTML=split('상대 반응',[['빠름 · 짝수',i=>i%2===0],['느림 · 홀수',i=>i%2===1]]);
+ const extra=data.extra.filter(r=>r.gear===duelGear&&r.map===map);
+ el('extraCard').hidden=!extra.length;
+ if(extra.length){
+  const retest=extra.filter(g=>g.version===old).map(s=>[s,extra.find(x=>x.version===now&&x.seed===s.seed)]);
+  el('extraTable').innerHTML=split('출발 번호',[['32~47',i=>i<48],['48~63',i=>i>=48],['전체',()=>true]],retest);
+  const moved=extra.filter(r=>r.ports).map(r=>r.version+' '+r.seed+'번 '+r.ports+'회');
+  el('extraPorts').textContent=moved.length?'경비 중 순간이동이 있었습니다. '+moved.join(', ')+'. 이동 좌표는 처음 측정하지 않았습니다.':'추가 대련 중 경비 순간이동은 없었습니다.';
+ }
+ const lost=games.filter(([s,t])=>!s.dead&&t.dead).map(([s])=>maps[s.map]+' '+s.seed+'번');
+ el('lossList').textContent=lost.length?'기존에 모두 살아남았다가 새로 사망한 판은 '+lost.join(', ')+'입니다.':'기존에 모두 살아남았다가 새로 사망한 판은 없습니다.';
+ el('duelTable').innerHTML=td(['상황 · 번호','사망','피격','물기',map==='work'?'채굴':map==='rebirth'?'복귀':'결과','전투 시간(틱)'],games.map(([s,t])=>{
+  const fmt=r=>({wolves:'승리',player:'전멸',none:'시간 종료'})[r.result];
+  const style=s.dead<t.dead?'bad':s.dead>t.dead?'good':'';
+  return [maps[s.map]+' · '+s.seed,'<b class="'+style+'">'+value(s,t,'dead')+'</b>',pair(s.direct+s.sweep,t.direct+t.sweep),value(s,t,'bites'),map==='work'?value(s,t,'ore'):map==='rebirth'?value(s,t,'revivals'):pair(fmt(s),fmt(t)),value(s,t,'ticks')]
+ }));
+}
+duel();
+const cues={FAR:'원래 경비 지점',EXACT:'정확히 96블록',NEAR:'한 블록 안쪽',SEATED:'이미 앉아 있음',FOLLOWER:'주인 추종 중',BURNING:'원래 자리에 불',BLOCKED:'주변까지 불',CANCEL:'이동 취소',POSTOUT:'두 청크 모두 언로드',CLEARED:'400틱에 불 제거'};
+const posts=Object.entries(cues).map(([s,desc])=>[desc,...records('recall',s)]);
+const moved=posts.filter(([d,a,b])=>b.moved>0).length;
+el('postStats').innerHTML=card('이동 완료',moved+'건','총 '+posts.length+'조건')+card('이동 보류',posts.length-moved+'건','거리·상태·위험·취소')+card('경계 거리',records('recall','EXACT')[1].distance+'블록','기본 설정')+card('복귀 지연',time(posts[0][2].moved-posts[0][2].unloaded),'160블록 평지');
+el('returnTable').innerHTML=td(['경비 조건','거리','기존판','개선판','시도','지연','자리와 오차'],posts.map(([name,a,b])=>[name,b.distance+'블록',a.moved?'복귀':'유지',b.moved?'<b class="good">복귀</b>':b.attempts?'취소':'유지',b.attempts+'회',b.moved?time(b.moved-b.unloaded):'–',b.moved?num(b.miss)+'블록':'–']));
+</script>
+</html>

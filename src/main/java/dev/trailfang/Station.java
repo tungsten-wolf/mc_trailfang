@@ -197,8 +197,20 @@ final class Station implements Listener {
         if (owner == null || !owner.isOnGround() || owner.isInWater() || owner.isInsideVehicle()
                 || owner.isFlying() || owner.isGliding()) return;
         PathResult path = nav.getCurrentPath();
-        if (path != null && climb(c.wolf.getY(), owner.getY(), highest(path.getPoints(), path.getNextPointIndex()))) {
+        if (path==null) return;
+        var steps=path.getPoints();
+        int next=path.getNextPointIndex();
+        if (climb(c.wolf.getY(),owner.getY(),highest(steps,next))) {
             nav.stopPathfinding();
+            return;
+        }
+        if (c.app.cfg.routeSearch && next>=0 && next<steps.size()) {
+            Location here=c.wolf.getLocation();
+            // A spread event can turn the next point into a bad choice after the path was made.
+            for (int i=next; i<steps.size() && i<=next+1; i++) if (Heat.exposed(here,steps.get(i))) {
+                nav.stopPathfinding();
+                break;
+            }
         }
     }
 
@@ -216,7 +228,8 @@ final class Station implements Listener {
         Player owner = c.owner();
         Location to = e.getLoc();
         if (owner == null || owner.getWorld() != to.getWorld() || !Decision.optional(c, this.app.time)) return;
-        if (climb(w.getY(), owner.getY(), to.getY()) || Manners.corner(to.toBlockLocation().add(.5,0,.5))
+        if (climb(w.getY(), owner.getY(), to.getY()) || this.app.cfg.routeSearch && Heat.exposed(w.getLocation(),to)
+            || Manners.corner(to.toBlockLocation().add(.5,0,.5))
             || WorkSpace.digging(owner, this.app.time) && inView(owner.getEyeLocation(), to, ASIDE)) e.setCancelled(true);
     }
 }

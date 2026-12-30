@@ -161,6 +161,12 @@ final class Step {
         if (wolf.isInLava()) {
             wolf.setJumping(true);
         } else if (pet.free() && !pet.motion.airborne() && wolf.isOnGround() && !wolf.isInWater()) {
+            // A half-step in the current sweep may be part of a full-height stair. Its highest
+            // bounding box must not trigger an extra jump as the front paws reach the low tread.
+            if (pet.goal!=null && pet.goal.surface.steering(pet.app.time) || pet.rest != null && pet.rest.spot != null && Decision.resting(pet)) {
+                pet.motion.applyStepModifier(false);
+                return;
+            }
             Location from = wolf.getLocation();
             Location target = aim(pet, from);
             double distance = Math.sqrt(horizontal(from, target));

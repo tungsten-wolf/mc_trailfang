@@ -50,7 +50,8 @@ def check(paper, jar, out):
         subprocess.run(["javac", "-J-Dfile.encoding=UTF-8", "-nowarn", "--release", "25", "-proc:none",
                         "-encoding", "UTF-8", "-d", classes, "@compile.args", *sorted((HERE / "probe").glob("*.java"))],
                        cwd=home, check=True)
-        for stage, expected in enumerate((1, 7, 57), 1):
+        # Stage 3 includes material affinity, scute recipes and equipment checks added in 3.89.
+        for stage, expected in enumerate((1, 7, 73), 1):
             world = home / ("restart" if stage < 3 else "live")
             if stage != 2:
                 prepare(world, paper, jar, classes)

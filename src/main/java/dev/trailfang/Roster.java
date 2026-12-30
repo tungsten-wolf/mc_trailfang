@@ -46,6 +46,7 @@ final class Roster implements Listener {
     static final int MISSING_LIMIT = 3;
     private final Path file;
     private final TrailFang app;
+    private final PostRecall posts;
     private final Map<UUID, Roster.Entry> index = new LinkedHashMap<>();
     private final Map<UUID, Set<UUID>> byOwner = new HashMap<>();
     private final Map<UUID, Integer> missing = new HashMap<>();
@@ -69,6 +70,7 @@ final class Roster implements Listener {
 
     Roster(TrailFang app) {
         this.app = app;
+        this.posts = new PostRecall(app);
         this.file = app.getDataFolder().toPath().resolve("wolves.txt");
         if (Files.exists(this.file)) {
             try {
@@ -76,6 +78,7 @@ final class Roster implements Listener {
                     try {
                         Map.Entry<UUID, Roster.Entry> pair = Roster.Entry.decode(row);
                         this.putIndex(pair.getKey(), pair.getValue());
+                        this.posts.request(pair.getKey(), pair.getValue(), true);
                     } catch (IllegalArgumentException ex) {
                         app.getLogger().warning("Skipped malformed wolf location");
                     }
@@ -124,19 +127,23 @@ final class Roster implements Listener {
             Location l = w.getLocation();
             Roster.Region region = new Roster.Region(w.getWorld().getUID(), l.getBlockX() >> 4, l.getBlockZ() >> 4);
             Companion c = this.app.pet(w);
+            Location post = PostRecall.post(this.app, c, w);
             Roster.Entry e = new Roster.Entry(
                 w.getOwnerUniqueId(),
                 region,
                 // A standing wolf also strikes the sitting pose for a tick at a time while its owner is away.
                 !(w.isSitting() && PlatformBridge.orderedToSit(w))
-                    && (c == null || c.sitHome == null)
+                    && post == null
                     && !w.isLeashed()
                     && !w.isInsideVehicle()
                     && w.getPassengers().isEmpty()
                     && w.hasAI()
                     && w.isAware(),
                 l.getBlockY() >> 4,
-                plainName(w)
+                plainName(w),
+                PostRecall.far(l, post, this.app.cfg.postRecall) && !w.isSitting() && !w.isLeashed()
+                    && !w.isInsideVehicle() && w.getPassengers().isEmpty() && w.hasAI() && w.isAware()
+                    && (c == null || c.exile == null && c.errand == null && !c.transferring)
             );
             if (!e.equals(this.putIndex(w.getUniqueId(), e))) {
                 this.dirty = true;
@@ -258,6 +265,7 @@ final class Roster implements Listener {
             if (entity instanceof Wolf w) {
                 this.note(w);
                 Roster.Entry e = this.index.get(w.getUniqueId());
+                if (e != null && e.away()) this.posts.request(w.getUniqueId(), e, false);
                 if (w.isTamed() && !w.isDead() && e != null && e.follows && this.retry.containsKey(e.region))
                     this.departures.put(w.getUniqueId(), this.app.time);
             }
@@ -377,6 +385,7 @@ final class Roster implements Listener {
     }
 
     private void release(Roster.Region r) {
+        if (this.app.wild != null && this.app.wild.chunks.holds(r)) return;
         World world = Bukkit.getWorld(r.world);
         if (world != null) {
             world.removePluginChunkTicket(r.x, r.z, this.app);
@@ -384,6 +393,7 @@ final class Roster implements Listener {
     }
 
     void tick() {
+        this.posts.tick(this.index);
         if (this.saveFailed) {
             this.saveFailed = false;
             this.dirty = true;
@@ -524,8 +534,12 @@ final class Roster implements Listener {
     }
 
     /** Height is kept per 16-block section so that ordinary walking does not rewrite the file. */
-    record Entry(UUID owner, Roster.Region region, boolean follows, int section, String name) {
+    record Entry(UUID owner, Roster.Region region, boolean follows, int section, String name, boolean away) {
         static final int UNKNOWN = Integer.MIN_VALUE;
+
+        Entry(UUID owner, Roster.Region region, boolean follows, int section, String name) {
+            this(owner, region, follows, section, name, false);
+        }
 
         Entry(UUID owner, Roster.Region region, boolean follows) {
             this(owner, region, follows, UNKNOWN, "");
@@ -535,13 +549,15 @@ final class Roster implements Listener {
             String row = wolf + " " + this.owner + " " + this.region.world + " " + this.region.x + " " + this.region.z + " " + this.follows;
             return this.section == UNKNOWN
                 ? row
-                : row + " " + this.section + " =" + Base64.getUrlEncoder().withoutPadding().encodeToString(this.name.getBytes(StandardCharsets.UTF_8));
+                : row + " " + this.section + " =" + Base64.getUrlEncoder().withoutPadding().encodeToString(this.name.getBytes(StandardCharsets.UTF_8))
+                    + (this.away ? " guard" : "");
         }
 
         /** Rows written before 3.39.0 have six fields. */
         static Map.Entry<UUID, Roster.Entry> decode(String line) {
             String[] a = line.split(" ");
-            if ((a.length == 6 || a.length == 8 && a[7].startsWith("=")) && (a[5].equals("true") || a[5].equals("false"))) {
+            boolean away = a.length == 9 && a[8].equals("guard") && a[5].equals("false");
+            if ((a.length == 6 || (a.length == 8 || away) && a[7].startsWith("=")) && (a[5].equals("true") || a[5].equals("false"))) {
                 return Map.entry(
                     UUID.fromString(a[0]),
                     new Roster.Entry(
@@ -549,7 +565,8 @@ final class Roster implements Listener {
                         new Roster.Region(UUID.fromString(a[2]), Integer.parseInt(a[3]), Integer.parseInt(a[4])),
                         Boolean.parseBoolean(a[5]),
                         a.length == 6 ? UNKNOWN : Integer.parseInt(a[6]),
-                        a.length == 6 ? "" : new String(Base64.getUrlDecoder().decode(a[7].substring(1)), StandardCharsets.UTF_8)
+                        a.length == 6 ? "" : new String(Base64.getUrlDecoder().decode(a[7].substring(1)), StandardCharsets.UTF_8),
+                        away
                     )
                 );
             }
