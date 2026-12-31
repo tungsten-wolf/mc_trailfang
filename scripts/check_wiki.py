@@ -39,9 +39,10 @@ def publishable_pages():
 
     def wiki_link(match):
         target = match[1]
-        if target.endswith(".md") and "/" not in target:
-            slug = page_name(target[:-3])
-            return f"](https://github.com{REPO}wiki/{slug})"
+        page, mark, anchor = target.partition("#")
+        if page.endswith(".md") and "/" not in page:
+            slug = page_name(page[:-3])
+            return f"](https://github.com{REPO}wiki/{slug}{mark}{anchor})"
         return match[0]
 
     pages = {}
@@ -53,8 +54,23 @@ def publishable_pages():
     return pages
 
 
+def anchors(content):
+    """The ids that GitHub gives to the headings of a page."""
+    titles = re.findall(r"^#+ +(.+?)\s*$", re.sub(r"^```.*?^```", "", content, flags=re.M | re.S), re.M)
+    return {re.sub(r"[^\w\- ]", "", t.lower()).replace(" ", "-") for t in titles}
+
+
+def unlisted(keys, page):
+    """Settings that the feature list names neither in full, nor by their last part or group."""
+    names = set(re.findall(r"`([\w.-]+)(?:…)?`", page))
+    groups = tuple(re.findall(r"`([\w.-]+)…`", page))
+    return [key for key in keys if key != "settings-version"
+            and not any(key == n or key.endswith("." + n) or key.startswith(n + ".") for n in names)
+            and not key.startswith(groups) and not key.split(".")[-1].startswith(groups)]
+
+
 def check(pages):
-    needed = {"Home", "_Sidebar", "_Footer", "설정-사전", "시작하기", "업데이트"}
+    needed = {"Home", "_Sidebar", "_Footer", "기능-목록", "설정-사전", "시작하기", "업데이트"}
     if missing := needed - pages.keys():
         raise ValueError(f"Missing pages {sorted(missing)} in docs/wiki")
     errors = []
@@ -71,9 +87,12 @@ def check(pages):
         if f"`{key}`" not in pages["설정-사전"]:
             errors.append(f"Missing optional setting {key}")
 
+    for key in unlisted(keys, pages["기능-목록"]):
+        errors.append(f"기능-목록 does not mention {key}")
+
     meta = (RES / "paper-plugin.yml").read_text(encoding="utf-8")
     version = re.search(r"^version: '([^']+)'", meta, re.M)[1]
-    for page in ("Home", "_Sidebar", "시작하기", "설정-사전", "업데이트"):
+    for page in ("Home", "_Sidebar", "기능-목록", "시작하기", "설정-사전", "업데이트"):
         if version not in pages[page]:
             errors.append(f"{page} does not mention {version}")
     for page in ("Home", "시작하기"):
@@ -94,6 +113,8 @@ def check(pages):
         for raw in LINK.findall(content):
             url = urlsplit(raw)
             path = unquote(url.path)
+            if not url.scheme and not path and unquote(url.fragment) not in anchors(content):
+                errors.append(f"{name}: unknown heading {raw}")
             if url.hostname not in {"github.com", "raw.githubusercontent.com"} or not path.startswith(REPO):
                 continue
             relative = path[len(REPO):]
@@ -101,6 +122,8 @@ def check(pages):
                 target = relative[5:].replace(" ", "-")
                 if target not in visible:
                     errors.append(f"{name}: unknown wiki page {target}")
+                elif url.fragment and unquote(url.fragment) not in anchors(pages[target]):
+                    errors.append(f"{name}: unknown heading {target}#{unquote(url.fragment)}")
                 targets.add(target)
                 checked += 1
             elif m := re.fullmatch(r"(?:(?:tree|blob)/)?main/(.+)", relative):
