@@ -38,8 +38,8 @@ final class Cue {
         wolf.getWorld().spawnParticle(Particle.NOTE, head(wolf).add(0.0, 0.35, 0.0), 1, 0.0, 0.0, 0.0, 0.0);
     }
 
-    /** Crumbs of an item that can change hands. Only the owner sees them. */
-    static void crumbs(Player owner, Wolf wolf, ItemStack item) {
+    /** Chips of the material that would mend this wolf's armor. Only the owner sees them. Never food: that looks like eating. */
+    static void chips(Player owner, Wolf wolf, ItemStack item) {
         owner.spawnParticle(Particle.ITEM, head(wolf), 5, 0.12, 0.08, 0.12, 0.03, item.asQuantity(1));
     }
 }

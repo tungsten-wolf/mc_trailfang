@@ -66,11 +66,14 @@ final class Fake {
 
     /** Sounds that reached this player since the last clear, by name. A stop is written as "stop NAME". */
     final java.util.List<String> heard = new java.util.ArrayList<>();
+    /** Item particles that reached this player since the last clear, by item. */
+    final java.util.List<String> crumbs = new java.util.ArrayList<>();
     private void hear(Object packet) {
         if (packet instanceof net.minecraft.network.protocol.game.ClientboundBundlePacket b) b.subPackets().forEach(this::hear);
         else if (packet instanceof net.minecraft.network.protocol.game.ClientboundSoundPacket s) this.heard.add(s.getSound().value().location().getPath());
         else if (packet instanceof net.minecraft.network.protocol.game.ClientboundSoundEntityPacket s) this.heard.add(s.getSound().value().location().getPath());
         else if (packet instanceof net.minecraft.network.protocol.game.ClientboundSystemChatPacket s && !s.overlay()) this.read.add(io.papermc.paper.adventure.PaperAdventure.asAdventure(s.content()));
+        else if (packet instanceof net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket p && p.particle() instanceof net.minecraft.core.particles.ItemParticleOption o) this.crumbs.add(String.valueOf(o.getItem()));
         else if (packet instanceof net.minecraft.network.protocol.game.ClientboundStopSoundPacket s) this.heard.add("stop " + s.getName());
     }
 

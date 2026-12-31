@@ -16,7 +16,6 @@ import org.bukkit.DyeColor;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
-import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.SoundCategory;
 import org.bukkit.entity.Animals;
@@ -400,9 +399,7 @@ final class Wild implements Listener {
             int part = stack == null || stack.isEmpty() ? 0 : c.bag.accepts(stack, false);
             if (part == 0) continue;
             c.bag.accept(stack.asQuantity(part), false);
-            Location mouth = c.wolf.getEyeLocation();
-            c.wolf.getWorld().spawnParticle(Particle.ITEM, mouth, 6, 0.1, 0.06, 0.1, 0.03, stack.asQuantity(1));
-            c.wolf.getWorld().playSound(mouth, Sound.ENTITY_ITEM_PICKUP, SoundCategory.NEUTRAL, 0.3F, 1.4F);
+            c.wolf.getWorld().playSound(c.wolf.getEyeLocation(), Sound.ENTITY_ITEM_PICKUP, SoundCategory.NEUTRAL, 0.3F, 1.4F);
             if (part == stack.getAmount()) it.remove();
             else stack.setAmount(stack.getAmount() - part);
         }
