@@ -41,7 +41,7 @@ final class GuardLabDiamond {
         };
     }
     private final Object armor;
-    private final Method identify;
+    private final Method create,identify;
     private final Map<String,ItemStack> templates=new HashMap<>();
     private final Map<String,Map<Enchantment,Integer>> expect=new HashMap<>();
     private static Enchantment enchant(String namespace,String name){
@@ -55,7 +55,7 @@ final class GuardLabDiamond {
     }
     GuardLabDiamond(Object armor)throws ReflectiveOperationException{
         this.armor=Objects.requireNonNull(armor);
-        var create=armor.getClass().getDeclaredMethod("createByKey",String.class);
+        create=armor.getClass().getDeclaredMethod("createByKey",String.class);
         create.setAccessible(true);
         identify=armor.getClass().getDeclaredMethod("body",ItemStack.class);
         identify.setAccessible(true);
@@ -81,5 +81,7 @@ final class GuardLabDiamond {
                 stack.getEnchantmentLevel(enchant("trailfang",trait))!=3)
             throw new IllegalStateException("Invalid diamond wolf armor "+trait);
     }
+    /** Plain armor of any of TrailFang's materials. */
+    ItemStack plain(String material)throws ReflectiveOperationException{return Objects.requireNonNull((ItemStack)create.invoke(armor,material),material);}
     ItemStack fresh(String trait){return templates.get(trait).clone();}
 }

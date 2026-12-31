@@ -19,10 +19,10 @@ pressure.py contact.py combos.py knockback.py jumps.py
 ground_study.py ground_report.py ground_poses.py mesh_probe.py mesh_shapes.py
 compile_lab.py check_kit.py check_report.py check_combos.py
 guardlab/GuardLab.java guardlab/GuardLabDiamond.java guardlab/GuardLabGround.java
-guardlab/GuardLabHouse.java guardlab/GuardLabNature.java guardlab/GuardLabPuppet.java
+guardlab/GuardLabHouse.java guardlab/GuardLabKit.java guardlab/GuardLabNature.java guardlab/GuardLabPuppet.java
 guardlab/GuardLabRaid.java
 guardlab/GuardLabRaider.java guardlab/GuardLabResidents.java guardlab/GuardLabRestore.java
-guardlab/GuardLabRoute.java
+guardlab/GuardLabRoute.java guardlab/GuardLabScene.java guardlab/GuardLabSite.java guardlab/GuardLabStage.java
 guardlab/GuardLabTerrain.java guardlab/GuardLabTrial.java guardlab/GuardLabWild.java
 guardlab/plugin.yml guardlab/wild-ground.dat.gz guardlab/nature.dat.gz
 """.split()

@@ -32,7 +32,7 @@ LIMIT = 32 * 1024 * 1024
 TF = "TrailFang-3.95.2.jar"
 JARS = {
     TF: "cddbf96577faae943833e476454d1090972d8b4f7d40c3e21846fdaf42e3c8e6",
-    "GuardLab-1.16.0.jar": "9c1ad8039d1e7ddb4c34719ca728fefe80293c764132a4bcf53cacb2168d8e90",
+    "GuardLab-1.17.0.jar": "0c00163edbfd049f52b65561df9215f6e97de85bc6bd246defb6d8035f92bbd0",
 }
 FIXED = {
     "server-ip": HOST, "max-players": "1", "level-name": "practice",

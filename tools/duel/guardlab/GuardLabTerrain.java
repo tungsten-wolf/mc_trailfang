@@ -78,12 +78,12 @@ final class GuardLabTerrain implements Listener {
 
     GuardLabTerrain(World world) { this.arena=this.world=world; }
 
-    void start(Player p,File file,World active,GuardLabNature nature) throws IOException {
+    void start(Player p,File file,World active,GuardLabSite site) throws IOException {
         close();
         world=active;
-        boolean cut=active==arena && nature!=null;
-        generated=active==arena && nature==null;
-        cx=cut?GuardLabNature.X:generated?0:28;cz=cut?GuardLabNature.Z:generated?0:10;reach=cut?45:generated?40:96;
+        boolean cut=active==arena && site!=null;
+        generated=active==arena && site==null;
+        cx=cut?site.x():generated?0:28;cz=cut?site.z():generated?0:10;reach=cut?45:generated?40:96;
         tick=0;
         writer=new PrintWriter(file,"UTF-8");
         duelist=p;
@@ -95,11 +95,11 @@ final class GuardLabTerrain implements Listener {
         if(cut){
             // Tell the viewer not to draw the flat floor. Below the surface
             // only changes matter, and those are recorded as they happen.
-            writer.println("0,site,"+cx+","+GuardLabNature.BASE+","+cz+",NATURE@"+GuardLabNature.RIM);
-            for(int x=-GuardLabNature.RIM;x<=GuardLabNature.RIM;x++)for(int z=-GuardLabNature.RIM;z<=GuardLabNature.RIM;z++){
-                boolean rim=Math.max(Math.abs(x),Math.abs(z))==GuardLabNature.RIM;
+            writer.println("0,site,"+cx+","+site.base()+","+cz+",NATURE@"+site.rim());
+            for(int x=-site.rim();x<=site.rim();x++)for(int z=-site.rim();z<=site.rim();z++){
+                boolean rim=Math.max(Math.abs(x),Math.abs(z))==site.rim();
                 int top=Math.min(132,world.getHighestBlockYAt(cx+x,cz+z));
-                for(int y=rim?GuardLabNature.GLASS-3:nature.ground(x,z)-3;y<=top;y++){
+                for(int y=rim?site.glass()-3:site.ground(x,z)-3;y<=top;y++){
                     var b=world.getBlockAt(cx+x,y,cz+z);
                     if(!b.getType().isAir())record(b);
                 }

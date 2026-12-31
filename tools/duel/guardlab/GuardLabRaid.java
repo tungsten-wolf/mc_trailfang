@@ -12,26 +12,30 @@ final class GuardLabRaid {
     private final Player owner;
     private final Random rng=new Random();
     private final boolean gems;
-    private final GuardLabNature nature;
+    private final GuardLabSite site;
+    /** The tick from which they are on their way. A scene can hold them back until the player is ready. */
+    int from;
+    /** One way of fighting for all of them, or null for any. */
+    GuardLabRaider.Style style;
     private final int[] arrivals;
     private final List<GuardLabRaider> raiders=new ArrayList<>();
     int struck,bites,hits;
-    GuardLabRaid(Player owner,int count,boolean gems,GuardLabNature nature){
+    GuardLabRaid(Player owner,int count,boolean gems,GuardLabSite site){
         this.owner=owner;
         this.gems=gems;
-        this.nature=nature;
+        this.site=site;
         arrivals=new int[count];
         // Long enough to look around, not long enough to know when.
         for(int i=0,at=60+rng.nextInt(120);i<count;i++,at+=10+rng.nextInt(50))arrivals[i]=at;
     }
     void tick(int now,Collection<Wolf> pack) throws ReflectiveOperationException {
-        if(raiders.size()<arrivals.length && now>=arrivals[raiders.size()])
-            raiders.add(new GuardLabRaider(NAMES.get(raiders.size()),entrance(),owner,rng,gems,this::anywhere));
+        if(raiders.size()<arrivals.length && now-from>=arrivals[raiders.size()])
+            raiders.add(new GuardLabRaider(NAMES.get(raiders.size()),entrance(),owner,rng,gems,this::anywhere,style));
         for(var r:raiders){
             if(r.gone>0 && --r.gone==0)r.body.leave();
             if(r.gone>=0)continue;
             // Nobody comes back from below the arena.
-            if(!r.player.isDead() && r.player.getY()<(nature!=null?GuardLabNature.BASE:GuardLab.BASE_Y))r.player.setHealth(0);
+            if(!r.player.isDead() && r.player.getY()<(site!=null?site.base():GuardLab.BASE_Y))r.player.setHealth(0);
             if(r.player.isDead())r.gone=20;
             else r.tick(pack);
         }
@@ -39,10 +43,10 @@ final class GuardLabRaid {
     // Dry ground somewhere in the arena, or null for a poor pick.
     private Location anywhere(){
         var world=owner.getWorld();
-        if(nature!=null){
-            int far=GuardLabNature.R-2,x=rng.nextInt(2*far+1)-far,z=rng.nextInt(2*far+1)-far;
-            var at=nature.stand(x,z);
-            return nature.dry(x,z) && GuardLabRoute.stands(world,at.getBlockX(),at.getBlockY(),at.getBlockZ())?at:null;
+        if(site!=null){
+            int far=site.rim()-3,x=rng.nextInt(2*far+1)-far,z=rng.nextInt(2*far+1)-far;
+            var at=site.stand(x,z);
+            return site.dry(x,z) && GuardLabRoute.stands(world,at.getBlockX(),at.getBlockY(),at.getBlockZ())?at:null;
         }
         int x=rng.nextInt(39)-19,z=rng.nextInt(25)-19;
         for(int y=83;y>=80;y--)if(GuardLabRoute.stands(world,x,y,z))return new Location(world,x+.5,y,z+.5);

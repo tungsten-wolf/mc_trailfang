@@ -30,6 +30,11 @@ public final class GuardLab extends JavaPlugin implements Listener {
     private final Map<Wolf,String> kits=new HashMap<>();
     private GuardLabDiamond diamond;
     private GuardLabRaid raid;
+    private GuardLabScene scene;
+    private GuardLabKit kit;
+    // What a verdict given after the end refers to.
+    private GuardLabScene.Kind lastScene;
+    private String lastRecording;
     // The piece of wilderness. Null while the old flat arena is in use.
     private GuardLabNature nature;
     private Field diving,diveActive;
@@ -243,6 +248,7 @@ public final class GuardLab extends JavaPlugin implements Listener {
             getLogger().log(java.util.logging.Level.WARNING,"Diamond practice unavailable",e);
         }
         getDataFolder().mkdirs();
+        kit=new GuardLabKit(this);
         // Update exposed original ground in a previously built practice world.
         // The full reset stays on /guard. This touches no placed cover, water or inventory.
         if(!bootstrapArena())refreshGrass();
@@ -257,12 +263,16 @@ public final class GuardLab extends JavaPlugin implements Listener {
     }
     @EventHandler public void join(PlayerJoinEvent e){
         if(raid!=null)return;
+        kit.takeBack(e.getPlayer());
         if(wild!=null)e.getPlayer().sendMessage("집·주변 36칸·경비·평판 초기화 (야외 보관함 유지) /guard wild  |  현 상태 유지 /guard watch  |  대련장 /guard arena");
         e.getPlayer().sendMessage("경비 대련 /guard 1 ~ /guard 4  |  습격 막기 /guard raid  |  중립 /guard neutral  |  주인 /guard owner  |  종료 /guard stop  |  소지품 유지");
+        e.getPlayer().sendMessage(Component.text("[직접 해 볼 시나리오 13가지]",net.kyori.adventure.text.format.NamedTextColor.GOLD)
+                .clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/guard try")).append(Component.text("  눌러서 고르기 또는 /guard try",net.kyori.adventure.text.format.NamedTextColor.GRAY)));
     }
     private Location at(int x,int z){return nature!=null?nature.stand(x,z):new Location(world,x+.5,80,z+.5,-90,0);}
     private File flat(){return new File(getDataFolder(),"arena.flat");}
-    private int base(){return nature!=null?GuardLabNature.BASE:BASE_Y;}
+    private GuardLabSite site(){return scene!=null?scene.site:nature;}
+    private int base(){return site()!=null?site().base():BASE_Y;}
     private void useNature(){
         try{
             long started=System.nanoTime();
@@ -296,7 +306,7 @@ public final class GuardLab extends JavaPlugin implements Listener {
     public void place(org.bukkit.event.block.BlockPlaceEvent e) {
         if(e.getPlayer()!=player || !e.getBlockReplacedState().getType().isAir())return;
         var b=e.getBlockPlaced();
-        if(b.getWorld()!=world || (nature!=null?!GuardLabNature.contains(b.getLocation()) || b.getY()<=GuardLabNature.LID:
+        if(scene!=null || b.getWorld()!=world || (nature!=null?!GuardLabNature.contains(b.getLocation()) || b.getY()<=GuardLabNature.LID:
                 Math.abs(b.getX())>=22 || Math.abs(b.getZ())>=22 || b.getY()<=84) || !b.getType().isSolid() || b.getState() instanceof org.bukkit.block.TileState)return;
         placed.put(b.getLocation(),b.getType());
     }
@@ -438,6 +448,69 @@ public final class GuardLab extends JavaPlugin implements Listener {
         }
         pack.put(w,pet);
     }
+    // -------------------------------------------------------------- for the scenes
+    org.bukkit.plugin.java.JavaPlugin fang(){return (JavaPlugin)fang;}
+    long time() throws ReflectiveOperationException {return time.getLong(fang);}
+    /** Nobody on this server. Owns the guards that are not on the player's side. */
+    UUID stranger(){return owner;}
+    ItemStack coat(String material) throws ReflectiveOperationException {
+        if(diamond==null)throw new IllegalStateException("No mineral armor in this TrailFang");
+        return diamond.plain(material);
+    }
+    Object enlist(String slot,Location at,UUID master,DyeColor collar,boolean sit,ItemStack coat) throws ReflectiveOperationException {
+        Wolf w=world.spawn(at,Wolf.class,wolf->{
+            wolf.setAdult();
+            wolf.setOwner(player.getUniqueId().equals(master)?player:Bukkit.getOfflinePlayer(master));
+            wolf.setPersistent(false);
+            wolf.setCollarColor(collar);
+            if(coat!=null)wolf.getEquipment().setItem(EquipmentSlot.BODY,coat);
+            wolf.setSitting(sit);
+        });
+        slots.put(w,slot);
+        Object pet=trackResident(w);
+        w.setHealth(w.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).getValue());
+        pack.put(w,pet);
+        return pet;
+    }
+    /** A guard at its post that already takes the player for an enemy, as in a duel. */
+    void guard(String slot,Location at,DyeColor collar,ItemStack coat) throws ReflectiveOperationException {
+        Object pet=enlist(slot,at,owner,collar,true,coat);
+        for(var entry:pack.entrySet())if(entry.getValue()==pet)Bukkit.getMobGoals().removeGoal(entry.getKey(),VanillaGoal.SIT_WHEN_ORDERED_TO);
+        home.invoke(pet,at);
+        hostile.invoke(pet,player.getUniqueId());
+    }
+    private void play(Player p,String name){
+        var kind=name==null?null:GuardLabScene.Kind.of(name);
+        if(kind==null){GuardLabScene.menu(p,getDataFolder().toPath());return;}
+        if(player!=null && scene==null){p.sendMessage("먼저 /guard stop");return;}
+        if(p.isDead())return;
+        if(scene!=null)finish("다음 시나리오로");
+        try{
+            var next=new GuardLabScene(this,p,kind,kit);
+            int room=GuardLabKit.room(p,next.armour(),next.things());
+            if(room>0){p.sendMessage("빌려 드릴 물건을 넣을 빈칸이 "+room+"개 더 필요합니다. 인벤토리를 비운 뒤 다시 눌러 주세요.");return;}
+            world.setGameRule(GameRules.SPAWN_MOBS,false);
+            world.setTime(1000);
+            world.setStorm(false);
+            player=p;
+            scene=next;
+            next.begin();
+            recording(p,kind.mode,world);
+            terrain.action(p.getLocation().getBlock(),"시나리오 "+kind.title);
+            next.populate();
+            raid=next.raid();
+            next.explain();
+        }catch(Exception e){finish("준비 실패");getLogger().log(java.util.logging.Level.SEVERE,"scene",e);}
+    }
+    private void note(Player p,String words){
+        try{
+            GuardLabScene.note(getDataFolder().toPath(),scene!=null?scene.kind:lastScene,lastRecording,words);
+            p.sendMessage("적어 두었습니다. 더 남기려면 /guard note 하고 싶은 말");
+        }catch(IOException e){
+            p.sendMessage("적지 못했습니다. 서버 로그를 확인하세요.");
+            getLogger().log(java.util.logging.Level.WARNING,"note",e);
+        }
+    }
     private void preparePlayer(Player p){
         p.teleport(at(-6,0));
         p.setGameMode(GameMode.SURVIVAL);
@@ -453,7 +526,8 @@ public final class GuardLab extends JavaPlugin implements Listener {
         String name="round-"+System.currentTimeMillis();
         log=new PrintWriter(new File(getDataFolder(),name+".csv"),"UTF-8");
         log.println(HEADER);
-        terrain.start(player,new File(getDataFolder(),name+".terrain"),active,nature);
+        terrain.start(player,new File(getDataFolder(),name+".terrain"),active,site());
+        lastRecording=name;
     }
     private String standing(LivingEntity e) throws ReflectiveOperationException {
         if(!"WILD".equals(mode) || reputation==null)return ",".repeat(7);
@@ -554,7 +628,9 @@ public final class GuardLab extends JavaPlugin implements Listener {
         boolean rush=args.length>1 && (args[0].equalsIgnoreCase("rush") || args[0].equalsIgnoreCase("learn"));
         if(rush)args=java.util.Arrays.copyOfRange(args,1,args.length);
         if(args.length==1 && rush)choices=List.of("1","2","3","4","diamond");
-        else if(args.length==1)choices=List.of("1","2","3","4","diamond","rush","learn","raid","neutral","owner","wild","watch","arena","stop");
+        else if(args.length==1)choices=List.of("1","2","3","4","diamond","rush","learn","raid","neutral","owner","wild","watch","arena","try","note","stop");
+        else if(args[0].equalsIgnoreCase("try") && !rush)choices=args.length==2?Arrays.stream(GuardLabScene.Kind.values()).map(GuardLabScene.Kind::id).toList():List.of();
+        else if(args[0].equalsIgnoreCase("note") && !rush)choices=args.length==2?List.of("good","odd"):List.of();
         else if(args[0].equalsIgnoreCase("arena") && !rush)choices=args.length==2?List.of("nature","flat"):List.of();
         else if(args[0].equalsIgnoreCase("raid") && !rush){
             int n=args.length-(args.length>2 && GuardLabDiamond.command(args[1])?1:0);
@@ -582,6 +658,14 @@ public final class GuardLab extends JavaPlugin implements Listener {
         String arg=args.length==0?"4":args[0];
         if(player!=null && sender!=player && !(sender instanceof ConsoleCommandSender))return false;
         if(arg.equals("stop")){finish("종료");return true;}
+        if(sender instanceof Player p && awaiting==null){
+            if(arg.equalsIgnoreCase("try")){play(p,args.length>1?args[1]:null);return true;}
+            if(arg.equalsIgnoreCase("note")){
+                if(args.length>1)note(p,String.join(" ",java.util.Arrays.copyOfRange(args,1,args.length)));
+                else p.sendMessage("/guard note 하고 싶은 말");
+                return true;
+            }
+        }
         if(awaiting!=null){sender.sendMessage("경비 배치를 준비하고 있습니다. 취소는 /guard stop");return true;}
         if(sender instanceof Player p && (arg.equals("wild") || arg.equals("watch") || arg.equals("arena"))){
             try{
@@ -939,6 +1023,7 @@ public final class GuardLab extends JavaPlugin implements Listener {
                 if(ticks<60 || ticks%5==0)refreshResidents();
                 confirmSeats();
             }
+            if(scene!=null)scene.tick(ticks,raid,pack.keySet());
             if(raid!=null)raid.tick(ticks,pack.keySet());
             if(player==null)return;
             int alive=0,chasing=0,wet=0,back=0;
@@ -979,7 +1064,7 @@ public final class GuardLab extends JavaPlugin implements Listener {
             }
             if(defeated)finish("패배",true);
             else if(raid!=null){if(raid.over())finish("지켜냈습니다");}
-            else if(!wildMode && alive==0)finish("DUEL".equals(mode)?"승리":"관찰 종료");
+            else if(!wildMode && alive==0 && (scene==null || !scene.lasts()))finish("DUEL".equals(mode)?"승리":"관찰 종료");
         }catch(Exception e){finish("기록 오류");getLogger().log(java.util.logging.Level.SEVERE,"sample",e);}
     }
     @EventHandler public void quit(PlayerQuitEvent e){if(e.getPlayer()==player || e.getPlayer()==awaiting)finish("접속 종료");}
@@ -1021,6 +1106,7 @@ public final class GuardLab extends JavaPlugin implements Listener {
     private void finish(String why,boolean afterAttack){
         var raiders=raid;
         raid=null;
+        var played=scene;
         if(player!=null && raiders!=null)player.sendMessage(why+" | "+ticks/20+"초  내가 맞음 "+raiders.struck+"  늑대 물기 "+raiders.bites+
                 "  내 타격 "+raiders.hits+"  남은 늑대 "+pack.keySet().stream().filter(w->w.isValid() && !w.isDead()).count()+
                 "  남은 습격자 "+raiders.left()+(raiders.styles().isEmpty()?"":" | "+raiders.styles()));
@@ -1038,7 +1124,14 @@ public final class GuardLab extends JavaPlugin implements Listener {
         Runnable leave=()->{
             remaining.forEach(this::dismiss);
             if(raiders!=null)raiders.close();
+            if(played!=null)played.clean();
         };
+        if(played!=null){
+            played.close();
+            lastScene=played.kind;
+            scene=null;
+            played.ask();
+        }
         if(afterAttack)Bukkit.getScheduler().runTask(this,leave);
         else leave.run();
     }

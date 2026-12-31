@@ -98,6 +98,18 @@ final class Fake {
     }
 
     void click(org.bukkit.entity.Entity e, InteractionHand hand) {
+        this.settle();
         this.nms.connection.handleInteract(new net.minecraft.network.protocol.game.ServerboundInteractPacket(e.getEntityId(), hand, new Vec3(0, 0.4, 0), this.bukkit.isSneaking()));
+    }
+
+    // The server ignores clicks until the client confirms the last teleport. Nobody does here.
+    private void settle() {
+        try {
+            var f = net.minecraft.server.network.ServerGamePacketListenerImpl.class.getDeclaredField("awaitingPositionFromClient");
+            f.setAccessible(true);
+            f.set(this.nms.connection, null);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
     }
 }

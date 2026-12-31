@@ -10,7 +10,7 @@ import org.bukkit.block.data.BlockData;
 /** The default arena: a piece of the wilderness, cut out with its river bank,
  * wooded hill and meadow and set behind glass in the practice world. It stands
  * far from the flat arena and only on a site that was empty when first built. */
-final class GuardLabNature {
+final class GuardLabNature implements GuardLabSite {
     static final int X=320,Z=0,R=30,RIM=R+1,BASE=51,GLASS=79,LID=90;
     private static final int W=2*R+1,H=34,AREA=W*W;
     private static final String FORMAT="GuardLab 808182 nature 99 51 -81 61 34 61 v1";
@@ -43,14 +43,19 @@ final class GuardLabNature {
         Files.writeString(marker,world.getUID().toString());
         build();
     }
+    public int x(){return X;}
+    public int z(){return Z;}
+    public int base(){return BASE;}
+    public int rim(){return RIM;}
+    public int glass(){return GLASS;}
     private static int column(int x,int z){return (z+R)*W+x+R;}
     /** Height of the natural ground, or of the river bed. Coordinates from the middle. */
-    int ground(int x,int z){return ground[column(x,z)];}
-    boolean dry(int x,int z){
+    public int ground(int x,int z){return ground[column(x,z)];}
+    public boolean dry(int x,int z){
         int y=ground(x,z)+1-BASE;
         return y>=H || original[y*AREA+column(x,z)].getMaterial()!=Material.WATER;
     }
-    Location stand(int x,int z){return new Location(world,X+x+.5,ground(x,z)+1,Z+z+.5,-90,0);}
+    public Location stand(int x,int z){return new Location(world,X+x+.5,ground(x,z)+1,Z+z+.5,-90,0);}
     static boolean contains(Location at){return Math.abs(at.getBlockX()-X)<=RIM && Math.abs(at.getBlockZ()-Z)<=RIM;}
     /** Puts every block back. The whole volume belongs to the arena, as with the flat one. */
     int build(){

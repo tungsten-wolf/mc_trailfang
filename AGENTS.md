@@ -187,3 +187,4 @@
 - `Motive`는 늑대가 지금 어떤 규칙으로 움직이는지 적기만 합니다. 관측실을 보는 사람을 위한 것이므로 규칙에서 읽지 마세요. `Pack.planCombat`이나 `PvpTrackGoal`에 규칙을 더하면 `s.motive.set(...)`도 함께 넣고, 이름을 더하거나 바꾸면 `tools/duel/replay.template.html`의 `rules`에 한국어 이름과 설명을 넣습니다. `check_report.py`가 빠진 이름을 찾습니다.
 - `/guard raid`의 습격자(`GuardLabPuppet`)는 클라이언트 없는 진짜 서버 플레이어입니다. 서버는 실제 플레이어처럼 위치만 알고, 속도와 밀려남은 클라이언트가 받을 패킷으로 습격자 쪽에서 계산합니다. 서버 내부는 리플렉션으로만 부르고, 판단은 `GuardLabRaider`에서 사람이 볼 수 있는 것만 쓰게 하세요. 바꾼 뒤에는 `tests/paper/raid/run.sh`로 확인합니다.
 - 야생 대련장(`GuardLabNature`)은 저장된 땅(`nature.dat.gz`)을 매 판 그대로 되돌립니다. 자리가 비어 있을 때만 처음 만들고, 땅 높이를 상수로 가정하지 마세요. 시작 위치와 늑대 자리는 `stand`와 `dry`로 고릅니다. 땅은 `tests/paper/nature/run.sh`로 다시 만듭니다.
+- `/guard try`의 장면(`GuardLabScene`)은 사람만 판단할 수 있는 것을 위한 자리입니다. 실제 클라이언트로 확인하지 못한 행동을 배포하면 장면을 더하거나 고치고, 할 일과 볼 것을 한 문장씩 적으세요. 빌려 준 물건, 부활 지점과 야성 설정은 끝날 때 되돌립니다. 바꾼 뒤에는 `SceneProbe`를 돌립니다.
