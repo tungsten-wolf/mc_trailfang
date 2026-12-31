@@ -359,7 +359,11 @@ public final class TrailFang extends JavaPlugin implements Listener {
         this.ownerTail = new OwnerTailDisplay(this);
         this.getLifecycleManager()
             .registerEventHandler(
-                LifecycleEvents.COMMANDS, event -> event.registrar().register("trailfang", "TrailFang 테스트 및 관리 명령어", List.of("tf"), new DummyCommand(this))
+                LifecycleEvents.COMMANDS, event -> {
+                    DummyCommand tf = new DummyCommand(this);
+                    event.registrar().register("trailfang", "TrailFang 테스트 및 관리 명령어", List.of("tf"), tf);
+                    event.registrar().register("wolves", "내 늑대 목록", List.of(), tf.wolves());
+                }
             );
 
         for (Listener listener : List.of(

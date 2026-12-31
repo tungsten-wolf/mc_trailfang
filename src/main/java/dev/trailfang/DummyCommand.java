@@ -55,6 +55,28 @@ final class DummyCommand implements BasicCommand {
         return true;
     }
 
+    /** /wolves, which is /tf wolves by a shorter name. */
+    BasicCommand wolves() {
+        return new BasicCommand() {
+            @Override
+            public void execute(CommandSourceStack source, String[] args) {
+                DummyCommand.this.execute(source, under(args));
+            }
+
+            @Override
+            public Collection<String> suggest(CommandSourceStack source, String[] args) {
+                return DummyCommand.this.suggest(source, under(args.length == 0 ? new String[]{""} : args));
+            }
+        };
+    }
+
+    private static String[] under(String[] args) {
+        String[] all = new String[args.length + 1];
+        all[0] = "wolves";
+        System.arraycopy(args, 0, all, 1, args.length);
+        return all;
+    }
+
     private static boolean isAdmin(CommandSender sender) {
         return sender.isOp() || sender.hasPermission("trailfang.admin");
     }
