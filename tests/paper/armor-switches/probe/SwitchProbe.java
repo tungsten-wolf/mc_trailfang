@@ -79,6 +79,7 @@ public final class SwitchProbe extends JavaPlugin {
         anvil("turtle: respiration book", make("turtle"), book(Enchantment.RESPIRATION, 3), r -> r != null && r.getEnchantmentLevel(Enchantment.RESPIRATION) == 3);
         anvil("turtle: depth strider book", make("turtle"), book(Enchantment.DEPTH_STRIDER, 3), r -> r != null && r.getEnchantmentLevel(Enchantment.DEPTH_STRIDER) == 3);
         anvil("turtle: protection book", make("turtle"), book(Enchantment.PROTECTION, 3), r -> r != null && r.getEnchantmentLevel(Enchantment.PROTECTION) == 3);
+        for (String k : List.of("iron", "turtle", "vanilla")) mending(k);
         anvil("turtle: not with iron", make("turtle"), make("iron"), r -> r == null);
         ItemStack first = make("turtle"); first.editMeta(m -> { m.removeAttributeModifier(Attribute.ARMOR); m.addAttributeModifier(Attribute.ARMOR, new org.bukkit.attribute.AttributeModifier(new NamespacedKey("trailfang", "mineral_defense"), 13, org.bukkit.attribute.AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.BODY)); }); first.setData(DataComponentTypes.MAX_DAMAGE, 160);
         Wolf w = wolf(12, 4, hurt(first, 100), "turtle"); shell = w;
@@ -97,6 +98,16 @@ public final class SwitchProbe extends JavaPlugin {
         step(5, () -> { var top = owner.bukkit.getOpenInventory().getTopInventory(); check(top.getItem(0) != null && top.getItem(1) != null && Arrays.stream(owner.buttons).allMatch(c -> c > 0), name + (armorFirst ? ": armor then lapis" : ": lapis then armor") + " shows the buttons " + Arrays.toString(owner.buttons)); owner.bukkit.closeInventory(); });
     }
     static ItemStack book(Enchantment e, int l) { ItemStack b = ItemStack.of(Material.ENCHANTED_BOOK); b.editMeta(EnchantmentStorageMeta.class, m -> m.addStoredEnchant(e, l, true)); return b; }
+    /** Mending can no longer be put on, not by a book and not from another armor. Old armor keeps it through an anvil. */
+    void mending(String kind) throws Exception {
+        Enchantment m = Enchantment.MENDING, P = Enchantment.PROTECTION; java.util.function.Supplier<ItemStack> plain = () -> { try { return kind.equals("vanilla") ? ItemStack.of(Material.WOLF_ARMOR) : make(kind); } catch (Exception e) { throw new RuntimeException(e); } };
+        ItemStack old = plain.get(); old.addUnsafeEnchantment(m, 1);
+        ItemStack both = book(m, 1); both.editMeta(EnchantmentStorageMeta.class, b -> b.addStoredEnchant(P, 2, true));
+        anvil(kind + ": mending book", plain.get(), book(m, 1), r -> r == null);
+        anvil(kind + ": book of mending and protection", plain.get(), both, r -> r != null && r.getEnchantmentLevel(P) == 2 && !r.containsEnchantment(m));
+        anvil(kind + ": mending from another armor", hurt(plain.get(), 40), old.clone(), r -> r != null && !r.containsEnchantment(m));
+        anvil(kind + ": old mending stays", old.clone(), book(P, 1), r -> r != null && r.containsEnchantment(m) && r.getEnchantmentLevel(P) == 1);
+    }
     static ItemStack hurt(ItemStack i, int d) { i.setData(DataComponentTypes.DAMAGE, d); return i; }
     void click(Wolf w, ItemStack i) { owner.bukkit.getInventory().setItemInMainHand(i); owner.bukkit.setSneaking(false); owner.click(w); }
     boolean holding(Material m) { return owner.bukkit.getInventory().getItemInMainHand().getType() == m; }
