@@ -41,12 +41,12 @@ final class SwimChase {
     static int top(Location at){
         if(!Traversal.loaded(at))return Integer.MIN_VALUE;
         var b=at.getBlock();
-        if(b.getType()!=Material.WATER)b=b.getRelative(BlockFace.DOWN);
-        if(b.getType()!=Material.WATER)return Integer.MIN_VALUE;
+        if(!Waterline.wet(b.getType()))b=b.getRelative(BlockFace.DOWN);
+        if(!Waterline.wet(b.getType()))return Integer.MIN_VALUE;
         for(int i=0;i<4;i++){
             if(b.getY()+2>=at.getWorld().getMaxHeight())break;
             var next=b.getRelative(BlockFace.UP);
-            if(next.getType()!=Material.WATER)
+            if(!Waterline.wet(next.getType()))
                 return next.isPassable() && !next.isLiquid()?next.getY():Integer.MIN_VALUE;
             b=next;
         }
@@ -66,7 +66,7 @@ final class SwimChase {
                 !Traversal.loaded(a.clone().subtract(0,1,0)) ||
                 fluid.getBlockData() instanceof Levelled l && l.getLevel()>=8)return false;
         var below=fluid.getRelative(BlockFace.DOWN);
-        if(below.getType()!=Material.WATER && (below.isPassable() || below.isLiquid() ||
+        if(!Waterline.wet(below.getType()) && (below.isPassable() || below.isLiquid() ||
                 below.getType()==Material.MAGMA_BLOCK || Landing.danger(below.getType())))return false;
         var wet=a.clone().subtract(0,.5,0);
         return !c.hazardAt(wet) && Landing.safeStep(wet) && Stride.inside(c,p,wet) &&
@@ -94,7 +94,7 @@ final class SwimChase {
             if(a.getBlockX()!=lastX || a.getBlockZ()!=lastZ || i==count){
                 lastX=a.getBlockX();lastZ=a.getBlockZ();
                 if(atRisk(c,p,a))return false;
-                water=a.getBlock().getRelative(BlockFace.DOWN).getType()==Material.WATER;
+                water=Waterline.wet(a.getBlock().getRelative(BlockFace.DOWN).getType());
                 if(water){
                     if(!open(c,p,a))return false;
                     touched=true;
@@ -134,7 +134,7 @@ final class SwimChase {
                 if(floor==Material.MAGMA_BLOCK || Landing.danger(floor))return false;
                 for(int y=a.getBlockY();y<goal.getBlockY();y++){
                     var b=world.getBlockAt(x,y,z);
-                    if(b.getType()!=Material.WATER ||
+                    if(!Waterline.wet(b.getType()) ||
                             b.getBlockData() instanceof Levelled l && l.getLevel()>=8)return false;
                 }
             }
@@ -216,7 +216,7 @@ final class SwimChase {
         for(int j=-2;j<=height+1;j++){
             var b=world.getBlockAt(at.getBlockX(),at.getBlockY()+j,at.getBlockZ());
             if(j<0){
-                if(b.getType()!=Material.WATER ||
+                if(!Waterline.wet(b.getType()) ||
                         b.getBlockData() instanceof Levelled level && level.getLevel()!=0)return false;
             }else if(!b.getType().isAir())return false;
         }
@@ -229,7 +229,7 @@ final class SwimChase {
         for(int i=1;i<=16;i++){
             var pad=first.clone().add(i*dx,0,i*dz);
             if(!Traversal.loaded(pad) || !Perch.guardRoom(c,pad) || !Stride.inside(c,p,pad))return false;
-            if(pad.getBlock().getRelative(BlockFace.DOWN).getType()==Material.WATER)continue;
+            if(Waterline.wet(pad.getBlock().getRelative(BlockFace.DOWN).getType()))continue;
             return Stride.dry(c,p,pad,null) && !Landing.touchesSculk(pad) && clear(c,p,first,pad);
         }
         return false;
@@ -299,7 +299,7 @@ final class SwimChase {
                 !turned(c,s,p,a,b,t) || !Evasion.visible(c,p) || c.wolf.isUnderWater() ||
                 Math.abs(a.getY()-b.getBlockY())>.61 || a.getY()+.02<b.getBlockY() ||
                 b.getY()-b.getBlockY()>.55 || !Traversal.loaded(b) ||
-                b.getBlock().getType()!=Material.WATER || !Traversal.loaded(goal) ||
+                !Waterline.wet(b.getBlock().getType()) || !Traversal.loaded(goal) ||
                 !Stride.inside(c,p,b) || !Stride.inside(c,p,goal) ||
                 s.survey.rejected(a,goal) || s.enemy(p.getUniqueId()).tactics.trapCost(goal,t)>0 ||
                 Evasion.crowd(c,goal,t)>.84 || !Perch.guardRoom(c,goal))return false;
@@ -327,7 +327,7 @@ final class SwimChase {
 
     private boolean cross(Companion c,Pack.State s,Player p,Location from,Location center,Pathfinder nav,long now){
         double dx=from.getX()-center.getX(),dz=from.getZ()-center.getZ(),d=Math.hypot(dx,dz);
-        if(d<1 || d>9 || center.getBlock().getType()!=Material.WATER || center.getBlockY()!=from.getBlockY() ||
+        if(d<1 || d>9 || !Waterline.wet(center.getBlock().getType()) || center.getBlockY()!=from.getBlockY() ||
                 !turned(c,s,p,from,center,now))return false;
         int side=s.side==0?1:s.side;
         for(int hand:new int[]{side,-side,0}){
@@ -382,7 +382,7 @@ final class SwimChase {
             }else if(turn!=0)goal.add(-rear*front.getX()+turn*.5*front.getZ(),0,
                     -rear*front.getZ()-turn*.5*front.getX());
             if(!Traversal.loaded(goal) || !clear(c,p,from,goal))continue;
-            boolean afloat=goal.getBlock().getRelative(BlockFace.DOWN).getType()==Material.WATER;
+            boolean afloat=Waterline.wet(goal.getBlock().getRelative(BlockFace.DOWN).getType());
             var stance=afloat?goal.clone().subtract(0,.52,0):goal;
             if(stance.distanceSquared(center)>bite*bite && (turn!=0 || !afloat ||
                     s.gear.breath==0 && !c.app.cfg.dive))continue;
@@ -397,11 +397,10 @@ final class SwimChase {
 
     /** A wolf without Depth Strider goes in only for an enemy this close. */
     static final double SHORT=10;
-    // Two seconds of level swimming. Against a swimmer the vertical
+    // Two seconds of level swimming at an easy pace. Against a swimmer the vertical
     // difference between feet is often 1.4 even on a level shoreline.
     // Count the horizontal crossing and bound the height separately.
-    private static final double MOVING=.10;
-    private static final double SHORT_CROSSING=40*MOVING;
+    private static final double SHORT_CROSSING=4;
     /** It gives up when it neither gets closer nor bites for this long, and rests as long. */
     private static final int TIRED=100;
     private long daredAt=-100,nearerAt,dryUntil;
@@ -414,7 +413,7 @@ final class SwimChase {
     boolean dares(Companion c,Pack.State s,Player p,Location from,Location center,long now,double bite,boolean wet){
         if(!wet || now<dryUntil || !c.wolf.hasLineOfSight(p))return false;
         double d=from.distance(center);
-        if(d>SHORT || d>bite+1 && c.resolve.pace()>MOVING)return false;
+        if(d>SHORT || d>bite+1 && c.resolve.pace()>Pace.swimming(c))return false;
         // A successful escape should not immediately turn into another
         // long swim at the same watched sword. Keep short crossings, a
         // real opening and the equipped swimmer's independent pursuit.

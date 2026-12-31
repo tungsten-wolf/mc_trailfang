@@ -24,7 +24,7 @@ final class DropRim {
             Block b = feet.getRelative(0, -i, 0);
             if (Landing.danger(b.getType())) return true;
             if (!b.isPassable() && !b.isLiquid()) return false;
-            if (b.getType() == Material.WATER && !falling(b) && b.getRelative(0, -1, 0).getType() == Material.WATER
+            if (Waterline.wet(b.getType()) && !falling(b) && Waterline.wet(b.getRelative(0, -1, 0).getType())
                     && !falling(b.getRelative(0, -1, 0)))
                 return false;
         }

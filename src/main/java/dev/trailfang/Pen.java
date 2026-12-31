@@ -43,7 +43,7 @@ final class Pen {
             if (y < world.getMinHeight() || y >= world.getMaxHeight()) return Cell.OPEN;
             if (!world.isChunkLoaded(x >> 4, z >> 4)) return Cell.UNKNOWN;
             Block b = world.getBlockAt(x, y, z);
-            if (b.getType() == Material.WATER) return Cell.WATER;
+            if (Waterline.wet(b.getType())) return Cell.WATER;
             if (b.isPassable()) return Cell.OPEN;
             double top = 0;
             for (BoundingBox box : b.getCollisionShape().getBoundingBoxes()) top = Math.max(top, box.getMaxY());

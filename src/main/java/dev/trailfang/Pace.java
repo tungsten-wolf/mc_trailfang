@@ -40,6 +40,24 @@ final class Pace {
                 || c.kite != null || c.returningHome;
     }
 
+    /** Default of movement.combat-swim-bonus. A plain wolf then swims 4 blocks a second in a fight instead of 2.
+     * A player who treads water makes about 2, one who swims with the head under water 5.6. */
+    static final double SWIM_BONUS = .45;
+
+    /** Whether this wolf swims for a fight. Without this it never arrived: a swimmer moves away as fast as a plain
+     * wolf paddles. Following the owner keeps its own speed. In a puddle the paws are on the ground. */
+    static boolean racing(Companion c) {
+        var w = c.wolf;
+        if (!w.isInWater() || w.isInLava() || w.isInsideVehicle() || w.isSitting() || following(c)) return false;
+        return w.getTarget() != null || c.escape != null || c.intercept != null || c.kite != null || c.returningHome;
+    }
+
+    /** Blocks a tick in still water off the bottom, for an estimate of the arrival. */
+    static double swimming(Companion c) {
+        double speed = .30 * (1 + c.app.cfg.combatSwim), eff = WATER_GRIP;
+        return (.02 + (speed - .02) * eff) * speed / (.2 + .254 * eff);
+    }
+
     /** Speed input, or attribute factor, for this many blocks a second over ordinary ground. */
     static double factor(double blocksPerSecond) {
         return Math.sqrt(blocksPerSecond / (20 * GRASS));

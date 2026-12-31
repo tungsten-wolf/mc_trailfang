@@ -74,7 +74,9 @@ final class WaterExit {
     private static Location bank(Companion c, Location at) {
         if (!Traversal.loaded(at) || !Landing.safeStep(at) || ShoreApproach.waterBlock(at.getBlock())
                 || ShoreApproach.waterBlock(at.clone().subtract(0, 1, 0).getBlock())) return null;
-        return Traversal.surface(c, at, .501, .19);
+        Location level = Traversal.surface(c, at, .501, .19);
+        // The grass beside a river is often a block higher than its water.
+        return level != null || at.getBlock().isPassable() ? level : Traversal.surface(c, at, 1.001, .19);
     }
 
     // A single dry square at the bottom of a cliff can be the nearest
@@ -87,7 +89,7 @@ final class WaterExit {
         return distanceSq <= 25.0 ? base + 10.0 : Double.POSITIVE_INFINITY;
     }
 
-    private static boolean room(Companion c, Location landing, Location home) {
+    static boolean room(Companion c, Location landing, Location home) {
         if (landing.distanceSquared(home) < 2.25) return true;
         for (int d : DELTA) {
             Location beside = landing.clone().add(Math.abs(d) == 1 ? d : 0, 0, d / SIDE);
@@ -282,10 +284,19 @@ final class WaterExit {
         boolean out = aim == pad;
         // A block can change while swimming. Check before every order,
         // including the supporting shape under the final two paws.
+        if (out && w.isInWater() && high(aim)) {
+            WaterHop hop = c.hop;
+            // Close to the wall it leaps. Farther off it keeps swimming at the level of the water.
+            if (OwnerIntent.horizontalSquared(at, aim) < 1.2 && hop.start(c, aim, now)) {
+                lifted = passed = now;
+                return pad;
+            }
+        }
+        if (c.hop.leaping()) return pad;
         if (OwnerIntent.horizontalSquared(at, aim) > 3.24
                 || (out ? !standing(c) : !clear(c, aim) || c.hazardAt(aim))
                 || !c.motion.safeCombatPath(at, aim)
-                || Traversal.clips(at, aim, w.getWidth() * .5, w.getHeight())) {
+                || !(out && high(aim)) && Traversal.clips(at, aim, w.getWidth() * .5, w.getHeight())) {
             abandon(now, false);
             return null;
         }
@@ -300,6 +311,10 @@ final class WaterExit {
             Surf.lift(c, at, aim);
         }
         return pad;
+    }
+
+    private boolean high(Location to) {
+        return WaterHop.high(surface - .11, to);
     }
 
     private boolean standing(Companion c) {

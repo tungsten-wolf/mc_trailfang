@@ -115,6 +115,9 @@ def run(args):
         if getattr(args, "swim", False):
             probe = HERE / "SwimmingChecks.java"
             sources.append(probe)
+        elif getattr(args, "water", False):
+            probe = HERE / "WaterChecks.java"
+            sources.append(probe)
         elif getattr(args, "intent", False):
             probe = HERE / "IntentChecks.java"
             sources.append(probe)
@@ -327,6 +330,9 @@ def run(args):
             header = "scene run bites firstBite lateBites held farthest awayTicks empty home ports".split()
         elif getattr(args, "post", False):
             header = "scene seed wolves pace meanDistance farthest insideTicks direct sweeps bites ports".split()
+        elif getattr(args, "water", False):
+            header = ("scene kind wolves seed end ticks lost foeLoss ownerLoss wolfLoss bites blows wetBlows "
+                      "ownerBlows firstBite drowned air ports").split()
         elif getattr(args, "concert", False):
             header = ("scene seed kind wolves hits1 sweeps1 bites1 hits2 sweeps2 bites2 rear entries soloFront "
                       "stuck nearest away ports first burns falls").split()

@@ -52,7 +52,7 @@ final class Bank {
             if(!Traversal.loaded(a) || PvpTactics.nearAvoid(a,hazard) || c.wolf.collidesAt(a))return false;
             if(a.getBlockX()!=x || a.getBlockZ()!=z || i==n) {
                 x=a.getBlockX();z=a.getBlockZ();
-                water=a.getBlock().getType()==Material.WATER;
+                water=Waterline.wet(a.getBlock().getType());
                 if(water ? !shallow(c,a,hazard) : Traversal.pad(c,a)==null)return false;
             }
             if(water)wet+=from.distance(end)/n;

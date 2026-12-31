@@ -230,7 +230,7 @@ final class Step {
                             }
 
                             Block block = world.getBlockAt(blockX, y, blockZ);
-                            if (block.getType() == Material.WATER || block.getType() == Material.LAVA) {
+                            if (Waterline.wet(block.getType()) || block.getType() == Material.LAVA) {
                                 blocked = true;
                                 break;
                             }

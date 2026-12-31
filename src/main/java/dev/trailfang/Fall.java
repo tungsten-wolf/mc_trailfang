@@ -54,7 +54,8 @@ final class Fall {
     }
 
     private static boolean source(Location at) {
-        return at.getBlock().getType() == Material.WATER && at.getBlock().getBlockData() instanceof Levelled l && l.getLevel() == 0;
+        Block b = at.getBlock();
+        return Waterline.wet(b.getType()) && (!(b.getBlockData() instanceof Levelled l) || l.getLevel() == 0);
     }
 
     static boolean pool(Location pad) {
@@ -83,7 +84,7 @@ final class Fall {
     }
 
     static double cost(Material floor, double height) {
-        if (floor == Material.WATER) {
+        if (Waterline.wet(floor)) {
             return -100.0;
         } else if (floor == Material.SLIME_BLOCK) {
             return -15.0;
@@ -150,10 +151,10 @@ final class Fall {
                             }
 
                             Block block = pad.getBlock();
-                            if (!block.isPassable() || block.isLiquid() || Landing.danger(block.getType())) {
+                            if (!block.isPassable() || block.isLiquid() || Waterline.wet(block.getType()) || Landing.danger(block.getType())) {
                                 Material floor = block.getType();
                                 pad.add(0.0, 1.0, 0.0);
-                                boolean liquid = floor == Material.WATER;
+                                boolean liquid = Waterline.wet(floor);
                                 double drop = here.getY() - pad.getY();
                                 if ((!jump || liquid && !(drop < 4.0) && !(Math.abs(pad.getY() - this.splash.getY()) > 2.0))
                                     && !(drop < 0.1)
@@ -202,7 +203,7 @@ final class Fall {
                 }
 
                 this.previous = b;
-                if (!p.isInWater() && b.getBlock().getType() != Material.WATER) {
+                if (!p.isInWater() && !Waterline.wet(b.getBlock().getType())) {
                     if (!p.isFlying() && !p.isGliding() && (this.top == null || p.isOnGround() || now - this.seen >= 55L || b.getY() > this.top.getY())) {
                         this.top = b;
                         this.seen = now;
@@ -224,7 +225,7 @@ final class Fall {
                     this.top = null;
                 }
 
-                this.wet = p.isInWater() || b.getBlock().getType() == Material.WATER;
+                this.wet = p.isInWater() || Waterline.wet(b.getBlock().getType());
             } else {
                 this.top = this.splash = null;
                 this.wet = false;
@@ -289,7 +290,7 @@ final class Fall {
                         return false;
                     }
 
-                    this.water = this.target.clone().subtract(0.0, 1.0, 0.0).getBlock().getType() == Material.WATER;
+                    this.water = Waterline.wet(this.target.clone().subtract(0.0, 1.0, 0.0).getBlock().getType());
                     this.launch = now;
                     w.getPathfinder().stopPathfinding();
                     if (jump) {

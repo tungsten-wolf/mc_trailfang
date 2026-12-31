@@ -58,7 +58,7 @@ record RallyStep(Location end, Location pad, int phase) {
     static boolean current(Companion c,Location a) {
         if(!c.wolf.isInWater() || !Traversal.loaded(a) || a.getY()-a.getBlockY()>.84)return false;
         if(a.getBlock().getType().isAir())return WallExit.shore(c,a);
-        if(a.getBlock().getType()!=Material.WATER ||
+        if(!Waterline.wet(a.getBlock().getType()) ||
                 !(a.getBlock().getBlockData() instanceof Levelled water) ||
                 water.getLevel()<=0 || water.getLevel()>=8)return false;
         var feet=a.clone();

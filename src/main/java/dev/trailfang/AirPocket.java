@@ -16,7 +16,7 @@ final class AirPocket {
 
     private static boolean water(Companion c,Location a,Location hazard){
         if(!Traversal.loaded(a) || !a.getWorld().getWorldBorder().isInside(a) ||
-                a.getBlock().getType()!=Material.WATER || c.hazardAt(a) || PvpTactics.nearAvoid(a,hazard) ||
+                !Waterline.wet(a.getBlock().getType()) || c.hazardAt(a) || PvpTactics.nearAvoid(a,hazard) ||
                 !Perch.guardRoom(c,a) || c.wolf.getTarget() instanceof Player p && !Stride.inside(c,p,a))return false;
         Material below=a.clone().subtract(0,1,0).getBlock().getType();
         return below!=Material.MAGMA_BLOCK && below!=Material.LAVA && !Landing.danger(below);
@@ -39,14 +39,14 @@ final class AirPocket {
         if(!c.wolf.isInWater() || !c.wolf.isUnderWater() || from.getWorld()!=to.getWorld() ||
                 from.distanceSquared(to)>12.25 || from.getBlockY()!=to.getBlockY() ||
                 !Footing.clear(from,to) || !c.motion.safePath(from,to))return false;
-        boolean shallow=from.clone().subtract(0,1,0).getBlock().getType()!=Material.WATER;
+        boolean shallow=!Waterline.wet(from.clone().subtract(0,1,0).getBlock().getType());
         int count=Math.max(1,(int)Math.ceil(from.distance(to)/.15));
         double dx=to.getX()-from.getX(),dz=to.getZ()-from.getZ();
         Location prev=from;
         for(int i=0;i<=count;i++){
             Location a=from.clone().add(dx*i/count,0,dz*i/count);
             if(!water(c,a,hazard) || c.wolf.collidesAt(a) ||
-                    shallow && a.clone().subtract(0,1,0).getBlock().getType()==Material.WATER ||
+                    shallow && Waterline.wet(a.clone().subtract(0,1,0).getBlock().getType()) ||
                     Traversal.clips(prev,a,c.wolf.getWidth()*.5,c.wolf.getHeight()))return false;
             prev=a;
         }
@@ -72,7 +72,7 @@ final class AirPocket {
         if(!c.wolf.isInWater() || !c.wolf.isUnderWater() || !water(c,at,hazard) || open(c,at,hazard))return null;
         var above=at.clone().add(0,1,0).getBlock();
         // A deeper water column has no roof at this level. Ascend normally.
-        if(above.getType()==Material.WATER || above.isLiquid())return null;
+        if(Waterline.wet(above.getType()) || above.isLiquid())return null;
         Location best=null;
         double nearest=12.25;
         for(int ring=1;ring<=3;ring++){

@@ -79,7 +79,7 @@ final class Verge {
                 for (int y = ground; y >= ground - DEEP && y >= world.getMinHeight(); y--) {
                     Block b = world.getBlockAt(x, y, z);
                     if (burns(b.getType())) break;
-                    if (b.getType() == Material.WATER || !b.isPassable()) {
+                    if (Waterline.wet(b.getType()) || !b.isPassable()) {
                         ground = Math.min(ground, y + 1);
                         bad = false;
                         break;

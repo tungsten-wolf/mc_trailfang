@@ -111,6 +111,7 @@ final class WolfGear {
         var state=Pack.data.get(c);
         if(state!=null && state.gear.breath>0 && !c.restricted && !c.transferring &&
                 !c.returningHome && !c.emergencyRescue && c.app.cfg.swimSpeed>0)return true;
+        if(Diving.called(c))return true;
         // If a coat broke while surfacing, allow the existing low-air
         // evacuation only. It returns before any pursuit in Diving.move.
         return c.diving.active && w.isUnderWater() &&

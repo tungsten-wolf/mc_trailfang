@@ -43,6 +43,7 @@ final class Motion {
     private float[] dearWater;
     /** The ground bonus on the wolf now, 0 while it follows, swims, sits or idles. */
     double stride;
+    private boolean racing;
     private Location landing, takeoff;
     private long vault=-100, riseUntil, brakeUntil;
     final Fall fall = new Fall();
@@ -211,7 +212,15 @@ final class Motion {
             double order = this.pet.goal == null ? 1 : Math.max(1, this.pet.goal.order());
             bonus = Math.max(0, (1 + Math.max(this.app.cfg.evadeSpeed, this.app.cfg.combatSpeed)) / order - 1);
         }
+        boolean race = bonus == 0 && Pace.racing(this.pet) && !this.wading();
+        if (race) bonus = this.app.cfg.combatSwim;
         stride(bonus);
+        this.racing = race;
+    }
+
+    /** The bonus on land, for the time to cover a distance there. */
+    double groundStride() {
+        return this.racing ? 0 : this.stride;
     }
 
     /** Running from a mob or for a creeper. Not in front of a hostile player, where the pace is part of the balance. */
@@ -275,7 +284,7 @@ final class Motion {
     }
 
     boolean airborne() {
-        return this.landing != null || this.fall.active() || this.pet != null && this.pet.trek != null && this.pet.trek.airborne();
+        return this.landing != null || this.fall.active() || this.pet != null && (this.pet.hop.leaping() || this.pet.trek != null && this.pet.trek.airborne());
     }
 
     boolean safePath(Location from, Location to) {
@@ -1387,7 +1396,7 @@ final class Motion {
                                 return true;
                             }
 
-                            if (floor.isPassable() && floor.getType() != Material.WATER) {
+                            if (floor.isPassable() && !Waterline.wet(floor.getType())) {
                                 y++;
                                 continue;
                             }

@@ -112,7 +112,7 @@ final class LowerBank {
         int water = -1;
         for (int i = 0; i <= 3; i++) {
             Block below = at.getRelative(0, -i, 0);
-            if (below.getType() == Material.WATER) {
+            if (Waterline.wet(below.getType())) {
                 if (water < 0) water = i;
                 continue;
             }
