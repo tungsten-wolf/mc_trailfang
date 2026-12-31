@@ -1,12 +1,20 @@
-# TrailFang 3.95.2
+# TrailFang 3.96.0
 
 Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와 평판을 다루는 플러그인입니다. 일반 길은 Paper가 찾습니다. 도보 경로가 끊기면 늑대가 발판과 점프를 연결해 건널 길을 살핍니다.
 
-[**전체 기능 위키**](https://github.com/tungsten-wolf/mc_trailfang/wiki) · [이 브랜치의 위키 원본](docs/wiki/README.md) · [설치용 JAR](releases/TrailFang-3.95.2.jar) · [SHA-256](releases/TrailFang-3.95.2.jar.sha256) · [대련과 관측 도구](tools/duel/README.md) · [변경 내역](docs/RELEASE-3.95.2.md) · [근접전 비교](tests/results/3.84.5/README.md) · [검사 방법](tests/paper/README.md)
+[**전체 기능 위키**](https://github.com/tungsten-wolf/mc_trailfang/wiki) · [이 브랜치의 위키 원본](docs/wiki/README.md) · [설치용 JAR](releases/TrailFang-3.96.0.jar) · [SHA-256](releases/TrailFang-3.96.0.jar.sha256) · [대련과 관측 도구](tools/duel/README.md) · [변경 내역](docs/RELEASE-3.95.2.md) · [근접전 비교](tests/results/3.84.5/README.md) · [검사 방법](tests/paper/README.md)
 
 [대련 기록 1~488회와 재생 방법](data/duels/README.md) · [회차별 색인](data/duels/index.csv) · [대련 데이터 ZIP](https://raw.githubusercontent.com/tungsten-wolf/mc_trailfang/main/data/duels/TrailFang-duels-0001-0488.zip)
 
 > 앞으로 TrailFang을 업데이트할 때는 [위키](https://github.com/tungsten-wolf/mc_trailfang/wiki)도 함께 업데이트해 주세요.
+
+## 3.96.0 목록에서 바로 늑대 부르기
+
+- **`/tf wolves` 목록에서 바로 부릅니다.** 부를 수 있는 늑대마다 줄 끝에 **[부르기]**가 붙습니다. 앉아 있는 늑대와 12칸보다 멀리 떨어져 서 있는 늑대, 닫힌 청크나 다른 월드에 앉혀 둔 늑대가 해당합니다.
+- **두 마리 이상이면 목록 아래에 [모두 부르기]가 나옵니다.** 앉혀 둔 경비도 자리를 떠나 옵니다.
+- **여러 늑대의 부르기를 잇달아 눌러도 됩니다.** 전에는 한 마리가 오는 동안 다음 요청을 거절했습니다. 기다리는 동안에는 **[취소]**가 나옵니다.
+- **`/tf recall`은 `/tf wolves call`로 합쳤습니다.** 예전 명령을 입력해도 똑같이 움직이지만 자동 완성과 사용법에는 나오지 않습니다.
+- [변경 내역](docs/RELEASE-3.96.0.md)
 
 ## 3.95.2 먹을 때만 나오는 음식 부스러기
 
@@ -105,8 +113,8 @@ Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와
 ## 설치
 
 1. 서버를 저장하고 종료합니다. 월드와 `plugins/TrailFang/`을 백업합니다.
-2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.95.2.jar` 한 개를 넣습니다.
-3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.95.2`가 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
+2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.96.0.jar` 한 개를 넣습니다.
+3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.96.0`가 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
 
 3.43.0 이하에서 올릴 때는 아래의 광물 갑옷 전환 안내를 먼저 읽어 주세요. 예전 버전으로 되돌릴 때는 월드와 플러그인 데이터도 함께 복원해야 합니다. `/guard`는 대련 도구 GuardLab의 명령입니다. TrailFang 자체를 설치할 때 GuardLab은 필요하지 않습니다.
 
@@ -888,8 +896,8 @@ compatibility:
 | `솔 + 웅크리기 + 우클릭` | 내 늑대의 털을 다음 종류로 바꿈 (솔은 닳지 않음) |
 | `소리 블록 + 웅크리기 + 우클릭` | 내 늑대의 울음소리를 다음 종류로 바꾸고 새 소리로 한 번 짖음 (소리 블록은 줄지 않음) |
 | `/tf wolves` | 내 늑대 목록(로드·언로드 좌표, 팀 색, 체력, 갑옷 내구도, 먹이 잔량, 상태) 조회 + 반경 96블록 내 **5초 발광 핑**. 자리를 비운 사이 왔던 손님과 시각도 표시 |
-| `/tf recall` · `/tf recall <번호>` | 호출 목록 열기 또는 앉혀 둔 언로드 상태의 내 늑대 한 마리 부르기 |
-| `/tf recall all` · `/tf recall cancel` | 호출 대상을 순서대로 확인하거나 남은 요청 취소 |
+| `/tf wolves call <번호>` | 내 늑대 한 마리 부르기. 목록의 **[부르기]**와 같음 |
+| `/tf wolves call all` · `/tf wolves call cancel` | 부를 수 있는 늑대를 모두 부르거나 남은 요청 취소 |
 | `/tf wolves detail` | 내 늑대 중 로드된 개체의 체력, 행동, 이동 경로, 남은 물기 대기 시간과 몹까지의 거리 표시. 발광과 소리 없음 |
 | `/tf trust <add\|remove\|list> [플레이어]` | 친구를 영구 신뢰 목록(`trust.txt`)에 등록·해제 (집 경비·PvP 적대 면제 및 기존 적대 즉시 해제) |
 | `/tf transfer <플레이어>` | 8블록 내 바라보는 내 늑대의 소유권을 온라인 플레이어에게 안전 이전 (15초 2단계 확인, 갑옷·먹이 가방 유지) |

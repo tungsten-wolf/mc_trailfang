@@ -1,10 +1,10 @@
 # TrailFang 사용 안내
 
-**3.95.2 · Paper 26.4 · Java 25**
+**3.96.0 · Paper 26.4 · Java 25**
 
 길들인 늑대와 원정을 떠나고, 집에 경비를 두고, 여러 마리가 함께 주인을 지키게 하는 서버 플러그인입니다. 바닐라 클라이언트 그대로 쓸 수 있고, 특별한 준비 없이 길들인 늑대를 빈손으로 앉히고 일으키는 것부터 시작하면 됩니다.
 
-[설치용 JAR](https://raw.githubusercontent.com/tungsten-wolf/mc_trailfang/main/releases/TrailFang-3.95.2.jar) · [SHA-256](https://github.com/tungsten-wolf/mc_trailfang/blob/main/releases/TrailFang-3.95.2.jar.sha256) · [최근 업데이트](업데이트.md) · [소스 코드](https://github.com/tungsten-wolf/mc_trailfang)
+[설치용 JAR](https://raw.githubusercontent.com/tungsten-wolf/mc_trailfang/main/releases/TrailFang-3.96.0.jar) · [SHA-256](https://github.com/tungsten-wolf/mc_trailfang/blob/main/releases/TrailFang-3.96.0.jar.sha256) · [최근 업데이트](업데이트.md) · [소스 코드](https://github.com/tungsten-wolf/mc_trailfang)
 
 ## 처음이라면
 
@@ -25,7 +25,7 @@
 | 먹이 나눠 주기 | 먹이를 들고 웅크린 채 우클릭합니다. |
 | 불붙은 늑대 꺼 주기 | 늑대를 좌클릭합니다. |
 | 늑대가 어디 있는지 보기 | `/tf wolves` |
-| 멀리 앉혀 둔 늑대 부르기 | `/tf recall` |
+| 멀리 앉혀 둔 늑대 부르기 | `/tf wolves`에서 **부르기** |
 | 친구를 믿게 하기 | `/tf trust add <이름>` |
 | 지금 왜 저러는지 보기 | `/tf wolves detail` |
 

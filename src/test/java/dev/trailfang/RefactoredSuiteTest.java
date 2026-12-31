@@ -1599,6 +1599,7 @@ public final class RefactoredSuiteTest {
         setField(roster, "byOwner", rByOwner);
         setField(roster, "missing", new HashMap<>());
         app.roster = roster;
+        setField(roster, "seats", new SeatRecall(app));
 
         com.destroystokyo.paper.entity.ai.MobGoals mobGoals = proxy(com.destroystokyo.paper.entity.ai.MobGoals.class, (m, a) -> switch (m) {
             case "getAllGoals", "getRunningGoals" -> List.of();
@@ -1720,6 +1721,10 @@ public final class RefactoredSuiteTest {
             check(wolvesOut.contains("총 4마리") && wolvesOut.contains("로드 3") && wolvesOut.contains("언로드 1"),
                     "/tf wolves reports 3 loaded + 1 unloaded wolves");
             check(wolvesOut.contains("보리 [") && wolvesOut.contains("(~168, ~72, ~-72)"), "/tf wolves shows the name and height of an unloaded wolf");
+            check(wolvesOut.lines().filter(l -> l.contains("[부르기]")).count() == 1 && wolvesOut.lines().anyMatch(l -> l.startsWith("보리 [") && l.endsWith("[부르기]")),
+                    "/tf wolves offers to call the unloaded wolf, not those that already stand beside the owner");
+            check(cmd.suggest(ownerStack, new String[]{"wolves", "call", ""}).equals(List.of(unloadedId.toString().substring(0, 8), "all"))
+                    && !cmd.suggest(ownerStack, new String[]{""}).contains("recall"), "Calling is completed after /tf wolves, not as a command of its own");
             check(glowingCalls.get() == 3, "/tf wolves applied 5s GLOWING ping to all 3 nearby wolves");
 
             // /tf trust remove + add + forgive

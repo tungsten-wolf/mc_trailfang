@@ -1,6 +1,6 @@
 # TrailFang 개발 안내
 
-현재 배포본은 3.95.2입니다. [변경 내역과 검증](docs/RELEASE-3.95.2.md), [격리 Paper 검사](tests/paper/README.md), [빌드](README.md#빌드)를 참고하세요.
+현재 배포본은 3.96.0입니다. [변경 내역과 검증](docs/RELEASE-3.96.0.md), [격리 Paper 검사](tests/paper/README.md), [빌드](README.md#빌드)를 참고하세요.
 
 ## 위키 업데이트
 

@@ -81,8 +81,8 @@ final class RecallCheck implements TrailChecks.Scenario {
     private void read(Component c){
         ClickEvent<?> click=c.clickEvent();
         if(click!=null && click.action()==ClickEvent.Action.RUN_COMMAND){
-            for(Record r:rows.values())if(click.equals(ClickEvent.runCommand("/tf recall "+r.uuid))){
-                if(r.test==Test.LOCAL||r.test==Test.OTHER)throw new AssertionError("wrong button");
+            for(Record r:rows.values())if(click.equals(ClickEvent.runCommand("/tf wolves call "+r.uuid))){
+                if(r.test==Test.OTHER)throw new AssertionError("wrong button");
                 r.clicked++;
             }
         }
@@ -94,7 +94,8 @@ final class RecallCheck implements TrailChecks.Scenario {
     }
     private void send(Test k,boolean shortForm){
         String code=rows.get(k).uuid.toString();
-        cmd("recall "+(shortForm?code.substring(0,8):code));
+        // The old command still works.
+        cmd((k==Test.SINGLE?"recall ":"wolves call ")+(shortForm?code.substring(0,8):code));
     }
     private boolean active()throws Exception{
         return !((Map<?,?>)field(field(roster,"seats"),"requests")).isEmpty();
@@ -114,17 +115,24 @@ final class RecallCheck implements TrailChecks.Scenario {
             boolean equipped=w!=null&&w.getEquipment().getItem(EquipmentSlot.BODY).getType()==Material.WOLF_ARMOR;
             Object row=((Map<?,?>)field(roster,"index")).get(r.uuid);
             boolean recorded=row!=null && (boolean)call(row,"follows");
-            boolean travel=switch(r.test){case SINGLE,NETHER,GROUP,SECOND ->true;default->false;};
-            if(travel && (!here||!mine||!equipped||sitting||!recorded||r.arrived!=1))issues.add("missed "+r.test);
-            if(!travel && (r.arrived!=0||here!=(r.test==Test.LOCAL)||w!=null&&!sitting))issues.add("moved "+r.test);
-            if(r.test==Test.VETO&&r.attempt!=1)issues.add("veto");
+            boolean travel=switch(r.test){case LOCAL,SINGLE,NETHER,GROUP,SECOND,CANCEL,QUIT,NOGROUND ->true;default->false;};
+            if(travel && (!here||!mine||!equipped||sitting||!recorded||(r.test==Test.LOCAL?r.arrived<1:r.arrived!=1)))issues.add("missed "+r.test);
+            if(!travel && (r.arrived!=0||here||w!=null&&!sitting))issues.add("moved "+r.test);
+            if(r.test==Test.VETO&&r.attempt!=2)issues.add("veto");
             if(r.test==Test.INACTIVE && (r.loaded<1 || r.attempt!=0))issues.add("inactive");
-            if(r.test!=Test.LOCAL && r.test!=Test.OTHER && r.clicked!=1)issues.add("button "+r.test);
+            if(r.test!=Test.OTHER && r.clicked!=1)issues.add("button "+r.test);
             lab.table.println(r.test+","+r.unloaded+","+r.loaded+","+r.attempt+","+r.arrived+","+r.clicked+","+here+","
                     +sitting+","+mine+","+equipped+","+recorded+","+tickets);
         }
         if(tickets!=0||active()||!issues.isEmpty())throw new AssertionError("tickets="+tickets+" "+issues);
         return true;
+    }
+
+    private int offered;
+    private int buttons(){
+        for(Component c:master.read)read(c);
+        master.read.clear();
+        return rows.get(Test.SINGLE).clicked;
     }
 
     public boolean play(int t)throws Exception{
@@ -163,7 +171,7 @@ final class RecallCheck implements TrailChecks.Scenario {
             send(Test.OTHER,false);
             send(Test.LOCAL,false);
             send(Test.CANCEL,true);
-            cmd("recall cancel");
+            cmd("wolves call cancel");
             if(active())throw new AssertionError("cancel");
             floor(main,-10,20,69,-12,12,Material.AIR);
             main.getBlockAt(1,69,1).setType(Material.STONE,false);
@@ -178,7 +186,11 @@ final class RecallCheck implements TrailChecks.Scenario {
                 floor(main,-10,20,69,-12,12,Material.STONE);
                 send(Test.SINGLE,true);
             }
-            case 2 -> send(Test.NETHER,false);
+            case 2 -> {
+                // Two buttons pressed one after the other.
+                send(Test.NETHER,false);
+                send(Test.GROUP,false);
+            }
             case 3 -> send(Test.CHANGED,false);
             case 4 -> send(Test.VETO,false);
             case 5 -> {
@@ -191,8 +203,8 @@ final class RecallCheck implements TrailChecks.Scenario {
                 if(active())throw new AssertionError("resumed job");
             }
             case 7 -> {
-                // Keep the individual negative cases loaded while issuing the
-                // bulk command. They are not part of its input snapshot.
+                // The individual negative cases are loaded for the bulk
+                // command. It takes loaded and recorded wolves alike.
                 for(Test k:new Test[]{Test.CANCEL,Test.QUIT,Test.NOGROUND,Test.VETO}){
                     Record r=rows.get(k);
                     r.start.getChunk().addPluginChunkTicket(lab);
@@ -201,9 +213,33 @@ final class RecallCheck implements TrailChecks.Scenario {
             case 8 -> {
                 for(Test k:new Test[]{Test.CANCEL,Test.QUIT,Test.NOGROUND,Test.VETO})
                     if(Bukkit.getEntity(rows.get(k).uuid)==null)return false;
-                cmd("recall all");
+                cmd("wolves call all");
             }
-            case 9 -> {return verify();}
+            case 9 -> {
+                verify();
+                // A standing wolf beside its owner has no button. What the
+                // list says arrives a tick later.
+                buttons();
+                offered=rows.get(Test.SINGLE).clicked;
+                cmd("wolves");
+            }
+            case 10 -> {
+                if(buttons()!=offered)throw new AssertionError("button beside the owner");
+                Bukkit.getEntity(rows.get(Test.SINGLE).uuid).teleport(home.clone().add(17,0,0));
+                cmd("wolves");
+                next=t+1;
+                stage++;
+                return false;
+            }
+            case 11 -> {
+                if(buttons()!=offered+1)throw new AssertionError("no button far away");
+                // It would walk back by itself. The call brings it in this very tick.
+                Entity wolf=Bukkit.getEntity(rows.get(Test.SINGLE).uuid);
+                double before=wolf.getLocation().distance(home);
+                send(Test.SINGLE,false);
+                if(before<12 || !home(rows.get(Test.SINGLE)))throw new AssertionError("a standing wolf did not come from "+before);
+                return true;
+            }
         }
         next=t+(stage==8?42:stage==6?20:8);
         stage++;

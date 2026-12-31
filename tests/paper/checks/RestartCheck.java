@@ -100,7 +100,7 @@ final class RestartCheck implements TrailChecks.Scenario {
     void read(int group,Component c){
         var click=c.clickEvent();
         if(click!=null && click.action()==ClickEvent.Action.RUN_COMMAND){
-            for(var entry:pets.entrySet())if(click.equals(ClickEvent.runCommand("/tf recall "+entry.getKey()))){
+            for(var entry:pets.entrySet())if(click.equals(ClickEvent.runCommand("/tf wolves call "+entry.getKey()))){
                 if(entry.getValue().group!=group || !offered.add(entry.getKey()))throw new AssertionError("button");
             }
         }

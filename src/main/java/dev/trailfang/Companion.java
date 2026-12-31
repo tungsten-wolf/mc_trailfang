@@ -1245,13 +1245,35 @@ final class Companion {
                 && to.getWorld() == seatDestination.getWorld() && to.distanceSquared(seatDestination) < 1.0E-8;
     }
 
+    /** Beyond this a standing wolf is not simply walking beside its owner. */
+    private static final double BESIDE = 12;
+
+    /** Whether the owner can call it with {@link #call}: it sits where it was told to, or stands somewhere else. */
+    boolean callable(Player p) {
+        Wolf w = this.wolf;
+        return seated(p) || calm(p) && !w.isSitting() && !PlatformBridge.orderedToSit(w) && free()
+                && (w.getWorld() != p.getWorld() || w.getLocation().distanceSquared(p.getLocation()) > BESIDE * BESIDE);
+    }
+
+    boolean call(Player p) {
+        return seated(p) ? callFromSeat(p) : callable(p) && recall(p);
+    }
+
+    private boolean seated(Player p) {
+        return calm(p) && wolf.isSitting() && PlatformBridge.orderedToSit(wolf);
+    }
+
+    private boolean calm(Player p) {
+        Wolf w = this.wolf;
+        return ownedBy(p) && w.isValid() && !w.isDead() && w.hasAI() && w.isAware()
+                && !w.isInsideVehicle() && !w.isLeashed() && w.getPassengers().isEmpty()
+                && !paused && !returningHome && !transferring && !emergencyRescue && exile == null && errand == null
+                && sitHome == null && patrol == null && w.getTarget() == null && !inCombat();
+    }
+
     boolean callFromSeat(Player p) {
         Wolf w = this.wolf;
-        if (!ownedBy(p) || !w.isValid() || w.isDead() || !w.hasAI() || !w.isAware()
-                || !w.isSitting() || !PlatformBridge.orderedToSit(w)
-                || w.isInsideVehicle() || w.isLeashed() || !w.getPassengers().isEmpty()
-                || paused || returningHome || transferring || emergencyRescue || exile != null || errand != null
-                || sitHome != null || patrol != null || w.getTarget() != null || inCombat()) return false;
+        if (!seated(p)) return false;
         Location spot = Landing.near(this, p, app.hazards, false, true);
         if (spot == null) return false;
         UUID id = w.getUniqueId();
