@@ -1213,8 +1213,9 @@ final class Armor implements Listener {
             BY_ID.put(mineral(t), t);
         }
 
+        // No mending (2026-12-31, Wolfgang). Armor which already has it keeps it, see mend(), but does not pass it on.
         BOOKS = Set.of(
-            "protection", "blast_protection", "fire_protection", "projectile_protection", "feather_falling", "thorns", "knockback", "mending", "unbreaking"
+            "protection", "blast_protection", "fire_protection", "projectile_protection", "feather_falling", "thorns", "knockback", "unbreaking"
         );
     }
 

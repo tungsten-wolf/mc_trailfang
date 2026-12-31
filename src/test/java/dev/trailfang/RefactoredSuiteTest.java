@@ -794,6 +794,7 @@ public final class RefactoredSuiteTest {
         checkClose(Armor.mineralBase(10, 0, 0, true, true), 10, 1e-9, "no protection from empty attributes");
         check(Armor.mineralBase(10, 20, 3, true, true) < Armor.mineralBase(10, 18, 2, true, true),
                 "netherite is tougher than diamond");
+        check(!Armor.allowedBook("mending") && Armor.allowedBook("unbreaking") && Armor.allowedBook("respiration"), "no mending book on wolf armor");
         check(Armor.attack("turtle") == 0 && Armor.attack("iron") == 1, "turtle scute armor adds no damage");
         var blow = new Might.Blow(9, false);
         double iron = new Might.Body(40, 0, 0, 15, 0, 0, 0, 5).lasts(blow, null), shell = new Might.Body(40, 320, part, 9, 0, 0, 0, 4).lasts(blow, null), coat = new Might.Body(40, 64, 1, 0, 0, 0, 0, 4).lasts(blow, null);
