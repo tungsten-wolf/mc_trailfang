@@ -20,7 +20,9 @@ import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.SoundCategory;
 import org.bukkit.entity.Animals;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
+import org.bukkit.entity.Item;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Sheep;
@@ -33,13 +35,15 @@ import org.bukkit.event.entity.EntityBreedEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.entity.EntityPickupItemEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
 
 /**
  * Guards that look after themselves (personality.wild, off by default). A team whose bags run low sends some
  * of its wolves to hunt, and a team that lost wolves raises one pup for each of them. The pup takes over the
- * empty post when it is grown.
+ * empty post when it is grown. Food that lies about nearby is picked up whether or not they are hungry.
  *
  * <p>Guarding comes first: nobody leaves while an enemy is about, and somebody always stays, except where a
  * wolf is all alone. Wolves that follow their owner are left to the owner. See {@link WildChunks} for the
@@ -55,7 +59,9 @@ final class Wild implements Listener {
     /** How long a camp may keep chunks loaded after the last fight, and how long it waits then. */
     static final int AWAKE = 6000, REST = 24000;
     /** A hunt, one attempt to find a partner, and the time that partners spend together. */
-    private static final int HUNT = 1200, COURT = 400, TOGETHER = 60;
+    private static final int HUNT = 1200, COURT = 400, TOGETHER = 60, GATHER = 400;
+    /** How far they go for food on the ground, and how close it has to be to a player to be that player's. */
+    private static final double SCENT = 32, DROPPED = 6, MOUTH = 1.5;
     private static final int REFUSED = 2400;
     private static final double ENEMY = 64, STRANGER = 48, HOUSEHOLD = 32, HANDLED = 8;
     private static final double FIT = 0.6, WELL = 0.9;
@@ -75,12 +81,13 @@ final class Wild implements Listener {
     final Losses losses;
     final WildChunks chunks;
     final Exile exile;
+    final Vendetta vendetta;
     private final NamespacedKey heirKey;
     private final Map<UUID, Camp> camps = new HashMap<>();
     /** Animals that could not be reached, or that something protects. */
-    private final Map<Animals, Long> refused = new WeakHashMap<>();
+    private final Map<Entity, Long> refused = new WeakHashMap<>();
     private Companion hunter;
-    private Animals quarry;
+    private LivingEntity quarry;
     private Wolf mother;
     private Losses.Post inherited;
     private Exile.Row brood;
@@ -93,6 +100,7 @@ final class Wild implements Listener {
         this.losses = new Losses(app.getDataFolder().toPath().resolve("wild.txt"), app.getLogger());
         this.chunks = new WildChunks(app);
         this.exile = new Exile(app, this.chunks, this.losses);
+        this.vendetta = new Vendetta(app, app.getDataFolder().toPath().resolve("vendetta.txt"));
     }
 
     // -------------------------------------------------------------- every tick
@@ -105,6 +113,7 @@ final class Wild implements Listener {
         }
         this.running = true;
         this.exile.tick(now);
+        this.vendetta.tick(now);
         for (Companion c : List.copyOf(this.app.pets.values())) {
             if (c.errand != null) this.step(c, now);
             // The server hardly moves animals without a player around. Seated ones do not mind.
@@ -121,16 +130,19 @@ final class Wild implements Listener {
 
     private void stop() {
         this.running = false;
+        this.vendetta.stop();
         this.exile.stop();
         for (Companion c : this.app.pets.values()) if (c.errand != null) this.finish(c);
         for (Camp camp : new HashSet<>(this.camps.values())) this.chunks.release(camp);
         this.camps.clear();
         this.losses.save();
+        this.vendetta.save();
     }
 
     void close() {
         this.chunks.close();
         this.losses.save();
+        this.vendetta.save();
     }
 
     /** The goal for home takes over. */
@@ -139,8 +151,12 @@ final class Wild implements Listener {
         c.sitAlertUntil = Math.min(c.sitAlertUntil, this.app.time);
     }
 
-    private void refuse(Animals a, long now) {
-        this.refused.put(a, now + REFUSED);
+    private void refuse(Entity e, long now) {
+        this.refused.put(e, now + REFUSED);
+    }
+
+    boolean refuses(Entity e) {
+        return this.refused.getOrDefault(e, 0L) > this.app.time;
     }
 
     private boolean fitForErrand(Companion c) {
@@ -150,14 +166,24 @@ final class Wild implements Listener {
 
     private void step(Companion c, long now) {
         Errand e = c.errand;
+        if (e.raid != null) {
+            if (!c.free() || c.sitHome == null) c.errand = null;
+            else c.sitAlertUntil = now + 5;
+            return;
+        }
         if (e.place != null) {
             if (!c.free() || c.sitHome == null) c.errand = null;
             else this.exile.run(c, now);
             if (c.errand != null) c.sitAlertUntil = now + 5;
             return;
         }
-        if (!this.fitForErrand(c) || now < e.camp.calm || now - e.since > (e.hunt ? HUNT : COURT)) {
+        if (!this.fitForErrand(c) || now < e.camp.calm || now - e.since > (e.hunt ? HUNT : e.meal != null ? GATHER : COURT)) {
             this.finish(c);
+            return;
+        }
+        if (e.meal != null) {
+            this.gather(c, e, now);
+            if (c.errand != null) c.sitAlertUntil = now + 5;
             return;
         }
         if (e.hunt) this.hunt(c, e, now);
@@ -182,6 +208,101 @@ final class Wild implements Listener {
         Animals next = this.room(c) && hungry(e.camp.hungry, food(e.camp.team), e.camp.team.size(), this.app.cfg.capacity) ? this.prey(c.sitHome, now) : null;
         if (next == null) this.finish(c);
         else e.turn(next, now);
+    }
+
+    // -------------------------------------------------------------- food on the ground
+
+    /** Food that nobody is about to pick up. Every kind that heals a wolf counts, not only what followers take. */
+    private boolean edible(Companion c, Item item) {
+        if (!item.isValid() || item.isDead() || item.getPickupDelay() > 0 || !item.canMobPickup() || this.refuses(item)
+            || item.getOwner() != null && !item.getOwner().equals(c.ownerId)) return false;
+        return c.bag.accepts(item.getItemStack(), false) > 0;
+    }
+
+    private boolean someones(Companion c, Item item) {
+        for (Player p : item.getWorld().getNearbyPlayers(item.getLocation(), DROPPED))
+            if (!p.getUniqueId().equals(c.ownerId) && p.getGameMode() != GameMode.SPECTATOR && !p.isDead()) return true;
+        return false;
+    }
+
+    private Item meal(Companion c, Location from, Set<Item> taken) {
+        if (!this.room(c)) return null;
+        Item best = null;
+        double least = Double.MAX_VALUE;
+        for (Item item : Reputation.station(c).getWorld().getNearbyEntitiesByType(Item.class, Reputation.station(c), SCENT, HEIGHT / 2.0, SCENT)) {
+            if (taken.contains(item) || !item.isTicking() || !this.edible(c, item)) continue;
+            Location at = item.getLocation();
+            // More food is worth a longer way.
+            double cost = at.distance(from) - 2 * Math.min(6, item.getItemStack().getAmount());
+            if (cost >= least || !Landing.safeStep(at) || this.someones(c, item)) continue;
+            least = cost;
+            best = item;
+        }
+        return best;
+    }
+
+    private Set<Item> claimed() {
+        Set<Item> all = new HashSet<>();
+        for (Companion c : this.app.pets.values()) if (c.errand != null && c.errand.meal != null) all.add(c.errand.meal);
+        return all;
+    }
+
+    private void gather(Companion c, Errand e, long now) {
+        Location here = c.wolf.getLocation();
+        boolean over = !this.edible(c, e.meal);
+        if (!over) {
+            Location at = e.meal.getLocation();
+            if (Math.abs(at.getY() - here.getY()) <= MOUTH && OwnerIntent.horizontalSquared(at, here) <= MOUTH * MOUTH && c.wolf.hasLineOfSight(e.meal)) {
+                if (!this.swallow(c, e.meal)) this.refuse(e.meal, now);
+                over = true;
+            } else if (e.stuck(here.distance(at), now)) {
+                this.refuse(e.meal, now);
+                over = true;
+            }
+        }
+        if (!over) return;
+        Item next = this.meal(c, here, this.claimed());
+        if (next == null) this.finish(c);
+        else c.errand = new Errand(e.camp, next, now);
+    }
+
+    private boolean swallow(Companion c, Item item) {
+        ItemStack stack = item.getItemStack();
+        int part = c.bag.accepts(stack, false);
+        if (part <= 0 || !new EntityPickupItemEvent(c.wolf, item, stack.getAmount() - part).callEvent() || !item.isValid()) return false;
+        // Whoever listened may have changed it.
+        stack = item.getItemStack();
+        part = Math.min(part, c.bag.accepts(stack, false));
+        if (part <= 0) return false;
+        c.bag.accept(stack.asQuantity(part), false);
+        c.wolf.playPickupItemAnimation(item, part);
+        c.wolf.getWorld().playSound(c.wolf.getLocation(), Sound.ENTITY_ITEM_PICKUP, SoundCategory.NEUTRAL, 0.45F, 1.2F);
+        if (part >= stack.getAmount()) item.remove();
+        else item.setItemStack(stack.asQuantity(stack.getAmount() - part));
+        return true;
+    }
+
+    /** Half of a team at most. */
+    static int gatherers(int wolves) {
+        return Math.max(1, wolves / 2);
+    }
+
+    private void sendGatherers(Camp camp, Location home, long now) {
+        int out = 0;
+        for (Companion c : camp.team) if (!c.wolf.isSitting()) out++;
+        int most = gatherers(camp.team.size());
+        if (out >= most || camp.team.size() == 1 && this.stranger(camp.team.getFirst(), home)) return;
+        Set<Item> taken = this.claimed();
+        for (Companion c : camp.team) {
+            if (out >= most) return;
+            if (c.errand != null || !c.wolf.isSitting() || !Reputation.ready(c) || c.wolf.getHealth() / c.maxHP() < FIT || !c.wolf.isTicking()) continue;
+            Item item = this.meal(c, c.wolf.getLocation(), taken);
+            if (item == null) continue;
+            this.send(c, new Errand(camp, item, now), now);
+            if (c.errand == null) continue;
+            taken.add(item);
+            out++;
+        }
     }
 
     /** Bags that hold less than that are never expected to be fuller than full. */
@@ -249,7 +370,7 @@ final class Wild implements Listener {
         return false;
     }
 
-    void bite(Companion c, Animals prey) {
+    void bite(Companion c, LivingEntity prey) {
         this.hunter = c;
         this.quarry = prey;
         double before = prey.getHealth();
@@ -259,6 +380,7 @@ final class Wild implements Listener {
             this.hunter = null;
             this.quarry = null;
         }
+        this.vendetta.bitten(c, prey);
         // Another plugin protects it.
         if (!prey.isDead() && prey.getHealth() >= before && prey.getNoDamageTicks() == 0) this.refuse(prey, this.app.time);
     }
@@ -296,6 +418,7 @@ final class Wild implements Listener {
         if (event.getDamageSource().getCausingEntity() instanceof Player p && p.getUniqueId().equals(c.ownerId)) return;
         EntityDamageEvent last = w.getLastDamageCause();
         if (last != null && last.getCause() == EntityDamageEvent.DamageCause.KILL) return;
+        if (event.getDamageSource().getCausingEntity() instanceof Player p) this.vendetta.owe(c.ownerId, p.getUniqueId(), Vendetta.LIFE);
         Camp camp = this.camps.get(w.getUniqueId());
         if (camp != null) camp.calm = Math.max(camp.calm, this.app.time + CALM);
         this.exile.fell(c);
@@ -310,6 +433,14 @@ final class Wild implements Listener {
         if (heir != null) {
             if (heir.owner().equals(c.ownerId)) this.losses.add(heir);
         } else if (post != null && w.isAdult()) this.losses.add(Losses.Post.at(c.ownerId, post));
+    }
+
+    /** A death settles everything. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void fallen(PlayerDeathEvent event) {
+        if (!this.app.cfg.wild || !(event.getDamageSource().getCausingEntity() instanceof Wolf w)) return;
+        Companion c = this.app.pet(w);
+        if (c != null) this.vendetta.settle(c.ownerId, event.getEntity().getUniqueId());
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -467,6 +598,7 @@ final class Wild implements Listener {
         boolean bereaved = team.size() > 1 && (hidden ? this.exile.growing(first) : !this.empty(first.ownerId, home).isEmpty());
         this.keepAwake(camp, home, danger, camp.hungry || bereaved, out, now);
         if (danger || now < camp.calm) return;
+        this.sendGatherers(camp, home, now);
         if (camp.hungry) this.sendHunters(camp, home, now);
         if (bereaved && now >= camp.courted) this.pair(camp, now);
     }

@@ -29,6 +29,8 @@ final class Settings {
     final int wildChunks;
     final int wildRange;
     final int wildSpare;
+    final boolean revenge;
+    final int revengeRange;
     /** How many wolves a hiding team may grow to. 0: they never run. */
     final int wildPack;
 
@@ -201,6 +203,8 @@ final class Settings {
         this.wildRange = (int) read(c, "personality.wild.hunt-range", 48.0, 16.0, 96.0);
         this.wildChunks = (int) read(c, "personality.wild.max-loaded-chunks", 25.0, 0.0, 81.0);
         this.wildPack = (int) read(c, "personality.wild.max-pack", 8.0, 0.0, 16.0);
+        this.revenge = flag(c, "personality.wild.revenge", true);
+        this.revengeRange = (int) read(c, "personality.wild.revenge-range", 320.0, 64.0, 512.0);
         this.wildSpare = (int) read(c, "personality.wild.leave-animals", 2.0, 0.0, 16.0);
         this.adaptive = flag(c, "movement.adaptive-teleport", true);
         this.emergencyRescue = flag(c, "movement.emergency-rescue", true);

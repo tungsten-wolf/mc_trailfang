@@ -142,7 +142,7 @@ final class Rules {
         private final ArrayDeque<Rules.Grudge.Hit> recent = new ArrayDeque<>();
         private final Map<UUID, ArrayDeque<Rules.Grudge.Hit>> suspectHits = new HashMap<>();
 
-        private static long hostileTicks() {
+        static long hostileTicks() {
             return Temperament.now.hostileTicks(HOSTILE);
         }
 

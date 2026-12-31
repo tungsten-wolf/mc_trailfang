@@ -131,6 +131,13 @@ public final class SiegeTest {
         }
     }
 
+    private static void corners() {
+        check(Siege.aware(false, false, 0, 0) && !Siege.aware(false, false, 1, 0), "in a fight that can be won a wolf goes looking at once");
+        check(Siege.aware(true, false, 100, 0) && !Siege.aware(true, false, 201, 0), "else it stays on the circle while another one sees the opponent");
+        check(!Siege.aware(true, false, 61, 61), "when nobody does, somebody has to look");
+        check(Siege.aware(true, true, 500, 500) && !Siege.aware(true, true, 601, 0), "but not the one that the next blow kills");
+    }
+
     public static void main(String[] args) {
         patrol();
         check(GuardStrength.decisive(.4, false) && !GuardStrength.decisive(.41, false), "require a clear advantage to dispatch");
@@ -144,6 +151,7 @@ public final class SiegeTest {
         worth();
         returns();
         traps();
+        corners();
         System.out.println("SiegeTest PASSED (" + checks + " checks)");
     }
 }

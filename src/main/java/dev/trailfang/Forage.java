@@ -127,8 +127,10 @@ final class Forage implements Listener {
                     Double healing = this.app.cfg.heal.get(held.getType());
                     if (healing != null && !(healing <= 0.0)) {
                         Companion visited = this.app.track(wolf);
-                        if (visited != null && (visited.grudge.foes.contains(player.getUniqueId()) || visited.grudge.wary.containsKey(player.getUniqueId()))) {
-                            int outcome = visited.appease(player.getUniqueId(), healing);
+                        if (visited != null && (visited.grudge.foes.contains(player.getUniqueId()) || visited.grudge.wary.containsKey(player.getUniqueId())
+                            || Exile.hides(visited, player.getUniqueId()))) {
+                            int outcome = Exile.hides(visited, player.getUniqueId()) ? this.app.wild.exile.appease(visited, player.getUniqueId(), healing)
+                                : visited.appease(player.getUniqueId(), healing);
                             if (outcome <= 0) {
                                 Cue.refuse(wolf);
                                 return;
