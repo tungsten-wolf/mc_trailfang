@@ -579,7 +579,7 @@ final class Pack implements Listener {
       s.rushTrial.move(c,s,p,here,center,pf,t,bite))return s.motive.set(Motive.Why.RUSH,t);
   if(!urgent && hazard==null && d>bite && role.split.leave(c,s,p,here,t))return s.motive.set(Motive.Why.STEP,t);
   if(!urgent && hazard==null && d>bite && s.crossing.avoid(c,s,p,here,center,t))return s.motive.set(Motive.Why.HAZARD,t);
-  if(wet && hazard==null && d>bite && beset(c,h,owner,center,t) && d<=Shoal.RANGE && w.hasLineOfSight(p)) {
+  if(wet && hazard==null && d>bite && (beset(c,h,owner,center,t) || LastStand.finish(c,p)) && d<=Shoal.RANGE && w.hasLineOfSight(p)) {
    s.swimmer.dare(t);
    if(s.swimmer.pursue(c,s,p,here,center,front,pf,t,bite,true))return s.motive.set(Motive.Why.SWIM,t);
   }

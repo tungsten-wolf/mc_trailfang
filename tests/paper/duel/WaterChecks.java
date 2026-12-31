@@ -22,6 +22,7 @@ import org.bukkit.util.Vector;
  * Scene names are kind, optional "Weed" (seagrass and kelp on the bed, like every natural river), wolves, "s" and seed.
  * hold: a swordsman treads water in the middle of a lake. The owner stands on the bank.
  * raid: the owner treads water and the swordsman swims at the owner. chase: the same, and the owner swims for the bank.
+ * escort: a raid on an owner whose wolves have had time to swim up.
  * lip: guards sit on the bank, and the swordsman strikes them from the water. shore: he stands on the bank, the wolves swim.
  * boat: he sits in a boat in the middle of the lake. dive: he strikes from below the surface.
  * river: he stands on the other side of a river two blocks deep. flee: he swims away over the lake.
@@ -30,9 +31,10 @@ import org.bukkit.util.Vector;
  * on the bank. The seed gives the bank: level with the water, a block higher, broken ground, slabs, a shallow shelf.
  * post: water two blocks deep is poured over seated guards. ice: a wolf under a sheet of ice with one hole. */
 public final class WaterChecks extends DuelChecks {
-    private static final int LENGTH = Integer.getInteger("length", 700), R = 10, SEEN = 4;
+    private static final int LENGTH = Integer.getInteger("length", 700), R = 10, SEEN = 4, WAIT = 160;
     private String kind;
     private boolean weed;
+    private String suit;
     private int count, seed, aimed, cooldown, bitesDone, blows, ownerBlows, wetTicks, drowned, firstBite, side, boatTurn;
     private double foeLoss, ownerLoss, wolfLoss, air, yaw, pitch;
     private boolean foeDead, ownerDead;
@@ -53,9 +55,11 @@ public final class WaterChecks extends DuelChecks {
 
     @Override void prepare() {
         resetScene();
-        kind = scene.replaceAll("(Weed)?[0-9]+s[0-9]+$", "");
+        kind = scene.replaceAll("(Weed)?(Mail|Fins)?[0-9]+s[0-9]+$", "");
+        // The same wolf armor without and with Depth Strider III.
+        suit = scene.contains("Fins") ? "Fins" : scene.contains("Mail") ? "Mail" : "";
         weed = scene.contains("Weed");
-        String[] n = scene.substring(kind.length()).replace("Weed", "").split("s");
+        String[] n = scene.substring(kind.length()).replaceAll("Weed|Mail|Fins", "").split("s");
         count = Integer.parseInt(n[0]);
         seed = Integer.parseInt(n[1]);
         rng = new Random(991L * seed + 17);
@@ -74,6 +78,9 @@ public final class WaterChecks extends DuelChecks {
         fill(-20, 20, FLOOR, FLOOR + 6, -20, 20, Material.AIR);
         fill(-20, 20, FLOOR - 6, FLOOR - 1, -20, 20, Material.STONE);
         fill(-20, 20, FLOOR - 1, FLOOR - 1, -20, 20, Material.GRASS_BLOCK);
+        // Room behind the bank for an owner who is thrown back again and again.
+        fill(-20, 20, FLOOR - 6, FLOOR - 1, -60, -21, Material.STONE);
+        fill(-20, 20, FLOOR, FLOOR + 6, -60, -21, Material.AIR);
         fill(river ? -20 : -R, river ? 20 : R, FLOOR - depth, FLOOR - 1, -wide, wide, Material.WATER);
         if (weed) for (int x = river ? -20 : -R; x <= (river ? 20 : R); x++) for (int z = -wide; z <= wide; z++) {
             double q = rng.nextDouble();
@@ -107,13 +114,14 @@ public final class WaterChecks extends DuelChecks {
             fill(3, 4, FLOOR - 1, FLOOR - 1, 0, 1, Material.WATER);
         }
         double a = rng.nextDouble() * Math.PI * 2;
-        boolean wetOwner = Set.of("raid", "chase", "drowned", "trident", "guardian", "deep").contains(kind);
+        boolean wetOwner = Set.of("raid", "chase", "escort", "drowned", "trident", "guardian", "deep").contains(kind);
         Location own = wetOwner ? new Location(world, rng.nextDouble() * 3 - 1, FLOOR - (kind.equals("deep") ? 4 : 1.2), rng.nextDouble() * 3 - 1)
             : new Location(world, side * 4, FLOOR, -R - 4.5);
         if (kind.equals("river")) own = new Location(world, side * 3, FLOOR, -9);
         if (kind.equals("climb")) own = new Location(world, side * 1.5, FLOOR, -R - 7.5);
         if (kind.equals("post")) own = new Location(world, 18, FLOOR, 18);
         Location foe = switch (kind) {
+            case "escort" -> own.clone().add(8 * Math.cos(a), 0, 8 * Math.sin(a));
             case "raid", "chase" -> own.clone().add(5.5 * Math.cos(a), 0, 5.5 * Math.sin(a));
             case "lip" -> new Location(world, .5, FLOOR - 1.2, -6);
             case "shore" -> new Location(world, .5, FLOOR, -R - 1);
@@ -130,8 +138,8 @@ public final class WaterChecks extends DuelChecks {
             f.bukkit.setRemainingAir(300);
             f.nms.setDeltaMovement(Vec3.ZERO);
             f.bukkit.setNoDamageTicks(0);
-            var suit = new ItemStack[] {ItemStack.of(Material.IRON_BOOTS), ItemStack.of(Material.IRON_LEGGINGS), ItemStack.of(Material.IRON_CHESTPLATE), ItemStack.of(Material.IRON_HELMET)};
-            f.bukkit.getInventory().setArmorContents(suit);
+            var iron = new ItemStack[] {ItemStack.of(Material.IRON_BOOTS), ItemStack.of(Material.IRON_LEGGINGS), ItemStack.of(Material.IRON_CHESTPLATE), ItemStack.of(Material.IRON_HELMET)};
+            f.bukkit.getInventory().setArmorContents(iron);
         }
         owner.place(own.getX(), own.getY(), own.getZ(), !wetOwner);
         enemy.place(foe.getX(), foe.getY(), foe.getZ(), false);
@@ -149,7 +157,7 @@ public final class WaterChecks extends DuelChecks {
                 case "river" -> new Location(world, w, FLOOR, -7);
                 case "climb", "land" -> new Location(world, .5 + w, FLOOR - (seed % 5 == 1 ? 1.6 : .6), -5 + 1.1 * (i % 2));
                 case "shore" -> new Location(world, .5 + w, FLOOR - .6, -5 + .7 * (i % 2));
-                default -> new Location(world, (kind.equals("raid") || kind.equals("chase") || monsters ? 0 : side * 3) + w, FLOOR, -R - 2.5);
+                default -> new Location(world, (kind.equals("raid") || kind.equals("chase") || kind.equals("escort") || monsters ? 0 : side * 3) + w, FLOOR, -R - 2.5);
             };
             pack.add(world.spawn(at, Wolf.class, v -> {
                 v.setAdult();
@@ -158,6 +166,11 @@ public final class WaterChecks extends DuelChecks {
                 v.setSitting(guarding());
                 v.getAttribute(Attribute.MAX_HEALTH).setBaseValue(40);
                 v.setHealth(40);
+                if (!suit.isEmpty()) {
+                    var armor = ItemStack.of(Material.WOLF_ARMOR);
+                    if (suit.equals("Fins")) armor.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.DEPTH_STRIDER, 3);
+                    v.getEquipment().setItem(EquipmentSlot.BODY, armor);
+                }
             }));
         }
         if (Set.of("drowned", "trident", "deep").contains(kind)) for (int i = 0; i < 3; i++) {
@@ -259,7 +272,7 @@ public final class WaterChecks extends DuelChecks {
         for (Wolf w : pack) follow(w);
         follow(owner.bukkit);
         if (t == 2 && !kind.equals("post") && !kind.equals("ice") && mobs.isEmpty()) {
-            if (kind.equals("raid") || kind.equals("chase") || kind.equals("climb")) {} else engage();
+            if (kind.equals("raid") || kind.equals("chase") || kind.equals("escort") || kind.equals("climb")) {} else engage();
         }
         if (kind.equals("post") && t == 2) engagePost();
         moveOwner();
@@ -285,7 +298,7 @@ public final class WaterChecks extends DuelChecks {
         }
         boolean clear = !mobs.isEmpty() && mobs.stream().noneMatch(m -> m.isValid() && !m.isDead());
         if (t >= (climbing() ? 300 : LENGTH) || climbing() && pack.stream().allMatch(w -> climbs.get(w)[1] >= 0) || foeDead || ownerDead || alive() == 0 || clear) {
-            log("result " + String.join(",", scene, kind + (weed ? "Weed" : ""), "" + count, "" + seed, foeDead || clear ? "wolves" : ownerDead ? "owner" : alive() == 0 ? "lost" : "none", "" + t,
+            log("result " + String.join(",", scene, kind + (weed ? "Weed" : "") + suit, "" + count, "" + seed, foeDead || clear ? "wolves" : ownerDead ? "owner" : alive() == 0 ? "lost" : "none", "" + t,
                 "" + (count - alive()), String.format(Locale.ROOT, "%.1f,%.1f,%.1f", foeLoss, ownerLoss, wolfLoss), "" + bitesDone, "" + blows, "" + wetTicks, "" + ownerBlows,
                 "" + firstBite, "" + drowned, String.format(Locale.ROOT, "%.2f", air), "" + ports,
                 String.format(Locale.ROOT, "%.1f", climbs.values().stream().mapToInt(c -> (c[1] < 0 ? t : c[1]) - (c[0] < 0 ? c[1] < 0 ? 0 : c[1] : c[0])).average().orElse(0)),
@@ -346,7 +359,7 @@ public final class WaterChecks extends DuelChecks {
             drive(owner, 1, 0, false, false);
             return;
         }
-        if (kind.equals("raid")) drive(owner, 0, 0, at.getY() < FLOOR - 1.2, false);
+        if (kind.equals("raid") || kind.equals("escort")) drive(owner, 0, 0, at.getY() < FLOOR - 1.2, false);
         else if (kind.equals("chase") && t > 10) {
             Location bank = new Location(world, at.getX(), FLOOR, -R - 8);
             owner.look(bank.clone().add(0, 1.6, 0));
@@ -371,7 +384,8 @@ public final class WaterChecks extends DuelChecks {
         boolean float0 = at.getY() < FLOOR - 1.2;
         LivingEntity prey = near;
         switch (kind) {
-            case "raid", "chase" -> {
+            case "raid", "chase", "escort" -> {
+                if (kind.equals("escort") && t < WAIT) { drive(enemy, 0, 0, float0, false); return; }
                 double d = owner.bukkit.getLocation().distance(at);
                 // The owner comes first. A wolf that is in the way or biting gets every blow that the owner is out of reach of.
                 if (d < 3.3 || gap > 2.6) prey = owner.bukkit;

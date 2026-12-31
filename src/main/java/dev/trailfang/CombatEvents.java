@@ -472,7 +472,8 @@ final class CombatEvents implements Listener {
                             && (c.sitHome == null || c.bag.hasFood())
                             && (foe == null || !c.ownerId.equals(foe.getUniqueId()))
                             && (!playerFoe || !(hpAfter > this.app.cfg.retreat))
-                            && c.pressure.burst(this.app.time, e.getFinalDamage(), c.maxHP(), this.app.cfg.burstRatio)) {
+                            && c.pressure.burst(this.app.time, e.getFinalDamage(), c.maxHP(), this.app.cfg.burstRatio)
+                            && !LastStand.holds(c)) {
                             Location here = w.getLocation();
                             boolean known = foe instanceof LivingEntity && foe != w && foe.getWorld() == w.getWorld();
                             c.pressure.force(known ? foe.getUniqueId() : null, this.app.time, here.toVector(), known ? here.distance(foe.getLocation()) : 0.0);

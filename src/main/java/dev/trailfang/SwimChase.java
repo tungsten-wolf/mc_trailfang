@@ -397,10 +397,11 @@ final class SwimChase {
 
     /** A wolf without Depth Strider goes in only for an enemy this close. */
     static final double SHORT=10;
-    // Two seconds of level swimming at an easy pace. Against a swimmer the vertical
+    // Two seconds of level swimming. Against a swimmer the vertical
     // difference between feet is often 1.4 even on a level shoreline.
     // Count the horizontal crossing and bound the height separately.
-    private static final double SHORT_CROSSING=4;
+    private static final double MOVING=.10;
+    private static final double SHORT_CROSSING=40*MOVING;
     /** It gives up when it neither gets closer nor bites for this long, and rests as long. */
     private static final int TIRED=100;
     private long daredAt=-100,nearerAt,dryUntil;
@@ -413,7 +414,7 @@ final class SwimChase {
     boolean dares(Companion c,Pack.State s,Player p,Location from,Location center,long now,double bite,boolean wet){
         if(!wet || now<dryUntil || !c.wolf.hasLineOfSight(p))return false;
         double d=from.distance(center);
-        if(d>SHORT || d>bite+1 && c.resolve.pace()>Pace.swimming(c))return false;
+        if(d>SHORT || d>bite+1 && c.resolve.pace()>MOVING)return false;
         // A successful escape should not immediately turn into another
         // long swim at the same watched sword. Keep short crossings, a
         // real opening and the equipped swimmer's independent pursuit.

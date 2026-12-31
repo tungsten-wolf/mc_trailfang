@@ -7,7 +7,7 @@ import statistics
 
 import run
 
-KINDS = ("hold,holdWeed,raid,raidWeed,chase,chaseWeed,lip,lipWeed,shore,shoreWeed,river,riverWeed,boat,dive,diveWeed,"
+KINDS = ("hold,holdWeed,raid,raidWeed,escort,escortWeed,chase,chaseWeed,lip,lipWeed,shore,shoreWeed,river,riverWeed,boat,dive,diveWeed,"
          "flee,fleeWeed,drowned,drownedWeed,trident,guardian,deep,post,ice,climb,climbWeed,land,landWeed")
 HEADER = "scene kind wolves seed end ticks lost foeLoss ownerLoss wolfLoss bites blows wetBlows ownerBlows firstBite drowned air ports climb slips".split()
 
