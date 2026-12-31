@@ -7,14 +7,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Wolf;
 
-/** Only an owner's explicit request can move a seated wolf. Hold one recorded
- * chunk at a time per owner, using the same bounded tickets as post recovery. */
+/** Only an owner's explicit request can move a seated wolf. A loaded wolf comes
+ * at once. For the others hold one recorded chunk at a time per owner, using the same bounded tickets as post recovery. */
 final class SeatRecall {
     private static final int TIMEOUT = 200;
     private static final int TICKET_WAIT = 600;
@@ -54,15 +55,40 @@ final class SeatRecall {
         return code(wolf).equalsIgnoreCase(token) || wolf.toString().equalsIgnoreCase(token);
     }
 
+    /** Loaded wolves this player can call right now. */
+    List<Companion> nearby(Player p) {
+        return app.pets.values().stream().filter(c -> c.callable(p)).toList();
+    }
+
+    /** A recorded wolf in a closed chunk. Whether it really sits is known once its chunk opens. */
+    boolean dormant(UUID id, Roster.Entry entry) {
+        return app.cfg.wildChunks > 0 && candidate(entry) && Bukkit.getEntity(id) == null;
+    }
+
+    boolean running(Player p) {
+        return requests.containsKey(p.getUniqueId());
+    }
+
     List<String> choices(Player p) {
-        if (requests.containsKey(p.getUniqueId())) return List.of("cancel");
-        if (app.cfg.wildChunks == 0) return List.of();
         List<String> result = new ArrayList<>();
-        result.add("all");
+        if (running(p)) result.add("cancel");
+        for (Companion c : nearby(p)) result.add(code(c.wolf.getUniqueId()));
         app.roster.ownedEntries(p.getUniqueId()).forEach((id, entry) -> {
-            if (candidate(entry) && Bukkit.getEntity(id) == null) result.add(code(id));
+            if (dormant(id, entry)) result.add(code(id));
         });
+        if (result.size() > (running(p) ? 1 : 0)) result.add("all");
         return result;
+    }
+
+    /** A button of the list. The same wolf keeps the same command, whatever it is called. */
+    static Component button(String ko, String en, String what, String koHint, String enHint, NamedTextColor color) {
+        return Component.text(LocaleText.msg("[" + ko + "]", "[" + en + "]"), color)
+            .hoverEvent(Component.text(LocaleText.msg(koHint, enHint)))
+            .clickEvent(ClickEvent.runCommand("/tf wolves call " + what));
+    }
+
+    static Component cancel() {
+        return button("취소", "Cancel", "cancel", "아직 오지 않은 늑대는 그대로 둡니다.", "Leave the wolves that have not come yet.", NamedTextColor.RED);
     }
 
     private static void tell(Player p, String ko, String en, NamedTextColor color) {
@@ -85,35 +111,44 @@ final class SeatRecall {
             tell(p, "안전하게 착지한 뒤 불러 주세요.", "Land safely before calling your wolves.", NamedTextColor.YELLOW);
             return;
         }
-        if (app.cfg.wildChunks == 0) {
-            tell(p, "서버의 청크 불러오기 한도가 0입니다.", "The server's chunk ticket limit is zero.", NamedTextColor.YELLOW);
-            return;
-        }
         UUID owner = p.getUniqueId();
-        if (requests.containsKey(owner)) {
-            tell(p, "이미 부르고 있습니다. /tf recall cancel 로 중단할 수 있습니다.",
-                    "A recall is in progress. Use /tf recall cancel to stop it.", NamedTextColor.YELLOW);
+        boolean all = "all".equalsIgnoreCase(token);
+        List<Companion> here = nearby(p).stream().filter(c -> all || matches(token, c.wolf.getUniqueId())).toList();
+        List<Seat> seats = new ArrayList<>();
+        app.roster.ownedEntries(owner).forEach((id, entry) -> {
+            if (dormant(id, entry) && (all || matches(token, id))) seats.add(new Seat(id, entry.region()));
+        });
+        int n = here.size() + seats.size();
+        if (n == 0) {
+            tell(p, "지금 부를 수 없는 늑대입니다. /tf wolves 에서 다시 확인하세요.",
+                    "That wolf cannot be called now. Check /tf wolves.", NamedTextColor.YELLOW);
             return;
         }
-        Request job = new Request(p);
-        boolean all = "all".equalsIgnoreCase(token);
-        app.roster.ownedEntries(owner).forEach((id, entry) -> {
-            if (candidate(entry) && (all || matches(token, id)) && Bukkit.getEntity(id) == null)
-                job.seats.addLast(new Seat(id, entry.region()));
-        });
-        int n = job.seats.size();
-        if (n == 0) {
-            tell(p, "부를 수 있는 언로드된 늑대가 없습니다. /tf wolves 에서 다시 확인하세요.",
-                    "No matching unloaded wolf. Check /tf wolves.", NamedTextColor.YELLOW);
-        } else if (!all && n > 1) {
+        if (!all && n > 1) {
             tell(p, "번호가 겹칩니다. /tf wolves 에서 한 마리를 클릭하세요.",
                     "Ambiguous ID. Click a wolf in /tf wolves.", NamedTextColor.YELLOW);
-        } else {
-            job.total = n;
-            requests.put(owner, job);
-            tell(p, "앉아 있는 늑대를 확인합니다. 대상 " + n + "마리",
-                    "Checking " + n + " recorded wolf(s) for a sitting order.", NamedTextColor.AQUA);
+            return;
         }
+        int arrived = 0;
+        for (Companion c : here) if (c.call(p)) arrived++;
+        if (seats.isEmpty()) {
+            // Whoever called one wolf sees it arrive.
+            if (arrived < n) tell(p, n == 1 ? "곁에 안전하게 설 자리가 없습니다." : "호출 완료 · 도착 " + arrived + "마리 · 건너뜀 " + (n - arrived) + "마리",
+                    n == 1 ? "There is no safe place beside you." : "Recall complete · arrived " + arrived + " · skipped " + (n - arrived), NamedTextColor.YELLOW);
+            return;
+        }
+        // Pressing the buttons of several wolves in turn lines them up.
+        Request job = requests.computeIfAbsent(owner, id -> new Request(p));
+        seats.removeIf(seat -> job.seats.stream().anyMatch(waiting -> waiting.id.equals(seat.id)));
+        if (seats.isEmpty()) {
+            tell(p, "이미 부르고 있습니다.", "Already on its way.", NamedTextColor.YELLOW);
+            return;
+        }
+        job.seats.addAll(seats);
+        job.arrived += arrived;
+        job.total += here.size() + seats.size();
+        p.sendMessage(Component.text(LocaleText.msg("앉아 있는 늑대를 데려옵니다. 남은 늑대 " + job.seats.size() + "마리 ",
+                "Fetching your sitting wolves, " + job.seats.size() + " to go "), NamedTextColor.AQUA).append(cancel()));
     }
 
     boolean stop(UUID owner) {
