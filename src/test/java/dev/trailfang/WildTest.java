@@ -193,6 +193,8 @@ public final class WildTest {
         Losses.Post post = new Losses.Post(new UUID(1, 1), new UUID(2, 1), 1.5, 64, -2.25, 90);
         Exile.Row row = new Exile.Row(new UUID(5, 5), 6, 1234567890123L, false, post, Set.of(new UUID(3, 1), new UUID(3, 2)));
         check(Exile.Row.decode(row.encode()).equals(row), "remembered after a restart");
+        Exile.Row calm = new Exile.Row(new UUID(5, 5), 6, 1234567890123L, false, post, Set.of());
+        check(Exile.Row.decode(calm.encode()).equals(calm), "also when everybody has been forgiven");
         check(row.child().extra() && row.child().band().equals(row.band()) && row.child().need() == 6, "a pup belongs to them, without a post of its own");
         for (String bad : new String[]{"", "nonsense", row.encode().replace("90.0", "NaN"), row.encode().substring(0, 60)}) {
             boolean refused = false;
@@ -205,7 +207,37 @@ public final class WildTest {
         }
     }
 
+    private static void revenge() {
+        Vendetta.Debt debt = new Vendetta.Debt(new UUID(1, 1), new UUID(3, 1), 4, 1234567890123L);
+        check(Vendetta.Debt.decode(debt.encode()).equals(debt), "a debt is remembered after a restart");
+        for (String bad : new String[]{"", "nonsense", debt.encode() + " 1", debt.encode().replace(" 4 ", " 0 "), debt.encode().replace(" 4 ", " 9999 ")}) {
+            boolean refused = false;
+            try {
+                Vendetta.Debt.decode(bad);
+            } catch (IllegalArgumentException ex) {
+                refused = true;
+            }
+            check(refused, "damaged: " + bad);
+        }
+        check(Vendetta.size(4, 4, true) == 3 && Vendetta.size(8, 8, true) == 3, "at most three set out from hiding, and one stays");
+        check(Vendetta.size(2, 2, true) == 2 && Vendetta.size(4, 4, false) == 2 && Vendetta.size(1, 1, false) == 0, "a post keeps at least half of its guards");
+        // A villager with five bites left, eight blocks away.
+        double need = Vendetta.need(8, 5, 1, 20, false);
+        check(Vendetta.need(8, 5, 2, 20, false) < need && Vendetta.need(8, 5, 1, 20, true) > need, "two are faster, and the way there counts once somebody looks");
+        check(Vendetta.worth(need, Vendetta.arrival(90, false, false, false, false), false), "nobody arrives from ninety blocks away in time");
+        check(!Vendetta.worth(need, Vendetta.arrival(12, false, true, false, false), false), "somebody next to it does");
+        check(!Vendetta.worth(1, Vendetta.arrival(40, true, true, false, true), true), "an archer who sees it is there already");
+        check(Vendetta.arrival(12, false, false, true, false) > Vendetta.arrival(12, false, false, false, false), "whoever sleeps needs longer");
+        check(Vendetta.worth(200, 80, true) && !Vendetta.worth(200, 80, false), "what has begun is finished, unless somebody is close");
+        double master = Vendetta.value(false, false, true, 5, false, false), cat = Vendetta.value(true, true, false, 0, false, false);
+        check(cat > master && master > Vendetta.value(false, true, false, 0, false, false), "a pet with a name, then a master villager, then a cow with a name");
+        check(Vendetta.value(false, false, true, 5, true, false) > master && Vendetta.value(false, false, true, 1, false, true) < master, "one in a minecart was a lot of work, a child is not");
+        check(Vendetta.value(false, false, false, 0, false, false) == 0, "an animal of nobody is left alone");
+        check(Wild.gatherers(1) == 1 && Wild.gatherers(4) == 2 && Wild.gatherers(5) == 2, "at least half of them stay on guard while the others pick up food");
+    }
+
     public static void main(String[] args) throws Exception {
+        revenge();
         exile();
         pens();
         spiral();

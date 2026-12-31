@@ -50,8 +50,10 @@ public final class FeudProbe extends JavaPlugin implements org.bukkit.event.List
      * AWAY: the enemy is far away. OFFLINE: it is not on the server. ROUTINE: it works at home, leaves for a while and hurries back when a pet dies.
      * HOME: it stays at home and works. IDLE: it stays at home and looks around. SLEEP: it lies in its bed. BOW: it stays at home with a bow.
      * DOGS: its dogs are at home, it is not. NEAR: the base is next to a post of the owner. NOBED: it has no bed, but lives there. FARM: it works in the open next to its house.
+     * DAZED: it stands in the open next to its house and nobody sits at the screen until a second after something bites.
+     * ROUGH: like AWAY, with lava, fire, cacti, magma, water and walls on the way.
      */
-    private enum Scene { AWAY, OFFLINE, ROUTINE, HOME, IDLE, SLEEP, BOW, DOGS, NEAR, NOBED, FARM }
+    private enum Scene { AWAY, OFFLINE, ROUTINE, HOME, IDLE, SLEEP, BOW, DOGS, NEAR, NOBED, FARM, DAZED, ROUGH }
 
     private static final class Lane {
         final Scene scene;
@@ -66,7 +68,7 @@ public final class FeudProbe extends JavaPlugin implements org.bukkit.event.List
         Location bed;
         Wolf hunted;
         long seen = -1000;
-        int chasing, hurry, shift, alarm = -1, away, first = -1, bites, hits, out, worth;
+        int chasing, hurry, shift, alarm = -1, away, first = -1, bites, hits, out, worth, calm;
         double least = 1, x, tx, tz;
         int dead;
 
@@ -163,6 +165,7 @@ public final class FeudProbe extends JavaPlugin implements org.bukkit.event.List
         l.bed = new Location(this.world, bx + 3, Y, bz + 3);
         this.world.getBlockAt(bx + 3, Y, bz - 3).setType(Material.CRAFTING_TABLE);
         if (l.scene == Scene.FARM) this.world.getBlockAt(bx - 12, Y, bz - 14).setType(Material.CRAFTING_TABLE);
+        if (l.scene == Scene.ROUGH) this.rough(l);
         // Inside the house, in the yard, behind a fence.
         this.put(l, Cat.class, 0, 1, "cat", true, c -> own(c, l.id));
         for (int i = 0; i < 3; i++) this.villager(l, -9 - 2 * i, 8, i == 0 ? 5 : i == 1 ? 2 : 0, true);
@@ -180,6 +183,24 @@ public final class FeudProbe extends JavaPlugin implements org.bukkit.event.List
         if (l.scene != Scene.OFFLINE) this.join(l);
     }
 
+    private void rough(Lane l) {
+        var rng = new java.util.Random(Long.getLong("seed", 1) * 31 + l.shift);
+        for (int n = 0; n < 110; n++) {
+            int x = 8 + rng.nextInt(104), z = (int) Math.floor(l.z) - 32 + rng.nextInt(64), kind = rng.nextInt(7), size = 1 + rng.nextInt(3);
+            for (int i = 0; i < size; i++) for (int j = 0; j < size; j++) {
+                Block floor = this.world.getBlockAt(x + i, Y - 1, z + j), top = floor.getRelative(BlockFace.UP);
+                switch (kind) {
+                    case 0, 1 -> { floor.setType(Material.LAVA, false); top.setType(Material.AIR, false); }
+                    case 2 -> { floor.setType(Material.NETHERRACK, false); top.setType(Material.FIRE, false); }
+                    case 3 -> { if (i % 2 == 0 && j % 2 == 0) { floor.setType(Material.SAND, false); top.setType(Material.CACTUS, false); top.getRelative(BlockFace.UP).setType(Material.CACTUS, false); } }
+                    case 4 -> floor.setType(Material.MAGMA_BLOCK, false);
+                    case 5 -> { for (int d = 1; d <= 3; d++) this.world.getBlockAt(x + i, Y - d, z + j).setType(d == 3 ? Material.STONE : Material.WATER, false); top.setType(Material.AIR, false); }
+                    default -> { for (int d = 0; d < 3; d++) this.world.getBlockAt(x + i, Y + d, z + j).setType(Material.COBBLESTONE, false); }
+                }
+            }
+        }
+    }
+
     private void villager(Lane l, double x, double z, int level, boolean dear) {
         this.put(l, Villager.class, x, z, dear ? "villager " + level : "villager behind a fence", dear, v -> {
             if (level > 0) { v.setProfession(Villager.Profession.LIBRARIAN); v.setVillagerExperience(250); v.setVillagerLevel(level); }
@@ -188,8 +209,8 @@ public final class FeudProbe extends JavaPlugin implements org.bukkit.event.List
     }
 
     private void join(Lane l) throws Exception {
-        boolean home = switch (l.scene) { case AWAY, DOGS, NEAR, NOBED -> false; default -> true; };
-        l.foe = new Fake(l.id, "Knight" + (int) (l.z / GAP), this.world, l.x + (home ? 0 : 300), Y, l.z);
+        boolean home = switch (l.scene) { case AWAY, DOGS, NEAR, NOBED, ROUGH -> false; default -> true; };
+        l.foe = new Fake(l.id, "Knight" + (int) (l.z / GAP), this.world, l.x + (l.scene == Scene.DAZED ? -14 : home ? 0 : 300), Y, l.z - (l.scene == Scene.DAZED ? 14 : 0));
         if (l.scene != Scene.NOBED) l.foe.bukkit.setRespawnLocation(l.bed, true);
         var kit = l.foe.bukkit.getInventory();
         var sword = new ItemStack(l.scene == Scene.BOW ? Material.BOW : Material.NETHERITE_SWORD);
@@ -238,11 +259,20 @@ public final class FeudProbe extends JavaPlugin implements org.bukkit.event.List
 
     // -------------------------------------------------------------- what the enemy does
 
+    @org.bukkit.event.EventHandler(ignoreCancelled = true) public void harmed(org.bukkit.event.entity.EntityDamageEvent e) {
+        if (TRACE && e.getEntity() instanceof Wolf w) for (Lane l : this.lanes) if (l.wolves.contains(w))
+            this.getLogger().info("note " + l.scene + " " + (this.tick - START) + String.format(Locale.ROOT, " harmed %.1f %.1f %.1f by %s, %.1f of %.1f", w.getX(), w.getY(), w.getZ() - l.z, e.getCause(), e.getFinalDamage(), w.getHealth()));
+    }
+
     @org.bukkit.event.EventHandler public void death(org.bukkit.event.entity.EntityDeathEvent e) {
         for (Lane l : this.lanes) {
-            if (e.getEntity() instanceof Wolf w && l.wolves.contains(w)) l.dead++;
+            if (e.getEntity() instanceof Wolf w && l.wolves.contains(w)) {
+                l.dead++;
+                this.getLogger().info("note " + l.scene + " " + (this.tick - START) + " lost a wolf at " + w.getLocation().toVector() + " to " + e.getDamageSource().getDamageType().getKey());
+            }
             String dear = l.dear.get(e.getEntity()), other = l.other.get(e.getEntity());
-            if (dear == null && other == null) continue;
+            // It also hits its own animals when it shoots at the wolves.
+            if (dear == null && other == null || !(e.getDamageSource().getCausingEntity() instanceof Wolf)) continue;
             (dear != null ? l.killed : l.wrong).add(dear != null ? dear : other);
             if (dear != null) l.worth += dear.contains("cat") || dear.contains("dog") ? 10 : dear.contains("named") ? 8 : dear.endsWith("0") ? 3 : 10;
             // The game tells the owner of a pet.
@@ -257,6 +287,19 @@ public final class FeudProbe extends JavaPlugin implements org.bukkit.event.List
             if (l.foe != null && e.getEntity() == l.foe.bukkit && e.getDamager() instanceof Wolf w && l.wolves.contains(w)) l.bites++;
             if (e.getEntity() instanceof Wolf w && l.wolves.contains(w)) l.hits++;
         }
+    }
+
+    /** As if the last key had been pressed a minute ago. The server counts that by the clock on the wall. */
+    private static void nap(Lane l) throws Exception {
+        for (Class<?> k = l.foe.nms.getClass(); k != null; k = k.getSuperclass()) {
+            try {
+                var f = k.getDeclaredField("lastActionTime");
+                f.setAccessible(true);
+                f.setLong(l.foe.nms, f.getLong(l.foe.nms) - Math.max(0, 60000 - l.foe.bukkit.getIdleDuration().toMillis()));
+                return;
+            } catch (NoSuchFieldException e) { }
+        }
+        throw new IllegalStateException("no lastActionTime");
     }
 
     private boolean sees(Lane l, Wolf w) {
@@ -305,7 +348,7 @@ public final class FeudProbe extends JavaPlugin implements org.bukkit.event.List
         l.foe.tick();
     }
 
-    private void live(Lane l, int t) {
+    private void live(Lane l, int t) throws Exception {
         Player p = l.foe.bukkit;
         if (l.scene == Scene.SLEEP) {
             if (!p.isSleeping()) p.sleep(l.bed, true);
@@ -313,6 +356,13 @@ public final class FeudProbe extends JavaPlugin implements org.bukkit.event.List
             return;
         }
         Location at = p.getLocation();
+        if (l.bites == 0) l.calm = t;
+        // Whoever comes back to the screen needs a second to see what is going on.
+        if (l.scene == Scene.DAZED && t - l.calm < 20) {
+            nap(l);
+            return;
+        }
+        p.resetIdleDuration();
         if (t % 5 == 0 || l.hunted != null) for (Wolf w : l.wolves) if (!w.isDead() && this.sees(l, w) && (l.hunted == null || l.hunted.isDead() || w.getLocation().distance(at) < l.hunted.getLocation().distance(at) - 2)) l.hunted = w;
         double speed = .2;
         if (l.hunted != null) {
@@ -345,7 +395,7 @@ public final class FeudProbe extends JavaPlugin implements org.bukkit.event.List
             if (l.alarm >= 0 && t >= l.alarm - START + 1200) l.alarm = -1;
             boolean mine = l.scene == Scene.ROUTINE && (t + l.shift) % 4000 >= 1500;
             if (mine) { l.tx = l.x + 60; l.tz = l.z + 90; }
-            else if (l.scene == Scene.ROUTINE || l.scene == Scene.HOME || l.scene == Scene.IDLE || l.scene == Scene.FARM || l.scene == Scene.BOW) {
+            else if (l.scene == Scene.ROUTINE || l.scene == Scene.HOME || l.scene == Scene.IDLE || l.scene == Scene.FARM || l.scene == Scene.DAZED || l.scene == Scene.BOW) {
                 boolean table = l.scene == Scene.HOME || l.scene == Scene.FARM || l.scene == Scene.ROUTINE && t % 800 < 600;
                 if (l.scene == Scene.FARM) { l.tx = l.x - 14; l.tz = l.z - 14; }
                 else if (table) { l.tx = l.x + 3; l.tz = l.z - 1; }
@@ -370,9 +420,9 @@ public final class FeudProbe extends JavaPlugin implements org.bukkit.event.List
 
     private void report() throws Exception {
         for (Lane l : this.lanes) {
-            boolean raid = switch (l.scene) { case AWAY, ROUTINE, NOBED, SLEEP -> true; default -> false; };
+            boolean raid = switch (l.scene) { case AWAY, ROUTINE, NOBED, SLEEP, ROUGH -> true; default -> false; };
             boolean none = l.scene == Scene.OFFLINE || l.scene == Scene.NEAR || l.scene == Scene.BOW || l.scene == Scene.DOGS;
-            boolean ok = l.wrong.isEmpty() && l.dead == 0 && (!raid || !l.killed.isEmpty()) && (!none || l.killed.isEmpty() && l.bites == 0);
+            boolean ok = l.wrong.isEmpty() && l.dead == 0 && (!raid || !l.killed.isEmpty()) && (l.scene != Scene.DAZED || l.bites > 0) && (!none || l.killed.isEmpty() && l.bites == 0);
             this.getLogger().info(String.format(Locale.ROOT, "PROBE %s %s: killed %d worth %d %s, wrong %s, first at %d, wolves dead %d, least health %.2f, hits %d, bites %d, chased %d, hurried %d, at once %d, owed %d", ok ? "ok" : "FAIL", l.scene,
                 l.killed.size(), l.worth, l.killed, l.wrong, l.first, l.dead, l.least, l.hits, l.bites, l.chasing, l.hurry, l.out, owed(l)));
         }

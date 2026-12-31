@@ -62,6 +62,8 @@ final class Vendetta {
     /** Ticks of head start that a wolf wants to have, and those in which nobody has noticed anything. */
     static final int LEAD = 40, UNAWARE = 30, ASLEEP = 60;
     private static final double CLOSE = 12;
+    /** Seconds without a key or a turn of the head after which nobody seems to sit at the screen. */
+    private static final int DAZED = 30;
     /** Samples of ten seconds in one place after which a player lives there. */
     private static final int LIVES = 90, SAMPLE = 200, CELLS = 64;
     /** Chunks with posts that stay loaded for one debt while the enemy is online. */
@@ -399,7 +401,10 @@ final class Vendetta {
 
     // -------------------------------------------------------------- a bite for the enemy itself
 
-    /** It sleeps, or it is busy in the open and looks the other way. One bite, and then away. */
+    /**
+     * It sleeps, or it stands in the open and has done nothing for a while. One bite, and then away.
+     * Someone who only works turns round in time: that cost a wolf and brought no bite.
+     */
     private boolean unguarded(Raid r, Companion c, Player foe) {
         if (!Reputation.actor(foe) || PvpTactics.holdingRanged(foe) || c.wolf.getHealth() < c.maxHP() * 0.9 || this.warned.contains(new Pair(r.owner, r.foe))) return false;
         if (Might.body(c).lasts(Might.held(foe), null) < 3) return false;
@@ -408,12 +413,7 @@ final class Vendetta {
         if (foe.isSleeping()) return true;
         // Nobody gets out of a house past the one who lives there.
         if (foe.getLocation().getBlock().getLightFromSky() < 15) return false;
-        var way = c.wolf.getLocation().toVector().subtract(foe.getLocation().toVector()).setY(0);
-        double gap = way.length(), yaw = Math.toRadians(foe.getYaw());
-        if (gap < 0.1) return false;
-        double facing = (-way.getX() * Math.sin(yaw) + way.getZ() * Math.cos(yaw)) / gap;
-        boolean busy = WorkSpace.busy(foe, this.app.time) || Evasion.consuming(foe);
-        return facing < -0.25 && (busy || gap < 6) || busy && facing < 0.2;
+        return foe.getIdleDuration().toSeconds() >= DAZED;
     }
 
     // -------------------------------------------------------------- raids

@@ -315,8 +315,11 @@ final class Siege {
 
     /** Whether this wolf still knows where the opponent is. */
     private boolean aware(Companion c, Unit unit, long now) {
-        if (unit == null || !this.nag) return unit != null && now == unit.sighted;
-        return this.frail(c) ? now - unit.sighted <= KEPT : now - unit.sighted <= CORNER && now - this.saw <= BLIND;
+        return unit != null && aware(this.nag, this.nag && this.frail(c), now - unit.sighted, now - this.saw);
+    }
+
+    static boolean aware(boolean nag, boolean frail, long unseen, long blind) {
+        return unseen <= (!nag ? 0 : frail ? KEPT : CORNER) && (frail || blind <= BLIND);
     }
 
     /** Once per tick, with the pack census. */

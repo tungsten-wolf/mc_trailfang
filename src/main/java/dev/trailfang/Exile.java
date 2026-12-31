@@ -74,7 +74,7 @@ final class Exile {
     /** How far from its posts a band may move from one hideout to the next. */
     private static final double ASTRAY = 160;
     /** How many times a raider turns aside while somebody is still behind it. */
-    private static final int DETOURS = 5;
+    private static final int DETOURS = 16;
 
     private static final class Band {
         Location spot;
