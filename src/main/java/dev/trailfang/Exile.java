@@ -73,6 +73,8 @@ final class Exile {
     private static final int[] AWAY = {72, 56, 40, 28}, BELOW = {44, 32, 22, 14};
     /** How far from its posts a band may move from one hideout to the next. */
     private static final double ASTRAY = 160;
+    /** So far from the others a raider with somebody behind it passes. */
+    private static final double BERTH = 56;
     /** How many times a raider turns aside while somebody is still behind it. */
     private static final int DETOURS = 16;
 
@@ -294,7 +296,7 @@ final class Exile {
     void comeBack(List<Companion> party, long now) {
         for (Companion c : party) {
             Player foe = this.near(c, 48);
-            Location seat = c.sitHome, aside = foe == null || seat == null || foe.isSleeping() ? null : this.hideout(c.wolf.getLocation(), foe, seat);
+            Location seat = c.sitHome, aside = foe == null || seat == null || foe.isSleeping() ? null : this.hideout(c.wolf.getLocation(), foe, seat, BERTH);
             c.errand = new Errand(aside == null ? seat : aside, now);
             if (aside != null) c.errand.then = seat;
             this.walkers.put(c, now + 2 * WALK);
@@ -343,7 +345,7 @@ final class Exile {
         World here = first.wolf.getWorld();
         Location post = first.exile == null ? first.sitHome : first.exile.post.world().equals(here.getUID()) ? first.exile.post.in(here) : null;
         Location spot = below(first.wolf.getLocation()) ? this.burrow(first, p) : null;
-        if (spot == null) spot = this.hideout(first.wolf.getLocation(), p, post);
+        if (spot == null) spot = this.hideout(first.wolf.getLocation(), p, post, 24);
         boolean fresh = first.exile == null;
         if (spot == null) {
             // Nowhere to go. Then they fight on.
@@ -436,7 +438,7 @@ final class Exile {
             if (gap >= 3 && !e.stuck(gap, now) && now - e.since <= WALK / 2) return;
             // Nobody has followed this far, or it is no use. Else it goes on, or it would show the way to the others.
             Player foe = e.turns < DETOURS ? this.near(c, 40) : null;
-            Location aside = foe == null || !foe.hasLineOfSight(c.wolf) ? null : this.hideout(c.wolf.getLocation(), foe, e.then);
+            Location aside = foe == null || !foe.hasLineOfSight(c.wolf) ? null : this.hideout(c.wolf.getLocation(), foe, e.then, BERTH);
             this.walkers.put(c, now + 2 * WALK);
             Errand on = new Errand(aside == null ? e.then : aside, now);
             if (aside != null) {
@@ -506,8 +508,15 @@ final class Exile {
         return best;
     }
 
-    /** A place out of sight and away from the enemy, on ground that is loaded. */
-    private Location hideout(Location from, Player p, Location home) {
+    /** How far a line passes by this point. */
+    static double passes(double x, double z, double ax, double az, double bx, double bz) {
+        double dx = bx - ax, dz = bz - az, length = dx * dx + dz * dz;
+        double t = length < 1e-6 ? 0 : Math.clamp(((x - ax) * dx + (z - az) * dz) / length, 0, 1);
+        return Math.hypot(ax + t * dx - x, az + t * dz - z);
+    }
+
+    /** A place out of sight and away from the enemy, on ground that is loaded. Neither it nor the way there is this close to the home. */
+    private Location hideout(Location from, Player p, Location home, double berth) {
         World world = from.getWorld();
         Location foe = p.getLocation();
         double bearing = Math.atan2(from.getZ() - foe.getZ(), from.getX() - foe.getX());
@@ -528,6 +537,8 @@ final class Exile {
                 if (home != null && home.getWorld() == world) {
                     double astray = home.distance(spot);
                     if (astray < 24) score -= 8;
+                    // Whoever follows would find the others.
+                    if (berth > 24 && passes(home.getX(), home.getZ(), from.getX(), from.getZ(), spot.getX(), spot.getZ()) < berth) score -= 8;
                     score -= Math.max(0, astray - ASTRAY) / 8;
                 }
                 for (Player other : world.getNearbyPlayers(spot, SEEN)) if (other != p && other.getGameMode() != GameMode.SPECTATOR) score -= 3;

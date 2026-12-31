@@ -233,6 +233,7 @@ public final class WildTest {
         check(cat > master && master > Vendetta.value(false, true, false, 0, false, false), "a pet with a name, then a master villager, then a cow with a name");
         check(Vendetta.value(false, false, true, 5, true, false) > master && Vendetta.value(false, false, true, 1, false, true) < master, "one in a minecart was a lot of work, a child is not");
         check(Vendetta.value(false, false, false, 0, false, false) == 0, "an animal of nobody is left alone");
+        check(Exile.passes(0, 0, 80, 5, -80, 5) == 5 && Exile.passes(0, 0, 80, 5, 60, 90) > 70, "a way past the others is told from one that turns off before");
         check(Wild.gatherers(1) == 1 && Wild.gatherers(4) == 2 && Wild.gatherers(5) == 2, "at least half of them stay on guard while the others pick up food");
     }
 

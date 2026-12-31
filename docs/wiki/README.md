@@ -1,9 +1,9 @@
 # TrailFang 사용 안내
 
-**3.92.1 · Paper 26.4 · Java 25**
+**3.93.0 · Paper 26.4 · Java 25**
 길들인 늑대와 원정을 떠나고, 집에 경비를 두고, 여러 마리가 주인을 함께 지키도록 하는 서버 플러그인입니다. 평소처럼 빈손으로 한 마리를 앉히거나 일으키면서 시작할 수 있습니다.
 
-[설치용 JAR](https://raw.githubusercontent.com/tungsten-wolf/mc_trailfang/main/releases/TrailFang-3.92.1.jar) · [SHA-256](https://github.com/tungsten-wolf/mc_trailfang/blob/main/releases/TrailFang-3.92.1.jar.sha256) · [소스 코드](https://github.com/tungsten-wolf/mc_trailfang) · [최근 업데이트](업데이트.md)
+[설치용 JAR](https://raw.githubusercontent.com/tungsten-wolf/mc_trailfang/main/releases/TrailFang-3.93.0.jar) · [SHA-256](https://github.com/tungsten-wolf/mc_trailfang/blob/main/releases/TrailFang-3.93.0.jar.sha256) · [소스 코드](https://github.com/tungsten-wolf/mc_trailfang) · [최근 업데이트](업데이트.md)
 
 ## 처음이라면
 
@@ -29,6 +29,8 @@
 | 서버 운영 | [시작하기](시작하기.md) · [관리와 설정](관리와-설정.md) · [설정 사전](설정-사전.md) · [데이터와 호환성](데이터와-호환성.md) |
 | 별도 연습 도구 | [GuardLab 대련과 관측](대련과-관측.md) · [TrailSpar 연습 봇](연습-봇.md) |
 | 개발과 배포 | [빌드와 검증](빌드와-검증.md) · [버전별 변경과 배포 체크리스트](업데이트.md) |
+
+**3.93.0**에서는 [야성 무리](성격과-야성.md)가 자신들을 몰아낸 플레이어의 기지로 찾아가 복수하고, 떨어진 먹이를 모읍니다. 이길 수 없는 상대를 만난 [경비](플레이어-전투.md)는 덜 죽으면서 상대의 작업을 더 끈질기게 방해합니다. [바뀐 점과 비교](https://github.com/tungsten-wolf/mc_trailfang/blob/main/docs/RELEASE-3.93.0.md)
 
 **3.92.1**부터 [늑대 갑옷](갑옷과-마법.md)에 수선을 붙일 수 없습니다. [바뀐 점](https://github.com/tungsten-wolf/mc_trailfang/blob/main/docs/RELEASE-3.92.1.md)
 
