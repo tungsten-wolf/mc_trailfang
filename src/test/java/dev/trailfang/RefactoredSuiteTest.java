@@ -1447,7 +1447,7 @@ public final class RefactoredSuiteTest {
             default -> null;
         });
         List<org.bukkit.Particle> particles = new ArrayList<>();
-        final int[] crumbs = new int[1];
+        final int[] chips = new int[1];
         World world = proxy(World.class, (m, a) -> switch (m) {
             case "getUID" -> worldId;
             case "getName" -> "world";
@@ -1476,7 +1476,7 @@ public final class RefactoredSuiteTest {
         org.bukkit.entity.Player owner = proxy(org.bukkit.entity.Player.class, (m, a) -> switch (m) {
             case "getUniqueId" -> ownerId;
             case "getName" -> "OwnerPlayer";
-            case "spawnParticle" -> { crumbs[0]++; yield null; }
+            case "spawnParticle" -> { chips[0]++; yield null; }
             case "isOnline", "isValid" -> true;
             case "isSneaking" -> ownerSneaking[0];
             case "isDead", "isOp" -> false;
@@ -1627,14 +1627,17 @@ public final class RefactoredSuiteTest {
             setField(forage, "nextHint", new HashMap<UUID, Long>());
             ownerHand[0] = mutableStack(Material.AIR, 0, null);
             forage.sneak(new org.bukkit.event.player.PlayerToggleSneakEvent(owner, true));
-            check(crumbs[0] == 2, "Sneaking empty-handed shows crumbs only on the two wolves that carry food");
+            check(chips[0] == 0, "Sneaking empty-handed shows no food on wolves that are not eating");
+            ownerHand[0] = mutableStack(Material.ARMADILLO_SCUTE, 3, null);
             forage.sneak(new org.bukkit.event.player.PlayerToggleSneakEvent(owner, true));
-            check(crumbs[0] == 2, "Sneaking again right away shows nothing new");
+            check(chips[0] == 2, "Holding scutes shows chips on the two wolves whose armor is damaged");
+            forage.sneak(new org.bukkit.event.player.PlayerToggleSneakEvent(owner, true));
+            check(chips[0] == 2, "Sneaking again right away shows nothing new");
             app.time += 60L;
             ownerHand[0] = mutableStack(Material.COOKED_BEEF, 6, null);
             pup[1] = true;
             forage.sneak(new org.bukkit.event.player.PlayerToggleSneakEvent(owner, true));
-            check(crumbs[0] == 4, "Holding food shows crumbs on adults with room, not on the pup");
+            check(chips[0] == 2 && particles.isEmpty(), "Holding food shows no food on wolves that are not eating");
             ownerSneaking[0] = true;
             var pupEvt = new org.bukkit.event.player.PlayerInteractEntityEvent(owner, wolves[1], org.bukkit.inventory.EquipmentSlot.HAND);
             forage.hand(pupEvt);

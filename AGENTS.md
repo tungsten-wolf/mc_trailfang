@@ -1,6 +1,6 @@
 # TrailFang 개발 안내
 
-현재 배포본은 3.95.1입니다. [변경 내역과 검증](docs/RELEASE-3.95.1.md), [격리 Paper 검사](tests/paper/README.md), [빌드](README.md#빌드)를 참고하세요.
+현재 배포본은 3.95.2입니다. [변경 내역과 검증](docs/RELEASE-3.95.2.md), [격리 Paper 검사](tests/paper/README.md), [빌드](README.md#빌드)를 참고하세요.
 
 ## 위키 업데이트
 
@@ -68,6 +68,7 @@
 - 때리지 않고 경비를 해치는 방문자는 `Cage`가 맡습니다. 벽 셋이 막히기 전에 경고하고, 방문자가 직접 놓은 벽이 둘 이상일 때만 셉니다. 바꿀 때는 `HouseProbe`의 `lava`, `gravel`과 함께 `guest`를 따로 돌려 구경하는 손님이 물리지 않는지 봅니다.
 - 휩쓸기에 깊게 베였을 때(`Berth`)만 두 마리로 줄이고 벌립니다. 인챈트가 없는 칼에는 모두 붙는 편이 낫습니다. 한 마리로 줄이면 덜 맞지만 무는 횟수도 크게 줄었습니다. `-Dedge=3`으로 비교합니다.
 - 주인이 여러 마리에게 내리는 명령은 `Team`(목걸이 색)으로 받을 늑대를 고릅니다(2026-12-28 Wolfgang 요청). 새 일괄 명령도 `Team.hears`를 거치게 하고, 앉힌 방법이나 순서로 예외를 만들지 마세요. 앉기 단계는 알기 어려워서 없앴습니다. 함께 싸우는 `Squad`는 색과 관계없습니다. 바꿀 때는 `tests/paper/watch/run.sh`의 `TeamProbe`를 돌립니다.
+- 음식 부스러기(먹이로 만든 `Particle.ITEM`)는 늑대가 실제로 먹을 때(`Pantry.eat`)만 냅니다(2026-12-31 Wolfgang 제보). 다른 안내에 쓰면 먹는 것으로 보입니다. 바꿀 때는 `tests/paper/watch/run.sh`의 `CrumbProbe`를 돌립니다.
 - 염소 뿔은 싸움을 멈추고 모이라는 명령입니다(2026-12-28 Wolfgang 요청). `Truce`가 30초 동안 `Companion.canFight`와 `Reputation.ready`를 막고, 싸우던 플레이어를 `relent`로 놓아줍니다. 주인이 공격하면 바로 끝나고, 모이는 5초가 지난 뒤 주인이나 늑대가 맞으면 끝납니다. 새 공격을 만들 때 `canFight`를 거치지 않으면 뿔을 무시하게 됩니다. 바꿀 때는 `tests/paper/watch/run.sh`의 `HornProbe`와 `TeamProbe`를 돌립니다.
 - 앉은 늑대의 자리는 `RestingPost`가 맡습니다. 주인이 때리거나 낚싯대로 끌면(`pushed`) 멈춘 곳이 새 자리가 되고, 다른 밀림에는 원래 자리로 돌아갑니다. 앉은 늑대는 주인의 좌클릭에 언제나 밀립니다(2026-12-31 Wolfgang 결정). 작업 중이거나 구석, 벽 근처여도 같고, `StepAside.instead`는 불, 용암, 다치는 낙하 쪽일 때만 밀침을 걷기로 바꿉니다. 옆으로 비키는 것(`Yield.swing`)은 서 있는 늑대가 작업 중이거나 싸울 때뿐입니다. 바꿀 때는 `tests/paper/watch/run.sh`의 `SeatProbe`를 봅니다.
 - 게임의 앉기 목표는 이미 앉은 늑대에게도 앉기 이벤트를 다시 보냅니다. `TrailFang.sitting`에서 이것을 새 명령으로 받으면 자리가 지금 선 곳으로 바뀌어, 밀릴 때마다 자리가 옮겨 갑니다. 자리에 다 와서 앉을 때는 `RestingPost.settle`로 마지막 걸음까지 맞춥니다.

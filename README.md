@@ -1,12 +1,18 @@
-# TrailFang 3.95.1
+# TrailFang 3.95.2
 
 Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와 평판을 다루는 플러그인입니다. 일반 길은 Paper가 찾습니다. 도보 경로가 끊기면 늑대가 발판과 점프를 연결해 건널 길을 살핍니다.
 
-[**전체 기능 위키**](https://github.com/tungsten-wolf/mc_trailfang/wiki) · [이 브랜치의 위키 원본](docs/wiki/README.md) · [설치용 JAR](releases/TrailFang-3.95.1.jar) · [SHA-256](releases/TrailFang-3.95.1.jar.sha256) · [대련과 관측 도구](tools/duel/README.md) · [변경 내역](docs/RELEASE-3.95.1.md) · [근접전 비교](tests/results/3.84.5/README.md) · [검사 방법](tests/paper/README.md)
+[**전체 기능 위키**](https://github.com/tungsten-wolf/mc_trailfang/wiki) · [이 브랜치의 위키 원본](docs/wiki/README.md) · [설치용 JAR](releases/TrailFang-3.95.2.jar) · [SHA-256](releases/TrailFang-3.95.2.jar.sha256) · [대련과 관측 도구](tools/duel/README.md) · [변경 내역](docs/RELEASE-3.95.2.md) · [근접전 비교](tests/results/3.84.5/README.md) · [검사 방법](tests/paper/README.md)
 
 [대련 기록 1~488회와 재생 방법](data/duels/README.md) · [회차별 색인](data/duels/index.csv) · [대련 데이터 ZIP](https://raw.githubusercontent.com/tungsten-wolf/mc_trailfang/main/data/duels/TrailFang-duels-0001-0488.zip)
 
 > 앞으로 TrailFang을 업데이트할 때는 [위키](https://github.com/tungsten-wolf/mc_trailfang/wiki)도 함께 업데이트해 주세요.
+
+## 3.95.2 먹을 때만 나오는 음식 부스러기
+
+- **늑대가 먹을 때만 음식 부스러기가 튑니다.** 주인이 웅크릴 때, 가방에서 먹이를 꺼낼 때, 사냥한 고기를 가방에 넣을 때는 더 이상 나오지 않습니다.
+- 수리 재료를 들고 웅크리면 고칠 갑옷을 입은 늑대에게서 재료 조각이 튀는 것은 그대로입니다.
+- [변경 내역](docs/RELEASE-3.95.2.md)
 
 ## 3.95.1 구석에 박히지 않고 설치를 막지 않는 늑대
 
@@ -99,8 +105,8 @@ Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와
 ## 설치
 
 1. 서버를 저장하고 종료합니다. 월드와 `plugins/TrailFang/`을 백업합니다.
-2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.95.1.jar` 한 개를 넣습니다.
-3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.95.1`이 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
+2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.95.2.jar` 한 개를 넣습니다.
+3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.95.2`가 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
 
 3.43.0 이하에서 올릴 때는 아래의 광물 갑옷 전환 안내를 먼저 읽어 주세요. 예전 버전으로 되돌릴 때는 월드와 플러그인 데이터도 함께 복원해야 합니다. `/guard`는 대련 도구 GuardLab의 명령입니다. TrailFang 자체를 설치할 때 GuardLab은 필요하지 않습니다.
 
@@ -796,7 +802,7 @@ compatibility:
 - **탈것을 이용할 때** 주인이 말·보트·수레를 타고 있어도 늑대가 순간이동으로 따라옵니다. 주인이 8블록 안에 있으면 앉은 늑대는 보트와 광산 수레에 탈 수 있습니다. 서 있는 늑대는 타지 않고, 탑승 중 일으키면 내립니다.
 - **먹이 보급**: 웅크리고 한 번 클릭하면 늑대마다 하나씩만 줍니다. 누르고 있으면 계속 줍니다.
 - **안내는 파티클로 (`Cue`)**: 액션바 안내를 없앴습니다. 명령어의 결과 목록, 오류, 소유권 이전 확인, 접속하지 않은 친구의 등록·해제, 먹이 데이터 손상만 글로 남깁니다.
-  - 웅크리기: 지금 우클릭으로 주고받을 수 있는 아이템 조각이 늑대에게서 튑니다(주인에게만 보임).
+  - 웅크리기: 들고 있는 수리 재료로 고칠 수 있는 늑대에게서 재료 조각이 튑니다(주인에게만 보임). 3.95.2부터 먹이 조각은 늑대가 먹을 때만 나옵니다.
   - 초록 반짝임: 먹이를 받음, 갑옷을 수리함 / 연기: 받을 수 없음 / 하트: 친해짐, 화해, 신뢰 등록, 소유권 이전 / 화난 파티클: 경고 / 음표: 염소 뿔을 듣고 옴
 - **`/tf wolves`**: 언로드된 늑대도 이름과 대략의 높이를 표시합니다. 새 버전에서 한 번 로드된 늑대부터 적용됩니다.
 

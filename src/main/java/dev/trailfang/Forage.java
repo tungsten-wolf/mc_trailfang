@@ -67,19 +67,8 @@ final class Forage implements Listener {
         player.sendActionBar(Component.text(LocaleText.msg("먹이 데이터 오류: 서버 관리자에게 문의하세요.", "Food data error: contact an administrator.")));
     }
 
-    /** Whether the held item, or an empty hand, would do something to this wolf while sneaking. */
-    private ItemStack offer(Companion pet, ItemStack held) {
-        if (held == null || held.isEmpty()) {
-            return pet.bag.locked() ? null : pet.bag.first();
-        } else if (this.app.cfg.heal.containsKey(held.getType())) {
-            return pet.wolf.isAdult() && pet.bag.accepts(held.asQuantity(1), false) > 0 ? held : null;
-        }
-
-        return this.app.armor != null && this.app.armor.canRepair(pet.wolf, held.getType()) ? held : null;
-    }
-
-    // Sneaking next to a wolf shows what a right-click would move: food into the bag, food out
-    // of it, or repair material onto the armor.
+    // Sneaking next to a wolf with repair material in hand shows whose armor it would mend.
+    // Food shows nothing here: crumbs of food mean that a wolf is eating (Pantry.eat).
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void sneak(PlayerToggleSneakEvent event) {
         Player player = event.getPlayer();
@@ -90,14 +79,15 @@ final class Forage implements Listener {
 
         this.nextHint.values().removeIf(at -> at <= now);
         ItemStack held = player.getInventory().getItemInMainHand();
+        if (this.app.armor == null || held == null || held.isEmpty() || this.app.cfg.heal.containsKey(held.getType())) {
+            return;
+        }
         Location here = player.getLocation();
         for (Companion pet : this.app.pets.values()) {
-            if (supplyEligible(pet, player) && pet.wolf.getLocation().distanceSquared(here) <= 25.0) {
-                ItemStack item = this.offer(pet, held);
-                if (item != null) {
-                    Cue.crumbs(player, pet.wolf, item);
-                    this.nextHint.put(player.getUniqueId(), now + 60L);
-                }
+            if (supplyEligible(pet, player) && pet.wolf.getLocation().distanceSquared(here) <= 25.0
+                && this.app.armor.canRepair(pet.wolf, held.getType())) {
+                Cue.chips(player, pet.wolf, held);
+                this.nextHint.put(player.getUniqueId(), now + 60L);
             }
         }
     }
@@ -198,16 +188,13 @@ final class Forage implements Listener {
                         this.dataError(player);
                         return;
                     }
-                    ItemStack first = pet.bag.first();
-                    ItemStack shown = first == null ? null : first.asQuantity(1);
-                    if (shown == null || pet.bag.withdrawTo(inventory) == 0) {
+                    if (pet.bag.withdrawTo(inventory) == 0) {
                         Cue.refuse(wolf);
                         return;
                     }
 
                     pet.fetch = null;
                     pet.nextPickup = this.app.time + 60L;
-                    Cue.crumbs(player, wolf, shown);
                     player.playSound(wolf.getLocation(), Sound.ENTITY_ITEM_PICKUP, 0.6F, 1.1F);
                 } else if (isFood) {
                     if (this.feedPack(player, wolf, held, EquipmentSlot.HAND).itemsGiven() > 0) {
