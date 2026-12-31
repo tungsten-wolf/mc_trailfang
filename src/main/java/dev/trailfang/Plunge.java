@@ -111,7 +111,7 @@ final class Plunge {
                 int top = feet;
                 while (top > feet - 3 && world.getBlockAt(i, top, k).getType().isAir()) top--;
                 if (DropRim.falling(world.getBlockAt(i, top, k)) || DropRim.falling(world.getBlockAt(i, top - 1, k))) return false;
-                if (world.getBlockAt(i, top, k).getType() != Material.WATER || world.getBlockAt(i, top - 1, k).getType() != Material.WATER) return false;
+                if (!Waterline.wet(world.getBlockAt(i, top, k).getType()) || !Waterline.wet(world.getBlockAt(i, top - 1, k).getType())) return false;
             }
         }
         return !c.hazardAt(from.clone().add(dx * FAR, -1, dz * FAR));

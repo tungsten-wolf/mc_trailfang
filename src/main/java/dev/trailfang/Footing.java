@@ -64,7 +64,7 @@ final class Footing {
                     return true;
                 }
 
-                if (b.getType() == Material.WATER || !b.isPassable()) {
+                if (Waterline.wet(b.getType()) || !b.isPassable()) {
                     return false;
                 }
             }

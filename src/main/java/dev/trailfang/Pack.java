@@ -203,6 +203,7 @@ final class Pack implements Listener {
   Enclosure.tick(c);
   s.seat.tick(c,t);
   s.plunge.tick(c,t);
+  c.hop.tick(c,s,t);
   s.crack.carry(c,s,t);
   if(w.getTarget() instanceof Player opponent && !s.avoiding){
    History recent=s.enemies.get(opponent.getUniqueId());
@@ -243,7 +244,7 @@ final class Pack implements Listener {
   if(w.getFireTicks()<=0||w.isInWater())s.fire=-1;else if(s.fire<0)s.fire=t;
   // While diving, the air and recovery controller already owns vertical movement.
   boolean followBuoy=c.app!=null&&c.app.cfg!=null&&c.app.cfg.initialized&&c.app.cfg.enhancedFollowPathfinding&&!c.rest.deepOwner&&c.owner()!=null;
-  if(!c.diving.active&&w.isInWater()&&!w.isSitting()&&!w.isInsideVehicle()&&(c.sitHome!=null||w.getTarget() instanceof Player||t-s.last<60||followBuoy)){
+  if(!c.diving.active&&!c.hop.leaping()&&w.isInWater()&&!w.isSitting()&&!w.isInsideVehicle()&&(c.sitHome!=null||w.getTarget() instanceof Player||t-s.last<60||followBuoy)){
    Vector v=w.getVelocity();if(v.getY()<.03&&(w.isUnderWater()||v.getY()<-.03))w.setVelocity(v.setY(.09));
   }
   // A passive bump may request a walk home. Keep the generic recovery

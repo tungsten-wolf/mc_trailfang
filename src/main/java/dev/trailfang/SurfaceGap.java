@@ -19,14 +19,14 @@ record SurfaceGap(Location turn,Location end) {
                 !at.getWorld().getWorldBorder().isInside(at))return false;
         var cell=at.getBlock();
         var type=cell.getType();
-        if(type==Material.WATER) {
-            if(!(cell.getBlockData() instanceof Levelled l) || l.getLevel()!=0)return false;
+        if(Waterline.wet(type)) {
+            if(type==Material.WATER && (!(cell.getBlockData() instanceof Levelled l) || l.getLevel()!=0))return false;
         } else if(!occupied(at) || Landing.danger(type) || Landing.sculkTrigger(type) ||
                 Mechanisms.loose(cell))return false;
         var head=cell.getRelative(0,1,0);
         var below=cell.getRelative(0,-1,0);
         return !head.isLiquid() && head.isPassable() && !ShoreApproach.waterBlock(head) &&
-                Landing.safeStep(at) && (below.getType()==Material.WATER ||
+                Landing.safeStep(at) && (Waterline.wet(below.getType()) ||
                 !below.isPassable() && !below.isLiquid() && !Landing.danger(below.getType()));
     }
 

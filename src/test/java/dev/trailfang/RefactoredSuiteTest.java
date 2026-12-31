@@ -1573,6 +1573,7 @@ public final class RefactoredSuiteTest {
             setField(m0, "fall", OBJENESIS.newInstance(Fall.class));
             setField(c, "motion", m0);
             setField(c, "diving", new Diving());
+            setField(c, "hop", new WaterHop());
             setField(c, "rest", new Rest());
             setField(c, "care", new WolfCare(c));
             Pantry bag = OBJENESIS.newInstance(Pantry.class);
@@ -1878,6 +1879,7 @@ public final class RefactoredSuiteTest {
         setField(motion, "fall", OBJENESIS.newInstance(Fall.class));
         setField(comp, "motion", motion);
         setField(comp, "diving", new Diving());
+        setField(comp, "hop", new WaterHop());
         setField(comp, "rest", new Rest());
         app.pets.put(wolfId, comp);
 
@@ -2009,6 +2011,14 @@ public final class RefactoredSuiteTest {
             && Exile.watchRange(1, true, Material.WOODEN_SPEAR) == 9.5
             && Exile.watchRange(1, true, Material.NETHERITE_SPEAR) == 9.5,
             "a healthy guard on solid ground watches melee without giving up spear and mace distance");
+        // One leap onto a bank a block above the water, no higher than it has to be.
+        double lift = WaterHop.push(63.5, 63.9, 65), slabLift = WaterHop.push(63.5, 63.9, 64.5);
+        check(slabLift < lift && lift < .64 && Double.isNaN(WaterHop.push(63.5, 63.9, 67)),
+            "the leap out of the water fits the height of the bank");
+        check(WaterHop.push(63.2, 63.9, 65) >= lift, "a wolf that floats lower pushes harder");
+        check(Waterline.wet(Material.WATER) && Waterline.wet(Material.SEAGRASS) && Waterline.wet(Material.KELP_PLANT)
+                && !Waterline.wet(Material.SHORT_GRASS) && !Waterline.wet(Material.LAVA) && !Waterline.wet(Material.AIR),
+            "a river with weeds in it is water");
         var exit = new WaterExit();
         check(WaterExit.exitCost(3, 16, false) > WaterExit.exitCost(7, 25, true)
                 && WaterExit.exitCost(1, 16, false) < WaterExit.exitCost(14, 16, true)
@@ -2295,6 +2305,7 @@ public final class RefactoredSuiteTest {
         setField(compMotion, "zones", List.of());
         setField(comp, "motion", compMotion);
         setField(comp, "diving", new Diving());
+        setField(comp, "hop", new WaterHop());
         setField(comp, "rest", new Rest());
         setField(comp, "pursuit", new Pursuit());
         setField(comp, "reflex", new Reflex());
@@ -2637,6 +2648,7 @@ public final class RefactoredSuiteTest {
         setField(m0, "zones", List.of());
         setField(comp, "motion", m0);
         setField(comp, "diving", new Diving());
+        setField(comp, "hop", new WaterHop());
         setField(comp, "rest", new Rest());
         setField(comp, "pressure", new Pressure());
         setField(comp, "care", new WolfCare(comp));

@@ -36,8 +36,8 @@ final class WallExit {
                 !Perch.guardRoom(c,to) || !c.motion.safeCombatPath(a,to) ||
                 Landing.touchesSculk(to) || s.enemy(p.getUniqueId()).tactics.trapCost(to,c.app.time)>0)
             return false;
-        if (a.getBlock().getType()==Material.WATER || to.getBlock().getType()==Material.WATER)
-            return a.getBlock().getType()==Material.WATER && bed(c,p,a,to);
+        if (Waterline.wet(a.getBlock().getType()) || Waterline.wet(to.getBlock().getType()))
+            return Waterline.wet(a.getBlock().getType()) && bed(c,p,a,to);
         if (c.wolf.isInWater() && (Waterline.surface(a)==a.getBlockY() || Waterline.surface(to)==to.getBlockY()))
             return SwimChase.clear(c,p,a,to);
         if (c.hazardAt(to)) return false;

@@ -35,7 +35,7 @@ final class Routes {
         double risk=0;
         // Only change the relative cost of already traversable options.
         // Respiration does not guarantee air, nor do boots make a cliff safe.
-        if (body==Material.WATER) risk+=(v.breathing(eta)?.37:1.55-.10*v.breath)*(1-.18*v.depth);
+        if (Waterline.wet(body)) risk+=(v.breathing(eta)?.37:1.55-.10*v.breath)*(1-.18*v.depth);
         if (floor==Material.SOUL_SAND || floor==Material.MUD || floor==Material.HONEY_BLOCK) risk+=(floor==Material.SOUL_SAND?.6-.16*v.soul:.6)/v.speed;
         if (floor==Material.ICE || floor==Material.BLUE_ICE || floor==Material.PACKED_ICE) risk+=.24+.26*v.speed;
         if (dy<-.8) risk+=(-dy-.7)*(v.gentleFall(eta)?.07:.67*(1-.12*v.feather));

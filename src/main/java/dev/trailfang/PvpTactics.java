@@ -1207,8 +1207,8 @@ final class PvpTactics {
             return false;
         }
 
-        boolean feetWater = world.getBlockAt(bx, by, bz).getType() == Material.WATER;
-        boolean belowWater = by - 1 >= world.getMinHeight() && world.getBlockAt(bx, by - 1, bz).getType() == Material.WATER;
+        boolean feetWater = Waterline.wet(world.getBlockAt(bx, by, bz).getType());
+        boolean belowWater = by - 1 >= world.getMinHeight() && Waterline.wet(world.getBlockAt(bx, by - 1, bz).getType());
         if (!feetWater && !belowWater) {
             return false;
         }
@@ -1217,7 +1217,7 @@ final class PvpTactics {
 
         for (int dy = 0; dy <= 3; dy++) {
             int y = (feetWater ? by : by - 1) - dy;
-            if (y < world.getMinHeight() || world.getBlockAt(bx, y, bz).getType() != Material.WATER) {
+            if (y < world.getMinHeight() || !Waterline.wet(world.getBlockAt(bx, y, bz).getType())) {
                 break;
             }
 
@@ -1230,7 +1230,7 @@ final class PvpTactics {
         for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
             int nx = bx + d[0];
             int nz = bz + d[1];
-            if (world.isChunkLoaded(nx >> 4, nz >> 4) && world.getBlockAt(nx, wy, nz).getType() == Material.WATER) {
+            if (world.isChunkLoaded(nx >> 4, nz >> 4) && Waterline.wet(world.getBlockAt(nx, wy, nz).getType())) {
                 sides++;
             }
         }
