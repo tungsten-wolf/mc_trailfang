@@ -90,8 +90,6 @@ final class Settings {
     final boolean postFootwork;
     /** Added to a guarding or fighting wolf's movement speed on land. */
     final double combatSpeed;
-    /** Added to a fighting wolf's movement speed while it swims. */
-    final double combatSwim;
     /** Whether a wolf without a diving coat may dip under for an enemy who hurts its owner from below. */
     final boolean rescueDive;
     final boolean dive;
@@ -215,7 +213,6 @@ final class Settings {
         this.followSwimSpeed = (!legacy || speed != 1.25) && (!prevSwim || speed != 1.5) ? speed : 1.2;
         this.dive = flag(c, "movement.dive", false);
         this.rescueDive = flag(c, "movement.rescue-dive", true);
-        this.combatSwim = read(c, "movement.combat-swim-bonus", Pace.SWIM_BONUS, 0.0, 0.5);
         this.enhancedFollowPathfinding = flag(c, "movement.enhanced-follow-pathfinding", true);
         this.routeSearch = flag(c, "movement.route-search", true);
         this.trek = flag(c, "movement.far-routes", true);
