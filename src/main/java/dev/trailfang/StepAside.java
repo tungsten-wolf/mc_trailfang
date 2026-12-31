@@ -53,7 +53,8 @@ final class StepAside {
         boolean seated = c.wolf.isSitting();
         if (seated ? c.wolf.isInsideVehicle() || c.wolf.isLeashed() : !c.free()) return false;
         double speed = Math.hypot(push.getX(), push.getZ());
-        if (speed <= .02 || !unsafe(c.wolf, push, speed)) return false;
+        boolean posted = seated || c.sitHome != null;
+        if (speed <= .02 || !unsafe(c.wolf, push, speed, !posted)) return false;
         StepAside prior = c.aside;
         if (!seated && c.sitHome == null && prior != null && prior.exitCell != null && prior.hold != null
                 && prior.source.equals(owner.getUniqueId()) && prior.origin.getWorld() == c.wolf.getWorld()
@@ -75,7 +76,7 @@ final class StepAside {
                 && Manners.corner(edge) && !Manners.corner(cell)) cell = edge;
         cell.setY(cue.origin.getY());
         cue.exitCell = cell;
-        if (seated || c.sitHome != null) {
+        if (posted) {
             // A hazard may already have woken a seated pet. Keep the sit order
             // even then, and never relocate a sentry away from its post.
             if (Enclosure.ready(c) && c.wolf.getTarget() == null && !Reputation.intervening(c)
@@ -93,9 +94,11 @@ final class StepAside {
         return true;
     }
 
-    private static boolean unsafe(Wolf wolf, Vector push, double speed) {
+    /** {@code corners} also counts a push into a corner. A wolf with a place to keep is pushed there like
+     * anywhere else. Only fire, lava and a harmful fall turn its push into a walk. */
+    private static boolean unsafe(Wolf wolf, Vector push, double speed, boolean corners) {
         Location from = wolf.getLocation();
-        if (Manners.corner(from)) return true;
+        if (corners && Manners.corner(from)) return true;
         double reach = Math.min(12, speed * 7.5 + .3);
         double dx = push.getX()/speed, dz = push.getZ()/speed;
         double half = wolf.getWidth() * .48;
@@ -105,7 +108,7 @@ final class StepAside {
             Location p = from.clone().add(dx*d,0,dz*d);
             if (!Landing.safeStep(p) || !p.getWorld().getWorldBorder().isInside(p)) return true;
             if (!p.getBlock().isPassable()) break;
-            if (Manners.pocket(p) || Footing.deep(p.getWorld(),p.getX(),p.getY(),p.getZ())
+            if (corners && Manners.pocket(p) || Footing.deep(p.getWorld(),p.getX(),p.getY(),p.getZ())
                     || Footing.heat(p.getWorld(),p.getX(),p.getY(),p.getZ(),half)
                     || !Landing.safeStep(p.clone().add(-dz*half,0, dx*half))
                     || !Landing.safeStep(p.clone().add( dz*half,0,-dx*half))) return true;

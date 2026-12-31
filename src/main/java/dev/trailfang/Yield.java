@@ -177,6 +177,7 @@ final class Yield implements Listener {
             && !this.app.interactionGuard.isWolfUtilityItem(w, held);
     }
 
+    /** A seated wolf is always pushed: hitting it is how the owner moves its place. */
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void swing(PrePlayerAttackEntityEvent event) {
         Player p = event.getPlayer();
@@ -186,7 +187,7 @@ final class Yield implements Listener {
         if (foe != null) {
             event.setCancelled(true);
             p.attack(foe);
-        } else if ((this.atWork(p, c.wolf) || c.inCombat() || c.wolf.getTarget() != null) && this.makeWay(c, p)) {
+        } else if (!c.wolf.isSitting() && (this.atWork(p, c.wolf) || c.inCombat() || c.wolf.getTarget() != null) && this.makeWay(c, p)) {
             event.setCancelled(true);
         }
     }

@@ -226,9 +226,9 @@ public final class YieldTest {
         seat.yield.building(seat.player());
         check(!seat.swing(), "with an empty hand too, whatever was built before");
         seat.owner.held = Material.STONE;
-        check(seat.swing(), "in the way of the owner's work it steps aside instead");
+        check(!seat.swing(), "and with a block or tool in hand during work");
         seat.run(50);
-        check(seat.wolf().sitting && Math.abs(seat.wolf().at.getZ() - 0.5) > 0.6, "out of the line of sight, still seated, now at " + seat.wolf().at);
+        check(seat.wolf().sitting && Math.abs(seat.wolf().at.getZ() - 0.5) < 0.1, "it does not walk out of the way, now at " + seat.wolf().at);
 
         for (boolean byOwner : new boolean[]{true, false}) {
             Yard push = new Yard(2.5).seated();

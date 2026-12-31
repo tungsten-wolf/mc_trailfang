@@ -93,4 +93,28 @@ final class Fake {
     void click(org.bukkit.entity.Entity e, InteractionHand hand) {
         this.nms.connection.handleInteract(new net.minecraft.network.protocol.game.ServerboundInteractPacket(e.getEntityId(), hand, new Vec3(0, 0.4, 0), this.bukkit.isSneaking()));
     }
+
+    /** A swing as the client sends it. */
+    void attack(org.bukkit.entity.Entity e) {
+        this.nms.connection.handleAttack(new net.minecraft.network.protocol.game.ServerboundAttackPacket(e.getEntityId()));
+    }
+
+    // The server ignores block clicks until the client confirms the last teleport. Nobody does here.
+    private void settle() {
+        try {
+            var f = net.minecraft.server.network.ServerGamePacketListenerImpl.class.getDeclaredField("awaitingPositionFromClient");
+            f.setAccessible(true);
+            f.set(this.nms.connection, null);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private int sequence;
+    /** Right click with the held block on the top of the given one. */
+    void build(int x, int y, int z) {
+        this.settle();
+        this.nms.connection.handleUseItemOn(new net.minecraft.network.protocol.game.ServerboundUseItemOnPacket(InteractionHand.MAIN_HAND,
+            new net.minecraft.world.phys.BlockHitResult(new Vec3(x + 0.5, y + 1, z + 0.5), net.minecraft.core.Direction.UP, new net.minecraft.core.BlockPos(x, y, z), false), ++this.sequence));
+    }
 }

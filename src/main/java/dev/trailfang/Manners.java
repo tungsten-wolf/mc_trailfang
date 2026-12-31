@@ -1,5 +1,8 @@
 package dev.trailfang;
 
+import com.destroystokyo.paper.entity.Pathfinder.PathResult;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -35,6 +38,8 @@ final class Manners {
     private static final class Stay {
         Location at, spot;
         long since, next, until;
+        /** Chosen by a path search, so there may be no straight line to it. */
+        boolean round;
     }
 
     private Manners() {
@@ -71,6 +76,14 @@ final class Manners {
         return !b.isPassable() && !b.isLiquid() && b.getBoundingBox().contains(next.toVector());
     }
 
+    /** In a corner, or anywhere in the block that fills it. */
+    static boolean tucked(Location at) {
+        if (corner(at)) return true;
+        Location middle = at.toBlockLocation().add(0.5, 0.0, 0.5);
+        middle.setY(at.getY());
+        return corner(middle);
+    }
+
     static boolean poor(Location at) {
         if (!Traversal.loaded(at)) return false;
         Block feet = at.getBlock();
@@ -81,7 +94,7 @@ final class Manners {
                 if (Traversal.loaded(paw) && trodden(paw.getBlock().getType())) return true;
             }
         }
-        if (corner(at)) return true;
+        if (tucked(at)) return true;
         for (BlockFace side : SIDES) {
             Location beside = feet.getLocation().add(side.getModX(), 0, side.getModZ());
             if (Traversal.loaded(beside) && inFrontOf(beside.getBlock(), side)) return true;
@@ -104,18 +117,19 @@ final class Manners {
         return front == side.getOppositeFace() || door && front == side;
     }
 
-    /** Called while the owner has no block work going on, before the other idle steps. */
+    /** Called every tick, whatever the owner is doing. A step out of the way of their work comes first. */
     static void rest(Player owner, List<Companion> pack, long now) {
         Location center = owner.getLocation();
         boolean halted = halted(owner, center, now);
         boolean searched = false;
+        Location eye = WorkSpace.handsOn(owner, now) ? owner.getEyeLocation() : null;
         for (Companion c : pack) {
             Stay stay = stays.get(c);
             if (stay != null && stay.spot != null) {
                 walk(c, stay, center, now);
                 continue;
             }
-            if ((now + c.wolf.getEntityId()) % 10L != 0L) continue;
+            if ((now + c.wolf.getEntityId()) % 5L != 0L) continue;
             Location at = c.wolf.getLocation();
             if (stay == null) stays.put(c, stay = new Stay());
             if (stay.at == null || stay.at.getWorld() != at.getWorld() || stay.at.distanceSquared(at) > 0.04) {
@@ -123,15 +137,17 @@ final class Manners {
                 stay.since = now;
                 continue;
             }
-            if (searched || now - stay.since < 20L || now < stay.next || at.getWorld() != center.getWorld()
-                || at.distanceSquared(center) > 64.0 || !WorkSpace.available(c, now) || c.wolf.getPathfinder().hasPath()
+            if (searched || now - stay.since < 10L || now < stay.next || at.getWorld() != center.getWorld()
+                || at.distanceSquared(center) > 144.0 || !WorkSpace.available(c, now) || c.wolf.getPathfinder().hasPath()
                 || !(poor(at) || halted && crowded(c, at, pack))) {
                 continue;
             }
             searched = true; // at most one search per owner per tick
-            stay.next = now + 100L;
-            stay.spot = choose(c, at, center);
-            stay.until = now + 30L;
+            stay.spot = choose(c, at, center, eye);
+            stay.round = stay.spot == null && tucked(at);
+            if (stay.round) stay.spot = wayOut(c, at, center, eye);
+            stay.next = now + 40L;
+            stay.until = now + (stay.round ? 60L : 30L);
             if (stay.spot != null) walk(c, stay, center, now);
         }
     }
@@ -165,7 +181,7 @@ final class Manners {
         Location at = c.wolf.getLocation();
         Location to = stay.spot;
         boolean there = at.getWorld() == to.getWorld() && at.distanceSquared(to) < 0.28;
-        if (there || now >= stay.until || at.getWorld() != to.getWorld() || !WorkSpace.available(c, now) || !fits(c, at, to, center)) {
+        if (there || now >= stay.until || at.getWorld() != to.getWorld() || !WorkSpace.available(c, now) || !(stay.round ? stands(c, at, to, center) : fits(c, at, to, center))) {
             stay.spot = null;
             stay.at = null;
             return;
@@ -174,20 +190,23 @@ final class Manners {
     }
 
     private static boolean fits(Companion c, Location at, Location to, Location center) {
+        return stands(c, at, to, center) && Traversal.walk(c, at, to, true) != null;
+    }
+
+    private static boolean stands(Companion c, Location at, Location to, Location center) {
         double gap = to.distanceSquared(center);
         double follow = Math.min(6.0, c.app.cfg.followDistance);
         return gap >= .90 && gap <= Math.max(follow * follow, at.distanceSquared(center))
             && Pack.safe(c, to) && (!c.app.cfg.routeSearch || !Heat.exposed(at,to))
             && !Landing.touchesSculk(to) && !c.wolf.collidesAt(to)
-            && Traversal.walk(c, at, to, true) != null
             && to.getWorld().getNearbyLivingEntities(to, 0.55, 0.8, e -> e != c.wolf).isEmpty();
     }
 
-    private static Location choose(Companion c, Location at, Location center) {
+    private static Location choose(Companion c, Location at, Location center, Location eye) {
         Wolf w = c.wolf;
         Location best = null;
         double cost = Double.POSITIVE_INFINITY;
-        boolean boxed = corner(at);
+        boolean boxed = tucked(at);
         int turn = Math.floorMod(w.getEntityId(), 4);
         for (int i = 0; i < STEPS.length; i++) {
             int[] step = STEPS[(i & ~3) + ((i + turn) & 3)];
@@ -195,10 +214,32 @@ final class Manners {
             to.setY(at.getY());
             double distance = at.distanceSquared(to);
             double score = boxed && distance < 2.5 ? distance + 4 : distance;
-            if (distance < 0.36 || score >= cost || poor(to) || !fits(c, at, to, center)) continue;
+            if (distance < 0.36 || score >= cost || poor(to) || eye != null && Station.ahead(eye, to) || !fits(c, at, to, center)) continue;
             best = to;
             cost = score;
         }
         return best;
+    }
+
+    /** The nearest open place a wolf can walk to from a corner that furniture or other wolves close off. */
+    private static Location wayOut(Companion c, Location at, Location center, Location eye) {
+        Map<Location, Double> open = new HashMap<>();
+        for (int dx = -4; dx <= 4; dx++) {
+            for (int dz = -4; dz <= 4; dz++) {
+                Location to = at.toBlockLocation().add(0.5 + dx, 0.0, 0.5 + dz);
+                to.setY(at.getY());
+                if (dx * dx + dz * dz < 2 || !Landing.platform(to) || poor(to) || eye != null && Station.ahead(eye, to)
+                    || !stands(c, at, to, center)) continue;
+                // The place just behind the wall is near, but there is no way to it.
+                open.put(to, dx * dx + dz * dz + (c.wolf.hasLineOfSight(to.clone().add(0, 0.5, 0)) ? 0.0 : 40.0));
+            }
+        }
+        List<Location> near = open.keySet().stream().sorted(Comparator.comparingDouble(open::get)).limit(3).toList();
+        for (Location to : near) {
+            if (!c.app.reservePath()) return null;
+            PathResult path = c.wolf.getPathfinder().findPath(to);
+            if (path != null && path.canReachFinalPoint() && path.getPoints().size() < 12) return to;
+        }
+        return null;
     }
 }

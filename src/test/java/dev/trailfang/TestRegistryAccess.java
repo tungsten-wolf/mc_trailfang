@@ -79,6 +79,7 @@ public final class TestRegistryAccess implements RegistryAccess {
                         "suspicious_gravel", "anvil", "chipped_anvil", "damaged_anvil",
                         "dragon_egg").contains(id.value()) || id.value().endsWith("_concrete_powder");
                     case "isOccluding" -> !air;
+                    case "isSolid" -> Set.of("stone", "glass", "magma_block").contains(id.value());
                     case "getSlipperiness" -> 0.6F;
                     case "key" -> id;
                     case "getKey" -> NamespacedKey.minecraft(id.value());

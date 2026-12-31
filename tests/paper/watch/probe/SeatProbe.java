@@ -27,7 +27,7 @@ public final class SeatProbe extends JavaPlugin {
     private World world;
     private int tick;
 
-    private enum Kind { BARE, RESISTANT, TWICE, SNEAKING, LEDGE, WALL, DIAGONAL, BUILDING, SHOVED, MAGMA, STANDING }
+    private enum Kind { BARE, RESISTANT, TWICE, SNEAKING, LEDGE, WALL, DIAGONAL, BUILDING, SHOVED, MAGMA, STANDING, CORNER, NOOK, LAVA }
 
     private static final class Yard {
         final Kind kind;
@@ -73,11 +73,15 @@ public final class SeatProbe extends JavaPlugin {
             if (kind == Kind.LEDGE && x >= 1 && !rim && y >= Y - 2) m = Material.AIR;
             if (kind == Kind.WALL && x == 1 && y <= Y + 1) m = Material.STONE;
             if (kind == Kind.MAGMA && x >= 1 && !rim && y == Y - 1) m = Material.MAGMA_BLOCK;
+            // Out of a corner, into one, and a pool two steps behind the wolf.
+            if (kind == Kind.CORNER && y < Y + 2 && y >= Y && (x == -3 || k == z + 1)) m = Material.STONE;
+            if (kind == Kind.NOOK && y < Y + 2 && y >= Y && (x == 3 || k == z + 1)) m = Material.STONE;
+            if (kind == Kind.LAVA && x >= 2 && !rim && y == Y - 1) m = Material.LAVA;
             this.world.getBlockAt(x, y, k).setType(m, false);
         }
         Yard y = new Yard(kind, z + .5);
-        y.owner = new Fake(new UUID(9, z + 1), "Owner" + this.yards.size(), this.world, -1.5, Y, y.z + (kind == Kind.DIAGONAL ? 1.2 : 0));
-        y.wolf = this.world.spawn(new Location(this.world, .5, Y, y.z, 90, 0), Wolf.class, w -> {
+        y.owner = new Fake(new UUID(9, z + 1), "Owner" + this.yards.size(), this.world, kind == Kind.CORNER ? .2 : -1.5, Y, y.z + (kind == Kind.DIAGONAL ? 1.2 : 0));
+        y.wolf = this.world.spawn(new Location(this.world, kind == Kind.CORNER ? -1.5 : .5, Y, y.z, 90, 0), Wolf.class, w -> {
             w.setAdult();
             w.setTamed(true);
             w.setOwner(y.owner.bukkit);
@@ -116,12 +120,14 @@ public final class SeatProbe extends JavaPlugin {
             double home = Math.hypot(at.getX() - y.from.getX(), at.getZ() - y.from.getZ());
             boolean seated = y.wolf.isSitting();
             boolean ok = switch (y.kind) {
-                case BARE, RESISTANT, SNEAKING -> seated && out > .7 && side < .3 && drift < .3;
+                case BARE, RESISTANT, SNEAKING, NOOK, BUILDING -> seated && out > .7 && side < .3 && drift < .3;
                 case TWICE -> seated && out > 1.4 && drift < .3;
                 case DIAGONAL -> seated && out > .5 && side > .3 && drift < .3;
                 case LEDGE -> seated && out > .5 && at.getY() < Y - 1 && drift < .3;
                 case WALL -> seated && Math.abs(out) < .8 && drift < .3;
-                case BUILDING -> seated && home > .6 && out < .7;
+                // The wall is a step behind it. It goes that step and stays there.
+                case CORNER -> seated && out < -.15 && side < .3 && drift < .3;
+                case LAVA -> seated && at.getX() < 1.5 && y.wolf.getFireTicks() <= 0;
                 case SHOVED -> seated && home < .4;
                 case MAGMA -> seated && at.getX() < .8;
                 case STANDING -> out > .7;

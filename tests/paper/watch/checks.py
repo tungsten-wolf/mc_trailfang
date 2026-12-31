@@ -15,7 +15,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from lanes import PROPERTIES
 
-PROBES = {'TeamProbe': 15, 'HornProbe': 8, 'SeatProbe': 11, 'PushProbe': 9, 'EdgeProbe': 2, 'RescueProbe': 20}
+PROBES = {'TeamProbe': 15, 'HornProbe': 8, 'SeatProbe': 14, 'PushProbe': 9, 'EdgeProbe': 2, 'RescueProbe': 20, 'RestProbe': 12}
 
 
 EXTRA = {'WatchProbe': 17, 'WildProbe': 6, 'HerdProbe': 3, 'BoatProbe': 11, 'SquadProbe': 7, 'SquadProbe-local': 7, 'GearProbe': 8, 'ShellProbe': 9,
