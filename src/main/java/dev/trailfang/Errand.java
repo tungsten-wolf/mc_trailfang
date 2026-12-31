@@ -8,9 +8,12 @@ import java.util.EnumSet;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Animals;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Item;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Wolf;
 
-/** What a guard has left its post for: an animal to hunt, a partner, or a place to hide, see {@link Exile}. {@link Wild} decides, the goal walks. */
+/** What a guard has left its post for: an animal to hunt, food on the ground, a partner, a place to hide, see {@link Exile}, or a raid, see {@link Vendetta}. {@link Wild} decides, the goal walks. */
 final class Errand {
     /** How close partners stay together before a pup is born, as in the game. */
     static final double CLOSE = 3;
@@ -25,6 +28,19 @@ final class Errand {
     Animals to;
     /** Where a wolf runs to. Then there is no animal. */
     final Location place;
+    /** After that place, for a wolf that first leads somebody astray. */
+    Location then;
+    int turns;
+    /** How many times in a row there was no way at all. */
+    int lost;
+    /** One that has just been driven away stays in sight for a while. */
+    boolean bold;
+    /** Food on the ground. */
+    final Item meal;
+    final Vendetta.Raid raid;
+    /** On a raid: whom to bite. Then there is no place. */
+    final LivingEntity victim;
+    boolean struck;
     long together = -1;
     private double best = Double.MAX_VALUE;
     private long bestAt;
@@ -48,7 +64,32 @@ final class Errand {
         this.hunt = hunt;
         this.since = now;
         this.place = null;
+        this.meal = null;
+        this.raid = null;
+        this.victim = null;
         this.turn(to, now);
+    }
+
+    Errand(Wild.Camp camp, Item meal, long now) {
+        this.camp = camp;
+        this.hunt = false;
+        this.since = now;
+        this.place = null;
+        this.meal = meal;
+        this.raid = null;
+        this.victim = null;
+        this.turn(null, now);
+    }
+
+    Errand(Vendetta.Raid raid, Location place, LivingEntity victim, long now) {
+        this.camp = null;
+        this.hunt = false;
+        this.since = now;
+        this.place = place;
+        this.meal = null;
+        this.raid = raid;
+        this.victim = victim;
+        this.turn(null, now);
     }
 
     Errand(Location place, long now) {
@@ -56,7 +97,15 @@ final class Errand {
         this.hunt = false;
         this.since = now;
         this.place = place;
+        this.meal = null;
+        this.raid = null;
+        this.victim = null;
         this.turn(null, now);
+    }
+
+    /** What it walks to, unless that is a place. */
+    Entity aim() {
+        return this.victim != null ? this.victim : this.meal != null ? this.meal : this.to;
     }
 
     void turn(Animals to, long now) {
@@ -77,6 +126,7 @@ final class Errand {
 
     static final class Walk extends WolfGoal {
         private final Companion pet;
+        private boolean dodging;
 
         private Walk(Companion c) {
             super(c);
@@ -110,8 +160,9 @@ final class Errand {
         boolean canStart() {
             Companion c = this.pet;
             if (GuardPatrol.marching(c)) return true;
-            return c.errand != null && c.free() && c.escape == null && c.wolf.getTarget() == null && !c.motion.airborne()
-                && (c.errand.place != null ? c.errand.place.getWorld() == c.wolf.getWorld() : c.errand.to.isValid() && c.errand.to.getWorld() == c.wolf.getWorld());
+            return c.errand != null && c.free() && c.wolf.getTarget() == null && !c.motion.airborne()
+                // Without its owner the goal for sitting would hold it next to the lava.
+                && (c.escape != null ? c.goal != null && c.wolf.isOnGround() && c.goal.canStart() : c.errand.place != null ? c.errand.place.getWorld() == c.wolf.getWorld() : c.errand.aim().isValid() && c.errand.aim().getWorld() == c.wolf.getWorld());
         }
 
         @Override
@@ -123,11 +174,17 @@ final class Errand {
             }
             Errand e = c.errand;
             if (e == null) return;
+            if (c.escape != null) {
+                this.dodging = true;
+                c.goal.tick();
+                return;
+            }
+            this.stopDodging();
             Wolf w = c.wolf;
             long now = c.app.time;
             Pathfinder nav = w.getPathfinder();
-            Location from = w.getLocation(), at = e.place != null ? e.place : e.to.getLocation();
-            if (e.place != null && c.exile != null) {
+            Location from = w.getLocation(), at = e.place != null ? e.place : e.aim().getLocation();
+            if (e.place != null && e.raid == null && c.exile != null) {
                 if (e.watchUntil >= now) {
                     if (nav.hasPath()) nav.stopPathfinding();
                     return;
@@ -141,17 +198,18 @@ final class Errand {
                     }
                 }
             }
-            if (e.to != null) w.lookAt(e.to, 30, 30);
-            if (e.hunt && Tactics.touches(w, e.to) && w.hasLineOfSight(e.to)) {
+            if (e.aim() != null) w.lookAt(e.aim(), 30, 30);
+            LivingEntity prey = e.hunt ? e.to : e.victim;
+            if (prey != null && Tactics.touches(w, prey) && w.hasLineOfSight(prey)) {
                 if (nav.hasPath()) nav.stopPathfinding();
-                if (now >= c.nextAttack) {
+                if (now >= c.nextAttack && !CombatRules.waitHit(c, prey)) {
                     c.nextAttack = now + c.app.cfg.attackTicks;
-                    c.app.wild.bite(c, e.to);
+                    c.app.wild.bite(c, prey);
                 }
                 return;
             }
             double gap = from.distance(at);
-            if (!e.hunt && gap < (e.place != null ? 0.4 : 1.4)) {
+            if (prey == null && gap < (e.raid != null ? 2.5 : e.place != null ? 0.4 : e.meal != null ? 0.7 : 1.4)) {
                 if (nav.hasPath()) nav.stopPathfinding();
                 return;
             }
@@ -159,11 +217,19 @@ final class Errand {
             FarRoute.Leg leg = c.far.find(c, nav, from, at, p -> p != null);
             if (leg.deferred()) return;
             e.nextPath = now + (gap < SPRING ? 5 : 15);
+            e.lost = leg.path() == null ? e.lost + 1 : 0;
             if (leg.path() != null) nav.moveTo(leg.path(), Pace.WALK);
+        }
+
+        private void stopDodging() {
+            if (!this.dodging) return;
+            this.dodging = false;
+            this.pet.goal.stop();
         }
 
         @Override
         void end() {
+            this.stopDodging();
             this.pet.wolf.getPathfinder().stopPathfinding();
         }
     }

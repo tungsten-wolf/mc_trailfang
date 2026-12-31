@@ -395,6 +395,7 @@ final class WorkSpace implements Listener {
                 else step.assign(c, now);
                 continue;
             }
+            if (step != null && now < step.next && job.built && lean(w, job, from, at)) continue;
             if (planned || step != null && now < step.next || !job.covers(w.getBoundingBox()) && !owner.hasLineOfSight(w)) continue;
             planned = true; // at most one new search per owner per tick
             step = steps.computeIfAbsent(c, ignored -> new Step());
@@ -411,6 +412,15 @@ final class WorkSpace implements Listener {
                 && !job.blocks(from, target.getBoundingBox())) Call.check(owner, pack, now);
         // Hours of work are no reason to leave the others in a corner.
         Manners.rest(owner, pack, now);
+    }
+
+    /** No free place beside it, for example at the end of a wall with another wolf behind. A paw over the edge of the
+     * owner's block still has room in the middle of the wolf's own block. Too short a way for a path. */
+    private static boolean lean(Wolf w, Job job, Vector eye, Location at) {
+        Location middle = at.toBlockLocation().add(.5, 0, .5);
+        middle.setY(at.getY());
+        return at.distanceSquared(middle) > .0025 && !obstructs(w, job, eye, at, middle) && !w.collidesAt(middle)
+                && !w.getPathfinder().hasPath() && Precision.steer(w, middle, Pace.WALK);
     }
 
     private static boolean obstructs(Wolf wolf, Job job, Vector eye, Location at, Location to) {

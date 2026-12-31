@@ -1,9 +1,9 @@
 # TrailFang 사용 안내
 
-**3.92.3 · Paper 26.4 · Java 25**
+**3.95.1 · Paper 26.4 · Java 25**
 길들인 늑대와 원정을 떠나고, 집에 경비를 두고, 여러 마리가 주인을 함께 지키도록 하는 서버 플러그인입니다. 평소처럼 빈손으로 한 마리를 앉히거나 일으키면서 시작할 수 있습니다.
 
-[설치용 JAR](https://raw.githubusercontent.com/tungsten-wolf/mc_trailfang/main/releases/TrailFang-3.92.3.jar) · [SHA-256](https://github.com/tungsten-wolf/mc_trailfang/blob/main/releases/TrailFang-3.92.3.jar.sha256) · [소스 코드](https://github.com/tungsten-wolf/mc_trailfang) · [최근 업데이트](업데이트.md)
+[설치용 JAR](https://raw.githubusercontent.com/tungsten-wolf/mc_trailfang/main/releases/TrailFang-3.95.1.jar) · [SHA-256](https://github.com/tungsten-wolf/mc_trailfang/blob/main/releases/TrailFang-3.95.1.jar.sha256) · [소스 코드](https://github.com/tungsten-wolf/mc_trailfang) · [최근 업데이트](업데이트.md)
 
 ## 처음이라면
 
@@ -30,9 +30,15 @@
 | 별도 연습 도구 | [GuardLab 대련과 관측](대련과-관측.md) · [TrailSpar 연습 봇](연습-봇.md) |
 | 개발과 배포 | [빌드와 검증](빌드와-검증.md) · [버전별 변경과 배포 체크리스트](업데이트.md) |
 
-**3.92.3**에서는 [쉬는 늑대](이동과-구조.md)가 구석에 박히거나 블록 놓을 자리를 막지 않고, [앉은 늑대](무리-조작.md)는 좌클릭에 피하지 않고 밀립니다. [바뀐 점과 비교](https://github.com/tungsten-wolf/mc_trailfang/blob/main/docs/RELEASE-3.92.3.md)
+**3.95.1**에서는 [쉬는 늑대](이동과-구조.md)가 구석에 박히거나 블록 놓을 자리를 막지 않고, [앉은 늑대](무리-조작.md)는 좌클릭에 피하지 않고 밀립니다. [바뀐 점과 비교](https://github.com/tungsten-wolf/mc_trailfang/blob/main/docs/RELEASE-3.95.1.md)
 
-3.92.1부터 [늑대 갑옷](갑옷과-마법.md)에 수선을 붙일 수 없습니다. [바뀐 점](https://github.com/tungsten-wolf/mc_trailfang/blob/main/docs/RELEASE-3.92.1.md)
+3.95.0에서는 [야성 무리](성격과-야성.md)가 자신들을 몰아낸 플레이어의 기지로 찾아가 복수하고, 떨어진 먹이를 모읍니다. 이길 수 없는 상대를 만난 [경비](플레이어-전투.md)는 덜 죽으면서 상대의 작업을 더 끈질기게 방해합니다. [바뀐 점과 비교](https://github.com/tungsten-wolf/mc_trailfang/blob/main/docs/RELEASE-3.95.0.md)
+
+3.94.0에서는 전투 중의 수영 속도를 3.92.0 이전으로 되돌리고, 늑대들이 [깊은 물에서 공격받는 주인](플레이어-전투.md) 곁에서 흩어지지 않고 함께 적을 막습니다. [바뀐 점과 비교](https://github.com/tungsten-wolf/mc_trailfang/blob/main/docs/RELEASE-3.94.0.md)
+
+3.92.2부터 [늑대 갑옷](갑옷과-마법.md)에 효과가 없는 친수성을 붙일 수 없습니다. [마법마다 확인한 효과](https://github.com/tungsten-wolf/mc_trailfang/blob/main/docs/RELEASE-3.92.2.md)
+
+3.92.1부터 늑대 갑옷에 수선을 붙일 수 없습니다. [바뀐 점](https://github.com/tungsten-wolf/mc_trailfang/blob/main/docs/RELEASE-3.92.1.md)
 
 3.92.0에서는 늑대가 [물속에서 싸우는 적](플레이어-전투.md)에게 빠르게 헤엄쳐 가고, 숨을 참고 내려가 뭅니다. 한 칸 높은 [강둑](이동과-구조.md)에는 한 번에 뛰어오릅니다. [바뀐 점과 비교](https://github.com/tungsten-wolf/mc_trailfang/blob/main/docs/RELEASE-3.92.0.md)
 

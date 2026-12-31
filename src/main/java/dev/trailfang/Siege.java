@@ -29,7 +29,12 @@ final class Siege {
     /** The circle lies this far beyond the opponent's reach, and further out where the weapon points. */
     private static final double MARGIN = 1.0, CLOSE = 0.6, BULGE = 1.5;
     /** Room for a wounded wolf. */
-    private static final double SPARED = 1.5;
+    private static final double SPARED = 1.5, FRAIL = 3;
+    /**
+     * Behind a corner a wolf goes on round the circle for this long, as long as another one still sees the opponent.
+     * When nobody does, the pack goes looking after the shorter time, but a frail wolf stays out of that.
+     */
+    private static final int CORNER = 200, BLIND = 60, KEPT = 600;
     /** So many times harder to kill than the pack is no fight any more. */
     private static final double LEAGUE = 2.2, OWNER = 24;
     /** Someone who comes back from a bed or waits among traps is only fought to the end where that costs next to nothing. */
@@ -66,7 +71,7 @@ final class Siege {
         /** Straight in, or else by a route of this many blocks. */
         boolean clear;
         double route = Double.NaN;
-        long probed = -100;
+        long probed = -100, sighted = -1000;
         Location aim;
 
         boolean open() {
@@ -194,6 +199,7 @@ final class Siege {
     private static final int BEARINGS = 16;
     private final boolean[] open = new boolean[BEARINGS];
     private int scanned;
+    private long saw = -100;
 
     Siege(Drift drift, Concert concert) {
         this.drift = drift;
@@ -202,6 +208,12 @@ final class Siege {
 
     boolean on(long now) {
         return now < this.until && now - this.planned <= 1;
+    }
+
+    /** This wolf has been picked to go in, or is being kept out of it. Nobody else calls it back or sends it in. */
+    boolean holds(Companion c, long now) {
+        Unit unit = this.units.get(c.wolf.getUniqueId());
+        return this.on(now) && unit != null && (unit.go >= 0 || this.nag && this.frail(c));
     }
 
     /** The exchange so far has cost more than it brought. Then nobody swims at the opponent either. */
@@ -298,7 +310,16 @@ final class Siege {
     private static boolean able(Companion c, Player p, Location at, long now) {
         Location from = c.wolf.getLocation();
         return AfterRetreat.onFoot(c, p, from, now, true, false) && Math.abs(from.getY() - at.getY()) <= HIGH && flat(from, at) <= RANGE
-            && !GuardDuty.webbed(from, c.wolf.getWidth() * 0.5) && c.wolf.hasLineOfSight(p);
+            && !GuardDuty.webbed(from, c.wolf.getWidth() * 0.5);
+    }
+
+    /** Whether this wolf still knows where the opponent is. */
+    private boolean aware(Companion c, Unit unit, long now) {
+        return unit != null && aware(this.nag, this.nag && this.frail(c), now - unit.sighted, now - this.saw);
+    }
+
+    static boolean aware(boolean nag, boolean frail, long unseen, long blind) {
+        return unseen <= (!nag ? 0 : frail ? KEPT : CORNER) && (frail || blind <= BLIND);
     }
 
     /** Once per tick, with the pack census. */
@@ -366,8 +387,14 @@ final class Siege {
             return;
         }
         List<Companion> wolves = new ArrayList<>();
-        for (Companion c : group) if (able(c, p, at, now)) wolves.add(c);
-        this.units.keySet().removeIf(id -> wolves.stream().noneMatch(c -> c.wolf.getUniqueId().equals(id)));
+        for (Companion c : group) {
+            if (!able(c, p, at, now)) continue;
+            if (c.wolf.hasLineOfSight(p)) {
+                this.units.computeIfAbsent(c.wolf.getUniqueId(), id -> new Unit()).sighted = this.saw = now;
+                wolves.add(c);
+            } else if (this.aware(c, this.units.get(c.wolf.getUniqueId()), now)) wolves.add(c);
+        }
+        this.units.keySet().removeIf(id -> group.stream().noneMatch(c -> c.wolf.getUniqueId().equals(id)));
         if (wolves.isEmpty()) return;
         wolves.sort(Comparator.comparingDouble(c -> angle(c.wolf.getLocation(), at)));
         double[] angles = new double[wolves.size()];
@@ -377,7 +404,7 @@ final class Siege {
         for (int i = 0; i < angles.length; i++) places[i] = this.way(places[i]);
         for (int i = 0; i < angles.length; i++) {
             Companion c = wolves.get(i);
-            Unit unit = this.units.computeIfAbsent(c.wolf.getUniqueId(), id -> new Unit());
+            Unit unit = this.units.get(c.wolf.getUniqueId());
             unit.turn = Math.IEEEremainder(places[i] - angles[i], Math.PI * 2);
             // Alone there is no circle to keep. The best place is behind the opponent.
             if (angles.length == 1) unit.turn = Math.clamp(Math.IEEEremainder(Math.atan2(-front.getZ(), -front.getX()) - angles[0], Math.PI * 2), -0.5, 0.5);
@@ -605,7 +632,7 @@ final class Siege {
     private double ring(Companion c, Player p, Location from, Location at) {
         double d = Math.max(0.1, flat(from, at));
         double coming = (this.drift.vx * (from.getX() - at.getX()) + this.drift.vz * (from.getZ() - at.getZ())) / d;
-        return BiteWindow.reach(p) + (this.facing(from, at) < -0.3 ? CLOSE : MARGIN) + (this.nag ? 2 : 1) * BULGE * Math.max(0, this.facing(from, at)) + Math.clamp(coming * 10, 0, 2.5) + (wounded(c) ? SPARED : 0);
+        return BiteWindow.reach(p) + (this.facing(from, at) < -0.3 ? CLOSE : MARGIN) + (this.nag ? 2 : 1) * BULGE * Math.max(0, this.facing(from, at)) + Math.clamp(coming * 10, 0, 2.5) + (wounded(c) ? SPARED : 0) + (this.nag && this.frail(c) ? FRAIL : 0);
     }
 
     /** A place on the circle near this bearing. On good ground if there is any. */
@@ -649,7 +676,7 @@ final class Siege {
     boolean move(Companion c, Pack.State s, Player p, Location from, Location at, Pathfinder nav, long now) {
         if (!this.on(now)) return false;
         Unit unit = this.units.get(c.wolf.getUniqueId());
-        if (unit == null || !able(c, p, at, now) || !unit.open() && this.swims(at, now)) return false;
+        if (unit == null || !able(c, p, at, now) || !this.aware(c, unit, now) || !unit.open() && this.swims(at, now)) return false;
         unit.aim = null;
         // Both know better what to do right behind someone, and in front of someone who comes running.
         if (!this.skirmish && (s.cling.on(now) && this.unseen(from, at) || !this.hard && c.app.cfg.juke && s.juke.move(c, s, p, from, at, nav, now))) {

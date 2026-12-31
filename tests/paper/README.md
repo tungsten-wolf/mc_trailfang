@@ -4,6 +4,14 @@ TrailFang의 [기본 대련](duel/README.md), [폭발물·붕괴·연속 피격�
 
 TrailFang 자체의 빌드와 오프라인 검사는 저장소 루트에서 `python scripts/test.py`로 실행합니다. 처음에는 [빌드 안내](../../README.md#빌드)를 따라 의존성을 준비하세요. 이 폴더는 실제 Paper의 충돌과 경로, 피해 이벤트를 보는 별도 실험입니다.
 
+## 3.94.0 물속에서 주인 지키기
+
+[측정값과 실행 명령](../results/3.94.0/README.md) · `escort`는 늑대가 주인 곁까지 헤엄쳐 온 뒤에 적이 옵니다. 이름 끝이 `Mail`이면 늑대 갑옷만, `Fins`이면 물갈퀴 III이 붙은 늑대 갑옷을 입습니다. `Weed` 뒤에 붙입니다.
+
+```text
+python -B tests/paper/duel/water.py PAPER_DIR releases/TrailFang-3.94.0.jar out/fins --kinds escortMail,escortFins --wolves 2,3 --size 12
+```
+
 ## 3.92.0 물속 싸움과 강둑
 
 [측정값과 실행 명령](../results/3.92.0/README.md) · `duel/water.py`는 실제 체력을 가진 상대와 물에서 끝까지 싸웁니다. 물속의 습격자, 잠수한 상대, 물가에 선 상대, 배, 드라운드와 가디언 장면이 있고, 이름 끝이 `Weed`이면 해초와 켈프가 자란 물입니다. `climb`과 `land`는 높이가 다른 강둑 다섯 가지에 올라오는 시간과 미끄러진 횟수를 잽니다.

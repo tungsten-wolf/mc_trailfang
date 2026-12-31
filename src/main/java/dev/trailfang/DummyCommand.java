@@ -193,13 +193,15 @@ final class DummyCommand implements BasicCommand {
 
     private String wolfStateLabel(Companion c, Player owner) {
         Wolf w = c.wolf;
+        if (Vendetta.raiding(c)) return LocaleText.msg("복수하러 나감", "On a raid");
+        if (c.exile != null && c.exile.need() <= 1) return LocaleText.msg("복수를 마치고 돌아오는 중", "Returning from a raid");
         if (c.exile != null) return LocaleText.msg("숨어서 세력을 키우는 중", "Hiding and growing in number");
         if (w.isSitting()) {
             return LocaleText.msg("앉음", "Sitting");
         }
         if (w.getTarget() != null || c.focus != null) return LocaleText.msg("전투", "Combat");
         if (c.seekingOwnerForCare(owner)) return LocaleText.msg("부상(도움 요청)", "Low HP");
-        if (c.errand != null) return c.errand.hunt ? LocaleText.msg("사냥", "Hunting") : LocaleText.msg("번식", "Breeding");
+        if (c.errand != null) return c.errand.hunt ? LocaleText.msg("사냥", "Hunting") : c.errand.meal != null ? LocaleText.msg("먹이 줍기", "Gathering food") : LocaleText.msg("번식", "Breeding");
         if (c.sitHome != null) return LocaleText.msg("경비 대기", "Guarding");
         if (c.retreating) return LocaleText.msg("후퇴", "Retreating");
         return LocaleText.msg("추종", "Following");

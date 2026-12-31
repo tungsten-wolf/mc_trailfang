@@ -129,6 +129,12 @@ final class CombatEvents implements Listener {
         }
     }
 
+    /** Pets and villagers are only bitten on a raid. */
+    private boolean revenge(Wolf w, LivingEntity target) {
+        Companion c = this.app.wild == null ? null : this.app.pet(w);
+        return c != null && this.app.wild.permits(c, target);
+    }
+
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void damage(EntityDamageByEntityEvent e) {
         if (e.getDamager() instanceof Projectile shot && CombatRules.through(this.app, shot, e.getEntity())) {
@@ -152,7 +158,7 @@ final class CombatEvents implements Listener {
                 }
             }
         } else if (e.getDamager() instanceof Wolf w) {
-            if (w.isTamed() && e.getEntity() instanceof LivingEntity target && PackRelations.protectedPet(CombatRules.protectedMob(target), target, w)) {
+            if (w.isTamed() && e.getEntity() instanceof LivingEntity target && !this.revenge(w, target) && PackRelations.protectedPet(CombatRules.protectedMob(target), target, w)) {
                 e.setCancelled(true);
             } else if (e.getCause() == DamageCause.ENTITY_ATTACK) {
                 Companion c = this.app.pet(w);
@@ -466,7 +472,8 @@ final class CombatEvents implements Listener {
                             && (c.sitHome == null || c.bag.hasFood())
                             && (foe == null || !c.ownerId.equals(foe.getUniqueId()))
                             && (!playerFoe || !(hpAfter > this.app.cfg.retreat))
-                            && c.pressure.burst(this.app.time, e.getFinalDamage(), c.maxHP(), this.app.cfg.burstRatio)) {
+                            && c.pressure.burst(this.app.time, e.getFinalDamage(), c.maxHP(), this.app.cfg.burstRatio)
+                            && !LastStand.holds(c)) {
                             Location here = w.getLocation();
                             boolean known = foe instanceof LivingEntity && foe != w && foe.getWorld() == w.getWorld();
                             c.pressure.force(known ? foe.getUniqueId() : null, this.app.time, here.toVector(), known ? here.distance(foe.getLocation()) : 0.0);

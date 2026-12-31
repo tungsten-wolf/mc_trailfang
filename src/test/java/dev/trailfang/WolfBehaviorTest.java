@@ -711,7 +711,7 @@ public final class WolfBehaviorTest {
     }
 
     /** The closest a wolf gets to an enemy who swims a rectangle, 20 blocks away at first. */
-    private static double chase(int depthStrider, double pace) throws Exception {
+    private static double chase(int depthStrider) throws Exception {
         Stage stage = new Stage(CombatScenarioTest.emptyConfig(), true, 2.5);
         for (int x = -30; x <= 50; x++) for (int z = -30; z <= 40; z++) for (int y = 58; y <= 63; y++) {
             stage.game.blocks.put(CombatScenarioTest.cell(x, y, z), Material.WATER);
@@ -731,7 +731,7 @@ public final class WolfBehaviorTest {
         for (int t = 0; t < 400; t++) {
             stage.wolf().target = foe.entity;
             int leg = t / 50 % 4;
-            foe.at.add(leg == 0 ? pace : leg == 2 ? -pace : 0, 0, leg == 1 ? pace : leg == 3 ? -pace : 0);
+            foe.at.add(leg == 0 ? 0.16 : leg == 2 ? -0.16 : 0, 0, leg == 1 ? 0.16 : leg == 3 ? -0.16 : 0);
             stage.game.tick(stage.owner, stage.pack, stage.wolves, () -> { });
             stage.wolf().glide(depthStrider);
             least = Math.min(least, stage.wolf().at.distance(foe.at));
@@ -744,15 +744,43 @@ public final class WolfBehaviorTest {
             check(Pack.state(stage.pet()).swimmer.swimming(stage.game.app.time), "the wolf follows again when the swimmer gets away");
         }
         // Without it a wolf still lunges at an enemy who swims past within a block of its reach.
-        check(depthStrider > 0 ? strokes > 200 : strokes <= 40, "a plain wolf does not chase a swimmer who is faster than it is: " + strokes);
+        check(depthStrider > 0 ? strokes > 200 : strokes <= 40, "only Depth Strider allows a chase through open water: " + strokes);
         check(depthStrider == 0 || !stage.game.trace.toString().contains(" teleport "), "a swimming wolf is not called back to its owner");
         return least;
     }
 
     private static void testWaterChase() throws Exception {
-        double fast = chase(3, 0.16);
+        double fast = chase(3);
         check(fast < 1.7, "a wolf with Depth Strider catches a swimmer who starts 20 blocks away, closest " + fast);
-        chase(0, 0.28);
+        chase(0);
+    }
+
+    /** Whether the wounded pack goes on fighting a man who cuts the owner down in deep water. */
+    private static void testLastStand() throws Exception {
+        Stage stage = new Stage(CombatScenarioTest.emptyConfig(), true, 2.5, 4.5);
+        for (int x = -10; x <= 20; x++) for (int z = -10; z <= 10; z++) for (int y = 58; y <= 63; y++) {
+            stage.game.blocks.put(CombatScenarioTest.cell(x, y, z), Material.WATER);
+        }
+        stage.owner.at.setY(62.6);
+        for (var wolf : stage.wolves) wolf.at.setY(63.4);
+        CombatScenarioTest.Actor foe = stage.game.new Actor(Player.class, "raider", 6.5, 0.5, 20);
+        foe.at.setY(62.6);
+        for (Companion c : stage.pack) c.makeHostile(foe.uuid);
+        for (var wolf : stage.wolves) wolf.target = foe.entity;
+        Companion c = stage.pack.getFirst();
+        long now = stage.game.app.time;
+        check(!LastStand.holds(c), "a swimmer who has struck nobody is no reason to stay");
+        Pack.state(c).enemies.computeIfAbsent(foe.uuid, id -> new Pack.History()).ownerHit = now;
+        check(LastStand.holds(c) && !LastStand.finish(c, (Player) foe.entity), "two wolves in the water hold together in front of the owner");
+        stage.wolves.get(1).target = null;
+        check(!LastStand.holds(c), "a wolf alone may still save itself");
+        foe.health = 5;
+        check(LastStand.holds(c) && LastStand.finish(c, (Player) foe.entity), "it gives its life for the last bites");
+        stage.owner.at.setY(64);
+        for (int x = -10; x <= 1; x++) for (int z = -10; z <= 10; z++) for (int y = 58; y <= 63; y++) {
+            stage.game.blocks.put(CombatScenarioTest.cell(x, y, z), Material.STONE);
+        }
+        check(!LastStand.holds(c), "an owner on dry land needs no last stand");
     }
 
     enum Way { OPEN, HALL, TUNNEL, BRIDGE, CAUSEWAY }
@@ -973,20 +1001,19 @@ public final class WolfBehaviorTest {
             "intercept a moving target in water: " + size + " wolves, " + close + " close, " + bites + " bites");
         }
 
-        // An enemy who swims with the head under water is faster than a plain wolf in a fight. The wolf must not end up alone in the water.
+        // An enemy that swims on is faster. The wolf must not end up alone in the water.
         Lane crossing = new Lane(Way.OPEN, 2.5).enemy(10.5, 0.5);
         for (int x = 14; x <= 24; x++) for (int y = 58; y <= 63; y++) for (int z = -12; z <= 12; z++) {
             crossing.stage.game.blocks.put(CombatScenarioTest.cell(x, y, z), Material.WATER);
         }
         int wet = 0;
         for (int t = 0; t < 300; t++) {
-            double p = 0.28 * t % 20;
+            double p = 0.16 * t % 20;
             double x = 11.5 + (p < 10 ? p : 20 - p);
             crossing.step(x, 0.5, p < 10 ? EAST : WEST);
             wet += crossing.stage.wolf().in(Material.WATER) ? 1 : 0;
         }
-        // It may bite him as he passes the lip, and comes back out.
-        check(wet <= 60 && !crossing.stage.wolf().in(Material.WATER), "a wolf without Depth Strider does not swim after a faster swimmer, " + wet + " ticks in water");
+        check(wet == 0, "a wolf without Depth Strider does not swim after a faster swimmer, " + wet + " ticks in water");
     }
 
     private static void testNarrowFollow() throws Exception {
@@ -1458,6 +1485,7 @@ public final class WolfBehaviorTest {
         testArrowReaction();
         testWeave();
         testWaterChase();
+        testLastStand();
         testSentryAlarm();
         testNarrowChase();
         testWaterRefuge();
