@@ -88,8 +88,9 @@ final class RecallCheck implements TrailChecks.Scenario {
         }
         for(Component child:c.children())read(child);
     }
-    private void cmd(String text){
-        if(!Bukkit.dispatchCommand(master.bukkit,"tf "+text))throw new AssertionError("command "+text);
+    private void cmd(String text){run("tf "+text);}
+    private void run(String text){
+        if(!Bukkit.dispatchCommand(master.bukkit,text))throw new AssertionError("command "+text);
         master.drain();
     }
     private void send(Test k,boolean shortForm){
@@ -226,7 +227,8 @@ final class RecallCheck implements TrailChecks.Scenario {
             case 10 -> {
                 if(buttons()!=offered)throw new AssertionError("button beside the owner");
                 Bukkit.getEntity(rows.get(Test.SINGLE).uuid).teleport(home.clone().add(17,0,0));
-                cmd("wolves");
+                // The short name shows the same list.
+                run("wolves");
                 next=t+1;
                 stage++;
                 return false;
@@ -236,7 +238,7 @@ final class RecallCheck implements TrailChecks.Scenario {
                 // It would walk back by itself. The call brings it in this very tick.
                 Entity wolf=Bukkit.getEntity(rows.get(Test.SINGLE).uuid);
                 double before=wolf.getLocation().distance(home);
-                send(Test.SINGLE,false);
+                run("wolves call "+rows.get(Test.SINGLE).uuid);
                 if(before<12 || !home(rows.get(Test.SINGLE)))throw new AssertionError("a standing wolf did not come from "+before);
                 return true;
             }

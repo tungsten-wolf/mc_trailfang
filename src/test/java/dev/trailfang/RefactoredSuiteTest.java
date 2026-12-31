@@ -1726,6 +1726,11 @@ public final class RefactoredSuiteTest {
             check(cmd.suggest(ownerStack, new String[]{"wolves", "call", ""}).equals(List.of(unloadedId.toString().substring(0, 8), "all"))
                     && !cmd.suggest(ownerStack, new String[]{""}).contains("recall"), "Calling is completed after /tf wolves, not as a command of its own");
             check(glowingCalls.get() == 3, "/tf wolves applied 5s GLOWING ping to all 3 nearby wolves");
+            ownerMsgs.clear();
+            cmd.wolves().execute(ownerStack, new String[0]);
+            check(String.join("\n", ownerMsgs).equals(wolvesOut), "/wolves prints the list of /tf wolves");
+            check(cmd.wolves().suggest(ownerStack, new String[0]).equals(List.of("detail", "call"))
+                    && cmd.wolves().suggest(ownerStack, new String[]{"call", "a"}).equals(List.of("all")), "/wolves completes like /tf wolves");
 
             // /tf trust remove + add + forgive
             ownerMsgs.clear();
