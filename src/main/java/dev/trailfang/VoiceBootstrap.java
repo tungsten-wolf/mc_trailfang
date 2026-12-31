@@ -25,7 +25,8 @@ import org.bukkit.inventory.EquipmentSlotGroup;
 public final class VoiceBootstrap implements PluginBootstrap {
     static final TypedKey<Enchantment> BITE = key("bite"), SPRINT = key("sprint"), RESIST = key("resistance");
     static final List<TypedKey<Enchantment>> CHOICES = List.of(BITE, SPRINT, RESIST);
-    static final Set<String> SLOTS = Set.of("respiration", "aqua_affinity", "depth_strider",
+    // Without aqua affinity, which only speeds up digging and so does nothing for a wolf.
+    static final Set<String> SLOTS = Set.of("respiration", "depth_strider",
             "soul_speed", "frost_walker", "feather_falling", "binding_curse");
     private static volatile LocaleText.BootstrapOptions bootstrapOptions = LocaleText.readBootstrapOptions((File) null);
 

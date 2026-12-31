@@ -41,6 +41,7 @@ bash tests/paper/watch/run.sh PAPER_DIR releases/TrailFang-3.68.0.jar seat.log S
 - **`RescueProbe`**는 구덩이의 용암, 가루눈, 물, 공허에 빠진 늑대가 주인에게 갈 수 없을 때 주변의 안전한 땅으로 피하는지, 경비가 나중에 자리로 돌아가는지 봅니다. 불붙은 늑대를 주인, 친구, 낯선 사람이 때리는 장면도 있습니다. `FOE`와 `FOE_FAR`는 주인의 검이 불을 끌 때 뒤의 성체 허스크가 사거리 안에 있는 경우에만 피해를 주어야 합니다. 검을 휘두른 그 순간의 피해만 셉니다.
 - 용암 위에서 잠깐 떠오르는 경비의 [구조 시간](../../results/3.90.0/bodies/rescue.csv)은 `pits.py`로, 바닥을 복구하거나 그대로 두었을 때 [다시 앉은 위치](../../results/3.90.0/bodies/repair.csv)는 `repair.py`로 확인합니다. `-Drescue.trace=true`는 170틱까지의 기록을 남기고, `-Drescue.pairs=12`는 12쌍의 경비만 시험합니다. 여기에 `-Drescue.noRepair=true`를 추가하면 바닥을 복구하지 않습니다.
 - **`GearProbe`**: 갑옷 여덟 가지를 입은 늑대를 죽을 때까지 때리고, 실제 횟수를 `Might`가 예상한 횟수와 비교합니다.
+- **`CoatProbe`**: 책으로 붙일 수 있는 마법마다 갑옷을 하나씩 입혀 피해 12종, 물속과 영혼 모래의 능력치, 얼음, 반격, 밀치기, 가위와 사망을 마법 없는 갑옷과 비교합니다. `NOTHING`이면 달라진 것이 없습니다. 밀치기는 마지막의 `pushes`로 봅니다. 기본은 바닐라 갑옷이고 `JAVA_TOOL_OPTIONS=-Dcoat=iron`이면 철 갑옷입니다.
 - **`ShellProbe`**: 거북 인갑 갑옷을 입은 늑대를 맨몸, 물갈퀴 III과 호흡 III을 붙인 갑옷과 비교합니다. 헤엄치는 주인 따라가기, 바닥에 머무는 주인, 바닥의 드라운드, 물속에 갇혔을 때 숨이 줄기 시작하는 때를 봅니다.
 - **`WearProbe`**: 내구성 I~III을 붙인 바닐라와 철 늑대 갑옷을 조건마다 4,000번 때려 닳는 양을 재고, 게임이 흉갑과 곡괭이에서 아끼는 양과 비교합니다. `equipment.unbreaking-as-armor`를 켜고 끄며 봅니다. 3.84.5에는 이 설정이 없어 바닐라 갑옷이 도구처럼 나옵니다.
 - **`TemperamentProbe`**: 집에 머무는 손님, 블록을 부수는 손님, 주인을 때리는 플레이어를 `JAVA_TOOL_OPTIONS="-Dtemper=lenient"`, `normal`, `exclusive`로 비교합니다.

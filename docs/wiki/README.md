@@ -32,7 +32,9 @@
 
 **3.94.0**에서는 전투 중의 수영 속도를 3.92.0 이전으로 되돌리고, 늑대들이 [깊은 물에서 공격받는 주인](플레이어-전투.md) 곁에서 흩어지지 않고 함께 적을 막습니다. [바뀐 점과 비교](https://github.com/tungsten-wolf/mc_trailfang/blob/main/docs/RELEASE-3.94.0.md)
 
-3.92.1부터 [늑대 갑옷](갑옷과-마법.md)에 수선을 붙일 수 없습니다. [바뀐 점](https://github.com/tungsten-wolf/mc_trailfang/blob/main/docs/RELEASE-3.92.1.md)
+3.92.2부터 [늑대 갑옷](갑옷과-마법.md)에 효과가 없는 친수성을 붙일 수 없습니다. [마법마다 확인한 효과](https://github.com/tungsten-wolf/mc_trailfang/blob/main/docs/RELEASE-3.92.2.md)
+
+3.92.1부터 늑대 갑옷에 수선을 붙일 수 없습니다. [바뀐 점](https://github.com/tungsten-wolf/mc_trailfang/blob/main/docs/RELEASE-3.92.1.md)
 
 3.92.0에서는 늑대가 [물속에서 싸우는 적](플레이어-전투.md)에게 빠르게 헤엄쳐 가고, 숨을 참고 내려가 뭅니다. 한 칸 높은 [강둑](이동과-구조.md)에는 한 번에 뛰어오릅니다. [바뀐 점과 비교](https://github.com/tungsten-wolf/mc_trailfang/blob/main/docs/RELEASE-3.92.0.md)
 
