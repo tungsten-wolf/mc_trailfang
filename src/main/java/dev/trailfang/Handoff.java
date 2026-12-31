@@ -24,6 +24,7 @@ final class Handoff {
                 || w.isInLava() || w.getFireTicks() > 0 || w.getRemainingAir() < 160 || c.motion.airborne()
                 || w.isLeashed() || c.diving.active || c.reflex.leads(now) || Math.abs(a.getY() - b.getY()) > 2.5)
             return false;
+        if (role.siege.holds(c, now)) return false;
         var h = s.enemy(p.getUniqueId());
         if (p.getHealth() + p.getAbsorptionAmount() <= 6 || d <= bite && c.nextAttack <= now + 1
                 || !Stride.inside(c, p, a) || c.ownerSneaking())
