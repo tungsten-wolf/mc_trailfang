@@ -362,7 +362,17 @@ final class Exile {
                     heir != null ? heir : Losses.Post.at(c.ownerId, seat), Set.copyOf(foes)));
             if (c.grudge.foes.remove(p.getUniqueId())) c.saveGrudge();
         }
-        this.move(band, all, spot, fresh, now);
+        // Below ground there are few ways out, and none to spare for a last look.
+        this.move(band, all, spot, fresh && !below(first.wolf.getLocation()), now);
+        // One enemy cannot run after all of them when each takes another way first.
+        if (below(first.wolf.getLocation())) for (int i = 1; i < all.size(); i++) {
+            Companion c = all.get(i);
+            Location aside = this.burrow(c, p, i);
+            if (aside == null || c.errand == null || c.errand.place == null || aside.distance(spot) < 12) continue;
+            Errand on = new Errand(aside, now);
+            on.then = c.errand.place;
+            c.errand = on;
+        }
         if (fresh) this.app.wild.vendetta.owe(first.ownerId, p.getUniqueId(), Vendetta.FLIGHT);
     }
 
@@ -469,10 +479,16 @@ final class Exile {
 
     /** In a cave most places are behind rock. Only one with a way to it is any use. */
     private Location burrow(Companion c, Player p) {
+        return this.burrow(c, p, 0);
+    }
+
+    /** The turn makes those of one band look in different directions. */
+    private Location burrow(Companion c, Player p, int turn) {
         World world = c.wolf.getWorld();
         Location from = c.wolf.getLocation(), foe = p.getLocation(), best = null;
-        double bearing = Math.atan2(from.getZ() - foe.getZ(), from.getX() - foe.getX()), most = from.distance(foe) + 6;
-        int asked = 0;
+        double bearing = Math.atan2(from.getZ() - foe.getZ(), from.getX() - foe.getX()) + (turn + 1) / 2 * (turn % 2 == 0 ? 1 : -1) * Math.PI / 4;
+        double most = from.distance(foe) + 6;
+        int asked = turn == 0 ? 0 : 4;
         for (int far : BELOW) for (int i = 0; i < 9 && asked < 10; i++) {
             double a = bearing + (i + 1) / 2 * (i % 2 == 0 ? 1 : -1) * Math.PI / 7;
             Location spot = floor(world, (int) Math.floor(from.getX() + Math.cos(a) * far), (int) Math.floor(from.getZ() + Math.sin(a) * far), from.getY(), 8);

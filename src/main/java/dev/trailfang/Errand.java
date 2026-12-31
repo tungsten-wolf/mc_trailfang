@@ -126,6 +126,7 @@ final class Errand {
 
     static final class Walk extends WolfGoal {
         private final Companion pet;
+        private boolean dodging;
 
         private Walk(Companion c) {
             super(c);
@@ -159,8 +160,9 @@ final class Errand {
         boolean canStart() {
             Companion c = this.pet;
             if (GuardPatrol.marching(c)) return true;
-            return c.errand != null && c.free() && c.escape == null && c.wolf.getTarget() == null && !c.motion.airborne()
-                && (c.errand.place != null ? c.errand.place.getWorld() == c.wolf.getWorld() : c.errand.aim().isValid() && c.errand.aim().getWorld() == c.wolf.getWorld());
+            return c.errand != null && c.free() && c.wolf.getTarget() == null && !c.motion.airborne()
+                // Without its owner the goal for sitting would hold it next to the lava.
+                && (c.escape != null ? c.goal != null && c.wolf.isOnGround() && c.goal.canStart() : c.errand.place != null ? c.errand.place.getWorld() == c.wolf.getWorld() : c.errand.aim().isValid() && c.errand.aim().getWorld() == c.wolf.getWorld());
         }
 
         @Override
@@ -172,6 +174,12 @@ final class Errand {
             }
             Errand e = c.errand;
             if (e == null) return;
+            if (c.escape != null) {
+                this.dodging = true;
+                c.goal.tick();
+                return;
+            }
+            this.stopDodging();
             Wolf w = c.wolf;
             long now = c.app.time;
             Pathfinder nav = w.getPathfinder();
@@ -213,8 +221,15 @@ final class Errand {
             if (leg.path() != null) nav.moveTo(leg.path(), Pace.WALK);
         }
 
+        private void stopDodging() {
+            if (!this.dodging) return;
+            this.dodging = false;
+            this.pet.goal.stop();
+        }
+
         @Override
         void end() {
+            this.stopDodging();
             this.pet.wolf.getPathfinder().stopPathfinding();
         }
     }

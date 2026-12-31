@@ -96,9 +96,9 @@ public final class HideProbe extends JavaPlugin implements org.bukkit.event.List
         int x0 = 0, z0 = (int) Math.floor(l.z);
         if (l.scene == Scene.NETHER) {
             // Solid ground of six by six, somewhere in the middle.
-            search: for (int r = 0; r < 60; r++) for (int x = -r; x <= r; x += 3) for (int z = z0 - r; z <= z0 + r; z += 3) for (int y = 40; y < 90; y++) {
+            search: for (int r = 0; r < 90; r += 3) for (int x = -r; x <= r; x += 3) for (int z = z0 - r; z <= z0 + r; z += 3) for (int y = 33; y < 110; y++) {
                 boolean good = true;
-                for (int i = -6; i <= 4 && good; i++) for (int k = 0; k < 4 && good; k++) good = room(l.world, x + i, y, z + k);
+                for (int i = -5; i <= 3 && good; i++) for (int k = 0; k < 3 && good; k++) good = room(l.world, x + i, y, z + k);
                 if (good) { x0 = x; z0 = z; l.y = y; break search; }
             }
             if (l.y == Y) throw new IllegalStateException("no ground");
