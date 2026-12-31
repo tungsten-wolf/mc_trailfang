@@ -40,7 +40,7 @@ final class BridgeApproach {
         if(!Traversal.loaded(side))return false;
         var foot=side.getBlock().getRelative(BlockFace.DOWN);
         return side.getBlock().isPassable() && (foot.getType().isAir() ||
-                foot.getType()==org.bukkit.Material.WATER);
+                Waterline.wet(foot.getType()));
     }
 
     // Limit the special case to a continuous strip with drops or walls on both

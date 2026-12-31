@@ -4,6 +4,15 @@ TrailFang의 [기본 대련](duel/README.md), [폭발물·붕괴·연속 피격�
 
 TrailFang 자체의 빌드와 오프라인 검사는 저장소 루트에서 `python scripts/test.py`로 실행합니다. 처음에는 [빌드 안내](../../README.md#빌드)를 따라 의존성을 준비하세요. 이 폴더는 실제 Paper의 충돌과 경로, 피해 이벤트를 보는 별도 실험입니다.
 
+## 3.92.0 물속 싸움과 강둑
+
+[측정값과 실행 명령](../results/3.92.0/README.md) · `duel/water.py`는 실제 체력을 가진 상대와 물에서 끝까지 싸웁니다. 물속의 습격자, 잠수한 상대, 물가에 선 상대, 배, 드라운드와 가디언 장면이 있고, 이름 끝이 `Weed`이면 해초와 켈프가 자란 물입니다. `climb`과 `land`는 높이가 다른 강둑 다섯 가지에 올라오는 시간과 미끄러진 횟수를 잽니다.
+
+```text
+python -B tests/paper/duel/water.py PAPER_DIR releases/TrailFang-3.92.0.jar out/water --size 8
+python -B tests/paper/duel/water.py PAPER_DIR releases/TrailFang-3.92.0.jar out/climb --kinds climb,land
+```
+
 ## 3.91.1 물가 위의 돌출부와 청크 대기
 
 [검사별 실행 방법](../results/3.91.1/README.md)에서 `cape`는 물에 접한 절벽, `ford`는 평지·반블록과 다리, `field`는 자연 생성 지형을 비교합니다. `--routes`는 경로 대기 상태를, `--exits`는 선택한 출구 좌표를 기록합니다. `restart --hold`에서는 여러 주인이 동시에 늑대를 부를 때 다른 작업이 청크 한도를 점유한 시간을 바꿉니다. `--preload-arena`는 대련 검사 월드의 시작 영역을 미리 읽는 선택 사항입니다.

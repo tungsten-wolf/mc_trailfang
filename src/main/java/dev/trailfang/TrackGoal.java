@@ -212,6 +212,13 @@ final class TrackGoal extends WolfGoal {
         this.pet.pursuit.reset();
     }
 
+    /** The wolf stands somewhere that its path knows nothing about. */
+    void replan() {
+        this.previous = null;
+        this.nextPath = 0L;
+        this.movedAt = this.app.time;
+    }
+
     // The two may briefly come together in the dip of a trail.
     // Rejoin a continuing run up or down the next slope. A stationary
     // owner or wolves idling on the level keep their usual spacing.

@@ -112,7 +112,7 @@ final class Fire extends WolfGoal {
         int x = at.getBlockX();
         int y = at.getBlockY();
         int z = at.getBlockZ();
-        if (world.getBlockAt(x, y, z).getType() != Material.WATER) {
+        if (!Waterline.wet(world.getBlockAt(x, y, z).getType())) {
             return false;
         }
 
@@ -152,7 +152,7 @@ final class Fire extends WolfGoal {
                                 int y = here.getBlockY() + level;
                                 if (y > world.getMinHeight()
                                     && y + 1 < world.getMaxHeight()
-                                    && world.getBlockAt(x, y, z).getType() == Material.WATER) {
+                                    && Waterline.wet(world.getBlockAt(x, y, z).getType())) {
                                     Location spot = new Location(world, x + 0.5, y, z + 0.5);
                                     double distanceSquared = spot.distanceSquared(here);
                                     if (!(Pack.waterCost(spot, here, this) >= bestCost)

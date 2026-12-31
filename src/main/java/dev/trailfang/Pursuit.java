@@ -81,7 +81,7 @@ final class Pursuit {
                 aim.setY(baseY);
                 for (int y:new int[]{0,1,-1,2,-2,3,-3}) {
                     Location at=aim.clone().add(0,y,0);
-                    if (Landing.platform(at) || Landing.safeStep(at) && at.getBlock().getType()==Material.WATER) return at;
+                    if (Landing.platform(at) || Landing.safeStep(at) && Waterline.wet(at.getBlock().getType())) return at;
                 }
             }
         }

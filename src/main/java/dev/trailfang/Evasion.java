@@ -178,7 +178,7 @@ final class Evasion {
     }
 
     static boolean shallow(Companion c,Location p,Location hazard) {
-        if(!Traversal.loaded(p) || p.getBlock().getType()!=Material.WATER || PvpTactics.nearAvoid(p,hazard) ||
+        if(!Traversal.loaded(p) || !Waterline.wet(p.getBlock().getType()) || PvpTactics.nearAvoid(p,hazard) ||
                 !p.getWorld().getWorldBorder().isInside(p) || !Landing.safeStep(p) || c.hazardAt(p))return false;
         var floor=p.clone().subtract(0,1,0).getBlock();
         var head=p.clone().add(0,1,0).getBlock();

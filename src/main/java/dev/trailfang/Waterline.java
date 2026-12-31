@@ -12,10 +12,16 @@ import com.destroystokyo.paper.entity.Pathfinder;
 final class Waterline {
     private Waterline() {}
 
+    /** Water that a wolf swims in. Rivers and lakes are full of plants, and such a block does not report WATER as its type. */
+    static boolean wet(Material type) {
+        return type==Material.WATER || type==Material.SEAGRASS || type==Material.TALL_SEAGRASS ||
+                type==Material.KELP || type==Material.KELP_PLANT;
+    }
+
     static int surface(Location at) {
         if(!Traversal.loaded(at))return Integer.MIN_VALUE;
-        if(at.getBlock().getType()==Material.WATER)return at.getBlockY()+1;
-        if(at.clone().subtract(0,1,0).getBlock().getType()==Material.WATER)return at.getBlockY();
+        if(Waterline.wet(at.getBlock().getType()))return at.getBlockY()+1;
+        if(Waterline.wet(at.clone().subtract(0,1,0).getBlock().getType()))return at.getBlockY();
         return Integer.MIN_VALUE;
     }
 

@@ -41,11 +41,35 @@ final class Diving {
         return wolf.canBreatheUnderwater() || wolf.hasPotionEffect(PotionEffectType.WATER_BREATHING);
     }
 
-    static boolean tooDeep(int layers, boolean breathing) {
-        return !breathing && layers > 4;
+    /** How long a blow from below counts as an attack that is still going on. */
+    private static final int BELOW = 100;
+    /** Water over the eyes of an enemy whom a wolf without a diving coat still reaches and leaves in one breath. */
+    private static final int BREATH_DEPTH = 8;
+
+    /**
+     * An enemy under the surface wounds the owner or the pack, and the teeth do not reach it from above. A wolf without a
+     * diving coat holds its breath for that. The usual air limits send it back up in time.
+     */
+    static boolean called(Companion c) {
+        Wolf w = c.wolf;
+        LivingEntity aim = w.getTarget();
+        if (!c.app.cfg.rescueDive || c.app.cfg.swimSpeed <= 0 || aim == null || !w.isInWater() || !aim.isUnderWater()
+                || c.restricted || c.transferring || c.returningHome || c.emergencyRescue || !c.canFight()) return false;
+        if (aim instanceof Player p) {
+            Pack.State s = Pack.data.get(c);
+            Pack.History h = s == null ? null : s.enemies.get(p.getUniqueId());
+            return h != null && c.app.time - Math.max(h.ownerHit, h.packHit) <= BELOW && !beyond(p.getEyeLocation(), BREATH_DEPTH);
+        }
+        return aim instanceof org.bukkit.entity.Mob m && m.getTarget() != null
+            && (c.ownerId.equals(m.getTarget().getUniqueId()) || c.app.pets.containsKey(m.getTarget().getUniqueId()));
     }
 
     static boolean deep(Location eyes) {
+        return beyond(eyes, 4);
+    }
+
+    /** More than this many blocks of water over these eyes. */
+    private static boolean beyond(Location eyes, int limit) {
         World world = eyes.getWorld();
         int x = eyes.getBlockX();
         int y = eyes.getBlockY();
@@ -54,14 +78,13 @@ final class Diving {
             return true;
         }
 
-        int layer;
-        for (layer = 0; layer < 5; layer++) {
+        for (int layer = 0; layer <= limit; layer++) {
             if (y + layer >= world.getMaxHeight() || world.getFluidData(x, y + layer, z).getFluidType() != Fluid.WATER) {
                 return false;
             }
         }
 
-        return tooDeep(layer, false);
+        return true;
     }
 
     static float swimYaw(double vx, double vz, float current) {
@@ -341,7 +364,7 @@ final class Diving {
             );
             Location at = w.getLocation();
             Vector toward = ready ? aim.getLocation().toVector().subtract(at.toVector()) : new Vector();
-            if (ready && !unlimited && !(aim instanceof Player) && deep(aim.getEyeLocation())) {
+            if (ready && !unlimited && !(aim instanceof Player) && beyond(aim.getEyeLocation(), called(c) ? BREATH_DEPTH : 4)) {
                 ready = false;
             }
 
@@ -398,7 +421,7 @@ final class Diving {
             w.setVelocity(
                 toward.lengthSquared() < stopSq
                     ? current.multiply(0.35).setY(Math.clamp(toward.getY() * 0.12 - 0.025, -0.11, 0.1))
-                    : steer(current, toward, c.ownerId.equals(aim.getUniqueId()) ? c.app.cfg.followSwimSpeed : Pace.WALK, c.motion.fins())
+                    : steer(current, toward, c.ownerId.equals(aim.getUniqueId()) ? c.app.cfg.followSwimSpeed : Pace.WALK + c.app.cfg.combatSwim, c.motion.fins())
             );
             return true;
         }

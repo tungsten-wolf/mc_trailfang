@@ -49,6 +49,7 @@ final class Companion {
     long crowdedUntil;
     long pushedAt = -1L;
     final Diving diving = new Diving();
+    final WaterHop hop = new WaterHop();
     final Shoved shoved = new Shoved();
     StepAside aside;
     final Pantry bag;
@@ -253,6 +254,7 @@ final class Companion {
         this.rest.reset();
         this.aside = null;
         this.diving.reset();
+        this.hop.reset();
         this.memory.clear();
         this.melee.clear();
         this.kite = null;

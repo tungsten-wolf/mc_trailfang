@@ -56,6 +56,23 @@ final class Surf {
         return ahead>0?Math.max(0,2.6-Math.hypot(dx-ahead*x,dz-ahead*z))*2.45:0;
     }
 
+    /** What it costs to climb out here in front of his weapon. From solid ground he strikes at every wolf that comes up
+     * to the lip, and it cannot bite back from the water: another piece of the bank is worth a longer swim. */
+    private static double covered(Companion c,Player p,Location pad){
+        if(p.isInWater())return Hunt.inReach(c,p,pad,.22)?1.4:0;
+        return Hunt.inReach(c,p,pad,GUARDED)?LONGER:0;
+    }
+    private static final double GUARDED=1.1,LONGER=7;
+    private long rethink;
+
+    /** He has walked along the bank to the place where this wolf wants to climb out. */
+    private boolean blocked(Companion c,Player p,Location at,long t){
+        if(exit==null || t<rethink || p.isInWater() || at.distanceSquared(exit)<1.7*1.7 ||
+                !Hunt.inReach(c,p,exit,.6) || !c.wolf.hasLineOfSight(p))return false;
+        rethink=t+14;
+        return true;
+    }
+
     // A ray fan misses one-block refuges between its spokes. Consider
     // nearby dry pads in rings only when an open-water return is
     // missing or long. Cap work and retain all channel and guard checks.
@@ -65,7 +82,7 @@ final class Surf {
 
     private Location refuge(Companion c,Player p,Location at,Location hazard,Location best,int top,double cost,boolean pressed){
         if(!c.wolf.isInWater() || c.wolf.isUnderWater() || !Traversal.loaded(at) ||
-                at.clone().subtract(0,1,0).getBlock().getType()!=Material.WATER ||
+                !Waterline.wet(at.clone().subtract(0,1,0).getBlock().getType()) ||
                 best!=null && at.distanceSquared(best)<=16)return best;
         Location center=p.getLocation();
         double gap=at.distance(center);
@@ -76,13 +93,13 @@ final class Surf {
                 int dx=face==0?ring:face==1?-ring:face==2?edge:-edge;
                 int dz=face==0?edge:face==1?-edge:face==2?-ring:ring;
                 int x=at.getBlockX()+dx,z=at.getBlockZ()+dz;
-                if(!world.isChunkLoaded(x>>4,z>>4) || world.getBlockAt(x,top-1,z).getType()==Material.WATER)continue;
+                if(!world.isChunkLoaded(x>>4,z>>4) || Waterline.wet(world.getBlockAt(x,top-1,z).getType()))continue;
                 Location pad=new Location(world,x+.5,top,z+.5);
                 if(!pad.getBlock().isPassable() && !slab(pad))continue;
                 double distance=at.distance(pad);
                 if(distance>=cost || distance>10.5 || best!=null && distance+.45>=at.distance(best))continue;
                 double score=distance+penalty(pad,c.app.time)+Math.max(0,gap-pad.distance(center))*1.65+
-                        (Hunt.inReach(c,p,pad,.22)?1.4:0);
+                        covered(c,p,pad);
                 if(pressed && gap<5.5){
                     double span=Math.sqrt(OwnerIntent.horizontalSquared(at,pad));
                     score+=exposure(at,center,(pad.getX()-at.getX())/span,(pad.getZ()-at.getZ())/span,span);
@@ -117,7 +134,7 @@ final class Surf {
         if(h==null || h.direct!=knock || h.pushed!=knock || !Stride.inside(c,p,at))return false;
         double reach=Tactics.meleeReach(w,p);
         if(at.distanceSquared(p.getLocation())>reach*reach || !Traversal.loaded(at) ||
-                at.getBlock().getType()!=Material.WATER || c.hazardAt(at))return false;
+                !Waterline.wet(at.getBlock().getType()) || c.hazardAt(at))return false;
         Location head=at.clone().add(0,1,0);
         if(!head.getBlock().isPassable() || head.getBlock().isLiquid() || c.hazardAt(head) ||
                 at.clone().subtract(0,1,0).getBlock().getType()==Material.MAGMA_BLOCK)return false;
@@ -183,7 +200,7 @@ final class Surf {
         double rise=pad.getY()-pad.getBlockY();
         if(rise!=0 && (rise!=.5 || !slab(pad) || Traversal.surface(c,pad,.001,.001)==null))return false;
         if(from.distanceSquared(pad)>66 && (!Traversal.loaded(from) ||
-                from.clone().subtract(0,1,0).getBlock().getType()!=Material.WATER))return false;
+                !Waterline.wet(from.clone().subtract(0,1,0).getBlock().getType())))return false;
         return surfacePath(c,p,from,pad,hazard,true);
     }
 
@@ -206,7 +223,7 @@ final class Surf {
                     PvpTactics.nearAvoid(a,hazard) || c.hazardAt(a) ||
                     c.wolf.collidesAt(a))return false;
             Location lower=a.clone().subtract(0,1,0);
-            if(lower.getBlock().getType()==Material.WATER) {
+            if(Waterline.wet(lower.getBlock().getType())) {
                 if((!land || i<n-4) && c.wolf.collidesAt(a.clone().subtract(0,.55,0)))return false;
                 if(c.hazardAt(lower) || PvpTactics.nearAvoid(lower,hazard) ||
                         lower.clone().subtract(0,1,0).getBlock().getType()==Material.MAGMA_BLOCK)return false;
@@ -222,10 +239,10 @@ final class Surf {
         Location origin=at.toBlockLocation().add(.5,0,.5),center=p.getLocation(),best=null;
         origin.setY(top);
         double cost=Double.POSITIVE_INFINITY;
+        double gap=at.distance(center);
         // A momentary loss of sight must not strand a wolf already trying
         // to complete a long return. Only the exit search is extended.
-        boolean extended=(pressed || blocked!=null && c.app.time<until) && at.clone().subtract(0,1,0).getBlock().getType()==Material.WATER;
-        double gap=at.distance(center);
+        boolean extended=(pressed || !p.isInWater() && gap<9 || blocked!=null && c.app.time<until) && Waterline.wet(at.clone().subtract(0,1,0).getBlock().getType());
         for(int i=0;i<16;i++) {
             double x=Math.cos(i*Math.PI/8),z=Math.sin(i*Math.PI/8);
             for(int j=1;j<=(extended?16:8) && j<cost+1;j++) {
@@ -234,7 +251,7 @@ final class Surf {
                 if(Waterline.surface(pad)==top)continue;
                 double score=at.distance(pad)+penalty(pad,c.app.time)+
                         Math.max(0,gap-pad.distance(center))*1.65+
-                        (Hunt.inReach(c,p,pad,.22)?1.4:0);
+                        covered(c,p,pad);
                 if(pressed && gap<5.5) {
                     // Favour an angled exit past the attacker. Score only
                     // the first few blocks, not an unseen future attack.
@@ -332,7 +349,7 @@ final class Surf {
     private Location around(Companion c,Player p,Location at,Location hazard,Location bank) {
         Location enemy=p.getLocation();
         if(at.distanceSquared(enemy)>16 || at.distanceSquared(bank)<16 ||
-                at.clone().subtract(0,1,0).getBlock().getType()!=Material.WATER)return null;
+                !Waterline.wet(at.clone().subtract(0,1,0).getBlock().getType()))return null;
         double d=Math.sqrt(OwnerIntent.horizontalSquared(at,bank));
         double x=(bank.getX()-at.getX())/d,z=(bank.getZ()-at.getZ())/d;
         double dx=enemy.getX()-at.getX(),dz=enemy.getZ()-at.getZ();
@@ -422,7 +439,7 @@ final class Surf {
         int count=0;
         for(int i=0;i<4;i++){
             Location test=bank.clone().add(i==0?1:i==1?-1:0,-1,i==2?1:i==3?-1:0);
-            if(Traversal.loaded(test) && test.getBlock().getType()==Material.WATER)count++;
+            if(Traversal.loaded(test) && Waterline.wet(test.getBlock().getType()))count++;
         }
         return count>=3;
     }
@@ -503,7 +520,7 @@ final class Surf {
         if(d<25 || d>196 || at.distanceSquared(exit)<9 || exit.distanceSquared(foe)<81 ||
                 !c.wolf.hasLineOfSight(p) || !Traversal.loaded(foe) || !Stride.inside(c,p,foe) ||
                 Math.abs(foe.getY()-exit.getY())>.03 || !Stride.dry(c,p,foe,null) ||
-                at.clone().subtract(0,1,0).getBlock().getType()!=Material.WATER || Bank.land(exit,foe) ||
+                !Waterline.wet(at.clone().subtract(0,1,0).getBlock().getType()) || Bank.land(exit,foe) ||
                 Hunt.along(at,foe,foe.getDirection().setY(0))>=-.2*Math.sqrt(d))return;
         var origin=foe.toBlockLocation().add(.5,0,.5);
         double best=Math.min(16,at.distance(exit)+9);
@@ -546,6 +563,7 @@ final class Surf {
             // back through the opponent. Recheck once, not on every turn.
             exit=null;
         }
+        if(blocked(c,p,at,t))exit=null;
         boolean diverted=alternate!=null && exit==alternate;
         if(diverted && (hazard!=null || pressed || !Stride.clear(c,p,at,exit) || !Perch.guardRoom(c,exit)) ||
                 !channel(c,p,at,exit,hazard,true)) {
@@ -566,7 +584,7 @@ final class Surf {
         double speed=c.app.cfg.chaseSpeed*c.app.cfg.swimSpeed;
         if(!pressed || t-h.direct>22 || t-h.ownBite<=6 || h.pushed!=h.direct ||
                 h.chain<2 && at.distanceSquared(exit)<=66 ||
-                at.clone().subtract(0,1,0).getBlock().getType()!=Material.WATER ||
+                !Waterline.wet(at.clone().subtract(0,1,0).getBlock().getType()) ||
                 t-h.direct>16 && corner(c,at,exit,p.getLocation())==0)bend=null;
         else {
             if(bend!=null && (bend.getWorld()!=at.getWorld() || bend.getY()!=exit.getBlockY() ||
