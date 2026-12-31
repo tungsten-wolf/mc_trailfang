@@ -8,8 +8,8 @@
 
 - 기능, 조작, 명령어, 권한, 설정 기본값 또는 호환성이 바뀌면 해당 사용자 안내와 설정 사전, 문제 해결 예시를 실제 코드와 대조합니다. 배포 버전과 설치 링크도 확인합니다.
 - [메인의 위키 원본](docs/wiki/README.md)을 기능과 같은 변경에 포함합니다. 같은 폴더의 문서는 상대 경로로 연결하고 `README.md`와 `_Sidebar.md`에서 전체 기능에 접근할 수 있게 유지합니다. 새 기능은 설정이 없어도 [기능 목록](docs/wiki/기능-목록.md)에 한 줄로 적습니다. 문서는 표와 짧은 문장으로 쓰고, 버전별 이야기와 실험 수치는 `업데이트.md`나 접는 칸으로 옮깁니다.
-- `python -B scripts/check_wiki.py`로 버전·설정·링크를 대조합니다. 별도 [GitHub Wiki](https://github.com/tungsten-wolf/mc_trailfang/wiki)는 `git clone https://github.com/tungsten-wolf/mc_trailfang.wiki.git`으로 받습니다. 원격에만 있는 변경은 원본에 반영한 뒤 [게시용 파일을 생성하고 대조](docs/wiki/빌드와-검증.md)합니다.
-- 배포할 때 본 저장소와 위키의 변경을 각각 게시하고 두 곳의 버전, 링크, 검증값을 다시 확인합니다. 이전 버전의 실험 결과에는 당시 버전과 조건을 남겨 둡니다.
+- `python -B scripts/check_wiki.py`로 버전·설정·링크를 대조합니다. 공개 [GitHub Wiki](https://github.com/tungsten-wolf/mc_trailfang/wiki)에는 `main`의 `docs/wiki`가 바뀔 때마다 [자동으로 게시](.github/workflows/publish-wiki.yml)됩니다. 공개 위키에서 직접 고친 내용은 다음 게시 때 덮어쓰므로 항상 `docs/wiki`를 고칩니다.
+- 병합한 뒤 저장소의 Actions에서 `위키 게시`가 성공했는지, 두 곳의 버전과 링크가 같은지 확인합니다. 이전 버전의 실험 결과에는 당시 버전과 조건을 남겨 둡니다.
 
 ## 행동 원칙
 

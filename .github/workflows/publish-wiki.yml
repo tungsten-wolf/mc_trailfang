@@ -1,0 +1,49 @@
+# main의 docs/wiki가 바뀌면 검사한 뒤 GitHub Wiki에 게시합니다.
+name: 위키 게시
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - docs/wiki/**
+      - scripts/check_wiki.py
+      - .github/workflows/publish-wiki.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-wiki
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: 검사하고 게시하기
+        env:
+          TOKEN: ${{ github.token }}
+          WIKI: https://github.com/${{ github.repository }}.wiki.git
+        run: |
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          echo "::add-mask::${auth##* }"
+          python3 -B scripts/check_wiki.py --export "$RUNNER_TEMP/export"
+          git -c http.extraheader="$auth" clone --quiet "$WIKI" "$RUNNER_TEMP/wiki"
+          rm -f "$RUNNER_TEMP"/wiki/*.md
+          cp "$RUNNER_TEMP"/export/*.md "$RUNNER_TEMP/wiki/"
+          python3 -B scripts/check_wiki.py "$RUNNER_TEMP/wiki"
+          cd "$RUNNER_TEMP/wiki"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "이미 최신입니다."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --quiet -m "docs/wiki 게시 (${GITHUB_SHA::7})"
+          git -c http.extraheader="$auth" push origin HEAD
