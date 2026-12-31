@@ -221,6 +221,15 @@ final class TrackGoal extends WolfGoal {
             && Math.abs(now.getY() - stop.getY()) >= 1.5 && OwnerIntent.horizontalSquared(stop, now) >= 9.0;
     }
 
+    // The owner turned at the end of a narrow way and ran back past the wolf.
+    // It had only just caught up, so the run goes on. Without this it stops
+    // for good when the owner halts a step inside the ordinary start distance.
+    static boolean ranOn(Location stop, Location now, long age, double gapSq, double range) {
+        double near = Math.max(FollowPace.CLOSE, .70 * range);
+        return age >= 0 && age <= 48 && gapSq >= near * near && now.getWorld() == stop.getWorld()
+            && OwnerIntent.horizontalSquared(stop, now) >= 36.0;
+    }
+
     // A dry patch at the foot of a river wall can be nearer than five
     // blocks to the owner and still leave the wolf one whole slope below.
     // Extend only the walking goal. Do not shorten the recall distance.
@@ -245,7 +254,8 @@ final class TrackGoal extends WolfGoal {
                 || owner.isInsideVehicle() || owner.isSneaking() || owner.isInWater() || owner.isInLava()
                 || this.pet.inCombat() || this.pet.retreating || this.pet.shoved.on(this.w, this.app.time)) return false;
         Location here = owner.getLocation();
-        return nextSlope(this.lastStop, here, age, gap, this.app.cfg.followDistance)
+        return (nextSlope(this.lastStop, here, age, gap, this.app.cfg.followDistance)
+                || owner.isSprinting() && ranOn(this.lastStop, here, age, gap, this.app.cfg.followDistance))
             && EdgeStop.support(here, owner.getWidth() * .5 - 1e-6, here.getY()) >= here.getY() - .0625;
     }
 
