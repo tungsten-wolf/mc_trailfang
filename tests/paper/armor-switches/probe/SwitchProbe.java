@@ -105,6 +105,9 @@ public final class SwitchProbe extends JavaPlugin {
         ItemStack both = book(m, 1); both.editMeta(EnchantmentStorageMeta.class, b -> b.addStoredEnchant(P, 2, true));
         anvil(kind + ": mending book", plain.get(), book(m, 1), r -> r == null);
         anvil(kind + ": book of mending and protection", plain.get(), both, r -> r != null && r.getEnchantmentLevel(P) == 2 && !r.containsEnchantment(m));
+        anvil(kind + ": aqua affinity book", plain.get(), book(Enchantment.AQUA_AFFINITY, 1), r -> r == null);
+        for (Enchantment e : List.of(Enchantment.PROTECTION, Enchantment.BLAST_PROTECTION, Enchantment.FIRE_PROTECTION, Enchantment.PROJECTILE_PROTECTION, Enchantment.FEATHER_FALLING, Enchantment.THORNS, Enchantment.KNOCKBACK, Enchantment.UNBREAKING,
+                Enchantment.RESPIRATION, Enchantment.DEPTH_STRIDER, Enchantment.SOUL_SPEED, Enchantment.FROST_WALKER)) anvil(kind + ": " + e.getKey().getKey() + " book", plain.get(), book(e, 1), r -> r != null && r.getEnchantmentLevel(e) == 1);
         anvil(kind + ": mending from another armor", hurt(plain.get(), 40), old.clone(), r -> r != null && !r.containsEnchantment(m));
         anvil(kind + ": old mending stays", old.clone(), book(P, 1), r -> r != null && r.containsEnchantment(m) && r.getEnchantmentLevel(P) == 1);
     }
