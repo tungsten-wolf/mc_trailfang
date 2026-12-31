@@ -25,7 +25,9 @@ import org.bukkit.event.block.BlockDamageAbortEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.util.BoundingBox;
+import org.bukkit.util.RayTraceResult;
 import org.bukkit.util.Vector;
 
 /** A short, voluntary step out of an actual block interaction. No new movement goal. */
@@ -51,7 +53,7 @@ final class WorkSpace implements Listener {
         final UUID world;
         final Vector block;
         long time,cracked=-1;
-        boolean open, mining, dug, aborted, passage, cliff;
+        boolean open, tunnel, mining, dug, built, aim, aborted, passage, cliff;
         Job(UUID world, Vector block, long time) {
             this.world = world;
             this.block = block;
@@ -70,8 +72,13 @@ final class WorkSpace implements Listener {
             return length > .01 && length <= 6.5 && eye.getDirection().dot(ray) >= .80 * length;
         }
 
+        /** In the very place of the block. That is in the way even behind blocks that hide the wolf. */
+        boolean covers(BoundingBox body) {
+            return body.overlaps(BoundingBox.of(block, .5, .5, .5));
+        }
+
         boolean blocks(Vector eye, BoundingBox body) {
-            if (body.overlaps(BoundingBox.of(block, .5, .5, .5))) return true;
+            if (covers(body)) return true;
             if (passage && body.overlaps(BoundingBox.of(block,.51,1.5,.51))) return true;
             if (passage) {
                 Vector lane=block.clone().subtract(eye).setY(0);
@@ -93,6 +100,57 @@ final class WorkSpace implements Listener {
         Job job = new Job(b.getWorld().getUID(), center, app.time);
         job.mining = job.dug = mining;
         jobs.put(p, job);
+    }
+
+    private void build(Player p, Block b) {
+        record(p, b, false);
+        Job job = jobs.get(p);
+        if (job != null && job.matches(b)) job.built = true;
+    }
+
+    private record Aim(Block cell, long since) {}
+    private static final Map<Player, Aim> aims = new WeakHashMap<>();
+    /** How long the owner looks at one free place with a block in hand before a wolf there makes room. */
+    private static final long AIM = 8;
+
+    /** The next block, before the first click. Only when a wolf of the owner is in the way of it. */
+    private static Job aiming(Player owner, List<Companion> pack, long now) {
+        if (now % 4 != 0 || pack.isEmpty()) return null;
+        ItemStack held = owner.getInventory().getItemInMainHand();
+        Block cell = null;
+        if (block(held) && !owner.isFlying() && !owner.isInsideVehicle()) {
+            RayTraceResult hit = owner.rayTraceBlocks(5);
+            if (hit != null && hit.getHitBlock() != null && hit.getHitBlockFace() != null) cell = hit.getHitBlock().getRelative(hit.getHitBlockFace());
+        }
+        Aim aim = aims.get(owner);
+        if (cell == null) {
+            if (aim != null) aims.remove(owner);
+            return null;
+        }
+        if (aim == null || !aim.cell.equals(cell)) {
+            aims.put(owner, new Aim(cell, now));
+            return null;
+        }
+        if (now - aim.since < AIM) return null;
+        Job job = new Job(cell.getWorld().getUID(), cell.getLocation().toVector().add(new Vector(.5, .5, .5)), now);
+        job.built = job.aim = true;
+        Vector eye = owner.getEyeLocation().toVector();
+        for (Companion c : pack) {
+            if (!c.wolf.isSitting() && c.wolf.getLocation().distanceSquared(owner.getLocation()) < 36 && job.blocks(eye, c.wolf.getBoundingBox())) {
+                jobs.put(owner, job);
+                return job;
+            }
+        }
+        return null;
+    }
+
+    private static boolean block(ItemStack held) {
+        return !InteractionGuard.isAir(held) && held.getType().isBlock() && held.getType().isSolid();
+    }
+
+    /** A block in hand and a place for it in reach: the owner looks at that place, and does not call the wolf in front of it. */
+    static boolean placing(Player owner) {
+        return aims.containsKey(owner) && block(owner.getInventory().getItemInMainHand());
     }
 
     static boolean doorway(Material m) {
@@ -157,12 +215,12 @@ final class WorkSpace implements Listener {
 
     @EventHandler(priority=EventPriority.MONITOR, ignoreCancelled=true)
     public void placed(BlockPlaceEvent event) {
-        if (event.canBuild()) record(event.getPlayer(), event.getBlockPlaced(), false);
+        if (event.canBuild()) build(event.getPlayer(), event.getBlockPlaced());
     }
     @EventHandler(priority=EventPriority.MONITOR)
     public void obstructed(BlockCanBuildEvent event) {
         // An occupied cell can prevent BlockPlaceEvent altogether. Never override permission.
-        if (!event.isBuildable()) record(event.getPlayer(), event.getBlock(), false);
+        if (!event.isBuildable()) build(event.getPlayer(), event.getBlock());
     }
     @EventHandler(priority=EventPriority.MONITOR, ignoreCancelled=true)
     public void mining(BlockDamageEvent event) { record(event.getPlayer(), event.getBlock(), true); }
@@ -180,7 +238,7 @@ final class WorkSpace implements Listener {
     /** Digging, building or using a chest right now, with eyes and hands on that. */
     static boolean busy(Player p, long now) {
         Job job = jobs.get(p);
-        return job != null && !job.passage && job.world.equals(p.getWorld().getUID()) && now - job.time < (job.mining ? 5 : 12)
+        return job != null && !job.passage && !job.aim && job.world.equals(p.getWorld().getUID()) && now - job.time < (job.mining ? 5 : 12)
                 && job.active(now, p.getEyeLocation());
     }
 
@@ -206,8 +264,8 @@ final class WorkSpace implements Listener {
         Job job = jobs.get(event.getPlayer());
         if (job != null && job.matches(event.getBlock())) job.dug = true;
     }
-    @EventHandler public void quit(PlayerQuitEvent event) { jobs.remove(event.getPlayer()); strides.remove(event.getPlayer()); Campaign.clear(event.getPlayer()); Quiet.clear(event.getPlayer()); }
-    @EventHandler public void changed(PlayerChangedWorldEvent event) { jobs.remove(event.getPlayer()); strides.remove(event.getPlayer()); Campaign.clear(event.getPlayer()); Quiet.clear(event.getPlayer()); }
+    @EventHandler public void quit(PlayerQuitEvent event) { jobs.remove(event.getPlayer()); strides.remove(event.getPlayer()); aims.remove(event.getPlayer()); Campaign.clear(event.getPlayer()); Quiet.clear(event.getPlayer()); }
+    @EventHandler public void changed(PlayerChangedWorldEvent event) { jobs.remove(event.getPlayer()); strides.remove(event.getPlayer()); aims.remove(event.getPlayer()); Campaign.clear(event.getPlayer()); Quiet.clear(event.getPlayer()); }
 
     static final class Step {
         Location spot;
@@ -237,19 +295,25 @@ final class WorkSpace implements Listener {
     // owner for 48 ticks. Leave real tunnel and shaft handling to the existing code.
     static Vector direction(Vector original, Player p, TrailFang app) {
         Job job = jobs.get(p);
-        return job != null && (job.open || job.aborted) && app.time - job.time < 48
+        return job != null && (job.open && !job.tunnel || job.aborted) && app.time - job.time < 48
                 && job.world.equals(p.getWorld().getUID()) ? null : original;
     }
 
     static boolean working(Player owner,long now) {
         Job job=jobs.get(owner);
-        return job!=null && !job.passage && job.world.equals(owner.getWorld().getUID()) && job.active(now,owner.getEyeLocation());
+        return job!=null && !job.passage && !job.aim && job.world.equals(owner.getWorld().getUID()) && job.active(now,owner.getEyeLocation());
     }
 
     /** Breaking blocks now or a moment ago, whichever way they look by now. */
     static boolean digging(Player owner, long now) {
         Job job = jobs.get(owner);
         return job != null && job.dug && !job.aborted && now - job.time < 40 && job.world.equals(owner.getWorld().getUID());
+    }
+
+    /** Breaking or placing blocks. The place the owner looks at is where the next one goes. */
+    static boolean handsOn(Player owner, long now) {
+        Job job = jobs.get(owner);
+        return digging(owner, now) || job != null && job.built && now - job.time < 40 && job.world.equals(owner.getWorld().getUID());
     }
 
     static boolean available(Companion c, long now) {
@@ -264,6 +328,7 @@ final class WorkSpace implements Listener {
         if (job == null || now - job.time >= 48 || !job.world.equals(owner.getWorld().getUID())) {
             if (job != null) jobs.remove(owner);
             job=crossing(owner,pack,now);
+            if(job==null) job=aiming(owner,pack,now);
             if(job==null) {
                 Call.check(owner, pack, now);
                 Manners.rest(owner,pack,now);
@@ -277,15 +342,19 @@ final class WorkSpace implements Listener {
         if(!job.active(now,eye)) {
             Job door=crossing(owner,pack,now);
             if(door!=null)job=door;
+            else if((door=aiming(owner,pack,now))!=null)job=door;
         }
         if (pack.isEmpty() || !job.active(now, eye) || owner.isInWater()
                 || owner.isFlying() || owner.isGliding() || owner.isInsideVehicle()) {
             Call.check(owner, pack, now);
+            Manners.rest(owner, pack, now);
             return;
         }
         TrailFang app = pack.getFirst().app;
         Location origin = owner.getLocation();
-        job.open = app.activeShaft(owner) == null && (job.passage || !Terrain.inTunnel(origin));
+        // Low rooms count as tunnels too. A block that is being placed still needs its room there.
+        job.tunnel = !job.passage && Terrain.inTunnel(origin);
+        job.open = app.activeShaft(owner) == null && (job.built || !job.tunnel);
         job.cliff=job.open && !job.passage && (edge(origin) ||
                 edge(new Location(origin.getWorld(),job.block.getX(),origin.getY(),job.block.getZ())));
         Vector from = eye.toVector();
@@ -326,12 +395,13 @@ final class WorkSpace implements Listener {
                 else step.assign(c, now);
                 continue;
             }
-            if (planned || step != null && now < step.next || !owner.hasLineOfSight(w)) continue;
+            if (step != null && now < step.next && job.built && lean(w, job, from, at)) continue;
+            if (planned || step != null && now < step.next || !job.covers(w.getBoundingBox()) && !owner.hasLineOfSight(w)) continue;
             planned = true; // at most one new search per owner per tick
             step = steps.computeIfAbsent(c, ignored -> new Step());
             step.work=job;
             step.spot = choose(c, job, from, at, origin, pack);
-            step.next = now + (step.spot == null ? 10 : 32) + Math.floorMod(w.getEntityId(), 5);
+            step.next = now + (step.spot == null ? 10 : job.built ? 20 : 32) + Math.floorMod(w.getEntityId(), 5);
             if (step.spot != null) {
                 step.until = now + 16;
                 step.assign(c, now);
@@ -340,6 +410,17 @@ final class WorkSpace implements Listener {
         // A short gap resets Call.fixed. A normal uninterrupted gaze still takes 40 ticks.
         if (!obstructed || owner.getTargetEntity(18, false) instanceof Wolf target
                 && !job.blocks(from, target.getBoundingBox())) Call.check(owner, pack, now);
+        // Hours of work are no reason to leave the others in a corner.
+        Manners.rest(owner, pack, now);
+    }
+
+    /** No free place beside it, for example at the end of a wall with another wolf behind. A paw over the edge of the
+     * owner's block still has room in the middle of the wolf's own block. Too short a way for a path. */
+    private static boolean lean(Wolf w, Job job, Vector eye, Location at) {
+        Location middle = at.toBlockLocation().add(.5, 0, .5);
+        middle.setY(at.getY());
+        return at.distanceSquared(middle) > .0025 && !obstructs(w, job, eye, at, middle) && !w.collidesAt(middle)
+                && !w.getPathfinder().hasPath() && Precision.steer(w, middle, Pace.WALK);
     }
 
     private static boolean obstructs(Wolf wolf, Job job, Vector eye, Location at, Location to) {

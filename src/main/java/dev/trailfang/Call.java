@@ -12,7 +12,7 @@ final class Call {
         return now-start>=40;
     }
     static void check(Player p,List<Companion> pack,long now) {
-        if (!(p.getTargetEntity(18,false) instanceof Wolf w)) return;
+        if (!(p.getTargetEntity(18,false) instanceof Wolf w) || WorkSpace.placing(p)) return;
         for (Companion c:pack) {
             if (c.wolf!=w || !c.free() || c.inCombat() || c.retreating || c.rest.deepOwner
                     || c.diving.active || !p.hasLineOfSight(w)) continue;
