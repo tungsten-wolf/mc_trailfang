@@ -81,6 +81,7 @@ final class PackRelations implements Listener {
     /** The grudge itself is already lowered. Stop the fight that it caused. */
     static void relented(Companion pet, UUID foeId) {
         pet.pvpTaps.remove(foeId);
+        if (pet.app.wild != null) pet.app.wild.vendetta.settle(pet.ownerId, foeId);
         if (foeId.equals(pet.grudge.last)) {
             pet.grudge.hit(null, pet.app.time, 0.0);
         }

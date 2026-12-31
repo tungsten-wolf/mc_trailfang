@@ -33,11 +33,14 @@ import org.bukkit.persistence.PersistentDataType;
  * they return as they are.
  */
 final class Exile {
+    /** Written instead of an enemy when all of them have been forgiven. */
+    private static final UUID NOBODY = new UUID(0, 0);
+
     /** What a wolf in hiding keeps in mind. */
     record Row(UUID band, int need, long since, boolean extra, Losses.Post post, Set<UUID> foes) {
         String encode() {
             return this.band + " " + this.need + " " + this.since + " " + this.extra + " "
-                + this.foes.stream().map(UUID::toString).collect(Collectors.joining(",")) + " " + this.post.encode();
+                + (this.foes.isEmpty() ? Set.of(NOBODY) : this.foes).stream().map(UUID::toString).collect(Collectors.joining(",")) + " " + this.post.encode();
         }
 
         static Row decode(String raw) {
@@ -45,6 +48,7 @@ final class Exile {
             if (a.length != 6) throw new IllegalArgumentException();
             Set<UUID> foes = new LinkedHashSet<>();
             for (String id : a[4].split(",")) foes.add(UUID.fromString(id));
+            foes.remove(NOBODY);
             return new Row(UUID.fromString(a[0]), Integer.parseInt(a[1]), Long.parseLong(a[2]), Boolean.parseBoolean(a[3]), Losses.Post.decode(a[5]), Set.copyOf(foes));
         }
 
@@ -66,7 +70,11 @@ final class Exile {
     static final long LONGEST = 60 * 60_000L, ALONE = 20 * 60_000L;
     private static final double HOUSEHOLD = 32, OWNER = 48, SEEN = 24, FOUND = 10;
     private static final int AGAIN = 100, WALK = 2400;
-    private static final int[] AWAY = {72, 56, 40, 28};
+    private static final int[] AWAY = {72, 56, 40, 28}, BELOW = {44, 32, 22, 14};
+    /** How far from its posts a band may move from one hideout to the next. */
+    private static final double ASTRAY = 160;
+    /** How many times a raider turns aside while somebody is still behind it. */
+    private static final int DETOURS = 5;
 
     private static final class Band {
         Location spot;
@@ -75,6 +83,8 @@ final class Exile {
         long brokeOff;
         double price;
         int waited;
+        /** Food from an enemy, in the same measure as for a grudge. */
+        final Map<UUID, Long> offered = new HashMap<>();
         final Set<Roster.Region> held = new HashSet<>();
     }
 
@@ -193,8 +203,9 @@ final class Exile {
     private void threats(long now) {
         Set<Companion> seen = new HashSet<>();
         for (Companion c : List.copyOf(this.app.pets.values())) {
-            if (seen.contains(c) || c.sitHome == null || this.app.dummies.isDummy(c.ownerId) || !(c.wolf.getTarget() instanceof Player p)
-                || p.getUniqueId().equals(c.ownerId) || c.sitHome.getWorld() != c.wolf.getWorld()) continue;
+            if (seen.contains(c) || c.sitHome == null || c.exile != null || this.app.dummies.isDummy(c.ownerId)) continue;
+            Player p = this.opponent(c, now);
+            if (p == null || p.getUniqueId().equals(c.ownerId) || c.sitHome.getWorld() != c.wolf.getWorld()) continue;
             List<Companion> all = this.household(c, c.sitHome);
             seen.addAll(all);
             List<Companion> grown = all.stream().filter(m -> m.wolf.isAdult()).toList();
@@ -240,6 +251,87 @@ final class Exile {
         }
     }
 
+    /** Whom it fights, or who has just hurt this pack from where no wolf gets. */
+    private Player opponent(Companion c, long now) {
+        if (c.wolf.getTarget() instanceof Player p) return p;
+        for (UUID id : c.grudge.foes) {
+            if (now - this.raids.getOrDefault(new Enemy(c.ownerId, id), -1000L) > 55) continue;
+            Player p = Bukkit.getPlayer(id);
+            if (p != null && p.getWorld() == c.wolf.getWorld() && p.getLocation().distanceSquared(c.wolf.getLocation()) <= 64 * 64) return p;
+        }
+        return null;
+    }
+
+    // -------------------------------------------------------------- raids of {@link Vendetta}
+
+    /** Whether this band has been in its hideout for a while. */
+    boolean settled(UUID id, long now) {
+        Band band = this.bands.get(id);
+        if (band == null || now - band.picked < 600) return false;
+        for (Companion c : this.band(id)) if (c.errand != null && c.errand.place != null || this.near(c, SEEN) != null) return false;
+        return true;
+    }
+
+    /** Those who go on a raid keep as quiet as those who hide. A guard gets its post back at the end. */
+    void depart(List<Companion> party, UUID foe) {
+        UUID id = UUID.randomUUID();
+        for (Companion c : party) {
+            if (c.exile != null) {
+                if (c.exile.foes.contains(foe)) continue;
+                Set<UUID> foes = new LinkedHashSet<>(c.exile.foes);
+                foes.add(foe);
+                Row old = c.exile;
+                this.set(c, new Row(old.band, old.need, old.since, old.extra, old.post, Set.copyOf(foes)));
+            } else {
+                this.set(c, new Row(id, 1, System.currentTimeMillis(), false, Losses.Post.at(c.ownerId, Reputation.station(c)), Set.of(foe)));
+                this.bands.computeIfAbsent(id, k -> new Band()).picked = this.app.time;
+            }
+            if (c.grudge.foes.remove(foe)) c.saveGrudge();
+        }
+    }
+
+    /** Back to where they came from, but not straight away while somebody is behind them. */
+    void comeBack(List<Companion> party, long now) {
+        for (Companion c : party) {
+            Player foe = this.near(c, 48);
+            Location seat = c.sitHome, aside = foe == null || seat == null || foe.isSleeping() ? null : this.hideout(c.wolf.getLocation(), foe, seat);
+            c.errand = new Errand(aside == null ? seat : aside, now);
+            if (aside != null) c.errand.then = seat;
+            this.walkers.put(c, now + 2 * WALK);
+        }
+    }
+
+    // -------------------------------------------------------------- peace
+
+    /** Crouching, with food in the hand and no blow for ten seconds. Nobody could feed them if they ran from that. */
+    private boolean offering(Companion c, Player p) {
+        return p.isSneaking() && this.app.cfg.heal.getOrDefault(p.getInventory().getItemInMainHand().getType(), 0.0) > 0
+            && this.app.time - this.raids.getOrDefault(new Enemy(c.ownerId, p.getUniqueId()), -1000L) >= Rules.Grudge.TRUCE_TICKS;
+    }
+
+    /** Food for a wolf in hiding counts as it would for one that fights. 0: refused, 1: accepted, 2: forgiven. */
+    int appease(Companion c, UUID player, double healing) {
+        Band band = this.bands.computeIfAbsent(c.exile.band, k -> new Band());
+        long cut = Rules.Grudge.appeaseTicks(healing);
+        if (cut <= 0) return 0;
+        if (band.offered.merge(player, cut, Long::sum) < Rules.Grudge.hostileTicks()) return 1;
+        band.offered.remove(player);
+        this.forgive(c.ownerId, player);
+        return 2;
+    }
+
+    void forgive(UUID owner, UUID player) {
+        for (Companion c : List.copyOf(this.app.pets.values())) {
+            if (!c.ownerId.equals(owner) || !hides(c, player)) continue;
+            Set<UUID> foes = new LinkedHashSet<>(c.exile.foes);
+            foes.remove(player);
+            Row old = c.exile;
+            // Without an enemy there is no reason to wait for more of them.
+            this.set(c, new Row(old.band, foes.isEmpty() ? 1 : old.need, old.since, old.extra, old.post, Set.copyOf(foes)));
+        }
+        this.app.wild.vendetta.settle(owner, player);
+    }
+
     // -------------------------------------------------------------- running
 
     private void flee(List<Companion> all, Player p, int need, long now) {
@@ -247,7 +339,12 @@ final class Exile {
         UUID id = first.exile == null ? UUID.randomUUID() : first.exile.band;
         Band band = this.bands.computeIfAbsent(id, k -> new Band());
         if (now - band.picked < AGAIN) return;
-        Location spot = this.hideout(first.wolf.getLocation(), p, first.sitHome);
+        // The seat in the last hideout is not the post, which is where the enemy waits for them.
+        World here = first.wolf.getWorld();
+        Location post = first.exile == null ? first.sitHome : first.exile.post.world().equals(here.getUID()) ? first.exile.post.in(here) : null;
+        Location spot = below(first.wolf.getLocation()) ? this.burrow(first, p) : null;
+        if (spot == null) spot = this.hideout(first.wolf.getLocation(), p, post);
+        boolean fresh = first.exile == null;
         if (spot == null) {
             // Nowhere to go. Then they fight on.
             if (first.exile == null) this.bands.remove(id);
@@ -256,19 +353,20 @@ final class Exile {
         }
         for (Companion c : all) {
             Losses.Post heir = this.app.wild.inheritance(c.wolf);
-            Location post = Reputation.station(c);
+            Location seat = Reputation.station(c);
             Set<UUID> foes = new LinkedHashSet<>(c.exile == null ? Set.of() : c.exile.foes);
             foes.add(p.getUniqueId());
             Row old = c.exile;
             this.set(c, old != null ? new Row(id, Math.max(need, old.need), old.since, old.extra, old.post, Set.copyOf(foes))
                 : new Row(id, need, System.currentTimeMillis(), false,
-                    heir != null ? heir : Losses.Post.at(c.ownerId, post), Set.copyOf(foes)));
+                    heir != null ? heir : Losses.Post.at(c.ownerId, seat), Set.copyOf(foes)));
             if (c.grudge.foes.remove(p.getUniqueId())) c.saveGrudge();
         }
-        this.move(band, all, spot, now);
+        this.move(band, all, spot, fresh, now);
+        if (fresh) this.app.wild.vendetta.owe(first.ownerId, p.getUniqueId(), Vendetta.FLIGHT);
     }
 
-    private void move(Band band, List<Companion> all, Location spot, long now) {
+    private void move(Band band, List<Companion> all, Location spot, boolean bold, long now) {
         band.spot = spot;
         band.picked = now;
         List<Location> seats = seats(spot, all.size(), List.of());
@@ -280,6 +378,7 @@ final class Exile {
             Location seat = i < seats.size() ? seats.get(i) : spot;
             c.setSitHome(seat);
             c.errand = new Errand(seat, now);
+            c.errand.bold = bold;
             this.walkers.put(c, now + WALK);
         }
     }
@@ -297,7 +396,7 @@ final class Exile {
         }
         // A pursuer has given up. Stay within sight for a short time, well beyond a sword.
         // An injured wolf or one facing a bow continues on to the actual refuge.
-        if (c.exile != null && now - e.since < 330 && c.wolf.getHealth() >= .61 * c.maxHP() && c.wolf.isOnGround()
+        if (e.bold && c.exile != null && now - e.since < 330 && c.wolf.getHealth() >= .61 * c.maxHP() && c.wolf.isOnGround()
                 && c.wolf.getFireTicks() <= 0 && !c.wolf.isInWater()) {
             Player foe = this.near(c, 36);
             if (foe != null && !PursuitPolicy.ranged(foe, c)
@@ -311,6 +410,32 @@ final class Exile {
             }
         }
         double gap = c.wolf.getLocation().distance(e.place);
+        // The others found a way that this one does not have. Any other place is better than standing here.
+        if (e.lost > 0 && e.turns < DETOURS && c.exile != null) {
+            Player foe = this.near(c, 48);
+            Location aside = foe == null ? null : this.burrow(c, foe);
+            if (aside != null && aside.distance(c.wolf.getLocation()) > 3) {
+                Errand on = new Errand(aside, now);
+                on.then = e.then == null ? e.place : e.then;
+                on.turns = e.turns + 1;
+                c.errand = on;
+                return;
+            }
+        }
+        if (e.then != null) {
+            if (gap >= 3 && !e.stuck(gap, now) && now - e.since <= WALK / 2) return;
+            // Nobody has followed this far, or it is no use. Else it goes on, or it would show the way to the others.
+            Player foe = e.turns < DETOURS ? this.near(c, 40) : null;
+            Location aside = foe == null || !foe.hasLineOfSight(c.wolf) ? null : this.hideout(c.wolf.getLocation(), foe, e.then);
+            this.walkers.put(c, now + 2 * WALK);
+            Errand on = new Errand(aside == null ? e.then : aside, now);
+            if (aside != null) {
+                on.then = e.then;
+                on.turns = e.turns + 1;
+            }
+            c.errand = on;
+            return;
+        }
         if (gap < 0.8) {
             this.app.wild.finish(c);
         } else if (e.stuck(gap, now) || now - e.since > WALK) {
@@ -321,6 +446,48 @@ final class Exile {
                 this.app.wild.finish(c);
             }
         }
+    }
+
+    /** The ground in this column closest to this height, or null. Below a roof that is not the surface. */
+    static Location floor(World world, int x, int z, double height, int span) {
+        if (!world.isChunkLoaded(x >> 4, z >> 4)) return null;
+        if (!world.hasCeiling()) {
+            int y = world.getHighestBlockYAt(x, z, HeightMap.MOTION_BLOCKING_NO_LEAVES) + 1;
+            Location top = new Location(world, x + 0.5, y, z + 0.5);
+            if (Math.abs(y - height) <= span && Landing.platform(top)) return top;
+        }
+        for (int i = 0; i <= 2 * Math.min(12, span); i++) {
+            Location at = new Location(world, x + 0.5, Math.floor(height) + (i + 1) / 2 * (i % 2 == 0 ? 1 : -1), z + 0.5);
+            if (Landing.platform(at)) return at;
+        }
+        return null;
+    }
+
+    private static boolean below(Location at) {
+        return at.getWorld().hasCeiling() || at.getWorld().getHighestBlockYAt(at, HeightMap.MOTION_BLOCKING_NO_LEAVES) > at.getY() + 4;
+    }
+
+    /** In a cave most places are behind rock. Only one with a way to it is any use. */
+    private Location burrow(Companion c, Player p) {
+        World world = c.wolf.getWorld();
+        Location from = c.wolf.getLocation(), foe = p.getLocation(), best = null;
+        double bearing = Math.atan2(from.getZ() - foe.getZ(), from.getX() - foe.getX()), most = from.distance(foe) + 6;
+        int asked = 0;
+        for (int far : BELOW) for (int i = 0; i < 9 && asked < 10; i++) {
+            double a = bearing + (i + 1) / 2 * (i % 2 == 0 ? 1 : -1) * Math.PI / 7;
+            Location spot = floor(world, (int) Math.floor(from.getX() + Math.cos(a) * far), (int) Math.floor(from.getZ() + Math.sin(a) * far), from.getY(), 8);
+            if (spot == null || spot.distance(foe) <= most) continue;
+            asked++;
+            var path = NavRange.find(c, c.wolf.getPathfinder(), spot);
+            Location end = path == null ? null : path.getFinalPoint();
+            if (end == null) continue;
+            end = end.clone().add(0.5, 0, 0.5);
+            // Also half of the way there is a way out.
+            if (end.distance(foe) <= most || !Landing.platform(end)) continue;
+            most = end.distance(foe) + 4;
+            best = end;
+        }
+        return best;
     }
 
     /** A place out of sight and away from the enemy, on ground that is loaded. */
@@ -342,7 +509,11 @@ final class Exile {
                 if (world.getHighestBlockYAt(x, z, HeightMap.MOTION_BLOCKING) + 1 > y) score += 2;
                 Location eye = p.getEyeLocation(), head = spot.clone().add(0, 0.7, 0);
                 if (world.rayTraceBlocks(eye, head.toVector().subtract(eye.toVector()), eye.distance(head), org.bukkit.FluidCollisionMode.NEVER, true) != null) score += 3;
-                if (home != null && home.getWorld() == world && home.distance(spot) < 24) score -= 3;
+                if (home != null && home.getWorld() == world) {
+                    double astray = home.distance(spot);
+                    if (astray < 24) score -= 8;
+                    score -= Math.max(0, astray - ASTRAY) / 8;
+                }
                 for (Player other : world.getNearbyPlayers(spot, SEEN)) if (other != p && other.getGameMode() != GameMode.SPECTATOR) score -= 3;
                 if (score > most) {
                     most = score;
@@ -388,6 +559,11 @@ final class Exile {
         Map<UUID, List<Companion>> all = new LinkedHashMap<>();
         for (Companion c : List.copyOf(this.app.pets.values())) {
             if (c.exile == null) continue;
+            // Trusted in the meantime.
+            for (UUID foe : c.exile.foes) if (TrustList.trusted(this.app, c.ownerId, foe)) {
+                this.forgive(c.ownerId, foe);
+                break;
+            }
             // It follows its owner now.
             if (c.sitHome == null && !c.wolf.isSitting() || this.app.cfg.wildPack == 0) this.forgetAll(c);
             else all.computeIfAbsent(c.exile.band, k -> new ArrayList<>()).add(c);
@@ -413,7 +589,7 @@ final class Exile {
         double limit = range * range;
         for (UUID id : c.exile.foes) {
             Player p = Bukkit.getPlayer(id);
-            if (p == null || p.getWorld() != here.getWorld() || !Reputation.actor(p)) continue;
+            if (p == null || p.getWorld() != here.getWorld() || !Reputation.actor(p) || this.offering(c, p)) continue;
             double gap = p.getLocation().distanceSquared(here);
             if (gap > limit || c.wolf.isAlliedTo(p) || TrustList.trusted(app, c.ownerId, id)) continue;
             Player owner = c.owner();
@@ -529,12 +705,12 @@ final class Exile {
         if (now - band.picked >= 60 && this.rematch(wolves, now)) return;
         if (now - band.picked < AGAIN) return;
         for (Companion c : wolves) {
-            Player p = this.near(c, SEEN);
+            Player p = Vendetta.raiding(c) ? null : this.near(c, SEEN);
             if (p == null) continue;
             double gap = p.getLocation().distance(c.wolf.getLocation());
+            // One on the run gets away by itself. The others only move when the place is no good any more.
             boolean running = c.errand != null && c.errand.place != null;
-            // On the run only somebody who stands in the way matters.
-            if (running ? gap > FOUND || p.getLocation().distance(c.errand.place) > c.wolf.getLocation().distance(c.errand.place) : gap > FOUND && !p.hasLineOfSight(c.wolf)) continue;
+            if (running ? band.spot == null || c.errand.place.distance(band.spot) > SEEN || p.getLocation().distance(c.errand.place) > SEEN : gap > FOUND && !p.hasLineOfSight(c.wolf)) continue;
             this.flee(wolves, p, c.exile.need, now);
             return;
         }
@@ -553,7 +729,14 @@ final class Exile {
         Row row = grown.getFirst().exile;
         int fit = 0;
         for (Companion c : grown) {
-            if (c.errand != null && c.errand.place != null) return;
+            if (c.errand != null && (c.errand.place != null || c.errand.raid != null)) return;
+        }
+        if (row.need <= 1 && grown.stream().allMatch(c -> c.exile.post.near(c.wolf.getLocation(), 3))) {
+            // Back from a raid, and at the post already.
+            for (Companion c : grown) this.forgetAll(c);
+            return;
+        }
+        for (Companion c : grown) {
             if (c.wolf.getHealth() >= c.maxHP() * FIT) fit++;
         }
         if (due(fit, wolves.size(), row.need, System.currentTimeMillis() - row.since)) this.home(band, grown);
