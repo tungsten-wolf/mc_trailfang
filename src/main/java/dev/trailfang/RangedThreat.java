@@ -106,10 +106,15 @@ final class RangedThreat implements Listener {
     }
 
     static boolean cover(Companion pet, Player foe, Location from, Pathfinder nav, long now, Location avoid) {
-        return cover(pet, foe, from, nav, now, avoid, false);
+        return cover(pet, foe, from, nav, now, avoid, false, 4);
     }
 
     static boolean cover(Companion pet, Player foe, Location from, Pathfinder nav, long now, Location avoid, boolean bridge) {
+        return cover(pet, foe, from, nav, now, avoid, bridge, 4);
+    }
+
+    /** {@code rings} of two blocks each around the wolf are searched. */
+    static boolean cover(Companion pet, Player foe, Location from, Pathfinder nav, long now, Location avoid, boolean bridge, int rings) {
         Location foeAt = foe.getLocation();
         if ((bridge || foe.isInWater() || ShoreApproach.water(foeAt))
             && PursuitPolicy.ranged(foe, pet)
@@ -140,7 +145,7 @@ final class RangedThreat implements Listener {
             int tried = 0;
             int start = state.start;
 
-            for (int i = 0; i < 48; i++) {
+            for (int i = 0; i < 12 * rings; i++) {
                 double angle = (i + start) * Math.PI / 6.0;
                 double radius = 2 + 2 * (i / 12);
                 Location spot = new Location(

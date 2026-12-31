@@ -215,7 +215,9 @@ final class WorkSpace implements Listener {
 
     @EventHandler(priority=EventPriority.MONITOR, ignoreCancelled=true)
     public void placed(BlockPlaceEvent event) {
-        if (event.canBuild()) build(event.getPlayer(), event.getBlockPlaced());
+        if (!event.canBuild()) return;
+        build(event.getPlayer(), event.getBlockPlaced());
+        if (event.getBlockPlaced().isSolid()) BuildSite.placed(event.getPlayer(), event.getBlockPlaced(), app.time);
     }
     @EventHandler(priority=EventPriority.MONITOR)
     public void obstructed(BlockCanBuildEvent event) {

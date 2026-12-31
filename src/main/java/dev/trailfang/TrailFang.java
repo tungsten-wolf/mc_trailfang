@@ -884,6 +884,7 @@ public final class TrailFang extends JavaPlugin implements Listener {
                     goals.removeGoal(w, leap);
                     goals.addGoal(w, 4, leap);
                 }
+                Fright.install(goals, c);
                 Telling.install(goals, c);
                 Errand.Walk.install(goals, c);
                 c.care.attach();
@@ -926,6 +927,7 @@ public final class TrailFang extends JavaPlugin implements Listener {
             if (c.goal!=null) goals.removeGoal(c.wolf, c.goal.crossing);
             goals.removeGoal(c.wolf, c.piglin);
             goals.removeGoal(c.wolf, c.goal);
+            Fright.remove(goals, c);
             Telling.remove(goals, c);
             Errand.Walk.remove(goals, c);
         }

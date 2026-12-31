@@ -52,6 +52,7 @@ final class Companion {
     final WaterHop hop = new WaterHop();
     final Shoved shoved = new Shoved();
     StepAside aside;
+    Fright fright;
     final Pantry bag;
     final Rules.Grudge grudge = new Rules.Grudge();
     ItemStack legacySword;
@@ -209,6 +210,13 @@ final class Companion {
 
     boolean hazardAt(Location loc) {
         return hazardAt(loc,.35);
+    }
+
+    /** Something other than standing heat is about to hurt here. */
+    boolean blastAt(Location loc) {
+        List<Hazards.Zone> zones = BlastRisk.route(this.app.hazards.scan(loc), this, loc);
+        Vector body = Hazards.body(loc);
+        return Hazards.threat(zones, body, true) != null || Hazards.explosiveThreat(zones, body) != null;
     }
 
     boolean hazardAt(Location loc,double margin) {
@@ -812,7 +820,8 @@ final class Companion {
                         && !this.wolf.isInsideVehicle()
                         && this.wolf.hasAI()
                         && this.wolf.isAware()
-                        && (this.wolf.isInLava() || this.wolf.getFireTicks() > 0 || this.wolf.isInPowderedSnow() || this.hazardAt(this.wolf.getLocation()))) {
+                        && (this.wolf.isInLava() || this.wolf.getFireTicks() > 0 || this.wolf.isInPowderedSnow()
+                            || this.hazardAt(this.wolf.getLocation()) && !Pack.state(this).seat.dares(this, this.wolf.getLocation()))) {
                         this.wakeFromSit(now);
                     }
 

@@ -60,7 +60,10 @@ final class FollowPace {
 
     /** Distance at which this wolf starts to follow. A wolf already on its way keeps the close limit. */
     static double start(Companion c, Player owner) {
-        return start(c.app.cfg.followDistance, c.goal.followingOwner() || pressing(c, owner));
+        boolean pressing = pressing(c, owner);
+        BuildSite site = pressing ? null : BuildSite.of(owner, c.app.time);
+        if (site != null) return site.holds(c.wolf.getLocation()) ? 2 * BuildSite.START : c.goal.followingOwner() ? BuildSite.STOP : BuildSite.START;
+        return start(c.app.cfg.followDistance, c.goal.followingOwner() || pressing);
     }
 
     static boolean needed(double sq, boolean visible, double start) {
@@ -73,6 +76,8 @@ final class FollowPace {
         if (needed(sq, true, start)) {
             return true;
         }
+        // Behind the wall that is being built the wolf is out of sight, but not lost.
+        if (start >= BuildSite.START) return false;
         if (sq >= 25 && c.rest != null && c.app.time < c.rest.regroupUntil) return true;
         if (sq>=3.6*3.6 && nearFlow(c,owner,c.wolf.getLocation())) return true;
         return needed(sq, false, start) && !c.wolf.hasLineOfSight(owner);

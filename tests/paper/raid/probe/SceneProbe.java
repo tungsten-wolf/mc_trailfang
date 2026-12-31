@@ -29,6 +29,30 @@ public final class SceneProbe extends JavaPlugin implements Listener {
     private Location start, bed;
     private double low;
     private String story = "";
+    /** Ticks in which two wolves stood in each other, flew without looking there, ran on after a fire, or stood near the owner. Blocks placed. */
+    private int merged, astray, scared, near, laid;
+    private double top;
+    private final java.util.Map<Wolf, Location> was = new java.util.HashMap<>();
+
+    /** How the wolves look to somebody who watches them. */
+    private void watch(Player p) {
+        for (int i = 0; i < pack.size(); i++) {
+            var w = pack.get(i);
+            if (!w.isValid()) continue;
+            Location at = w.getLocation(), old = was.put(w, at);
+            for (int k = i + 1; k < pack.size(); k++) if (pack.get(k).isValid() && pack.get(k).getLocation().distance(at) < .45) merged++;
+            if (at.distance(p.getLocation()) < 3) near++;
+            if (old == null) continue;
+            double dx = at.getX() - old.getX(), dz = at.getZ() - old.getZ(), v = Math.hypot(dx, dz);
+            if (v > 1.5) continue;
+            top = Math.max(top, v);
+            if (!w.isOnGround() && !w.isInWater() && v > .12) {
+                double turn = Math.toDegrees(Math.atan2(-dx, dz)) - w.getBodyYaw();
+                if (Math.abs(((turn % 360) + 540) % 360 - 180) > 50) astray++;
+            }
+            if (w.getFireTicks() <= 0 && v > .36) scared++;
+        }
+    }
     private List<Wolf> pack = List.of();
     private final List<Location> seats = new ArrayList<>();
 
@@ -42,7 +66,7 @@ public final class SceneProbe extends JavaPlugin implements Listener {
     }
 
     private static int length(String scene) {
-        return switch (scene) { case "revenge" -> 3600; case "forage" -> 1800; case "climb", "coats", "fort", "bow", "water", "late", "horn" -> 900; default -> 400; };
+        return switch (scene) { case "revenge" -> 3600; case "forage" -> 1800; case "build" -> 700; case "climb", "coats", "fort", "bow", "water", "late", "horn" -> 900; default -> 400; };
     }
 
     private void tick() {
@@ -65,6 +89,7 @@ public final class SceneProbe extends JavaPlugin implements Listener {
             var p = owner.bukkit;
             String s = scenes.get(n);
             if (!p.isDead()) act(s, p);
+            watch(p);
             owner.tick();
             if (t == 5) owner.read.clear(); // What was said before the scene leaves the server late.
             boolean over = t > 5 && owner.read.stream().map(PlainTextComponentSerializer.plainText()::serialize).anyMatch(m -> m.contains("어땠나요"));
@@ -97,7 +122,9 @@ public final class SceneProbe extends JavaPlugin implements Listener {
         var p = owner.bukkit;
         if (p.isDead()) p.spigot().respawn();
         p.setHealth(20);
-        t = bites = hits = doused = wolfDeaths = teleports = away = 0;
+        t = bites = hits = doused = wolfDeaths = teleports = away = merged = astray = scared = near = laid = 0;
+        top = 0;
+        was.clear();
         low = 1;
         story = "";
         owner.drain();
@@ -176,8 +203,21 @@ public final class SceneProbe extends JavaPlugin implements Listener {
                 if (t > 100) { if (p.getX() < sx(13)) go(sx(13), 64, .5, .15); else go(sx(13), 57, .5, .08); p.setRemainingAir(300); p.setHealth(20); }
                 if (t == 700) story = String.format(Locale.ROOT, "turtle at depth %.1f, %.1f from the owner, sits %s", 64 - turtle.getY(), turtle.getLocation().distance(p.getLocation()), turtle.isSitting());
             }
-            case "fort" -> { if (t > 40) { go(sx(.5), 64, 1.5, .15); var w = nearest(3.2); if (w != null) { owner.look(w.getLocation().add(0, .4, 0)); if (t % 14 == 0) p.attack(w); } } p.setHealth(Math.min(20, p.getHealth() + .05)); }
-            case "bow" -> { var w = nearest(40); if (w != null && t % 25 == 0) { owner.look(w.getLocation().add(0, .4, 0)); p.launchProjectile(Arrow.class, w.getLocation().add(0, .5 + Math.pow(w.getLocation().distance(p.getLocation()) / 3, 2) * .025, 0).toVector().subtract(p.getEyeLocation().toVector()).normalize().multiply(3)); } }
+            case "fort" -> { for (int i = 0; t == 5 && i < 9; i++) if (p.getInventory().getItem(i) != null && p.getInventory().getItem(i).getType() == Material.NETHERITE_SWORD) p.getInventory().setHeldItemSlot(i);
+                if (t > 40) { go(sx(.5), 64, 1.5, .15); var w = nearest(3.2); if (w != null) { owner.look(w.getLocation().add(0, .4, 0)); if (t % 14 == 0) p.attack(w); } } p.setHealth(Math.min(20, p.getHealth() + .05)); }
+            case "build" -> {
+                // Along the white edge, twice around, always from the inside.
+                if (t < 40 || t % 9 != 0 || laid >= 64) break;
+                int i = laid % 32, side = i / 8, k = i % 8, x = side == 0 ? k : side == 1 ? 8 : side == 2 ? 8 - k : 0, z = side == 0 ? -4 : side == 1 ? k - 4 : side == 2 ? 4 : 4 - k;
+                p.getInventory().setItemInMainHand(ItemStack.of(Material.OAK_PLANKS, 64));
+                owner.place(sx(Math.clamp(x, 2, 6)), 64, .5 + Math.clamp(z, -2, 2), true);
+                owner.look(new Location(world, sx(x), 64, z + .5));
+                owner.build(640 + x, 63 + laid / 32, z);
+                laid++;
+                if (world.getBlockAt(640 + x, 64 + (laid - 1) / 32, z).getType() != Material.OAK_PLANKS) story += " no " + x + "," + z;
+            }
+            case "bow" -> { if (Boolean.getBoolean("pillar") && t == 60) { for (int y = 64; y < 67; y++) world.getBlockAt(p.getLocation().getBlockX(), y, p.getLocation().getBlockZ()).setType(Material.DIRT); owner.place(p.getLocation().getBlockX() + .5, 67, p.getLocation().getBlockZ() + .5, true); }
+                var w = nearest(40); if (w != null && t % 25 == 0) { owner.look(w.getLocation().add(0, .4, 0)); p.launchProjectile(Arrow.class, w.getLocation().add(0, .5 + Math.pow(w.getLocation().distance(p.getLocation()) / 3, 2) * .025, 0).toVector().subtract(p.getEyeLocation().toVector()).normalize().multiply(3)); } }
             case "forage" -> { if (t == 5) story = "items " + items(); away = Math.max(away, (int) pack.stream().filter(w -> !w.isSitting()).count()); if (t % 100 == 0 && t <= 1700) story += " " + items(); }
             case "revenge" -> away = Math.max(away, (int) pack.stream().filter(w -> !w.isSitting()).count());
             default -> { }
@@ -214,7 +254,7 @@ public final class SceneProbe extends JavaPlugin implements Listener {
         if (s.equals("meal")) check(owner.heard.contains("entity.generic.eat"), "the hurt wolf eats");
         if (s.equals("fire")) check(doused == 3, "a click puts the fire out: " + doused);
         if (s.equals("revenge")) check(story.contains(":"), "the pack takes revenge");
-        getLogger().info(String.format(Locale.ROOT, "PROBE result %s after %d%s: player %.0f hp, wolves lost %d, lowest %.2f, bites %d, hits %d, teleports %d |%s", s, t, over ? " by itself" : "", p.getHealth(), wolfDeaths, low, bites, hits, teleports, story));
+        getLogger().info(String.format(Locale.ROOT, "PROBE result %s after %d%s: player %.0f hp, wolves lost %d, lowest %.2f, bites %d, hits %d, teleports %d, merged %d, astray %d, scared %d, near %d, top %.2f |%s", s, t, over ? " by itself" : "", p.getHealth(), wolfDeaths, low, bites, hits, teleports, merged, astray, scared, near, top, story));
         if (!over) Bukkit.dispatchCommand(p, "guard stop");
         if (n % 2 == 0) Bukkit.dispatchCommand(p, "guard note " + (n % 4 == 0 ? "good" : "odd"));
         Bukkit.getScheduler().runTask(this, () -> {

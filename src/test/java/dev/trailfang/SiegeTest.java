@@ -67,6 +67,12 @@ public final class SiegeTest {
     private static void worth() {
         // Iron against four wolves takes half as many bites as the pack can take blows.
         check(!Siege.pointless(false, 0.5, false), "iron armor is a fight");
+        check(Siege.outclassed(false, 4, 4, 20) && !Siege.outclassed(false, 2.2, 2.2, 20), "four guards only save themselves from the best armour, not from diamond");
+        check(Siege.outclassed(true, 0.7, 2.5, 20) && !Siege.outclassed(true, 0.7, 2.1, 20), "a few bites do not turn them back into brawlers");
+        check(Siege.outclassed(false, 1.4, 1.4, 60) && !Siege.outclassed(true, 0.2, 1.4, 60), "well dressed guards do not brawl with someone they only scratch, unless he is nearly dead");
+        var fire = org.bukkit.event.entity.EntityDamageEvent.DamageCause.FIRE_TICK;
+        check(Fright.over(fire, 0, false) && !Fright.over(fire, 20, false) && !Fright.over(fire, 0, true), "a wolf stops running once the fire is out, but not in the fire");
+        check(!Fright.over(org.bukkit.event.entity.EntityDamageEvent.DamageCause.ENTITY_ATTACK, 0, false), "a hurt wolf runs from the rest as ever");
         check(Siege.pointless(false, 0.5, true), "but not one to have again and again, or among traps");
         check(!Siege.pointless(false, 0.2, true), "someone who comes back with empty hands or is nearly dead is finished off");
         check(Siege.pointless(true, 0.25, true) && !Siege.pointless(false, 0.25, true), "it does not change its mind back and forth here either");

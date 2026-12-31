@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.attribute.Attribute;
 import org.bukkit.entity.Player;
 import org.bukkit.util.Vector;
 
@@ -29,7 +30,9 @@ final class Siege {
     /** The circle lies this far beyond the opponent's reach, and further out where the weapon points. */
     private static final double MARGIN = 1.0, CLOSE = 0.6, BULGE = 1.5;
     /** Room for a wounded wolf. */
-    private static final double SPARED = 1.5, FRAIL = 3;
+    private static final double SPARED = 1.5, FRAIL = 3, WARY = 1.2;
+    /** Ticks out of its sight before a wolf trusts its back. */
+    private static final int UNSEEN = 24;
     /**
      * Behind a corner a wolf goes on round the circle for this long, as long as another one still sees the opponent.
      * When nobody does, the pack goes looking after the shorter time, but a frail wolf stays out of that.
@@ -37,6 +40,10 @@ final class Siege {
     private static final int CORNER = 200, BLIND = 60, KEPT = 600;
     /** So many times harder to kill than the pack is no fight any more. */
     private static final double LEAGUE = 2.2, OWNER = 24;
+    /** Four guards against the best armour are at about 4. Hurt ones against diamond reach 2, and can still win. */
+    private static final double HOPELESS = 3;
+    /** Bites from full health. Someone who shrugs off this many eats faster than the pack bites, however well it is dressed. */
+    private static final double SCRATCH = 40;
     /** Someone who comes back from a bed or waits among traps is only fought to the end where that costs next to nothing. */
     private static final double CHEAP = 0.3;
     private static final double RANGE = 13, HIGH = 2.5;
@@ -72,6 +79,8 @@ final class Siege {
         boolean clear;
         double route = Double.NaN;
         long probed = -100, sighted = -1000;
+        /** When the opponent last looked this way. */
+        long faced;
         Location aim;
 
         boolean open() {
@@ -166,11 +175,11 @@ final class Siege {
         return odds > (tricks ? CHEAP : LEAGUE) * (before ? 0.7 : 1);
     }
 
-    /** Bites it survives for each blow the pack survives. */
-    private double odds(List<Companion> group, Player p) {
+    /** Bites it survives for each blow the pack survives. Someone out of their league eats, and is as strong as before. */
+    private double odds(List<Companion> group, Player p, double health) {
         // A pickaxe in the hand does not make anyone weaker for long.
         this.blow = Math.max(this.blow, Might.held(p).raw());
-        return Might.odds(group.stream().map(Might::body).toList(), Might.Foe.of(p, p.getHealth() + p.getAbsorptionAmount()), new Might.Blow(this.blow, false), null);
+        return Might.odds(group.stream().map(Might::body).toList(), Might.Foe.of(p, health), new Might.Blow(this.blow, false), null);
     }
 
     private static boolean shields(Companion c, Location at) {
@@ -187,6 +196,8 @@ final class Siege {
     private boolean hard;
     /** Nothing to win here. The pack stays alive and in the way. */
     private boolean nag, tricks;
+    /** So far out of the pack's league that its own life is all there is to save. */
+    private boolean outclassed;
     private boolean skirmish, disrupting;
     private double guardCost;
     private double odds;
@@ -213,7 +224,7 @@ final class Siege {
     /** This wolf has been picked to go in, or is being kept out of it. Nobody else calls it back or sends it in. */
     boolean holds(Companion c, long now) {
         Unit unit = this.units.get(c.wolf.getUniqueId());
-        return this.on(now) && unit != null && (unit.go >= 0 || this.nag && this.frail(c));
+        return this.on(now) && unit != null && (this.outclassed || unit.go >= 0 || this.nag && this.frail(c));
     }
 
     /** The exchange so far has cost more than it brought. Then nobody swims at the opponent either. */
@@ -326,7 +337,10 @@ final class Siege {
     void plan(List<Companion> group, Player p, Location at, Vector front, long now) {
         if (now == this.planned) return;
         if (now - this.planned > 20) this.end();
-        if (now - this.planned > 600) this.blow = this.odds = 0;
+        if (now - this.planned > 600) {
+            this.blow = this.odds = 0;
+            this.outclassed = false;
+        }
         this.planned = now;
         this.front = front;
         // A swimmer who keeps going is faster, and the bank has its own rules for that.
@@ -341,7 +355,7 @@ final class Siege {
             && group.stream().allMatch(c -> c.sitHome != null);
         // Backpedalling with a sword can be bait. Keep the turn order and
         // the injured guards' distance until the odds really improve.
-        if (!(guards && this.skirmish) && Concert.leaving(this.drift, group, at)) {
+        if (!(guards && (this.skirmish || this.outclassed)) && Concert.leaving(this.drift, group, at)) {
             this.end();
             return;
         }
@@ -350,7 +364,11 @@ final class Siege {
         // Whoever works holds a tool. That says nothing about the sword.
         if (now - this.weighed >= 20 && (guards || !WorkSpace.busy(p, now) && !Evasion.consuming(p))) {
             this.weighed = now;
-            this.odds = this.odds(group, p);
+            double health0 = p.getHealth() + p.getAbsorptionAmount();
+            this.odds = this.odds(group, p, health0);
+            double fresh = this.odds * Math.max(1, Might.stat(p, Attribute.MAX_HEALTH) / Math.max(1, health0));
+            double bites = Might.stat(p, Attribute.MAX_HEALTH) / Might.Foe.of(p, health0).bitten(Might.body(first).bite());
+            this.outclassed = !shields(first, at) && outclassed(this.outclassed, this.odds, fresh, bites);
             this.guardCost = guards ? this.odds * GuardStrength.equipment(p) * GuardStrength.risk(p, first, first.sitHome) : 0;
         }
         if (now - this.asked >= 10) {
@@ -359,7 +377,7 @@ final class Siege {
             this.tricks = Comeback.stubborn(p.getUniqueId(), first.ownerId, now) | Snares.around(p, at, now);
         }
         this.skirmish = guards && GuardStrength.avoid(this.guardCost, this.skirmish);
-        this.nag = this.skirmish || pointless(this.nag, this.odds, this.tricks);
+        this.nag = this.skirmish || this.outclassed || pointless(this.nag, this.odds, this.tricks);
         // An owner nearby is worth more than the wolves.
         if (this.nag && shields(first, at)) this.nag = false;
         if (now - this.looked >= LOOK) {
@@ -367,7 +385,7 @@ final class Siege {
             // A bridge has its own rules, also for someone who hops between it and the water.
             if (Puddle.narrow(first, at)) this.bridge = now + BRIDGE;
             // Where nothing can be won, half a circle is better than a fight.
-            if (room(first, at, BiteWindow.reach(p) + MARGIN) < (this.nag ? NOOK : ROOM)) this.cramped = now + BRIDGE;
+            if (room(first, at, BiteWindow.reach(p) + MARGIN) < (this.outclassed && guards ? 1 : this.nag ? NOOK : ROOM)) this.cramped = now + BRIDGE;
             this.hard = now >= this.bridge && !(afloat && now - this.swam < STROKE) && hard(first, at);
         }
         if (now < this.bridge || now < this.cramped) {
@@ -405,6 +423,7 @@ final class Siege {
         for (int i = 0; i < angles.length; i++) {
             Companion c = wolves.get(i);
             Unit unit = this.units.get(c.wolf.getUniqueId());
+            if (unit.faced == 0 || this.facing(c.wolf.getLocation(), at) > -0.1) unit.faced = now;
             unit.turn = Math.IEEEremainder(places[i] - angles[i], Math.PI * 2);
             // Alone there is no circle to keep. The best place is behind the opponent.
             if (angles.length == 1) unit.turn = Math.clamp(Math.IEEEremainder(Math.atan2(-front.getZ(), -front.getX()) - angles[0], Math.PI * 2), -0.5, 0.5);
@@ -524,6 +543,23 @@ final class Siege {
         return Math.max(0, d - 1.8) / Math.max(0.03, unit.pace - away);
     }
 
+    /**
+     * Whether the pack only looks after itself. It takes the opponent as it is when healed, since whoever has such
+     * armor eats behind it. Only one that is nearly dead is finished off.
+     */
+    static boolean outclassed(boolean before, double odds, double fresh, double bites) {
+        return (bites >= SCRATCH || fresh > (before ? LEAGUE : HOPELESS)) && odds > (before ? CHEAP : 2 * CHEAP);
+    }
+
+    /** Its back to this wolf for a while, its hands full or its eyes elsewhere. Nothing less will do. */
+    private boolean careless(Companion c, Unit unit, Player p, Location from, Location at, double seen, double eta, boolean busy, long now, double slack) {
+        if (this.frail(c) || this.wounded(c) || now < unit.rotate || this.closing(from, at) || !unit.clear) return false;
+        long blind = now - unit.faced;
+        // On its way in it turns back as soon as it is noticed.
+        if (unit.go >= 0) return seen < 0 && eta <= 12 + slack;
+        return busy ? seen < 0 && blind >= 6 && eta <= 14 : seen < -0.45 && blind >= UNSEEN && eta <= 10;
+    }
+
     /** Whether this wolf gets its bite and is not hit for it. */
     private boolean chance(Companion c, Unit unit, Player p, Location at, long now, double slack) {
         Location from = c.wolf.getLocation();
@@ -534,6 +570,7 @@ final class Siege {
         // It turns towards this wolf already.
         if (seen < 0.3 && this.closing(from, at)) window *= 0.5;
         boolean busy = Evasion.consuming(p) || WorkSpace.busy(p, now);
+        if (this.outclassed) return this.careless(c, unit, p, from, at, seen, eta, busy, now, slack);
         if (busy) window += MEAL;
         if (this.skirmish) {
             if (now < unit.rotate || this.wounded(c) || this.frail(c)) return false;
@@ -587,8 +624,8 @@ final class Siege {
             Unit unit = this.units.get(c.wolf.getUniqueId());
             Pack.State s = Pack.state(c);
             Pack.History h = s.enemy(p.getUniqueId());
-            if (this.skirmish) {
-                if (h.ownBite >= now - 1 || h.direct >= now - 1) unit.rotate = now + 26;
+            if (this.skirmish || this.outclassed) {
+                if (h.ownBite >= now - 1 || h.direct >= now - 1) unit.rotate = now + (this.outclassed ? 50 : 26);
                 if (unit.rotate > now || this.wounded(c)) {
                     unit.go = -1;
                     s.cling.leave(now);
@@ -632,7 +669,7 @@ final class Siege {
     private double ring(Companion c, Player p, Location from, Location at) {
         double d = Math.max(0.1, flat(from, at));
         double coming = (this.drift.vx * (from.getX() - at.getX()) + this.drift.vz * (from.getZ() - at.getZ())) / d;
-        return BiteWindow.reach(p) + (this.facing(from, at) < -0.3 ? CLOSE : MARGIN) + (this.nag ? 2 : 1) * BULGE * Math.max(0, this.facing(from, at)) + Math.clamp(coming * 10, 0, 2.5) + (wounded(c) ? SPARED : 0) + (this.nag && this.frail(c) ? FRAIL : 0);
+        return BiteWindow.reach(p) + (this.facing(from, at) < -0.3 ? CLOSE : MARGIN) + (this.nag ? 2 : 1) * BULGE * Math.max(0, this.facing(from, at)) + Math.clamp(coming * 10, 0, 2.5) + (wounded(c) ? SPARED : 0) + (this.nag && this.frail(c) ? FRAIL : 0) + (this.outclassed ? WARY : 0);
     }
 
     /** A place on the circle near this bearing. On good ground if there is any. */
@@ -679,7 +716,7 @@ final class Siege {
         if (unit == null || !able(c, p, at, now) || !this.aware(c, unit, now) || !unit.open() && this.swims(at, now)) return false;
         unit.aim = null;
         // Both know better what to do right behind someone, and in front of someone who comes running.
-        if (!this.skirmish && (s.cling.on(now) && this.unseen(from, at) || !this.hard && c.app.cfg.juke && s.juke.move(c, s, p, from, at, nav, now))) {
+        if (!this.skirmish && !this.outclassed && (s.cling.on(now) && this.unseen(from, at) || !this.hard && c.app.cfg.juke && s.juke.move(c, s, p, from, at, nav, now))) {
             return !s.cling.on(now);
         }
         c.resolve.inFormation(now);

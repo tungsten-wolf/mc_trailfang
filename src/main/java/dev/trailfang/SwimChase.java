@@ -6,6 +6,7 @@ import org.bukkit.Material;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.Levelled;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Wolf;
 import org.bukkit.util.Vector;
 
 /** An equipped wolf may pursue along an open surface. The usual combat
@@ -204,7 +205,34 @@ final class SwimChase {
 
     private static boolean steer(Companion c,Location goal){
         double pace=c.app.cfg.chaseSpeed*(c.wolf.isInWater()?c.app.cfg.swimSpeed:1);
-        return Precision.steer(c.wolf,goal,Math.min(Pace.WALK,pace));
+        return Precision.steer(c.wolf,apart(c,goal),Math.min(Pace.WALK,pace));
+    }
+
+    private static final double ROOM=.75;
+    /** Swimming wolves push each other much less than walking ones. Two with the same goal would end up inside each other. */
+    private static Location apart(Companion c,Location goal){
+        Wolf w=c.wolf;
+        if(!w.isInWater())return goal;
+        Location at=w.getLocation();
+        double x=0,z=0;
+        for(var e:w.getWorld().getNearbyEntities(at,ROOM,.6,ROOM)){
+            if(!(e instanceof Wolf mate) || e==w || !mate.isInWater() || c.app.pet(mate)==null)continue;
+            double dx=at.getX()-mate.getX(),dz=at.getZ()-mate.getZ(),d=Math.hypot(dx,dz);
+            if(d>=ROOM)continue;
+            if(d<.05){
+                // In exactly the same spot each takes its own side.
+                double side=w.getEntityId()<mate.getEntityId()?1:-1,gx=goal.getX()-at.getX(),gz=goal.getZ()-at.getZ(),g=Math.max(.01,Math.hypot(gx,gz));
+                dx=-gz/g*side;dz=gx/g*side;d=1;
+            }
+            x+=dx/d*(1-d/ROOM+.3);z+=dz/d*(1-d/ROOM+.3);
+        }
+        if(x==0 && z==0)return goal;
+        double gx=goal.getX()-at.getX(),gz=goal.getZ()-at.getZ(),g=Math.hypot(gx,gz);
+        if(g>.01){gx/=g;gz/=g;}
+        Location to=goal.clone();
+        double reach=Math.max(1,g);
+        to.setX(at.getX()+(gx+x*1.2)*reach);to.setZ(at.getZ()+(gz+z*1.2)*reach);
+        return to;
     }
 
     // The surface planner starts at water level. Before letting a
