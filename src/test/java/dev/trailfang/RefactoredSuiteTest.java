@@ -2027,6 +2027,14 @@ public final class RefactoredSuiteTest {
         World slopeWorld = proxy(World.class, (m, a) -> null);
         shore.setWorld(slopeWorld);
         var upSlope = shore.clone().add(3, 2, 0);
+        // Run back past the wolf at the end of a narrow way: 5.6 blocks are enough to set off again.
+        check(TrackGoal.ranOn(shore, shore.clone().add(-9, 0, 0), 48, 32, 8)
+                && !TrackGoal.ranOn(shore, shore.clone().add(-9, 0, 0), 49, 32, 8)
+                && !TrackGoal.ranOn(shore, shore.clone().add(-9, 0, 0), 30, 30, 8)
+                && !TrackGoal.ranOn(shore, shore.clone().add(-5, 0, 0), 30, 40, 8),
+            "an owner who runs back past the pack is followed at once, one who strolls nearby is not");
+        // Rotation takes over from five guards on.
+        check(Spill.few(1) && Spill.few(4) && !Spill.few(5), "only a few guards hold their ground in a puddle");
         check(TrackGoal.nextSlope(shore, upSlope, 48, 36, 8)
                 && TrackGoal.nextSlope(upSlope, shore, 1, 36, 8)
                 && !TrackGoal.nextSlope(new Location(null, .2, 69.55, .5), upSlope, 8, 36, 8)

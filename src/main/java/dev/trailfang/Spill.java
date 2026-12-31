@@ -53,6 +53,21 @@ final class Spill {
         cover = defend = press = -1;
     }
 
+    /** Rotation needs five guards. Fewer cannot cover one another while they walk
+     * round the water, and the owner is hit twice as often meanwhile. */
+    static final int FEW = 4;
+    private static final double GUARDED = 12;
+
+    // The owner comes before the wolves. Next to the owner a few guards go
+    // straight through a poured puddle instead of backing off or trading places.
+    static boolean standFast(Companion c, Pack.Role role, Player p, Player owner, Location foe, long now) {
+        return few(role.count) && c.sitHome != null && owner != null && owner.isOnline() && !owner.isDead()
+                && owner.getWorld() == foe.getWorld() && owner.getLocation().distanceSquared(foe) < GUARDED * GUARDED
+                && c.app.hazards.recentWater(p.getUniqueId(), now) != null;
+    }
+
+    static boolean few(int guards) { return guards <= FEW; }
+
     static boolean water(Location a) { return Traversal.loaded(a) && a.getBlock().getType() == Material.WATER; }
 
     private static double radius(Location a, Location b) {

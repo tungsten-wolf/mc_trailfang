@@ -560,9 +560,10 @@ final class Pack implements Listener {
   if(hazard==null && PackCover.screen(c,s,p,owner,here,pf,t))return true;
   if(!urgent && !atOwner && hazard==null && !bow && visible && d>bite && role.line.waitForReturn(c,s,role,p,here,center,pf,t,d,bite))
    return s.motive.set(Motive.Why.HOT_LINE,t);
-  if(!urgent && hazard==null && !bow && visible && s.handoff.leave(c,s,role,p,here,center,pf,t,d,bite))return true;
+  boolean stand=Spill.standFast(c,role,p,owner,center,t);
+  if(!urgent && !stand && hazard==null && !bow && visible && s.handoff.leave(c,s,role,p,here,center,pf,t,d,bite))return true;
   if(!urgent && hazard==null && !bow && visible && d>bite && s.lower.advance(c,s,role,p,here,center,pf,t,d,bite))return true;
-  if(!urgent && hazard==null && !bow && visible && d>bite && s.spill.move(c,s,role,p,here,center,pf,t,d,bite))
+  if(!urgent && hazard==null && !bow && visible && d>bite && !stand && s.spill.move(c,s,role,p,here,center,pf,t,d,bite))
    return s.motive.set(s.spill.motive(),t);
   if(!urgent && hazard==null && !bow && d<14 && Rally.trained(c)){
    if(s.rally==null)s.rally=new Rally();

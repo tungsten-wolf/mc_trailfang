@@ -23,6 +23,14 @@ final class Manners {
     };
     private static final double PAW = 0.29;
     private static final Map<Companion, Stay> stays = new WeakHashMap<>();
+    private static final Map<Player, Halt> halts = new WeakHashMap<>();
+    /** How long the owner has to stand before wolves in one spot spread out. */
+    private static final long HALT = 20;
+
+    private static final class Halt {
+        Location at;
+        long since;
+    }
 
     private static final class Stay {
         Location at, spot;
@@ -99,6 +107,7 @@ final class Manners {
     /** Called while the owner has no block work going on, before the other idle steps. */
     static void rest(Player owner, List<Companion> pack, long now) {
         Location center = owner.getLocation();
+        boolean halted = halted(owner, center, now);
         boolean searched = false;
         for (Companion c : pack) {
             Stay stay = stays.get(c);
@@ -116,7 +125,7 @@ final class Manners {
             }
             if (searched || now - stay.since < 20L || now < stay.next || at.getWorld() != center.getWorld()
                 || at.distanceSquared(center) > 64.0 || !WorkSpace.available(c, now) || c.wolf.getPathfinder().hasPath()
-                || !(poor(at) || crowded(c, at, pack))) {
+                || !(poor(at) || halted && crowded(c, at, pack))) {
                 continue;
             }
             searched = true; // at most one search per owner per tick
@@ -125,6 +134,17 @@ final class Manners {
             stay.until = now + 30L;
             if (stay.spot != null) walk(c, stay, center, now);
         }
+    }
+
+    // Stepping aside while the owner is still walking can bring a wolf just
+    // inside the start distance, and then it no longer follows.
+    private static boolean halted(Player owner, Location at, long now) {
+        Halt halt = halts.computeIfAbsent(owner, k -> new Halt());
+        if (halt.at == null || halt.at.getWorld() != at.getWorld() || halt.at.distanceSquared(at) > 0.04) {
+            halt.at = at;
+            halt.since = now;
+        }
+        return now - halt.since >= HALT;
     }
 
     // A group can end a long climb at exactly the same position.
