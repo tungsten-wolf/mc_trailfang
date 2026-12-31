@@ -48,11 +48,15 @@ final class GuardLabRaider {
     private int routed=-100,patience=8;
     int gone=-1;
     GuardLabRaider(String name,Location at,Player owner,Random rng,boolean gems,Supplier<Location> anywhere) throws ReflectiveOperationException {
+        this(name,at,owner,rng,gems,anywhere,null);
+    }
+    /** Without a wanted style, one is drawn. */
+    GuardLabRaider(String name,Location at,Player owner,Random rng,boolean gems,Supplier<Location> anywhere,Style wanted) throws ReflectiveOperationException {
         this.owner=owner;
         this.rng=rng;
         this.gems=gems;
         this.anywhere=anywhere;
-        style=Style.values()[rng.nextInt(3)];
+        style=wanted!=null?wanted:Style.values()[rng.nextInt(3)];
         boolean quick=rng.nextBoolean();
         delay=DRAWN+(quick?3:5)+rng.nextInt(2);
         limit=quick?26:16;

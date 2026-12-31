@@ -408,7 +408,7 @@ function initGrid(){
   let stack=new Map();
   for(let y=76;y<=83;y++){
    let k=y===76&&rec.ground?'BEDROCK':edge===22?'GLASS':
-    ['GuardLab 1.9.6','GuardLab 1.9.7','GuardLab 1.9.8','GuardLab 1.9.9','GuardLab 1.10.0','GuardLab 1.11.0','GuardLab 1.12.0','GuardLab 1.13.0','GuardLab 1.14.0','GuardLab 1.15.0'].includes(rec.lab)&&!depth&&y===79+h?'GRASS_BLOCK':
+    ['GuardLab 1.9.6','GuardLab 1.9.7','GuardLab 1.9.8','GuardLab 1.9.9','GuardLab 1.10.0','GuardLab 1.11.0','GuardLab 1.12.0','GuardLab 1.13.0','GuardLab 1.14.0','GuardLab 1.15.0','GuardLab 1.16.0','GuardLab 1.17.0'].includes(rec.lab)&&!depth&&y===79+h?'GRASS_BLOCK':
     y<80-depth+h?(z>=6?'GRAVEL':'STONE'):y<80?'WATER':null;
    if(k)stack.set(y,k)
   }

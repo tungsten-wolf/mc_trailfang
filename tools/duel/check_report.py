@@ -451,7 +451,7 @@ def details(folder):
     assert later["start"]==5 and later["X"]=={"R1":[[5,4,1,80,15,90]]} and not later["Y"]
     assert later["site"]==[320,0,31] and any(h[2]=="습격자 1 등장 · 다이아" for h in later["A"]) and any(h[2]=="습격자 1 마지막 모습" for h in later["A"])
     page=Path(__file__).with_name("replay.template.html").read_text(encoding="utf8")
-    assert "'GuardLab 1.15.0'].includes(rec.lab)" in page and "rec.mode==='WILD'||rec.site)return;" in page and "rec.footwork==='learn'" in page
+    assert "'GuardLab 1.17.0'].includes(rec.lab)" in page and "rec.mode==='WILD'||rec.site)return;" in page and "rec.footwork==='learn'" in page
 
     # Every rule that TrailFang can name needs a Korean name and a reason in the page.
     source=Path(__file__).resolve().parents[2]/"src/main/java/dev/trailfang/Motive.java"
