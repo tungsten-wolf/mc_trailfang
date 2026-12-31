@@ -32,7 +32,9 @@
 
 **3.93.0**에서는 [야성 무리](성격과-야성.md)가 자신들을 몰아낸 플레이어의 기지로 찾아가 복수하고, 떨어진 먹이를 모읍니다. 이길 수 없는 상대를 만난 [경비](플레이어-전투.md)는 덜 죽으면서 상대의 작업을 더 끈질기게 방해합니다. [바뀐 점과 비교](https://github.com/tungsten-wolf/mc_trailfang/blob/main/docs/RELEASE-3.93.0.md)
 
-**3.92.1**부터 [늑대 갑옷](갑옷과-마법.md)에 수선을 붙일 수 없습니다. [바뀐 점](https://github.com/tungsten-wolf/mc_trailfang/blob/main/docs/RELEASE-3.92.1.md)
+3.92.2부터 [늑대 갑옷](갑옷과-마법.md)에 효과가 없는 친수성을 붙일 수 없습니다. [마법마다 확인한 효과](https://github.com/tungsten-wolf/mc_trailfang/blob/main/docs/RELEASE-3.92.2.md)
+
+3.92.1부터 늑대 갑옷에 수선을 붙일 수 없습니다. [바뀐 점](https://github.com/tungsten-wolf/mc_trailfang/blob/main/docs/RELEASE-3.92.1.md)
 
 3.92.0에서는 늑대가 [물속에서 싸우는 적](플레이어-전투.md)에게 빠르게 헤엄쳐 가고, 숨을 참고 내려가 뭅니다. 한 칸 높은 [강둑](이동과-구조.md)에는 한 번에 뛰어오릅니다. [바뀐 점과 비교](https://github.com/tungsten-wolf/mc_trailfang/blob/main/docs/RELEASE-3.92.0.md)
 

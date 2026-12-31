@@ -1,12 +1,25 @@
-# TrailFang 3.92.1
+# TrailFang 3.93.0
 
 Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와 평판을 다루는 플러그인입니다. 일반 길은 Paper가 찾습니다. 도보 경로가 끊기면 늑대가 발판과 점프를 연결해 건널 길을 살핍니다.
 
-[**전체 기능 위키**](https://github.com/tungsten-wolf/mc_trailfang/wiki) · [이 브랜치의 위키 원본](docs/wiki/README.md) · [설치용 JAR](releases/TrailFang-3.92.1.jar) · [SHA-256](releases/TrailFang-3.92.1.jar.sha256) · [대련과 관측 도구](tools/duel/README.md) · [변경 내역](docs/RELEASE-3.92.1.md) · [근접전 비교](tests/results/3.84.5/README.md) · [검사 방법](tests/paper/README.md)
+[**전체 기능 위키**](https://github.com/tungsten-wolf/mc_trailfang/wiki) · [이 브랜치의 위키 원본](docs/wiki/README.md) · [설치용 JAR](releases/TrailFang-3.93.0.jar) · [SHA-256](releases/TrailFang-3.93.0.jar.sha256) · [대련과 관측 도구](tools/duel/README.md) · [변경 내역](docs/RELEASE-3.93.0.md) · [근접전 비교](tests/results/3.84.5/README.md) · [검사 방법](tests/paper/README.md)
 
 [대련 기록 1~488회와 재생 방법](data/duels/README.md) · [회차별 색인](data/duels/index.csv) · [대련 데이터 ZIP](https://raw.githubusercontent.com/tungsten-wolf/mc_trailfang/main/data/duels/TrailFang-duels-0001-0488.zip)
 
 > 앞으로 TrailFang을 업데이트할 때는 [위키](https://github.com/tungsten-wolf/mc_trailfang/wiki)도 함께 업데이트해 주세요.
+
+## 3.93.0 살아남아 괴롭히고, 찾아가 복수하는 늑대
+
+- [야성](docs/wiki/성격과-야성.md)을 켠 무리는 자신들을 몰아내거나 동료를 죽인 플레이어의 기지로 찾아가 반려동물, 주민, 이름표를 단 몹, 마인카트에 탄 몹을 뭅니다. 상대가 도착할 수 없을 때만 물고, 오기 전에 빠집니다. **야성을 이미 켜 둔 서버에서는 함께 켜집니다.** (`personality.wild.revenge`)
+- 야성 무리는 자리에서 32블록 안에 떨어진 먹이를 가방이 찰 때까지 모읍니다.
+- 이길 수 없는 상대를 만난 경비는 한 마리도 죽지 않으면서 상대의 작업을 더 끈질기게 막습니다.
+- 야성 늑대의 버그를 고쳤습니다. 네더에서도 숨고, 숨은 곳을 들키면 다시 옮기고, 먹이를 주거나 믿음을 얻으면 돌아옵니다.
+- [변경 내역과 비교](docs/RELEASE-3.93.0.md)
+
+## 3.92.2 효과 없는 마법은 늑대 갑옷에 붙지 않음
+
+- 늑대에게 아무 효과가 없는 친수성은 늑대 갑옷에 붙일 수 없습니다. 바닐라 갑옷에 붙일 수 있는 나머지 마법은 모두 효과가 있는 것을 하나씩 확인했습니다.
+- [마법마다 확인한 효과](docs/RELEASE-3.92.2.md)
 
 ## 3.92.1 늑대 갑옷에는 수선을 붙일 수 없음
 
@@ -72,8 +85,8 @@ Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와
 ## 설치
 
 1. 서버를 저장하고 종료합니다. 월드와 `plugins/TrailFang/`을 백업합니다.
-2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.92.1.jar` 한 개를 넣습니다.
-3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.92.1`이 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
+2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.93.0.jar` 한 개를 넣습니다.
+3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.93.0`이 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
 
 3.43.0 이하에서 올릴 때는 아래의 광물 갑옷 전환 안내를 먼저 읽어 주세요. 예전 버전으로 되돌릴 때는 월드와 플러그인 데이터도 함께 복원해야 합니다. `/guard`는 대련 도구 GuardLab의 명령입니다. TrailFang 자체를 설치할 때 GuardLab은 필요하지 않습니다.
 
