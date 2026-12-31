@@ -39,6 +39,8 @@ JAVA_OPTS="-Drate=400 -Dtimes=4" bash tests/paper/raid/run.sh PAPER_DIR releases
 - `pool`: 물을 부은 방을 걸어 다니며 가장 가까운 늑대를 칩니다. `-Ddry=true`는 물을 붓지 않습니다. 판마다 많이 흔들리니 8판 이상 돌리세요.
 - `lava`, `gravel`: 때리지 않고 경비를 벽으로 가둔 뒤 용암이나 자갈을 붓습니다. `dead`는 죽은 늑대, `walled`는 한꺼번에 갇힌 늑대의 최대 수입니다.
 - `guest`: 방 안을 걷고 벽을 쌓기만 합니다. `bites`가 0이어야 합니다. 앞 장면의 평판이 남으므로 이 장면만 따로 돌리세요.
+- `merged`는 두 마리가 겹친 틱, `astray`는 뛰는 쪽을 보지 않고 난 틱, `scared`는 불이 꺼졌는데 빠르게 달린 틱, `near`는 플레이어의 세 칸 안에 있던 틱입니다. 한 판의 값은 흔들리므로 이전 JAR과 함께 여러 번 돌려 비교하세요.
+- `-Dpillar=true`는 `bow`에서 플레이어를 3칸 기둥 위에 세웁니다.
 - `-Dtrace=true`는 1초마다 늑대의 자리와 체력을 적습니다.
 
 ## 허스크 관측
@@ -53,7 +55,7 @@ bash tests/paper/raid/run.sh PAPER_DIR releases/TrailFang-3.82.0.jar build/Guard
 ## 직접 해 볼 시나리오 (`SceneProbe`)
 
 ```sh
-JAVA_OPTS="-Drate=200 -Dscenes=push,fire,meal" bash tests/paper/raid/run.sh PAPER_DIR releases/TrailFang-3.95.2.jar build/GuardLab-1.17.0.jar scene.log SceneProbe
+JAVA_OPTS="-Drate=200 -Dscenes=push,fire,meal" bash tests/paper/raid/run.sh PAPER_DIR releases/TrailFang-3.97.0.jar build/GuardLab-1.17.0.jar scene.log SceneProbe
 ```
 
 `/guard try`의 장면을 차례로 시작해 안내대로 대강 움직이고 끝냅니다. 모든 장면에서 늑대가 땅에 서는지, 끝난 뒤 늑대와 습격자, 떨어진 물건, 붙잡은 청크가 남지 않는지, 빌린 물건과 갑옷, 부활 지점, 야성 설정이 되돌아오는지 검사합니다. `result` 줄은 그동안 일어난 일이며 좋고 나쁨을 판정하지 않습니다.

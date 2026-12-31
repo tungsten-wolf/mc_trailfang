@@ -50,13 +50,14 @@ final class StepAside {
      * An ordinary wall or a through corridor is not a corner. */
     static boolean instead(Companion c, Player owner, Vector push) {
         if (c == null || !c.ownedBy(owner)) return false;
-        boolean seated = c.wolf.isSitting();
-        if (seated ? c.wolf.isInsideVehicle() || c.wolf.isLeashed() : !c.free()) return false;
+        // One that sits goes wherever its owner pushes it, also towards lava or over an edge.
+        // So does one that has just got up next to that lava, and is only on its way back to its seat.
+        if (c.wolf.isSitting() || c.sitHome != null && c.wolf.getTarget() == null || !c.free()) return false;
         double speed = Math.hypot(push.getX(), push.getZ());
-        boolean posted = seated || c.sitHome != null;
+        boolean posted = c.sitHome != null;
         if (speed <= .02 || !unsafe(c.wolf, push, speed, !posted)) return false;
         StepAside prior = c.aside;
-        if (!seated && c.sitHome == null && prior != null && prior.exitCell != null && prior.hold != null
+        if (c.sitHome == null && prior != null && prior.exitCell != null && prior.hold != null
                 && prior.source.equals(owner.getUniqueId()) && prior.origin.getWorld() == c.wolf.getWorld()
                 && prior.origin.distanceSquared(c.wolf.getLocation()) < 1) {
             // Keep the original square while waiting. A second tap must not
@@ -80,7 +81,7 @@ final class StepAside {
             // A hazard may already have woken a seated pet. Keep the sit order
             // even then, and never relocate a sentry away from its post.
             if (Enclosure.ready(c) && c.wolf.getTarget() == null && !Reputation.intervening(c)
-                    && (seated || c.sitHome.getWorld() == c.wolf.getWorld() && c.sitHome.distanceSquared(cue.origin) <= 2.25)) {
+                    && c.sitHome.getWorld() == c.wolf.getWorld() && c.sitHome.distanceSquared(cue.origin) <= 2.25) {
                 RestingPost seat = Pack.state(c).seat;
                 BoundingBox occupied = c.wolf.getBoundingBox().expand(.1, 0, .1);
                 if (!seat.makeRoom(c, occupied::overlaps, c.app.time)) {
@@ -95,7 +96,7 @@ final class StepAside {
     }
 
     /** {@code corners} also counts a push into a corner. A wolf with a place to keep is pushed there like
-     * anywhere else. Only fire, lava and a harmful fall turn its push into a walk. */
+     * anywhere else, except in the middle of a fight. */
     private static boolean unsafe(Wolf wolf, Vector push, double speed, boolean corners) {
         Location from = wolf.getLocation();
         if (corners && Manners.corner(from)) return true;

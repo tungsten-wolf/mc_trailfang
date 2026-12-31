@@ -230,7 +230,7 @@ public final class WildTest {
         check(Vendetta.arrival(12, false, false, true, false) > Vendetta.arrival(12, false, false, false, false), "whoever sleeps needs longer");
         check(Vendetta.worth(200, 80, true) && !Vendetta.worth(200, 80, false), "what has begun is finished, unless somebody is close");
         double master = Vendetta.value(false, false, true, 5, false, false), cat = Vendetta.value(true, true, false, 0, false, false);
-        check(cat > master && master > Vendetta.value(false, true, false, 0, false, false), "a pet with a name, then a master villager, then a cow with a name");
+        check(Vendetta.value(false, false, true, 1, false, false) > cat && cat > Vendetta.value(false, true, false, 0, false, false), "any grown villager, then a pet with a name, then a cow with a name");
         check(Vendetta.value(false, false, true, 5, true, false) > master && Vendetta.value(false, false, true, 1, false, true) < master, "one in a minecart was a lot of work, a child is not");
         check(Vendetta.value(false, false, false, 0, false, false) == 0, "an animal of nobody is left alone");
         check(Exile.passes(0, 0, 80, 5, -80, 5) == 5 && Exile.passes(0, 0, 80, 5, 60, 90) > 70, "a way past the others is told from one that turns off before");

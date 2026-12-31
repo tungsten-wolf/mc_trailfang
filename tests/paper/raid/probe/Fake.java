@@ -97,6 +97,14 @@ final class Fake {
         for (Object sent; (sent = this.channel.readOutbound()) != null; ) this.hear(sent);
     }
 
+    private int sequence;
+    /** Right click with the held block on the top of the given one. */
+    void build(int x, int y, int z) {
+        this.settle();
+        this.nms.connection.handleUseItemOn(new net.minecraft.network.protocol.game.ServerboundUseItemOnPacket(InteractionHand.MAIN_HAND,
+            new net.minecraft.world.phys.BlockHitResult(new Vec3(x + 0.5, y + 1, z + 0.5), net.minecraft.core.Direction.UP, new net.minecraft.core.BlockPos(x, y, z), false), ++this.sequence));
+    }
+
     void click(org.bukkit.entity.Entity e, InteractionHand hand) {
         this.settle();
         this.nms.connection.handleInteract(new net.minecraft.network.protocol.game.ServerboundInteractPacket(e.getEntityId(), hand, new Vec3(0, 0.4, 0), this.bukkit.isSneaking()));

@@ -27,7 +27,7 @@ public final class SeatProbe extends JavaPlugin {
     private World world;
     private int tick;
 
-    private enum Kind { BARE, RESISTANT, TWICE, SNEAKING, LEDGE, WALL, DIAGONAL, BUILDING, SHOVED, MAGMA, STANDING, CORNER, NOOK, LAVA }
+    private enum Kind { BARE, RESISTANT, TWICE, SNEAKING, LEDGE, WALL, DIAGONAL, BUILDING, SHOVED, MAGMA, STANDING, CORNER, NOOK, LAVA, SHORE }
 
     private static final class Yard {
         final Kind kind;
@@ -77,6 +77,8 @@ public final class SeatProbe extends JavaPlugin {
             if (kind == Kind.CORNER && y < Y + 2 && y >= Y && (x == -3 || k == z + 1)) m = Material.STONE;
             if (kind == Kind.NOOK && y < Y + 2 && y >= Y && (x == 3 || k == z + 1)) m = Material.STONE;
             if (kind == Kind.LAVA && x >= 2 && !rim && y == Y - 1) m = Material.LAVA;
+            // Pushed next to it, not into it.
+            if (kind == Kind.SHORE && x >= 3 && !rim && y == Y - 1) m = Material.LAVA;
             this.world.getBlockAt(x, y, k).setType(m, false);
         }
         Yard y = new Yard(kind, z + .5);
@@ -120,7 +122,7 @@ public final class SeatProbe extends JavaPlugin {
             double home = Math.hypot(at.getX() - y.from.getX(), at.getZ() - y.from.getZ());
             boolean seated = y.wolf.isSitting();
             boolean ok = switch (y.kind) {
-                case BARE, RESISTANT, SNEAKING, NOOK, BUILDING -> seated && out > .7 && side < .3 && drift < .3;
+                case BARE, RESISTANT, SNEAKING, NOOK, BUILDING, SHORE -> seated && out > .7 && side < .3 && drift < .3;
                 case TWICE -> seated && out > 1.4 && drift < .3;
                 case DIAGONAL -> seated && out > .5 && side > .3 && drift < .3;
                 case LEDGE -> seated && out > .5 && at.getY() < Y - 1 && drift < .3;

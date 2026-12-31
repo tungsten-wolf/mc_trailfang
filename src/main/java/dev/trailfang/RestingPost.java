@@ -18,11 +18,15 @@ final class RestingPost {
     private long retry,until,refresh,unsafeUntil;
     private boolean sidestep;
     private long pushed=-1;
+    /** Where the last push of the owner ended. Even with lava or fire next to it, it stays there as long as nothing touches it. */
+    private Location dared;
+    /** The owner pushed it into something that hurts. The first spot beside that is its place. */
+    private long burnt=-1;
     /** A visitor who touches a wolf while it moves off its seat pushes it. */
     private static final double TOUCH=.12;
     /** Each push counts once: when it leaves the seat, and again when it gets this much farther away. */
     private static final double FARTHER=.5;
-    private static final int COUNTED=40, BLAMED=30, STANDS=240, BREATH=60;
+    private static final int COUNTED=40, BLAMED=30, STANDS=240, BREATH=60, OUT=100;
     private UUID pusher;
     private long blamed=-1000,counted=-1000;
     private double gap;
@@ -131,12 +135,13 @@ final class RestingPost {
         Wolf w=c.wolf;
         Location home=c.sitHome;
         if(w.isSitting() || home!=null && w.getTarget()==null && home.getWorld()==w.getWorld() &&
-                home.distanceSquared(w.getLocation())<=9)pushed=now;
+                home.distanceSquared(w.getLocation())<=9){pushed=now;burnt=-1;}
     }
     /** Whether the push still carries the wolf. */
     private boolean sliding(Companion c,long t){
         Wolf w=c.wolf;
         long past=t-pushed;
+        if(!untouched(c,w.getLocation()))burnt=t;
         if(w.isLeashed() || w.isInsideVehicle() || w.getTarget()!=null || c.transferring || w.isInWater() || w.isInLava()){
             pushed=-1;return false;
         }
@@ -152,13 +157,48 @@ final class RestingPost {
         pushed=-1;
         Location here=w.getLocation();
         // Magma and the like do not become its place.
-        if(!w.isOnGround() || c.hazardAt(here))return false;
+        if(w.isSitting())dared=here.clone();
+        if(!w.isOnGround() || c.hazardAt(here) && !dares(c,here))return false;
         if(w.isSitting()){
             seat=here;destination=order=null;
         }else if(c.sitHome!=null){
             seat=destination=order=null;sidestep=false;
             c.setSitHome(here);
         }
+        return false;
+    }
+    /** Out of the lava or off the magma into which the owner pushed it. */
+    private boolean out(Companion c,long t){
+        Wolf w=c.wolf;
+        Location at=w.getLocation();
+        if(t-burnt>OUT || w.getTarget()!=null || w.isLeashed() || w.isInsideVehicle() || c.sitHome==null){burnt=-1;return false;}
+        if(!w.isOnGround() || w.isInWater() || w.isInLava() || !untouched(c,at) || c.blastAt(at) || !Enclosure.ready(c) ||
+                Traversal.surface(c,at,.04,.04)==null)return false;
+        burnt=-1;
+        discard();
+        dared=at.clone();
+        c.setSitHome(at);
+        c.reSitAtHome();
+        return true;
+    }
+    /** The danger is next to this spot, not on it or under it. */
+    private static boolean beside(Companion c,Location at){
+        return untouched(c,at) && c.hazardAt(at) && !c.blastAt(at);
+    }
+    private static boolean untouched(Companion c,Location at){
+        return !Landing.danger(at.getBlock().getType()) && !Landing.danger(at.clone().subtract(0,.1,0).getBlock().getType()) &&
+                c.wolf.getFireTicks()<=0;
+    }
+    /** Whether it stays seated in spite of the danger beside it, because the owner pushed or is pushing it there. */
+    boolean dares(Companion c,Location at){
+        if(pushed>=0 && c.wolf.isSitting()){
+            boolean fine=untouched(c,at);
+            if(!fine)burnt=c.app.time;
+            return fine;
+        }
+        if(dared==null)return false;
+        if(dared.getWorld()==at.getWorld() && dared.distanceSquared(at)<.09)return beside(c,at);
+        dared=null;
         return false;
     }
     /** This visitor reeled the wolf in, or something of his threw it. */
@@ -249,7 +289,7 @@ final class RestingPost {
     void tick(Companion c,long t){
         Wolf w=c.wolf;
         if(t>unsafeUntil)avoid=null;
-        if(pushed>=0 && sliding(c,t))return;
+        if(pushed>=0 && sliding(c,t) || burnt>=0 && !w.isSitting() && out(c,t))return;
         if(seat==null && destination==null && !w.isSitting())return;
         // Water and fire make it stand up first. Until then its place is not forgotten.
         if(w.isSitting() && seat!=null && order==null && destination==null && (w.isInWater() || w.isInLava() || w.getFireTicks()>0))return;

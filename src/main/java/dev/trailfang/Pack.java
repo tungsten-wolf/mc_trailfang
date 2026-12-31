@@ -338,6 +338,7 @@ final class Pack implements Listener {
   final Berth berth=new Berth();
   final Concert concert=new Concert(drift,verge,berth);
   final Siege siege=new Siege(drift,concert);
+  final Tower tower=new Tower();
   final Doorway door=new Doorway();
   // Wolves that have a hold on the opponent, and the last tick at which one of them was being beaten.
   int holds,count;
@@ -503,10 +504,11 @@ final class Pack implements Listener {
     &&owner.getLocation().distanceSquared(center)<(move==Campaign.Move.SCREEN?25:12.25)
     &&(owner.getHealth()<=8||t-h.ownerHit<=30||move==Campaign.Move.SCREEN);
  }
- /** The owner is being cut down in the water right now. Nobody waits on the bank for a better moment then. */
+ /** The owner is being hit, or swims with the enemy next to them. There nobody gets away, and the bank is no place to wait. */
  private static boolean beset(Companion c,History h,Player owner,Location center,long t){
-  return owner!=null && c.sitHome==null && !owner.isDead() && owner.getWorld()==center.getWorld() && t-h.ownerHit<=100
-    && owner.getLocation().distanceSquared(center)<=36;
+  if(owner==null || c.sitHome!=null || owner.isDead() || owner.getWorld()!=center.getWorld())return false;
+  double gap=owner.getLocation().distanceSquared(center);
+  return t-h.ownerHit<=100 && gap<=36 || Puddle.deep(owner) && gap<=64;
  }
  private static boolean planCombat(Companion c,State s,Player p,Location here,Pathfinder pf,long t,Location hazard){
   Wolf w=c.wolf;UUID id=p.getUniqueId();History h=s.enemy(id);
@@ -562,6 +564,7 @@ final class Pack implements Listener {
   if(!urgent && !atOwner && hazard==null && !bow && visible && d>bite && role.line.waitForReturn(c,s,role,p,here,center,pf,t,d,bite))
    return s.motive.set(Motive.Why.HOT_LINE,t);
   boolean stand=Spill.standFast(c,role,p,owner,center,t);
+  if(!urgent && hazard==null && bow && role.tower.hide(c,s,p,here,center,pf,t))return s.motive.set(Motive.Why.COVER,t);
   if(!urgent && !stand && hazard==null && !bow && visible && s.handoff.leave(c,s,role,p,here,center,pf,t,d,bite))return true;
   if(!urgent && hazard==null && !bow && visible && d>bite && s.lower.advance(c,s,role,p,here,center,pf,t,d,bite))return true;
   if(!urgent && hazard==null && !bow && visible && d>bite && !stand && s.spill.move(c,s,role,p,here,center,pf,t,d,bite))
@@ -579,7 +582,7 @@ final class Pack implements Listener {
       s.rushTrial.move(c,s,p,here,center,pf,t,bite))return s.motive.set(Motive.Why.RUSH,t);
   if(!urgent && hazard==null && d>bite && role.split.leave(c,s,p,here,t))return s.motive.set(Motive.Why.STEP,t);
   if(!urgent && hazard==null && d>bite && s.crossing.avoid(c,s,p,here,center,t))return s.motive.set(Motive.Why.HAZARD,t);
-  if(wet && hazard==null && d>bite && (beset(c,h,owner,center,t) || LastStand.finish(c,p)) && d<=Shoal.RANGE && w.hasLineOfSight(p)) {
+  if(wet && hazard==null && d>bite && (beset(c,h,owner,center,t) ? d<=SwimChase.RANGE : LastStand.finish(c,p) && d<=Shoal.RANGE) && w.hasLineOfSight(p)) {
    s.swimmer.dare(t);
    if(s.swimmer.pursue(c,s,p,here,center,front,pf,t,bite,true))return s.motive.set(Motive.Why.SWIM,t);
   }

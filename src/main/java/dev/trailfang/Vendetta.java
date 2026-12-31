@@ -48,7 +48,7 @@ final class Vendetta {
     static final int LIFE = 4, FLIGHT = 2, MOST = 24;
     /** Milliseconds, so that a restart does not begin the time again. */
     private static final long LASTS = 3 * 60 * 60_000L;
-    private static final int PARTY = 3, KILLS = 3;
+    private static final int PARTY = 3, KILLS = 4;
     private static final double FIT = 0.8, HURT = 0.6;
     /** Ticks between two raids, so that nobody can wait for the next one. */
     private static final int REST = 2400, SURPRISE = 3600, FIRST = 600, TRY = 1200;
@@ -62,6 +62,8 @@ final class Vendetta {
     /** Ticks of head start that a wolf wants to have, and those in which nobody has noticed anything. */
     static final int LEAD = 40, UNAWARE = 30, ASLEEP = 60;
     private static final double CLOSE = 12;
+    /** A raider that somebody could see from here is gone before they come. Whoever moves about at home is noticed from farther away. */
+    private static final double NOTICED = 24, AT_HOME = 34;
     /** Seconds without a key or a turn of the head after which nobody seems to sit at the screen. */
     private static final int DAZED = 30;
     /** Samples of ten seconds in one place after which a player lives there. */
@@ -336,7 +338,7 @@ final class Vendetta {
 
     /** How much its owner will miss it. Zero for everything that is left alone. */
     static double value(boolean pet, boolean named, boolean villager, int level, boolean riding, boolean baby) {
-        double v = pet ? 10 : villager ? baby ? 3 : level <= 0 ? 3.5 : 4 + 1.5 * level : named ? 8 : riding ? 6 : 0;
+        double v = pet ? 10 : villager ? baby ? 6 : 14 + 1.5 * Math.max(0, level) : named ? 8 : riding ? 6 : 0;
         if (v == 0) return 0;
         return v + (pet && named ? 3 : villager && named ? 2 : 0) + (riding && (pet || villager || named) ? 2 : 0);
     }
@@ -538,6 +540,11 @@ final class Vendetta {
                 return true;
             }
         }
+        if (this.spotted(r)) {
+            this.leave(r, now);
+            this.end(r, now);
+            return true;
+        }
         switch (r.phase) {
             case MARCH -> this.march(r, now);
             case LURK -> this.lurk(r, foe, now);
@@ -547,6 +554,21 @@ final class Vendetta {
         if (r.phase != Phase.AWAY) return false;
         this.end(r, now);
         return true;
+    }
+
+    /** Somebody is awake and near enough to come for them. They do not wait until that player is upon them. */
+    private boolean spotted(Raid r) {
+        for (Companion c : r.party) {
+            if (c.errand.victim instanceof Player) continue;
+            Location here = c.wolf.getLocation();
+            for (Player p : here.getWorld().getPlayers()) {
+                if (!this.stranger(r.owner, p) || p.isSleeping() || p.getIdleDuration().toSeconds() >= DAZED) continue;
+                double gap = p.getLocation().distance(here);
+                boolean home = p.getUniqueId().equals(r.foe) && near(p.getLocation(), r.lair, BASE);
+                if (gap <= (home ? AT_HOME : NOTICED) && (p.hasLineOfSight(c.wolf) || gap <= CLOSE)) return true;
+            }
+        }
+        return false;
     }
 
     /** The ground ahead of the wolves and under those they are after. */

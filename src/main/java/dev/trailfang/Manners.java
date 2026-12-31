@@ -29,6 +29,8 @@ final class Manners {
     private static final Map<Player, Halt> halts = new WeakHashMap<>();
     /** How long the owner has to stand before wolves in one spot spread out. */
     private static final long HALT = 20;
+    /** Two that stand in each other do not wait for that. */
+    private static final double MERGED = .3 * .3, TOUCHING = .5 * .5;
 
     private static final class Halt {
         Location at;
@@ -139,7 +141,7 @@ final class Manners {
             }
             if (searched || now - stay.since < 10L || now < stay.next || at.getWorld() != center.getWorld()
                 || at.distanceSquared(center) > 144.0 || !WorkSpace.available(c, now) || c.wolf.getPathfinder().hasPath()
-                || !(poor(at) || halted && crowded(c, at, pack))) {
+                || !(poor(at) || crowded(c, at, pack, halted ? TOUCHING : MERGED))) {
                 continue;
             }
             searched = true; // at most one search per owner per tick
@@ -166,15 +168,30 @@ final class Manners {
     // A group can end a long climb at exactly the same position.
     // Leave one wolf in place. The rest may take a short ordinary walk,
     // only if a free, dry spot exists. No jump or shove is needed.
-    private static boolean crowded(Companion c, Location at, List<Companion> pack) {
+    private static boolean crowded(Companion c, Location at, List<Companion> pack, double gap) {
         if (!c.app.cfg.enhancedFollowPathfinding || c.goal == null || c.goal.followingOwner()
                 || c.goal.busy() || c.trek.active() || c.shoved.on(c.wolf, c.app.time)) return false;
         for (Companion other : pack) {
             if (other.wolf.getEntityId() >= c.wolf.getEntityId() || !other.wolf.isOnGround()
                     || other.wolf.getWorld() != at.getWorld() || !other.wolf.isValid()) continue;
-            if (other.wolf.getLocation().distanceSquared(at) < .0625) return true;
+            if (other.wolf.getLocation().distanceSquared(at) < gap) return true;
         }
         return false;
+    }
+
+    /** Another wolf wants to land here. One that only stands about takes a step aside. */
+    static void vacate(Companion c, long now) {
+        Player owner = c.owner();
+        Location at = c.wolf.getLocation();
+        if (owner == null || owner.getWorld() != at.getWorld() || c.wolf.isSitting() || !WorkSpace.available(c, now)
+            || c.goal == null || c.goal.followingOwner() || c.trek.active()) return;
+        Stay stay = stays.computeIfAbsent(c, k -> new Stay());
+        if (stay.spot != null || now < stay.next) return;
+        stay.next = now + 10;
+        stay.spot = choose(c, at, owner.getLocation(), null);
+        stay.round = false;
+        stay.until = now + 30;
+        if (stay.spot != null) walk(c, stay, owner.getLocation(), now);
     }
 
     private static void walk(Companion c, Stay stay, Location center, long now) {

@@ -11,6 +11,7 @@ import org.bukkit.entity.Animals;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
 import org.bukkit.entity.Wolf;
 
 /** What a guard has left its post for: an animal to hunt, food on the ground, a partner, a place to hide, see {@link Exile}, or a raid, see {@link Vendetta}. {@link Wild} decides, the goal walks. */
@@ -58,6 +59,43 @@ final class Errand {
     void carry(Companion c, long now) {
         if (escape != null) escape.carry(c, now);
     }
+
+    /** Whoever catches up gets bitten, and the wolf runs on while they stagger. */
+    private static final double CAUGHT = 3.2;
+    private static final int SNAP = 14;
+    private long turned = -100;
+
+    /**
+     * A pursuer right behind the wolf hits it at every step. It turns round once the blow has been spent, bites and is
+     * gone before the next one.
+     */
+    private boolean snap(Companion c, Player p, Location from, Pathfinder nav, long now) {
+        double gap = from.distance(p.getLocation());
+        boolean on = now - this.turned < SNAP;
+        if (gap > CAUGHT + (on ? .8 : 0) || now < c.nextAttack || p.isBlocking() || PursuitPolicy.ranged(p, c)
+            || !c.wolf.hasLineOfSight(p) || CombatRules.waitHit(c, p) || !CombatRules.pvpAllowed(p.getWorld())
+            || Might.body(c).lasts(Might.held(p), null) < 2) {
+            this.turned = -100;
+            return false;
+        }
+        if (!on) {
+            // Between two turns it runs.
+            if (now < this.nextTurn || p.getAttackCooldown() > .6 && gap > 2) return false;
+            this.turned = now;
+            this.nextTurn = now + 30;
+        }
+        c.wolf.lookAt(p, 60, 40);
+        if (nav.hasPath()) nav.stopPathfinding();
+        if (Tactics.touches(c.wolf, p)) {
+            c.nextAttack = now + c.app.cfg.attackTicks;
+            this.turned = -100;
+            c.app.wild.bite(c, p);
+            return true;
+        }
+        return Precision.steer(c.wolf, p.getLocation(), Pace.WALK);
+    }
+
+    private long nextTurn;
 
     Errand(Wild.Camp camp, Animals to, boolean hunt, long now) {
         this.camp = camp;
@@ -190,6 +228,7 @@ final class Errand {
                     return;
                 }
                 var pursuer = c.app.wild.exile.pursuer(c);
+                if (pursuer != null && e.snap(c, pursuer, from, nav, now)) return;
                 if (pursuer != null) {
                     if (e.escape == null) e.escape = new FlightPath();
                     if (e.escape.run(c, pursuer, from, at, nav, now)) {

@@ -40,6 +40,9 @@ final class Trek {
     private int bad, failures;
     private Location anchor;
     private boolean flying, running, risingTurn;
+    /** Ticks a wolf waits for the one before it on a ladder or a landing. */
+    private static final int TURN = 30;
+    private long queued = -100, queuedSince;
     private int flight;
     private AirTurn turn;
 
@@ -808,9 +811,10 @@ final class Trek {
             return this.steer(c, last.x(), last.y(), last.z(), .45);
         }
         if (!c.motion.safePath(from, pad) || Heat.entering(from, pad, w.getWidth()*.5+.035)) return false;
-        // Another wolf stands there. It moves on in a moment.
+        // Another wolf is on its way there or stands there. It moves on in a moment.
+        if (this.queue(c, pad, now)) return true;
         if (!from.getWorld().getNearbyLivingEntities(pad, .42, .65, e -> e != w).isEmpty()) return true;
-        w.lookAt(pad.clone().add(0, .35, 0), 60, 35);
+        Motion.along(w, from, pad);
         this.risingTurn = curved;
         w.setVelocity(curved
             ? new Vector(AtlasBody.bankStride(dx, dz, 1.0 / ticks), .42, AtlasBody.bankStride(dz, dx, 1.0 / ticks))
@@ -823,6 +827,43 @@ final class Trek {
         this.launched = now;
         this.running = false;
         return true;
+    }
+
+    /** Turns at the same place: one lands and makes room, then the next one jumps. Nobody waits for long. */
+    private boolean queue(Companion c, Location pad, long now) {
+        boolean taken = false;
+        for (Companion m : c.app.pets.values()) {
+            if (m == c || !m.ownerId.equals(c.ownerId) || !m.wolf.isValid() || m.wolf.getWorld() != pad.getWorld()) continue;
+            Location at = m.wolf.getLocation();
+            if (Math.abs(at.getY() - pad.getY()) < .7 && Step.horizontal(at, pad) < .75 * .75) {
+                taken = true;
+                if (m.wolf.isOnGround()) Manners.vacate(m, now);
+            } else if (m.trek != null && m.trek.airborne() && m.trek.next < m.trek.pads.size()) {
+                Pad to = m.trek.pads.get(m.trek.next);
+                taken |= square(to.x() - pad.getX()) + square(to.z() - pad.getZ()) < .75 * .75 && Math.abs(to.y() - pad.getY()) < .7;
+            }
+        }
+        return this.waits(taken, now);
+    }
+
+    /** Somebody is right above on the same ladder. */
+    private boolean below(Companion c, Location from, long now) {
+        boolean taken = false;
+        for (Companion m : c.app.pets.values()) {
+            if (m == c || !m.ownerId.equals(c.ownerId) || !m.wolf.isValid() || m.wolf.getWorld() != from.getWorld()) continue;
+            Location at = m.wolf.getLocation();
+            double above = at.getY() - from.getY();
+            taken |= Step.horizontal(at, from) < .6 * .6 && (above > .02 && above < 1.05
+                || Math.abs(above) <= .02 && m.wolf.getEntityId() < c.wolf.getEntityId()) && !m.wolf.isSitting();
+        }
+        return this.waits(taken, now);
+    }
+
+    private boolean waits(boolean taken, long now) {
+        if (now - this.queued > 5) this.queuedSince = now;
+        if (!taken) return false;
+        this.queued = now;
+        return now - this.queuedSince < TURN;
     }
 
     static double airControl(int age) { return age<=2 ? .2 : .1; }
@@ -857,6 +898,7 @@ final class Trek {
             this.at = now;
             return this.next < this.pads.size() || this.give(now, 0);
         }
+        if (this.launch != null) Motion.along(w, this.launch, this.alternate != null ? this.alternate : new Location(from.getWorld(), to.x(), to.y(), to.z()));
         if (age > 0 && this.strokeAt!=now) {
             Vector velocity = w.getVelocity();
             if (age < this.flight && this.launch != null && to.mode() == Mode.GROUND) {
@@ -920,7 +962,12 @@ final class Trek {
             return this.steer(c, to.x(), to.y(), to.z(), Math.min(this.speed(c), 1.0));
         }
         double up, over;
-        if (to.mode() == Mode.CLIMB) {
+        boolean hold = to.mode() == Mode.CLIMB && dy > .05 && this.below(c, from, c.app.time);
+        if (hold && w.isOnGround()) return true;
+        if (hold) {
+            up = .08;
+            over = Math.min(d, .05);
+        } else if (to.mode() == Mode.CLIMB) {
             up = dy > .05 ? CLIMB_UP : dy < -.05 ? -.15 : .08;
             over = Math.min(d, Math.max(.03, Math.min(.12, d * .4)));
         } else {

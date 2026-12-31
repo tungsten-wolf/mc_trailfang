@@ -157,7 +157,10 @@ final class TrackGoal extends WolfGoal {
                     return Rules.follow(this.following, distance, 3.0) ? owner : null;
                 }
 
-                return this.following && (distance >= STOP * STOP || finishingStep(owner, distance)) ? owner : null;
+                BuildSite site = FollowPace.pressing(this.pet, owner) ? null : BuildSite.of(owner, this.app.time);
+                if (site != null && site.holds(this.pet.wolf.getLocation())) return null;
+                double stop = site != null ? BuildSite.STOP : STOP;
+                return this.following && (distance >= stop * stop || finishingStep(owner, distance)) ? owner : null;
             }
 
             return owner;

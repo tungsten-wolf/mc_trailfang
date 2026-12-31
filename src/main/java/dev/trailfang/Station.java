@@ -14,7 +14,8 @@ import org.bukkit.event.Listener;
 import org.bukkit.util.Vector;
 
 /**
- * Where a calm wolf stands around its owner: not higher than the owner, and not in front of their eyes while they dig or build.
+ * Where a calm wolf stands around its owner: not higher than the owner, not in front of their eyes while they dig or build,
+ * and a few steps away from a {@link BuildSite}.
  *
  * It only ever asks for one short walk. A wolf that finds nowhere better stays where it is and tries again later.
  */
@@ -27,7 +28,7 @@ final class Station implements Listener {
     private static final double VIEW = Math.cos(Math.toRadians(40));
     private static final double ASIDE = Math.cos(Math.toRadians(55));
     private static final double SIGHT = 6.5;
-    private static final double[] RINGS = {2.3, 3.2, 4.1};
+    private static final double[] RINGS = {2.3, 3.2, 4.1}, WIDE = {5.2, 6.5, 8, 9.5, 11.5};
     private static final int WALK = 60, AGAIN = 30, GIVE_UP = 100;
 
     /** How long the owner has been at this height. */
@@ -74,18 +75,19 @@ final class Station implements Listener {
         Level level = levels.get(owner);
         if (level == null || Math.abs(level.y - at.getY()) > 0.3) levels.put(owner, level = new Level(at.getY(), now));
         boolean working = WorkSpace.handsOn(owner, now);
+        BuildSite site = BuildSite.of(owner, now);
         boolean off = owner.isInWater() || owner.isFlying() || owner.isGliding() || owner.isInsideVehicle() || owner.isClimbing();
         // Someone who digs or builds is about to change the ground around them.
         boolean settled = !working && now - level.since >= 20 && owner.isOnGround() && pack.getFirst().app.activeShaft(owner) == null;
         for (Companion c : pack) {
             Station s = all.computeIfAbsent(c, k -> new Station(c.app));
             Location here = c.wolf.getLocation();
-            if (off || !Decision.optional(c, now) || here.getWorld() != at.getWorld() || here.distanceSquared(at) > 81) {
+            if (off || !Decision.optional(c, now) || here.getWorld() != at.getWorld() || here.distanceSquared(at) > (site == null ? 81 : 225)) {
                 s.spot = null;
                 continue;
             }
             if (s.spot != null) {
-                boolean good = s.fits(s.spot, at, eye, working);
+                boolean good = s.fits(s.spot, at, eye, working, site);
                 if (good && now < s.until && here.distanceSquared(s.spot) > 0.3) {
                     c.rest.spot = s.spot;
                     continue;
@@ -96,33 +98,35 @@ final class Station implements Listener {
             if (now < s.next || (now + c.wolf.getEntityId()) % 4 != 0) continue;
             boolean seen = working && inView(eye, here, VIEW) && owner.hasLineOfSight(c.wolf);
             boolean high = settled && !c.goal.followingOwner() && here.getY() - at.getY() > HIGHER && c.wolf.isOnGround();
-            if (!seen && !high) continue;
+            boolean close = site != null && !c.goal.followingOwner() && c.wolf.isOnGround() && site.crowded(here, at);
+            if (!seen && !high && !close) continue;
             s.next = now + AGAIN;
-            s.spot = s.choose(c, pack, here, at, eye, working);
+            s.spot = s.choose(c, pack, here, at, eye, working, site);
             if (s.spot != null) {
-                s.until = now + WALK;
+                s.until = now + (site == null ? WALK : 2 * WALK);
                 c.rest.spot = s.spot;
             }
         }
     }
 
-    private boolean fits(Location to, Location owner, Location eye, boolean working) {
+    private boolean fits(Location to, Location owner, Location eye, boolean working, BuildSite site) {
         double gap = to.distanceSquared(owner);
-        return to.getWorld() == owner.getWorld() && gap > 2.2 && gap < 30 && to.getY() - owner.getY() <= HIGHER
+        return to.getWorld() == owner.getWorld() && gap > 2.2 && gap < (site == null ? 30 : 200) && (site == null || !site.crowded(to, owner)) && to.getY() - owner.getY() <= HIGHER
             && (!working || !inView(eye, to, ASIDE)) && Landing.platform(to);
     }
 
-    private Location choose(Companion c, List<Companion> pack, Location here, Location owner, Location eye, boolean working) {
+    private Location choose(Companion c, List<Companion> pack, Location here, Location owner, Location eye, boolean working, BuildSite site) {
         Location best = null;
         double least = Double.POSITIVE_INFINITY;
         double face = Math.toRadians(eye.getYaw() + 90);
-        for (double ring : RINGS) {
-            for (int i = 0; i < 12; i++) {
-                double turn = (i + (c.wolf.getEntityId() % 4) * 0.25) * Math.PI / 6;
+        int around = site == null ? 12 : 20;
+        for (double ring : site == null ? RINGS : WIDE) {
+            for (int i = 0; i < around; i++) {
+                double turn = (i + (c.wolf.getEntityId() % 4) * 0.25) * Math.PI * 2 / around;
                 Location cell = owner.clone().add(ring * Math.cos(turn), 0, ring * Math.sin(turn)).toBlockLocation().add(0.5, 0, 0.5);
-                for (int dy = 0; dy >= -2; dy--) {
+                for (int dy = 0; dy >= (site == null ? -2 : -5); dy--) {
                     Location to = cell.clone().add(0, dy, 0);
-                    if (!this.fits(to, owner, eye, working)) continue;
+                    if (!this.fits(to, owner, eye, working, site)) continue;
                     double cost = here.distance(to) - 0.6 * dy;
                     // Behind the owner the next few blocks will not be in the way either.
                     if (working) cost += 1.2 * Math.max(-.5, Math.cos(turn - face));
@@ -140,7 +144,7 @@ final class Station implements Listener {
         }
         if (best == null || !this.app.reservePath()) return null;
         PathResult path = c.wolf.getPathfinder().findPath(best);
-        return path != null && path.canReachFinalPoint() && path.getPoints().size() < 16 ? best : null;
+        return path != null && path.canReachFinalPoint() && path.getPoints().size() < (site == null ? 16 : 36) ? best : null;
     }
 
     // ---- on the way
@@ -264,6 +268,11 @@ final class Station implements Listener {
             && EdgeStop.support(home, owner.getWidth() * .5 - 1e-6, home.getY()) >= home.getY() - .0625;
     }
 
+    private static boolean strays(Player owner, Location to, long now) {
+        BuildSite site = BuildSite.of(owner, now);
+        return site != null && site.crowded(to, owner.getLocation());
+    }
+
     /** Vanilla strolls. A calm wolf does not pick a rock above its owner, nor the place the owner is looking at. */
     @EventHandler(ignoreCancelled = true)
     public void stroll(EntityPathfindEvent e) {
@@ -277,6 +286,7 @@ final class Station implements Listener {
             || ShoreApproach.water(to) && dryRest(c, owner, w.getLocation())
             || to.getY() + STROLL_DROP < w.getY() && tooLow(c, w.getLocation(), to.getY())
             || Manners.corner(to.toBlockLocation().add(.5,0,.5))
+            || strays(owner, to, this.app.time)
             || WorkSpace.handsOn(owner, this.app.time) && inView(owner.getEyeLocation(), to, ASIDE)) e.setCancelled(true);
     }
 }

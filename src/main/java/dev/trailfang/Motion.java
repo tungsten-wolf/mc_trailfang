@@ -1196,7 +1196,7 @@ final class Motion {
         this.brakeUntil=plan.brake() ? now+this.flightTicks-4 : 0;
         this.cooldown = now + Math.max(12, this.flightTicks + (obstacle && this.w.getTarget()==null ? 0 : 1));
         this.w.getPathfinder().stopPathfinding();
-        this.w.lookAt(this.landing.clone().add(0,.35,0), 60F, 35F);
+        along(this.w, from, this.landing);
         Vector launch = plan.hold()>0 ? new Vector() :
             this.landing.toVector().subtract(from.toVector()).multiply(1.0 / this.flightTicks);
         this.w.setVelocity(launch.setY(.42));
@@ -1317,6 +1317,16 @@ final class Motion {
         }
     }
 
+    /** Nose first over a gap. Whoever the wolf would rather look at has to wait until it lands. */
+    static void along(Wolf w, Location from, Location to) {
+        double dx = to.getX() - from.getX(), dz = to.getZ() - from.getZ();
+        if (dx * dx + dz * dz < .04) return;
+        w.setRotation((float) Math.toDegrees(Math.atan2(-dx, dz)), to.getY() > from.getY() + .5 ? -20 : 15);
+        Location here = w.getLocation();
+        double d = Math.hypot(dx, dz);
+        w.lookAt(new Location(w.getWorld(), here.getX() + dx / d * 6, here.getY() + .35, here.getZ() + dz / d * 6), 60, 35);
+    }
+
     private void guide() {
         long age = this.app.time - this.launched;
         if (this.landing.getWorld() != this.w.getWorld()
@@ -1336,6 +1346,7 @@ final class Motion {
                     this.flightTicks = escape.ticks();
                 }
             }
+            if (this.takeoff != null && !this.descending && this.w.getTarget() == null) along(this.w, this.takeoff, this.landing);
             Vector diff = this.landing.toVector().subtract(this.w.getLocation().toVector()).setY(0);
             if (diff.length() > 4.5) {
                 this.landing = null;
