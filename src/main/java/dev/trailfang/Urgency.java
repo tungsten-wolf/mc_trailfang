@@ -220,6 +220,16 @@ final class Urgency implements Listener {
         }
     }
 
+    /** A mob that hunts this player is this near. */
+    boolean closeTo(Player player, double range) {
+        if (player == null || !this.tracked(player.getUniqueId())) return false;
+        Set<LivingEntity> near = new LinkedHashSet<>();
+        this.addHunters(player, near);
+        Location at = player.getLocation();
+        for (LivingEntity m : near) if (m.getLocation().distanceSquared(at) <= range * range) return true;
+        return false;
+    }
+
     /** Mobs now hunting one wolf, and the nearest of them. */
     record Hunt(Mob closest, List<Mob> mobs) {
         int count() {

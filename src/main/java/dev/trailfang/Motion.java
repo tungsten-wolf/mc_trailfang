@@ -441,6 +441,18 @@ final class Motion {
             double distance = here.distance(enemy);
             this.pet.fetch = null;
             boolean healthy = this.w.getHealth() >= this.pet.maxHP() * 0.5;
+            // Ready, and the mob at the throat of the owner is within a leap. Whoever hunts the wolf can wait.
+            if (healthy && this.zones.isEmpty() && this.app.time >= this.pet.nextAttack && this.w.getTarget() instanceof Mob near
+                    && near.getTarget() != null && near.getTarget() == this.pet.owner() && !(near instanceof Creeper)
+                    && !CombatRules.ranged(near) && near.getLocation().distanceSquared(here) <= 9
+                    && near.getLocation().distanceSquared(near.getTarget().getLocation()) <= 25) {
+                this.pet.kite = null;
+                return;
+            }
+            if (healthy && this.zones.isEmpty() && this.pet.burrow.press(this.pet, hunter, distance)) {
+                this.pet.kite = here;
+                return;
+            }
             if (cross && this.w.getTarget() != null) {
                 Location target = this.w.getTarget().getLocation();
                 if (target.getWorld() != here.getWorld()) {
@@ -876,6 +888,9 @@ final class Motion {
                         && SpearSpace.active(spear);
                     Mob hunter = !explosion && (this.pet.retreating || this.pet.pressure.fleeing(this.app.time) || charging)
                         && MeleeSafety.pursuit(this.pet, worst, owner) ? (Mob)worst : null;
+                    // A running wolf loses nothing by it, and one in a corner has nothing else.
+                    if (!explosion && this.pet.burrow.bite(this.pet, owner, worst)) this.nextEscape = this.app.time;
+                    if (!explosion && this.pet.escape != null && this.pet.burrow.settled(this.app.time)) return;
                     if (hunter != null && charging && hunt.count() == 1 && hunt.closest() == hunter
                             && this.zones.isEmpty() && this.pet.piglin.peel(this.pet, hunter, owner, at)) {
                         this.pet.escape = at;
@@ -899,6 +914,19 @@ final class Motion {
                         Location threat = worst.getLocation();
                         MeleeSafety.Flight flight = hunter == null ? null : this.pet.melee.flight(this.pet, hunter, at, threat);
                         if (flight != null && (flight.restart() || flight.spear())) this.nextEscape = this.app.time + 2;
+                        Burrow.Way way = explosion || !this.zones.isEmpty() ? null
+                            : this.pet.burrow.flee(this.pet, worst, hunt, owner, at);
+                        if (way != null) {
+                            this.pet.fetch = null;
+                            this.pet.escape = way.steps().size() < 2 ? at : Burrow.goal(way, at.getWorld());
+                            this.nextEscape = this.app.time + 4;
+                            this.pet.observation.defense(way.cornered() ? CombatObservation.Defense.STAND : CombatObservation.Defense.EXIT, this.app.time);
+                            if (way.steps().size() > 1) this.faceEscape(at, this.pet.escape, false);
+                            else this.w.lookAt(worst, 60, 40);
+                            if (way.cornered() && owner != null && this.pet.pressure.fleeing(this.app.time)
+                                    && this.pet.pressure.failed(this.w, this.app.time)) this.needsRescue = true;
+                            return;
+                        }
                         Location route = worst instanceof Creeper bomb
                             && (bomb.isPowered() || this.pursuer != null
                                 || hunt.count() <= 1 && this.pet.focus == null && this.w.getTarget() == null)

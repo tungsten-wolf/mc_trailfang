@@ -165,7 +165,7 @@ public final class AdventureProbe extends JavaPlugin implements Listener {
         int n = 0;
         for (Scene s : Scene.values()) {
             if (!wanted.equals("all") && !only.contains(s.name())) continue;
-            for (int i = 0; i < s.runs; i++) this.open(new Lane(s, i, LANE * n++ + .5));
+            for (int i = 0; i < Integer.getInteger("runs", s.runs); i++) this.open(new Lane(s, i, LANE * n++ + .5));
             this.end = Math.max(this.end, SETTLE + s.ticks + 5);
         }
         // Everything that waits for the real clock is short, the rest may run as fast as the machine allows.
@@ -532,7 +532,7 @@ public final class AdventureProbe extends JavaPlugin implements Listener {
         all.forEach((scene, row) -> {
             StringBuilder out = new StringBuilder("PROBE " + scene);
             // Something that never happened in a lane counts as zero there.
-            row.forEach((key, r) -> out.append(String.format(Locale.ROOT, " | %s %.2f", key, r[0] / (key.contains("%") || key.contains("/s") || key.contains("gap") ? r[1] : scene.runs))));
+            row.forEach((key, r) -> out.append(String.format(Locale.ROOT, " | %s %.2f", key, r[0] / (key.contains("%") || key.contains("/s") || key.contains("gap") ? r[1] : Integer.getInteger("runs", scene.runs)))));
             this.getLogger().info(out.toString());
         });
         this.getLogger().info("PROBE done");
