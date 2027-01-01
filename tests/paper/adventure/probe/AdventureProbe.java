@@ -62,6 +62,20 @@ public final class AdventureProbe extends JavaPlugin implements Listener {
         MINE(6, 400), QUARRY(6, 400),
         /** The wolf cannot walk to the owner, who stands on a narrow or rough place and later on a wide one. */
         NARROW(4, 420), CRAGS(4, 420),
+        /** A tunnel one wide and two high. The owner digs, comes back out and walks on. */
+        BURROW(4, 760),
+        /** The same down a stair, and one that opens into a cave where the owner stays. */
+        DESCENT(4, 560), CAVERN(4, 560),
+        /** A zombie comes up behind the owner in the tunnel. */
+        AMBUSH(6, 560),
+        /** The owner waits below a cliff of four, of six with and without Feather Falling IV, and of eight. */
+        DROP4(4, 260), DROP6(4, 260), FEATHER6(4, 260), FEATHER8(4, 260),
+        /** The ground below is too narrow to be fetched to: four, seven with Feather Falling IV, and two cliffs of four. */
+        LEAN4(4, 500), LEAN7(4, 500), LEAN44(4, 1700),
+        /** Four cliffs of four in a row, one with a ramp some way off, and a run down ledges of three. */
+        STEPS4(4, 620), RAMP(4, 320), LEDGES(6, 300),
+        /** Steep natural ground with cliffs, at a run. */
+        MOUNTAIN(10, 420),
         SKELETON(8, 300), CREEPER(8, 300), CREEPERS(6, 400), ZOMBIES(16, 400), FUSE(6, 160), LEDGE(12, 400);
 
         final int runs, ticks;
@@ -182,8 +196,8 @@ public final class AdventureProbe extends JavaPlugin implements Listener {
 
     private static int length(Scene s) {
         return switch (s) {
-            case FLAT, FLATJUMP, BUMPS, HILL, ROUGH -> 125;
-            case CLIFF, BRIDGE, RIDGE -> 80;
+            case FLAT, FLATJUMP, BUMPS, HILL, ROUGH, MOUNTAIN -> 125;
+            case CLIFF, BRIDGE, RIDGE, STEPS4, LEDGES -> 80;
             default -> 45;
         };
     }
@@ -199,6 +213,14 @@ public final class AdventureProbe extends JavaPlugin implements Listener {
             case BRIDGE -> x > 2 && x < 60 && (k < -1 || k > 1) ? -DEPTH : 0;
             case LEDGE -> k > 3 || k < -3 ? -10 : 0;
             case NARROW -> x > 8 && x < 30 && k != 0 || x > 4 && x <= 8 ? -DEPTH : 0;
+            case MOUNTAIN -> x < 3 ? 0 : mountain(l, x, k);
+            case DROP4 -> x > 5 ? -4 : 0;
+            case DROP6, FEATHER6 -> x > 5 ? -6 : 0;
+            case FEATHER8 -> x > 5 ? -8 : 0;
+            case LEAN4, LEAN7, LEAN44 -> x <= 5 ? 0 : k != 0 && k != 1 ? -DEPTH : l.scene == Scene.LEAN7 ? -7 : l.scene == Scene.LEAN44 && x > 14 ? -8 : -4;
+            case STEPS4 -> -4 * Math.clamp((x + 6) / 12, 0, 4);
+            case RAMP -> x <= 5 ? 0 : k < -8 ? Math.max(-4, -(x - 5)) : -4;
+            case LEDGES -> -3 * Math.clamp((x + 2) / 8, 0, 5);
             default -> 0;
         };
         if (l.scene == Scene.CRAGS && x < 10) height = x > 4 ? -DEPTH : 0;
@@ -206,8 +228,15 @@ public final class AdventureProbe extends JavaPlugin implements Listener {
         double z = l.z + k;
         for (int y = Y - DEPTH - 2; y < Y + 14; y++) this.set(x, y, z, y < Y + height ? Material.STONE : Material.AIR);
         if (l.scene == Scene.MINE) for (int y = Y; y < Y + 5; y++) if (x > 3 || Math.abs(k) > 1 || y > Y + 2) this.set(x, y, z, Material.STONE);
+        if (l.scene == Scene.BURROW || l.scene == Scene.DESCENT || l.scene == Scene.CAVERN || l.scene == Scene.AMBUSH) for (int y = Y; y < Y + 7; y++) if (x > 3) this.set(x, y, z, Material.STONE);
+        if (l.scene == Scene.CAVERN && x >= 16 && x <= 26 && Math.abs(k) <= 5) for (int y = Y; y < Y + 5; y++) this.set(x, y, z, Material.AIR);
         // A bank three high in the open. The wolves start between it and the owner.
         if (l.scene == Scene.QUARRY) for (int y = Y; y < Y + 3; y++) if (x > 3) this.set(x, y, z, Material.STONE);
+    }
+
+    private static int mountain(Lane l, int x, int k) {
+        double v = Math.sin(x * .23 + l.run) * 4 + Math.sin(k * .37 + l.run * 2) * 2.5 + Math.sin((x - k) * .51 + l.run * .7) * 2;
+        return Math.clamp((int)Math.round(v) + Math.floorMod(Math.floorDiv(x, 3) * 5 + Math.floorDiv(k, 3) * 3, 4), -DEPTH + 2, 12);
     }
 
     private static int rough(Lane l, int x, int k) {
@@ -218,7 +247,7 @@ public final class AdventureProbe extends JavaPlugin implements Listener {
     private void actors(Lane l) throws Exception {
         l.owner = new Fake(new UUID(77, this.lanes.size()), "P" + this.lanes.size(), this.world, .5, this.top(.5, l.z), l.z);
         int wolves = switch (l.scene) {
-            case FLAT, FLATJUMP, BUMPS, HILL, ROUGH, PILLAR, SHAFT, RIDGE, NARROW, CRAGS, FUSE -> 1;
+            case FLAT, FLATJUMP, BUMPS, HILL, ROUGH, PILLAR, SHAFT, RIDGE, NARROW, CRAGS, FUSE, LEAN4, LEAN7, LEAN44, DROP4, DROP6, FEATHER6, FEATHER8, STEPS4, RAMP, LEDGES -> 1;
             case CREEPER -> 2;
             case CLIFF, BRIDGE, SKELETON -> 4;
             default -> 3;
@@ -234,6 +263,11 @@ public final class AdventureProbe extends JavaPlugin implements Listener {
                 w.setOwner(l.owner.bukkit);
                 w.getAttribute(Attribute.MAX_HEALTH).setBaseValue(40);
                 w.setHealth(40);
+                if (l.scene == Scene.FEATHER6 || l.scene == Scene.FEATHER8 || l.scene == Scene.LEAN7) {
+                    ItemStack coat = new ItemStack(Material.WOLF_ARMOR);
+                    coat.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.FEATHER_FALLING, 4);
+                    w.getEquipment().setItem(EquipmentSlot.BODY, coat);
+                }
             }));
         }
     }
@@ -294,6 +328,13 @@ public final class AdventureProbe extends JavaPlugin implements Listener {
             }
             case IDLE, SKELETON, CREEPER, CREEPERS, ZOMBIES, FUSE, LEDGE -> l.owner.place(l.scene == Scene.FUSE ? -10.5 : .5, this.top(.5, l.z), l.z, true);
             case MINE, QUARRY -> this.mine(l, t);
+            case BURROW, DESCENT, CAVERN, AMBUSH -> this.burrow(l, t);
+            case LEAN4, LEAN7 -> l.owner.place(13.5, this.top(13.5, l.z), l.z, true);
+            case LEAN44 -> l.owner.place(22.5, this.top(22.5, l.z), l.z, true);
+            case DROP4, DROP6, FEATHER6, FEATHER8 -> l.owner.place(11.5, this.top(11.5, l.z), l.z, true);
+            case STEPS4, RAMP -> this.walk(l, .2, l.scene == Scene.RAMP ? 16 : 52);
+            case LEDGES -> this.walk(l, .28, 48);
+            case MOUNTAIN -> this.walk(l, .28, 105);
             case NARROW -> l.owner.place(t < 200 ? 18.5 : 36.5, Y, l.z, true);
             case CRAGS -> {
                 double x = t < 200 ? 19.5 : 36.5;
@@ -315,6 +356,50 @@ public final class AdventureProbe extends JavaPlugin implements Listener {
             new BlockBreakEvent(b, p).callEvent();
             b.setType(Material.AIR, false);
         } else new io.papermc.paper.event.block.BlockBreakProgressUpdateEvent(b, (t % 14) / 14F, p).callEvent();
+    }
+
+    /** One wide and two high, eight ticks for a block. */
+    private void burrow(Lane l, int t) {
+        var p = l.owner.bukkit;
+        boolean down = l.scene == Scene.DESCENT;
+        int per = down ? 3 : 2, blocks = down ? 12 : l.scene == Scene.CAVERN ? 12 : l.scene == Scene.AMBUSH ? 14 : 22, z = (int)Math.floor(l.z);
+        int n = (t - 1) / 8, depth = n / per, i = n % per;
+        if (depth < blocks) {
+            int floor = down ? Y - depth : Y;
+            l.owner.place(2.5 + depth, floor, l.z, true);
+            Block b = this.world.getBlockAt(4 + depth, floor + 1 - i, z);
+            if (depth == 0) l.owner.place(2.7, floor, l.z, true);
+            l.owner.look(b.getLocation().add(.5, .5, .5));
+            if (b.isPassable()) return;
+            if (t % 8 == 1) new BlockDamageEvent(p, b, org.bukkit.block.BlockFace.WEST, new ItemStack(Material.IRON_PICKAXE), false).callEvent();
+            else if (t % 8 == 0) {
+                new BlockBreakEvent(b, p).callEvent();
+                b.setType(Material.AIR, false);
+            } else new io.papermc.paper.event.block.BlockBreakProgressUpdateEvent(b, (t % 8) / 8F, p).callEvent();
+            return;
+        }
+        if (l.scene == Scene.AMBUSH) {
+            l.stage = 3;
+            if (l.mobs.isEmpty()) {
+                Zombie foe = this.world.spawn(new Location(this.world, p.getX() - 6, Y, l.z), Zombie.class, m -> { m.setAdult(); m.getEquipment().clear(); });
+                // A plugin that sets a target sends no event, but a zombie that sees somebody does.
+                new org.bukkit.event.entity.EntityTargetLivingEntityEvent(foe, p, org.bukkit.event.entity.EntityTargetEvent.TargetReason.CLOSEST_PLAYER).callEvent();
+                foe.setTarget(p);
+                l.mobs.add(foe);
+            }
+            return;
+        }
+        l.stage = 1;
+        if (l.scene == Scene.CAVERN) {
+            double x = Math.min(21.5, p.getX() + .2);
+            l.owner.place(x, Y, l.z, true);
+            if (x == 21.5) l.stage = 3;
+        } else if (!down) {
+            if (t < 8 * per * blocks + 60) return;
+            double x = Math.max(-8, p.getX() - .2);
+            l.owner.place(x, Y, x < 1 ? Math.min(l.z + 9, p.getZ() + .15) : l.z, true);
+            if (x < 2) l.stage = 3;
+        }
     }
 
     private <T extends Mob> T spawn(Lane l, Class<T> type, double x, double k, double health) {
@@ -427,6 +512,19 @@ public final class AdventureProbe extends JavaPlugin implements Listener {
                     if (t == 199) l.add("beside owner while narrow", gap < 6 ? 1 : 0);
                     if (t == l.scene.ticks) l.add("beside owner when wide", gap < 6 ? 1 : 0);
                 }
+                case BURROW, DESCENT, CAVERN, AMBUSH -> {
+                    if (l.stage < 3) {
+                        l.add("inside %", at.getX() > 4.2 ? 100 : 0);
+                        l.most("deepest", at.getX() - 4);
+                        if (at.getX() <= 4.2) l.add("in the mouth %", at.getX() > 2 && Math.abs(at.getZ() - l.z) < .8 ? 100 : 0);
+                        if (at.getX() <= 4.2) l.add("gap to mouth", Math.hypot(at.getX() - 3.5, at.getZ() - l.z));
+                    }
+                    if (t == l.scene.ticks) l.add("beside owner at the end", gap < 9 ? 1 : 0);
+                }
+                case LEAN4, LEAN7, LEAN44, DROP4, DROP6, FEATHER6, FEATHER8, STEPS4, RAMP, LEDGES, MOUNTAIN -> {
+                    if (gap < 5 && Math.abs(at.getY() - o.getY()) < 2 && l.stage == 0 && t > 5) { l.stage = 1; l.add("joined at s", t / 20.0); }
+                    if (t == l.scene.ticks) l.add("beside owner at the end", gap < 9 && Math.abs(at.getY() - o.getY()) < 2 ? 1 : 0);
+                }
                 case FUSE -> {
                     if (t > 6 && t < 40) l.most("top blocks/s", this.recent(l, moved) * 20);
                 }
@@ -473,7 +571,7 @@ public final class AdventureProbe extends JavaPlugin implements Listener {
     private void close(Lane l) {
         for (Wolf w : l.pack) l.count("wolves lost", w.isValid() ? 0 : 1);
         for (Mob m : l.mobs) {
-            if (l.scene == Scene.ZOMBIES || l.scene == Scene.CREEPER || l.scene == Scene.CREEPERS) l.count("mobs left", m.isValid() ? 1 : 0);
+            if (l.scene == Scene.AMBUSH || l.scene == Scene.ZOMBIES || l.scene == Scene.CREEPER || l.scene == Scene.CREEPERS) l.count("mobs left", m.isValid() ? 1 : 0);
             m.remove();
         }
     }
@@ -497,6 +595,11 @@ public final class AdventureProbe extends JavaPlugin implements Listener {
         if (l == null) return;
         if (e.getEntity() instanceof Wolf) {
             l.count(e.getCause() == EntityDamageEvent.DamageCause.FALL ? "fall damage" : "wolf damage", e.getFinalDamage());
+            if (e.getCause() == EntityDamageEvent.DamageCause.FALL) {
+                l.count("hard landings", 1);
+                l.most("deepest fall", e.getEntity().getFallDistance());
+                if (Boolean.getBoolean("verbose")) this.getLogger().info(String.format(Locale.ROOT, "FALL %s%d t=%d fell %.2f damage %.1f", l.scene, l.run, this.tick - SETTLE, e.getEntity().getFallDistance(), e.getDamage()));
+            }
         } else if (e.getEntity() == l.owner.bukkit) {
             l.count("owner hits", 1);
             if (Boolean.getBoolean("verbose")) this.getLogger().info("HIT " + l.scene + l.run + " t=" + (this.tick - SETTLE));

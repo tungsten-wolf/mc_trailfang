@@ -1,19 +1,26 @@
-# TrailFang 3.99.0
+# TrailFang 3.100.0
 
 Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와 평판을 다루는 플러그인입니다. 일반 길은 Paper가 찾습니다. 도보 경로가 끊기면 늑대가 발판과 점프를 연결해 건널 길을 살핍니다.
 
-[**전체 기능 위키**](https://github.com/tungsten-wolf/mc_trailfang/wiki) · [이 브랜치의 위키 원본](docs/wiki/README.md) · [설치용 JAR](releases/TrailFang-3.99.0.jar) · [SHA-256](releases/TrailFang-3.99.0.jar.sha256) · [대련과 관측 도구](tools/duel/README.md) · [변경 내역](docs/RELEASE-3.99.0.md) · [근접전 비교](tests/results/3.84.5/README.md) · [검사 방법](tests/paper/README.md)
+[**전체 기능 위키**](https://github.com/tungsten-wolf/mc_trailfang/wiki) · [이 브랜치의 위키 원본](docs/wiki/README.md) · [설치용 JAR](releases/TrailFang-3.100.0.jar) · [SHA-256](releases/TrailFang-3.100.0.jar.sha256) · [대련과 관측 도구](tools/duel/README.md) · [변경 내역](docs/RELEASE-3.100.0.md) · [근접전 비교](tests/results/3.84.5/README.md) · [검사 방법](tests/paper/README.md)
 
 [대련 기록 1~488회와 재생 방법](data/duels/README.md) · [회차별 색인](data/duels/index.csv) · [대련 데이터 ZIP](https://raw.githubusercontent.com/tungsten-wolf/mc_trailfang/main/data/duels/TrailFang-duels-0001-0488.zip)
 
 > 앞으로 TrailFang을 업데이트할 때는 [위키](https://github.com/tungsten-wolf/mc_trailfang/wiki)도 함께 업데이트해 주세요.
 
-## 3.99.0 좁은 곳에서 싸우고 도망치기
+## 3.100.0 좁은 곳에서 싸우고 도망치기
 
 - **다친 늑대가 굴과 방에서 빠져나옵니다.** 좁은 곳에서는 바닥을 따라 걸음 수를 세어 적보다 먼저 지나갈 수 있는 길을 고릅니다.
 - **나갈 길이 없으면 물러나면서 뭅니다.** 먼저 물고, 다시 물 수 있을 때까지만 물러납니다. 전에는 구석에서 맞기만 했습니다.
 - **굴에서 덜 맞고 주인 곁을 지킵니다.** 한 번 문 뒤 주인을 지나 굴 끝까지 물러나지 않습니다. 주인에게 붙은 적을 먼저 뭅니다.
 - **동료와 몸이 겹치지 않습니다.** 물속, 싸움, 후퇴 중에도 서로 밀어냅니다. 낭떠러지 쪽으로는 밀지 않고 옆으로 비킵니다.
+- [변경 내역](docs/RELEASE-3.100.0.md)
+
+## 3.99.0 굴 밖에서 기다리고, 다치는 벼랑은 피하기
+
+- **일자 굴을 팔 때 늑대가 따라 들어오지 않습니다.** 주인이 좁은 굴을 파고 들어가면 입구 옆에서 길을 비우고 기다립니다. 계단으로 파 내려가도 같습니다. 나오거나, 부르거나, 넓은 동굴에 닿거나, 몬스터가 주인을 노리면 바로 옵니다.
+- **따라올 때 다치는 벼랑으로 뛰어내리지 않습니다.** 돌아가는 길과 순간이동이 먼저입니다. 정말 다른 방법이 없을 때만 1분에 한 번, 5칸까지 뛰어내립니다. 갑옷에 가벼운 착지가 있으면 최대 7칸입니다.
+- **직접 해 볼 장면이 생겼습니다.** 연습 서버에서 `/guard try dig`를 입력하세요(GuardLab 1.18.0).
 - [변경 내역](docs/RELEASE-3.99.0.md)
 
 ## 3.98.0 먹이를 팀끼리 나누고, 배고프면 스스로 찾기
@@ -156,8 +163,8 @@ Paper 26.4와 Java 25에서 길들인 늑대의 이동, 협동 전투, 경비와
 ## 설치
 
 1. 서버를 저장하고 종료합니다. 월드와 `plugins/TrailFang/`을 백업합니다.
-2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.99.0.jar` 한 개를 넣습니다.
-3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.99.0`가 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
+2. 기존 TrailFang JAR은 서버의 플러그인 폴더 밖으로 옮기고 `plugins/`에 `TrailFang-3.100.0.jar` 한 개를 넣습니다.
+3. 서버를 다시 시작하고 로그에 `Enabling TrailFang v3.100.0`가 나오는지 확인합니다. 기존 설정 파일을 유지할 수 있습니다.
 
 3.43.0 이하에서 올릴 때는 아래의 광물 갑옷 전환 안내를 먼저 읽어 주세요. 예전 버전으로 되돌릴 때는 월드와 플러그인 데이터도 함께 복원해야 합니다. `/guard`는 대련 도구 GuardLab의 명령입니다. TrailFang 자체를 설치할 때 GuardLab은 필요하지 않습니다.
 

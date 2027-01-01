@@ -14,6 +14,11 @@ bash tests/paper/adventure/run.sh PAPER_DIR releases/TrailFang-3.68.0.jar probe.
 | `IDLE`, `RIDGE` | 주인보다 높은 곳에 있는 시간 |
 | `CLIFF`, `BRIDGE` | 벼랑길과 한 칸 다리에서 떨어지거나 멈추는지 |
 | `MINE`, `QUARRY` | 캐는 주인의 시야 안에 있는 시간 |
+| `BURROW`, `DESCENT`, `CAVERN` | 한 칸 굴, 계단 굴, 동굴로 이어지는 굴을 파는 주인. 늑대가 굴 안과 입구 앞에 있던 시간 |
+| `AMBUSH` | 굴 안에서 뒤로 다가오는 좀비. 밖에서 기다리던 늑대가 제때 들어오는지 |
+| `DROP4`, `DROP6`, `FEATHER6`, `FEATHER8` | 벼랑 아래의 주인. 순간이동할 자리가 있어 뛰어내리면 안 됨 |
+| `LEAN4`, `LEAN7`, `LEAN44` | 순간이동할 자리가 없는 벼랑. 한 번만 뛰는지, 두 번째는 1분을 기다리는지 |
+| `STEPS4`, `RAMP`, `LEDGES`, `MOUNTAIN` | 벼랑이 이어진 길, 돌아갈 비탈, 세 칸 턱, 가파른 산 |
 | `SKELETON`, `ZOMBIES`, `LEDGE` | 몬스터를 나누어 맡는 것, 주인이 맞은 횟수, 벼랑 끝의 싸움 |
 | `CREEPER`, `CREEPERS`, `FUSE` | 뒤에서 오는 크리퍼와 달아나는 속도 |
 

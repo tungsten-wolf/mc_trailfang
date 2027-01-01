@@ -1,343 +1,228 @@
 package dev.trailfang;
 
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.Collection;
+import com.destroystokyo.paper.event.entity.EntityPathfindEvent;
 import java.util.HashMap;
-import java.util.List;
+import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.WeakHashMap;
 import org.bukkit.Location;
 import org.bukkit.World;
-import org.bukkit.attribute.Attribute;
-import org.bukkit.attribute.AttributeInstance;
-import org.bukkit.block.data.Openable;
-import org.bukkit.block.data.type.Slab;
-import org.bukkit.block.data.type.Stairs;
-import org.bukkit.entity.LivingEntity;
-import org.bukkit.entity.Mob;
+import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Wolf;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.util.Vector;
 
 /**
- * Flight from mobs in a tunnel, a cave or a small room. In the open the wolf runs straight away from its hunter. Between
- * walls the way out may bend, lead past the hunter, or not exist. So this counts steps along the floor, for the wolf and
- * for every hunter, and only takes a way on which the wolf is first everywhere. With no such way left the wolf stands
- * with its back to the wall and bites whatever comes within reach.
+ * A narrow tunnel that the owner digs right now.
+ *
+ * A wolf in there is in the way of every step back. The pack stays at the mouth, beside the way out, for as long as
+ * the owner is in the part that they dug themselves. Somebody who attacks the owner, a call and a place that opens up
+ * end the wait at once. Going straight down is the business of {@link Column}.
  */
-final class Burrow {
-    /** Where a body can stand, and where one step leads. Separate from the world for the tests. */
-    interface Ground {
-        /** 0 no footing, 1 room for a wolf only, 2 room for a tall body too. */
-        int room(int x, int y, int z);
-    }
+final class Burrow implements Listener {
+    /** Three minutes after the last block the owner has moved in, and the wolves may too. */
+    private static final long LONGEST = 3600;
+    /** A turn at the face or a step over a cave pocket does not call the wolves in. */
+    private static final long LINGER = 40;
+    /** Anything wider has room for a wolf beside the owner. */
+    private static final int WIDE = 3;
+    private static final int ROOF = 4, MOST = 6000;
+    /** How far from the mouth a wolf may wait. */
+    private static final double NEAR = 9;
 
-    record Spot(int x, int y, int z) {}
+    private static final class Dig {
+        final UUID world;
+        final Set<Long> cells = new LinkedHashSet<>();
+        Location mouth;
+        Vector way;
+        long until, looked = -100, last = -100;
 
-    /** Ticks before the hunter can move or strike again, and its speed in blocks per tick. */
-    record Hunter(Spot at, double x, double z, double speed, int pause, boolean tall) {
-        /** Nobody squeezes through a mob. A wolf that keeps to the side of its cell gets past one in the next row. */
-        boolean bars(Spot s, double dx, double dz) {
-            return Math.abs(s.y - at.y) < 2 && Math.abs(s.x + .5 + dx - x) < .45 && Math.abs(s.z + .5 + dz - z) < .45;
+        Dig(UUID world) {
+            this.world = world;
         }
     }
 
-    /** No way out when cornered. The goal is then the best place to make a stand. */
-    record Way(List<Spot> steps, double lead, boolean cornered) {
-        Spot goal() { return steps.getLast(); }
+    private record Post(Dig dig, Location mouth, Location spot, long until) {}
 
-        /** The way ends at a wall, or at a hunter. Every step taken now is missing later. */
-        boolean ends() { return steps.size() <= RANGE; }
+    private final TrailFang app;
+    private final Map<UUID, Dig> digs = new HashMap<>();
+    private final Map<Companion, Post> posts = new WeakHashMap<>();
+
+    Burrow(TrailFang app) {
+        this.app = app;
     }
 
-    static final int RANGE = 18;
-    private static final int CELLS = 420, NEAR = 4;
-    /** Cells within four steps. Open ground has 41. */
-    private static final int TIGHT = 26;
-    /** A melee hunter hits this far from its own middle. */
-    static final double REACH = 1.45;
-    /** Ticks of lead that are worth running for, and the distance at which a hunter counts as here. */
-    private static final double WORTH = 18, HERE = 4;
-    /** How far the wolf reaches, a little less than {@link Tactics#touches}. */
-    private static final double BITE = 1.85;
-    private static final int[][] SIDES = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-
-    private long planned = -100, stood = -100;
-    /** During a bite out of a corner. A wolf in retreat may not fight otherwise. */
-    boolean striking;
-    private boolean tight, narrow;
-    private Way last;
-    private long looked = -100;
-
-    /** The next cell to one side: up one, level, or down as far as a harmless fall. Null when there is none. */
-    static Spot step(Ground g, Spot s, int dx, int dz, int height) {
-        int x = s.x + dx, z = s.z + dz;
-        if (g.room(x, s.y, z) >= height) return new Spot(x, s.y, z);
-        if (g.room(x, s.y + 1, z) >= height && g.room(s.x, s.y, s.z) == 2) return new Spot(x, s.y + 1, z);
-        for (int d = 1; d <= FallGuard.HARMLESS; d++) if (g.room(x, s.y - d, z) == 2) return new Spot(x, s.y - d, z);
-        return null;
+    static long key(int x, int y, int z) {
+        return (x & 0x3FFFFFFL) << 38 | (z & 0x3FFFFFFL) << 12 | y & 0xFFFL;
     }
 
-    static boolean tight(Ground g, Spot start) {
-        Map<Spot, Integer> seen = new HashMap<>();
-        ArrayDeque<Spot> open = new ArrayDeque<>();
-        seen.put(start, 0);
-        open.add(start);
-        while (!open.isEmpty()) {
-            Spot s = open.remove();
-            int n = seen.get(s);
-            if (n == NEAR) continue;
-            for (int[] d : SIDES) {
-                Spot next = step(g, s, d[0], d[1], 1);
-                if (next != null && seen.putIfAbsent(next, n + 1) == null) open.add(next);
+    private static long key(Location at) {
+        return key(at.getBlockX(), at.getBlockY(), at.getBlockZ());
+    }
+
+    /** In one of the blocks that were dug, at the feet or the head. */
+    private static boolean within(Set<Long> cells, Location at) {
+        int y = Location.locToBlock(at.getY() + .01);
+        return cells.contains(key(at.getBlockX(), y, at.getBlockZ())) || cells.contains(key(at.getBlockX(), y + 1, at.getBlockZ()));
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void dug(BlockBreakEvent e) {
+        Player p = e.getPlayer();
+        Block b = e.getBlock();
+        Location at = p.getLocation();
+        if (b.isPassable() || p.isFlying() || Column.under(at.getX(), at.getY(), at.getZ(), b.getX(), b.getY(), b.getZ())) return;
+        UUID world = b.getWorld().getUID();
+        Dig d = this.digs.get(p.getUniqueId());
+        if (d == null || !d.world.equals(world) || this.app.time >= d.until) this.digs.put(p.getUniqueId(), d = new Dig(world));
+        if (!this.holding(p, d) && !within(d.cells, at)) {
+            // Still outside. The way in is where the owner stands.
+            d.mouth = at.toBlockLocation().add(.5, 0, .5);
+            d.mouth.setY(at.getY());
+            d.way = new Vector(b.getX() + .5 - at.getX(), 0, b.getZ() + .5 - at.getZ());
+            if (d.way.lengthSquared() < .01) d.way = at.getDirection().setY(0);
+            d.way = Math.abs(d.way.getX()) >= Math.abs(d.way.getZ()) ? new Vector(Math.signum(d.way.getX()), 0, 0) : new Vector(0, 0, Math.signum(d.way.getZ()));
+        }
+        d.cells.add(key(b.getX(), b.getY(), b.getZ()));
+        if (d.cells.size() > MOST) {
+            var oldest = d.cells.iterator();
+            oldest.next();
+            oldest.remove();
+        }
+        d.until = this.app.time + LONGEST;
+    }
+
+    @EventHandler
+    public void quit(PlayerQuitEvent e) {
+        this.digs.remove(e.getPlayer().getUniqueId());
+    }
+
+    private static boolean solid(World w, int x, int y, int z) {
+        return y >= w.getMinHeight() && y < w.getMaxHeight() && w.isChunkLoaded(x >> 4, z >> 4) && !w.getBlockAt(x, y, z).isPassable();
+    }
+
+    private static int width(World w, int x, int y, int z, int dx, int dz) {
+        int open = 1;
+        for (int side = -1; side <= 1; side += 2) for (int i = 1; i <= WIDE && !solid(w, x + side * i * dx, y, z + side * i * dz); i++) open++;
+        return open;
+    }
+
+    /** A roof close above, and walls to both sides. */
+    static boolean narrow(Location at) {
+        World w = at.getWorld();
+        int x = at.getBlockX(), y = Location.locToBlock(at.getY() + .01), z = at.getBlockZ();
+        boolean roof = false;
+        for (int up = 2; up <= ROOF && !roof; up++) roof = solid(w, x, y + up, z);
+        return roof && (width(w, x, y + 1, z, 1, 0) <= WIDE || width(w, x, y + 1, z, 0, 1) <= WIDE);
+    }
+
+    private boolean holding(Player owner, Dig d) {
+        long now = this.app.time;
+        if (now >= d.until || d.mouth == null || !d.world.equals(owner.getWorld().getUID())) return false;
+        if (now - d.looked >= 5) {
+            d.looked = now;
+            Location at = owner.getLocation();
+            if (within(d.cells, at) && at.distanceSquared(d.mouth) > 1.44 && narrow(at)) d.last = now;
+        }
+        return now - d.last <= LINGER;
+    }
+
+    /** Whether this owner is in a tunnel of their own. */
+    boolean holding(Player owner) {
+        Dig d = owner == null ? null : this.digs.get(owner.getUniqueId());
+        return d != null && this.holding(owner, d);
+    }
+
+    /** The tunnel that this wolf should stay out of, or null. */
+    private Dig dig(Companion c, Player owner) {
+        Dig d = owner == null ? null : this.digs.get(owner.getUniqueId());
+        if (d == null || !this.holding(owner, d)) return null;
+        return c.sitHome == null && c.wolf.getWorld() == owner.getWorld() && c.wolf.getTarget() == null && !c.inCombat()
+            && !c.called() && !c.urgent && !c.emergencyRescue && this.app.time >= c.recallUntil && !c.wolf.isInWater()
+            && !this.app.combat.urgency.tracked(owner.getUniqueId()) && !Urgency.critical(owner, this.app.cfg.critical) ? d : null;
+    }
+
+    boolean waiting(Companion c, Player owner) {
+        return this.dig(c, owner) != null;
+    }
+
+    /** In the tunnel, or in front of it where the owner comes out. */
+    private static boolean inTheWay(Dig d, Location at) {
+        if (within(d.cells, at)) return true;
+        double dx = at.getX() - d.mouth.getX(), dz = at.getZ() - d.mouth.getZ();
+        double along = dx * d.way.getX() + dz * d.way.getZ(), aside = Math.abs(dx * d.way.getZ() - dz * d.way.getX());
+        return Math.abs(at.getY() - d.mouth.getY()) < 2 && aside < 1.2 && along < 2 && along > -3.2;
+    }
+
+    /** Whether a wolf that waits may be there. */
+    boolean allows(Companion c, Player owner, Location at) {
+        Dig d = this.dig(c, owner);
+        return d == null || at.getWorld() == d.mouth.getWorld() && !inTheWay(d, at) && at.distanceSquared(d.mouth) < NEAR * NEAR;
+    }
+
+    /** Where to go and wait, or null for a wolf that is well where it is or has nowhere better. */
+    Location spot(Companion c, Player owner) {
+        Dig d = this.dig(c, owner);
+        Location here = c.wolf.getLocation();
+        if (d == null || this.allows(c, owner, here)) {
+            this.posts.remove(c);
+            return null;
+        }
+        Post post = this.posts.get(c);
+        if (post == null || post.dig != d || post.mouth != d.mouth || this.app.time >= post.until || post.spot != null && !Landing.platform(post.spot)) {
+            this.posts.put(c, post = new Post(d, d.mouth, this.choose(c, d, here), this.app.time + 100));
+        }
+        return post.spot;
+    }
+
+    private Location choose(Companion c, Dig d, Location here) {
+        Location best = null;
+        double least = Double.POSITIVE_INFINITY;
+        for (int x = -6; x <= 6; x++) for (int z = -6; z <= 6; z++) for (int y = 0; y >= -2; y = y == 0 ? 1 : y == 1 ? -1 : y - 1) {
+            Location to = d.mouth.clone().add(x, y, z);
+            if (!Traversal.loaded(to) || x * x + z * z > 40 || inTheWay(d, to) || !Landing.platform(to)) continue;
+            double cost = Math.abs(Math.hypot(x, z) - 2.8) + .15 * here.distance(to) + Math.abs(y) + (Manners.poor(to) ? 4 : 0)
+                // Behind a wall is near the mouth too, but there is no way to it.
+                + (clear(d.mouth, to) ? 0 : 12);
+            for (Companion other : this.app.pets.values()) {
+                Post taken = other == c || other.wolf.getWorld() != to.getWorld() ? null : this.posts.get(other);
+                if (taken != null && taken.spot != null && taken.spot.distanceSquared(to) < 1.5
+                    || other != c && other.wolf.getWorld() == to.getWorld() && other.wolf.getLocation().distanceSquared(to) < 1.2) cost += 5;
             }
-            if (seen.size() > TIGHT) return false;
+            if (cost < least && Pack.safe(c, to) && !Landing.touchesSculk(to) && !c.wolf.collidesAt(to)) {
+                least = cost;
+                best = to;
+            }
+            break;
+        }
+        // Dug from the end of a passage: back out of the new part is all there is.
+        return best != null || !within(d.cells, here) ? best : d.mouth.clone();
+    }
+
+    private static boolean clear(Location from, Location to) {
+        World w = from.getWorld();
+        double y = Math.max(from.getY(), to.getY()) + .5, dx = to.getX() - from.getX(), dz = to.getZ() - from.getZ();
+        int n = (int)Math.ceil(Math.hypot(dx, dz) * 2);
+        for (int i = 1; i <= n; i++) {
+            if (solid(w, Location.locToBlock(from.getX() + dx * i / n), Location.locToBlock(y), Location.locToBlock(from.getZ() + dz * i / n))) return false;
         }
         return true;
     }
 
-    /** Ticks until the first hunter can hit something in each cell. */
-    private static Map<Spot, Double> arrivals(Ground g, Collection<Hunter> hunters) {
-        Map<Spot, Double> first = new HashMap<>();
-        for (Hunter h : hunters) {
-            Map<Spot, Integer> seen = new HashMap<>();
-            ArrayDeque<Spot> open = new ArrayDeque<>();
-            seen.put(h.at, 0);
-            open.add(h.at);
-            while (!open.isEmpty() && seen.size() < 2 * CELLS) {
-                Spot s = open.remove();
-                int n = seen.get(s);
-                first.merge(s, h.pause + Math.max(0, n - REACH) / h.speed, Math::min);
-                for (int[] d : SIDES) {
-                    Spot next = step(g, s, d[0], d[1], h.tall ? 2 : 1);
-                    // It does not fit in there, but its arm does.
-                    Spot low = next == null && h.tall ? step(g, s, d[0], d[1], 1) : null;
-                    if (low != null) first.merge(low, h.pause + Math.max(0, n + 1 - REACH) / h.speed, Math::min);
-                    if (next != null && seen.putIfAbsent(next, n + 1) == null) open.add(next);
-                }
-            }
-        }
-        return first;
-    }
-
-    /** What makes one place better than another with the same lead, in ticks. */
-    interface Taste { double of(Spot s); }
-
-    static Way find(Ground g, Spot start, double speed, Collection<Hunter> hunters, Taste taste) {
-        Map<Spot, Double> danger = arrivals(g, hunters);
-        Map<Spot, Spot> from = new HashMap<>();
-        Map<Spot, Integer> seen = new HashMap<>();
-        ArrayDeque<Spot> open = new ArrayDeque<>();
-        seen.put(start, 0);
-        open.add(start);
-        double here = danger.getOrDefault(start, 400.0);
-        Spot best = start;
-        double most = Double.NEGATIVE_INFINITY, lead = here;
-        while (!open.isEmpty() && seen.size() < CELLS) {
-            Spot s = open.remove();
-            int n = seen.get(s);
-            double left = Math.min(400, danger.getOrDefault(s, 400.0) - n / speed);
-            double value = left + (n >= RANGE ? 40 : 0) + taste.of(s);
-            if (value > most + 1e-9) {
-                most = value;
-                best = s;
-                lead = left;
-            }
-            if (n >= RANGE) continue;
-            for (int[] d : SIDES) {
-                Spot next = step(g, s, d[0], d[1], 1);
-                if (next == null || seen.containsKey(next)) continue;
-                boolean barred = false;
-                for (Hunter h : hunters) barred |= h.bars(next, 0, 0) || h.bars(s, d[0] * .5, d[1] * .5);
-                if (barred) continue;
-                double theirs = danger.getOrDefault(next, 400.0);
-                // Already within reach of a hunter, every step away from it is right.
-                if (theirs <= (n + 1) / speed && theirs <= danger.getOrDefault(s, 400.0)) continue;
-                if (theirs <= (n + 1) / speed && n > 2) continue;
-                seen.put(next, n + 1);
-                from.put(next, s);
-                open.add(next);
-            }
-        }
-        List<Spot> steps = new ArrayList<>();
-        for (Spot s = best; s != null; s = from.get(s)) steps.addFirst(s);
-        boolean close = here <= HERE / .117;
-        return new Way(steps, lead, close && lead < WORTH + Math.min(here, WORTH));
-    }
-
-    // ---- in the world
-
-    private static Ground ground(World w) {
-        Map<Spot, Integer> known = new HashMap<>();
-        return (x, y, z) -> known.computeIfAbsent(new Spot(x, y, z), s -> room(w, x, y, z));
-    }
-
-    /** Hemmed in by a drop and not by walls. Nobody should wait there for a blow. */
-    private static boolean edge(World w, Ground g, Spot s) {
-        for (int[] d : SIDES) {
-            Spot at = s;
-            for (int i = 0; i < 2 && at != null; i++) {
-                Spot next = step(g, at, d[0], d[1], 1);
-                if (next == null && CollisionPlane.sample(w, at.x + d[0], at.y, at.z + d[1]).passable) return true;
-                at = next;
-            }
-        }
-        return false;
-    }
-
-    private static boolean free(CollisionPlane.Cell c) {
-        return !c.liquid && !c.danger && (c.passable || WorkSpace.doorway(c.type) && c.block.getBlockData() instanceof Openable o && o.isOpen()
-            || Landing.walkableFeet(c.type, c.passable, c.liquid));
-    }
-
-    private static int room(World w, int x, int y, int z) {
-        if (!w.isChunkLoaded(x >> 4, z >> 4) || y <= w.getMinHeight() || y + 1 >= w.getMaxHeight()) return 0;
-        var feet = CollisionPlane.sample(w, x, y, z);
-        if (!free(feet)) return 0;
-        var floor = CollisionPlane.sample(w, x, y - 1, z);
-        if (floor.air || floor.liquid || floor.danger) return 0;
-        var data = floor.block.getBlockData();
-        if (!Landing.walkableFloor(floor.type, floor.footing(), data instanceof Slab s && s.getType() == Slab.Type.BOTTOM, data instanceof Stairs)) return 0;
-        return free(CollisionPlane.sample(w, x, y + 1, z)) ? 2 : 1;
-    }
-
-    private static Spot spot(Ground g, Location at) {
-        int x = at.getBlockX(), z = at.getBlockZ(), y = Location.locToBlock(at.getY() + .2);
-        // Thrown up by a blow, or with the middle of the body over an edge.
-        for (int d = 0; d <= 2; d++) if (g.room(x, y - d, z) > 0) return new Spot(x, y - d, z);
-        if (g.room(x, y + 1, z) > 0) return new Spot(x, y + 1, z);
-        for (int[] s : SIDES) {
-            int nx = Location.locToBlock(at.getX() + .31 * s[0]), nz = Location.locToBlock(at.getZ() + .31 * s[1]);
-            if (g.room(nx, y, nz) > 0) return new Spot(nx, y, nz);
-        }
-        return null;
-    }
-
-    /** With its back to the wall. The next bite throws the mob straight off, wherever the owner is. */
-    boolean stands(long now) { return now - stood <= 6; }
-
-    /** Made its stand a moment ago. Looking for a way out again can wait for a tick or two. */
-    boolean settled(long now) { return stands(now) && now - planned < 3; }
-
-    /**
-     * Giving ground in a way that ends. The jaws reach further than a fist, so a wolf that is ready to bite waits, bites
-     * first, and goes back only as far as it needs to be ready again. Running to the wall at once wastes the room.
-     */
-    static boolean hold(double distance, double speed, long ready, boolean ends) {
-        return ends && ready <= Math.max(0, distance - BITE) / speed;
-    }
-
-    /** A bite in passing costs a fleeing wolf nothing, and in a corner it is all there is. It throws the mob back. */
-    boolean bite(Companion c, Player owner, LivingEntity hunter) {
-        long now = c.app.time;
-        if (owner == null || now < c.nextAttack || !tight(now) || !applies(c, hunter) || hunter instanceof org.bukkit.entity.Creeper
-            || ((Mob) hunter).getTarget() != c.wolf || !Tactics.touches(c.wolf, hunter)) return false;
-        this.striking = true;
-        try {
-            c.app.combat.repel(c, owner, (Mob) hunter);
-        } finally {
-            this.striking = false;
-        }
-        if (now >= c.nextAttack) return false;
-        this.stood = -100;
-        return true;
-    }
-
-    /** Somewhere a hunted wolf cannot simply run straight away. */
-    boolean tight(long now) { return tight && now - planned <= 20; }
-
-    /**
-     * A healthy wolf between walls. In the open it swings wide between two bites. In a tunnel that is a walk backwards,
-     * past the owner and up to the wall. So it only goes back while the next bite is not ready and the mob is close.
-     */
-    boolean press(Companion c, Mob hunter, double distance) {
-        if (!applies(c, hunter) || hunter instanceof org.bukkit.entity.Creeper || CombatRules.ranged(hunter)) return false;
-        long now = c.app.time;
-        if (now - looked >= 8 && CollisionPlane.reserveLocalScan(c.app)) {
-            looked = now;
-            Ground g = ground(c.wolf.getWorld());
-            Spot start = spot(g, c.wolf.getLocation());
-            narrow = start != null && tight(g, start) && !edge(c.wolf.getWorld(), g, start);
-        }
-        return narrow && now - looked <= 20 && hold(distance, speed(hunter), c.nextAttack - now, true);
-    }
-
-    /** On its way out of a tight place, not waiting in a corner. */
-    boolean leaves(long now) { return tight(now) && !stands(now); }
-
-    private static boolean applies(Companion c, LivingEntity hunter) {
-        Wolf w = c.wolf;
-        return hunter instanceof Mob m && m.getWorld() == w.getWorld() && c.app.cfg.adaptive && !c.app.cfg.hitboxMeshCombat
-            && c.sitHome == null && !c.motion.airborne() && !w.isInWater() && !w.isInLava() && w.getFireTicks() <= 0
-            && !SpearSpace.active(m) && !c.hasNearbyHostilePlayer(24);
-    }
-
-    /** Where to run, or null on open ground and when the usual flight has to decide. */
-    Way flee(Companion c, LivingEntity worst, Urgency.Hunt hunt, Player owner, Location at) {
-        if (!applies(c, worst)) return null;
-        // With many wolves on the run the scans of this tick may be used up. The last way is still good for a while.
-        if (!CollisionPlane.reserveLocalScan(c.app)) return this.tight && c.app.time - this.planned <= 12 ? this.last : null;
-        World world = at.getWorld();
-        Ground g = ground(world);
-        Spot start = spot(g, at);
-        this.planned = c.app.time;
-        this.last = null;
-        this.tight = start != null && tight(g, start);
-        if (!this.tight) return null;
-        List<Hunter> hunters = new ArrayList<>();
-        List<Mob> mobs = new ArrayList<>(hunt.mobs());
-        if (!mobs.contains(worst)) mobs.add((Mob) worst);
-        boolean archers = false;
-        for (Mob m : mobs) {
-            Spot s = m.isValid() && m.getLocation().distanceSquared(at) < 24 * 24 ? spot(g, m.getLocation()) : null;
-            if (s == null) continue;
-            long since = c.melee.sinceHit(m, c.app.time);
-            hunters.add(new Hunter(s, m.getX(), m.getZ(), speed(m), since < 18 ? (int) (18 - since) : 0, m.getHeight() > 1));
-            archers |= CombatRules.ranged(m);
-        }
-        if (hunters.isEmpty()) return null;
-        boolean hide = archers;
-        Location eye = ((Mob) worst).getEyeLocation(), home = owner == null ? null : owner.getLocation();
-        Way way = find(g, start, .3, hunters, s -> {
-            double value = 0;
-            if (home != null) {
-                double d = Math.hypot(s.x + .5 - home.getX(), s.z + .5 - home.getZ());
-                // Not under the feet of the owner, and not so far that the owner has to come looking.
-                value -= d < 1.5 ? 12 : d > 11 ? 5 * (d - 11) : 0;
-            }
-            if (hide && !open(world, eye, s)) value += 60;
-            return value;
-        });
-        if (way.cornered()) this.stood = c.app.time;
-        this.last = way;
-        if (archers || way.steps().size() < 2) return way;
-        double nearest = 100, pace = .1;
-        for (Hunter h : hunters) {
-            double d = Math.hypot(h.x - at.getX(), h.z - at.getZ());
-            if (d < nearest) { nearest = d; pace = h.speed; }
-        }
-        if (!hold(nearest, pace, c.nextAttack - c.app.time, way.ends())) return way;
-        this.stood = c.app.time;
-        return new Way(List.of(start), way.lead(), true);
-    }
-
-    private static boolean open(World w, Location eye, Spot s) {
-        double x = s.x + .5 - eye.getX(), y = s.y + .5 - eye.getY(), z = s.z + .5 - eye.getZ();
-        int n = (int) Math.ceil(Math.sqrt(x * x + y * y + z * z) * 2);
-        for (int i = 1; i < n; i++) {
-            var cell = CollisionPlane.sample(w, Location.locToBlock(eye.getX() + x * i / n), Location.locToBlock(eye.getY() + y * i / n), Location.locToBlock(eye.getZ() + z * i / n));
-            if (cell.fullCube()) return false;
-        }
-        return true;
-    }
-
-    /** Few enough steps that the game's own path takes the same way. */
-    static Location goal(Way way, World w) {
-        Spot s = way.steps.get(Math.min(way.steps.size() - 1, 6));
-        return new Location(w, s.x + .5, s.y, s.z + .5);
-    }
-
-    private static double speed(Mob m) {
-        AttributeInstance a = m.getAttribute(Attribute.MOVEMENT_SPEED);
-        return Math.clamp((a == null ? .23 : a.getValue()) * .51, .08, .35);
+    /** Vanilla strolls, and the vanilla way of following, would lead in again. */
+    @EventHandler(ignoreCancelled = true)
+    public void stroll(EntityPathfindEvent e) {
+        if (this.digs.isEmpty() || !(e.getEntity() instanceof Wolf w)) return;
+        Companion c = this.app.pet(w);
+        if (c == null || c.goal == null || c.goal.busy() || c.fetch != null) return;
+        Player owner = c.owner();
+        if (this.waiting(c, owner) && (e.getTargetEntity() == owner || !this.allows(c, owner, e.getLoc()))) e.setCancelled(true);
     }
 }

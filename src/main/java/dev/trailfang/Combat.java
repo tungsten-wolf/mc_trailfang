@@ -380,7 +380,7 @@ final class Combat {
      * anyone else: their wolves and animals are pushed as the game does it. */
     Vector shove(Companion c, LivingEntity victim) {
         if (!(victim instanceof Enemy || victim instanceof Player)) return null;
-        if (c.burrow.stands(this.app.time)) return null;
+        if (c.cranny.stands(this.app.time)) return null;
         Player owner = c.owner();
         Location anchor = c.sitHome != null ? c.sitHome
             : owner != null ? owner.getLocation() : this.app.dummies.anchor(c.ownerId, c.wolf.getWorld());

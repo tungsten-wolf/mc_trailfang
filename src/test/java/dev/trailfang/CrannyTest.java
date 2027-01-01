@@ -6,7 +6,7 @@ import java.util.List;
  * Checks flight and bites in tunnels, and when packmates push each other. Floors are drawn as text and mobs are numbers.
  * Whether a wolf lives through it needs a server: see tests/paper/cave.
  */
-public final class BurrowTest {
+public final class CrannyTest {
     private static int checks;
 
     private static void check(boolean ok, String what) {
@@ -15,30 +15,30 @@ public final class BurrowTest {
     }
 
     /** '#' wall, '^' room for a wolf only, anything else is free. */
-    private static Burrow.Ground map(String... rows) {
+    private static Cranny.Ground map(String... rows) {
         return (x, y, z) -> y != 0 || z < 0 || z >= rows.length || x < 0 || x >= rows[z].length() || rows[z].charAt(x) == '#' ? 0
             : rows[z].charAt(x) == '^' ? 1 : 2;
     }
 
-    private static Burrow.Spot at(int x, int z) { return new Burrow.Spot(x, 0, z); }
+    private static Cranny.Spot at(int x, int z) { return new Cranny.Spot(x, 0, z); }
 
-    private static Burrow.Hunter zombie(double x, int z, int pause) {
-        return new Burrow.Hunter(at((int) x, z), x + .5, z + .5, .117, pause, true);
+    private static Cranny.Hunter zombie(double x, int z, int pause) {
+        return new Cranny.Hunter(at((int) x, z), x + .5, z + .5, .117, pause, true);
     }
 
-    private static Burrow.Way find(Burrow.Ground g, Burrow.Spot from, Burrow.Hunter... hunters) {
-        return Burrow.find(g, from, .3, List.of(hunters), s -> 0);
+    private static Cranny.Way find(Cranny.Ground g, Cranny.Spot from, Cranny.Hunter... hunters) {
+        return Cranny.find(g, from, .3, List.of(hunters), s -> 0);
     }
 
     private static void testTight() {
-        check(Burrow.tight(map("#########", "#.......#", "#########"), at(4, 1)), "a tunnel is tight");
-        check(!Burrow.tight((x, y, z) -> y == 0 ? 2 : 0, at(0, 0)), "open ground is not");
-        check(Burrow.tight(map("#####", "#...#", "#...#", "#...#", "#####"), at(2, 2)), "a small room is");
+        check(Cranny.tight(map("#########", "#.......#", "#########"), at(4, 1)), "a tunnel is tight");
+        check(!Cranny.tight((x, y, z) -> y == 0 ? 2 : 0, at(0, 0)), "open ground is not");
+        check(Cranny.tight(map("#####", "#...#", "#...#", "#...#", "#####"), at(2, 2)), "a small room is");
     }
 
     private static void testWays() {
         var bend = map("##########", "#........#", "########.#", "########.#", "#........#", "#.########", "#........#", "##########");
-        Burrow.Way way = find(bend, at(4, 1), zombie(1, 1, 0));
+        Cranny.Way way = find(bend, at(4, 1), zombie(1, 1, 0));
         check(way.goal().z() > 1 && !way.cornered(), "round the bend, out of sight");
 
         var loop = map("##########", "#........#", "#.######.#", "#........#", "##########");
@@ -61,10 +61,10 @@ public final class BurrowTest {
     }
 
     private static void testGivingGround() {
-        check(Burrow.hold(2.5, .117, 0, true), "ready to bite, it waits for the mob");
-        check(!Burrow.hold(2.5, .117, 18, true), "just after a bite it goes back");
-        check(Burrow.hold(4.5, .117, 18, true), "but only as far as it must");
-        check(!Burrow.hold(4.5, .117, 0, false), "with an open way it runs");
+        check(Cranny.hold(2.5, .117, 0, true), "ready to bite, it waits for the mob");
+        check(!Cranny.hold(2.5, .117, 18, true), "just after a bite it goes back");
+        check(Cranny.hold(4.5, .117, 18, true), "but only as far as it must");
+        check(!Cranny.hold(4.5, .117, 0, false), "with an open way it runs");
     }
 
     private static void testPushes() {
@@ -91,6 +91,6 @@ public final class BurrowTest {
         testWays();
         testGivingGround();
         testPushes();
-        System.out.println("ALL BURROW CHECKS PASSED (" + checks + " checks).");
+        System.out.println("ALL CRANNY CHECKS PASSED (" + checks + " checks).");
     }
 }

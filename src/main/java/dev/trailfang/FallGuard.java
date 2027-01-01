@@ -3,9 +3,12 @@ package dev.trailfang;
 import org.bukkit.Location;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Wolf;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.util.Vector;
 
 /**
@@ -20,13 +23,19 @@ final class FallGuard {
     /** How far one ordinary hit carries a wolf for each block per tick of its push, with a little to spare. */
     private static final double SLIDE = 7.5;
 
+    /** Once a minute a wolf that only follows may take a fall that hurts, and only when nothing else leads to its owner. */
+    static final int PAUSE = 1200;
+    /** The deepest of those, with the best Feather Falling. */
+    private static final int SOFTEST = 7;
+
     private FallGuard() {
     }
 
     /** Busy with a mob, and with no player. */
     static boolean fightingMobs(Companion c) {
         Wolf w = c.wolf;
-        if (w.getTarget() instanceof Player || c.sitHome != null) return false;
+        // On the way back to the owner the mob is no longer worth a fall.
+        if (w.getTarget() instanceof Player || c.sitHome != null || c.returningToOwner) return false;
         return w.getTarget() instanceof Mob || c.intercept != null || c.kite != null
             || c.escape != null && c.motion.fleeingMob();
     }
@@ -42,6 +51,26 @@ final class FallGuard {
             if (Motion.canDescend(hp, max, height, most, safe, multiplier)) return height;
         }
         return HARMLESS;
+    }
+
+    /** The deepest fall that a following wolf may take now as a last resort, or 0. */
+    static int lastResort(Companion c) {
+        Settings cfg = c.app.cfg;
+        if (cfg == null || cfg.maxDrop <= HARMLESS || c.app.time < c.hurtfulFall + PAUSE || c.wolf.getTarget() != null || c.inCombat() || c.retreating) return 0;
+        ItemStack coat = c.wolf.getEquipment().getItem(EquipmentSlot.BODY);
+        int feather = coat == null || coat.isEmpty() || c.app.armor.disabled(coat) ? 0 : coat.getEnchantmentLevel(Enchantment.FEATHER_FALLING);
+        return lastResort(c.wolf.getHealth(), c.maxHP(), cfg.maxDrop, feather,
+            value(c.wolf, Attribute.SAFE_FALL_DISTANCE, 3), value(c.wolf, Attribute.FALL_DAMAGE_MULTIPLIER, 1));
+    }
+
+    /** Five blocks, six with Feather Falling II and seven with IV. The wolf keeps most of its health in any case. */
+    static int lastResort(double hp, double max, int most, int feather, double safe, double multiplier) {
+        int deepest = most < WEAK ? most : Math.min(SOFTEST, WEAK + Math.clamp(feather, 0, 4) / 2);
+        for (int height = deepest; height > HARMLESS; height--) {
+            double harm = Math.ceil(Math.max(0, height + .5 - safe) * Math.max(0, multiplier));
+            if (hp - harm >= Math.max(4, max * .6)) return height;
+        }
+        return 0;
     }
 
     private static double value(Wolf w, Attribute a, double def) {

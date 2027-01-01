@@ -39,6 +39,8 @@ final class GuardLabScene {
                 "늑대가 순간이동하지 않고 따라오는지, 오르고 뛰는 모습이 어색하지 않은지"),
         COATS("이동","거북 갑옷 보기","OWNER","빨강은 거북 인갑, 파랑은 아르마딜로, 노랑은 다이아몬드, 초록은 네더라이트입니다. 빨강을 일으켜 함께 물 밑까지 잠수해 보세요.",
                 "갑옷 그림이 제대로 보이는지, 빨강이 물 밑까지 따라오는지"),
+        DIG("이동","굴 파고 벼랑 내려가기","OWNER","앞의 언덕에 두 칸 높이 굴을 곧게 파고 들어갔다가 나오세요. 다음에는 왼쪽(북쪽) 계단으로 올라가 반대편(남쪽) 벼랑으로 뛰어내려 보세요.",
+                "늑대가 굴 밖 옆에서 기다리고 나갈 길을 비워 두는지, 나오면 다시 따라오는지, 벼랑 대신 계단으로 돌아 내려오는지"),
         HORN("싸움","염소 뿔로 싸움 멈추기","RAID","습격자와 늑대가 싸우기 시작하면 염소 뿔을 불어 보세요. 5초 뒤에 습격자를 때려 다시 싸우게 해 보세요.",
                 "5초 안에 모두 돌아오는지, 내가 때리면 바로 다시 싸우는지"),
         FORT("싸움","이길 수 없는 칼잡이가 되어 보기","DUEL","최고 장비를 입혀 두었습니다. 경비 네 마리 사이의 다이아몬드 광석을 캐거나 늑대를 잡아 보세요.",
@@ -152,6 +154,7 @@ final class GuardLabScene {
         return switch(kind){
             case BUILD -> List.of(ItemStack.of(Material.OAK_PLANKS,64),ItemStack.of(Material.OAK_PLANKS,64),ItemStack.of(Material.OAK_PLANKS,64),
                     GuardLabKit.of(Material.IRON_AXE,1));
+            case DIG -> List.of(GuardLabKit.of(Material.IRON_PICKAXE,1,Enchantment.EFFICIENCY,4));
             case HORN -> List.of(ItemStack.of(Material.GOAT_HORN));
             case FORT -> List.of(GuardLabKit.of(Material.NETHERITE_SWORD,1,Enchantment.SHARPNESS,5),
                     GuardLabKit.of(Material.NETHERITE_PICKAXE,1,Enchantment.EFFICIENCY,5),ItemStack.of(Material.COOKED_BEEF,16));
@@ -196,6 +199,11 @@ final class GuardLabScene {
                 for(int z=-1;z<=1;z++)s.ladder(3,z,8,face("WEST"));
                 for(int x=13;x<=16;x++)s.vines(x,4,8,face("NORTH"));
                 s.fill(18,26,-7,-1,-5,5,Material.WATER);
+            }
+            case DIG -> {
+                // A cliff of four on the south side, one step after another on the north side.
+                s.fill(2,20,0,3,-6,6,Material.STONE);
+                for(int i=0;i<3;i++)s.fill(2,20,0,i,i-9,i-9,Material.STONE);
             }
             case COATS -> s.fill(6,20,-9,-1,-8,8,Material.WATER);
             case FORT -> {
@@ -292,6 +300,7 @@ final class GuardLabScene {
             }
             case TEAM -> {for(int i=0;i<4;i++)app.enlist(SLOTS[i],site.at(-2,0,2*i-3),player.getUniqueId(),i%2==0?DyeColor.RED:DyeColor.BLUE,false,null);}
             case CLIMB -> {for(int i=0;i<2;i++)mine(i,site.at(-8,0,3*i-1),false,null);}
+            case DIG -> {for(int i=0;i<3;i++)mine(i,site.at(-9,0,2*i-2),false,null);}
             case COATS -> {
                 var coats=List.of(app.coat("turtle"),coat,app.coat("diamond"),app.coat("netherite"));
                 for(int i=0;i<4;i++)mine(i,site.at(-2,0,2*i-3),true,coats.get(i));

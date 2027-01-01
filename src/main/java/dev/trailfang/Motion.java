@@ -449,7 +449,7 @@ final class Motion {
                 this.pet.kite = null;
                 return;
             }
-            if (healthy && this.zones.isEmpty() && this.pet.burrow.press(this.pet, hunter, distance)) {
+            if (healthy && this.zones.isEmpty() && this.pet.cranny.press(this.pet, hunter, distance)) {
                 this.pet.kite = here;
                 return;
             }
@@ -889,8 +889,8 @@ final class Motion {
                     Mob hunter = !explosion && (this.pet.retreating || this.pet.pressure.fleeing(this.app.time) || charging)
                         && MeleeSafety.pursuit(this.pet, worst, owner) ? (Mob)worst : null;
                     // A running wolf loses nothing by it, and one in a corner has nothing else.
-                    if (!explosion && this.pet.burrow.bite(this.pet, owner, worst)) this.nextEscape = this.app.time;
-                    if (!explosion && this.pet.escape != null && this.pet.burrow.settled(this.app.time)) return;
+                    if (!explosion && this.pet.cranny.bite(this.pet, owner, worst)) this.nextEscape = this.app.time;
+                    if (!explosion && this.pet.escape != null && this.pet.cranny.settled(this.app.time)) return;
                     if (hunter != null && charging && hunt.count() == 1 && hunt.closest() == hunter
                             && this.zones.isEmpty() && this.pet.piglin.peel(this.pet, hunter, owner, at)) {
                         this.pet.escape = at;
@@ -914,11 +914,11 @@ final class Motion {
                         Location threat = worst.getLocation();
                         MeleeSafety.Flight flight = hunter == null ? null : this.pet.melee.flight(this.pet, hunter, at, threat);
                         if (flight != null && (flight.restart() || flight.spear())) this.nextEscape = this.app.time + 2;
-                        Burrow.Way way = explosion || !this.zones.isEmpty() ? null
-                            : this.pet.burrow.flee(this.pet, worst, hunt, owner, at);
+                        Cranny.Way way = explosion || !this.zones.isEmpty() ? null
+                            : this.pet.cranny.flee(this.pet, worst, hunt, owner, at);
                         if (way != null) {
                             this.pet.fetch = null;
-                            this.pet.escape = way.steps().size() < 2 ? at : Burrow.goal(way, at.getWorld());
+                            this.pet.escape = way.steps().size() < 2 ? at : Cranny.goal(way, at.getWorld());
                             this.nextEscape = this.app.time + 4;
                             this.pet.observation.defense(way.cornered() ? CombatObservation.Defense.STAND : CombatObservation.Defense.EXIT, this.app.time);
                             if (way.steps().size() > 1) this.faceEscape(at, this.pet.escape, false);

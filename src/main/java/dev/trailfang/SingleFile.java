@@ -116,7 +116,7 @@ final class SingleFile implements Listener {
     /** Only while hunted, only where there is no way around, and only for a moment. */
     private boolean squeezes(Companion c, Companion other) {
         long now = this.app.time;
-        if (c.escape == null || other.escape != null || !c.burrow.leaves(now)) return false;
+        if (c.escape == null || other.escape != null || !c.cranny.leaves(now)) return false;
         Long since = this.squeezing.get(c.wolf.getUniqueId());
         if (!squeeze(since, now)) return false;
         if (since == null || now - since > SQUEEZE) {

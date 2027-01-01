@@ -10,6 +10,7 @@ import java.util.UUID;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.Item;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
@@ -103,6 +104,13 @@ final class TrackGoal extends WolfGoal {
 
                 double range = this.following ? 3.2 : 6.0;
                 return dummy != null && this.w.getLocation().distanceSquared(dummy.getLocation()) >= range * range ? dummy : null;
+            } else if (this.app.burrows.waiting(this.pet, owner)) {
+                // The idle places near the owner may lie in the tunnel too.
+                this.pet.rest.spot = null;
+                Item meal = this.pet.fetch;
+                if (meal != null && meal.isValid() && this.app.burrows.allows(this.pet, owner, meal.getLocation())
+                        && !Recovery.blockedGoal(this.pet, owner)) return meal;
+                return this.app.burrows.spot(this.pet, owner) != null ? owner : null;
             } else if (this.pet.returning(owner)) {
                 return owner;
             } else if (this.pet.intercept != null
@@ -464,9 +472,12 @@ final class TrackGoal extends WolfGoal {
                         }
 
                         if (own && !resting && !this.pet.inCombat() && !this.pet.retreating && !this.w.isInWater()) {
+                            Location outside = this.app.burrows.spot(this.pet, (Player)to);
                             TrailFang.VerticalShaft shaft = this.app.activeShaft((Player)to);
                             Column.Shaft column = this.app.columns.waiting(this.pet, (Player)to);
-                            if (column != null || shaft != null && from.getY() >= shaft.topY() - 1.5) {
+                            if (outside != null) {
+                                end = outside;
+                            } else if (column != null || shaft != null && from.getY() >= shaft.topY() - 1.5) {
                                 int sx = column != null ? column.x() : shaft.x(), sz = column != null ? column.z() : shaft.z();
                                 double dx = from.getX() - (sx + 0.5);
                                 double dz = from.getZ() - (sz + 0.5);
