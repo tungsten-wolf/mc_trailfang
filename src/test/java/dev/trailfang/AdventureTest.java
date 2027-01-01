@@ -187,12 +187,25 @@ public final class AdventureTest {
         check(FallGuard.limit(40, 40, 5, 3, 1) == 5, "a healthy wolf takes five blocks");
         check(FallGuard.limit(20, 40, 5, 3, 1) == 3, "a hurt one does not");
         check(FallGuard.limit(40, 40, 4, 3, 1) == 4, "max-drop still counts");
+        int[] feather = {5, 5, 6, 6, 7, 7};
+        for (int level = 0; level < feather.length; level++) {
+            check(FallGuard.lastResort(40, 40, 5, level, 3, 1) == feather[level], "the last way down with Feather Falling " + level);
+        }
+        check(FallGuard.lastResort(40, 40, 4, 4, 3, 1) == 4, "a lower max-drop wins over the boots");
+        check(FallGuard.lastResort(40, 40, 3, 4, 3, 1) == 0 && FallGuard.lastResort(40, 40, 0, 4, 3, 1) == 0, "no fall that hurts at all");
+        check(FallGuard.lastResort(26.5, 40, 5, 0, 3, 1) == 4 && FallGuard.lastResort(25, 40, 5, 0, 3, 1) == 0, "a hurt wolf keeps what it has");
 
         WolfBehaviorTest.Stage calm = new WolfBehaviorTest.Stage(3.5);
         check(FallGuard.limit(calm.pet()) == 3, "no harmful drop on a walk");
+        check(FallGuard.lastResort(calm.pet()) == 5, "five as the last way to the owner");
+        calm.pet().hurtfulFall = calm.pet().app.time;
+        check(FallGuard.lastResort(calm.pet()) == 0, "but not twice");
+        calm.pet().hurtfulFall = calm.pet().app.time - FallGuard.PAUSE;
+        check(FallGuard.lastResort(calm.pet()) == 5, "a minute later it may again");
         CombatScenarioTest.Actor zombie = calm.hunter(Zombie.class, 6.5, 0.5, calm.owner);
         calm.wolf().target = zombie.entity;
         check(FallGuard.limit(calm.pet()) == 5, "a little in a fight with a mob");
+        check(FallGuard.lastResort(calm.pet()) == 0, "the exception is for the way to the owner only");
         calm.wolf().target = calm.owner.entity;
         check(FallGuard.limit(calm.pet()) == 3, "and none against a player");
     }

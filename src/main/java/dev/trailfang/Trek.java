@@ -53,6 +53,10 @@ final class Trek {
     private boolean bankAscent;
     private Pad lip;
     private double bestGap;
+    /** How long a follower without any way gets to be fetched in another manner before it may take a fall that hurts. */
+    private static final int LAST_RESORT = 100;
+    private Location strandedAt;
+    private long stranded, strandedSeen = -1000, hardAsked = -1000;
 
     /** True in a tick in which this moves the wolf. Everything else that would steer it waits. */
     boolean leads(long now) {
@@ -207,7 +211,7 @@ final class Trek {
             && (this.strokeAt==now || !w.isInLava() && (w.getFireTicks()<=0 || this.finishLeap(w,now))) && !w.isInPowderedSnow()
             && !c.reflex.leads(now) && !c.piglin.dodging(now) && !(w.getTarget() instanceof Player)
             && (this.flying || !c.motion.airborne()) && Precision.controlled(w)
-            && (owner == null || !WingLanding.waiting(owner, now) && c.app.columns.waiting(c, owner) == null);
+            && (owner == null || !WingLanding.waiting(owner, now) && c.app.columns.waiting(c, owner) == null && !c.app.burrows.waiting(c, owner));
     }
 
     /** Runs once in a tick, before the usual care for ledges and speed. */
@@ -242,6 +246,7 @@ final class Trek {
         if (near && !this.midway(c) && !this.clearBank(c, owner, from, end)) {
             this.stop();
             this.failures = 0;
+            this.strandedAt = null;
             return false;
         }
         if (!this.flying) this.collect(c, from, now);
@@ -310,7 +315,7 @@ final class Trek {
             this.failures = 1;
             this.retry = Math.min(this.retry, now + 5);
         }
-        if (this.job != null || now < this.retry || gap < 3.5 && Math.abs(end.getY() - from.getY()) < 1.3 || gap > RANGE) {
+        if (this.job != null || now < this.retry && !this.lastResort(c, from, end, now) || gap < 3.5 && Math.abs(end.getY() - from.getY()) < 1.3 || gap > RANGE) {
             return false;
         }
         if (!c.wolf.isOnGround() && !c.wolf.isInWater() && !c.wolf.isClimbing()) return false;
@@ -322,7 +327,24 @@ final class Trek {
         return this.bad >= PATIENCE;
     }
 
+    /** No search found a way down to the owner for a while, and nothing else has brought the wolf there. */
+    private boolean lastResort(Companion c, Location from, Location end, long now) {
+        return this.kind == Kind.FOLLOW && this.pads == null && this.strandedAt != null && now - this.stranded >= LAST_RESORT
+            && now - this.hardAsked >= LAST_RESORT && this.strandedAt.getWorld() == from.getWorld() && this.strandedAt.distanceSquared(from) < 64
+            && from.getY() - end.getY() > FallGuard.HARMLESS && c.wolf.isOnGround() && !c.wolf.isInWater() && FallGuard.lastResort(c) > 0;
+    }
+
+    private void strand(Location from, long now) {
+        if (this.strandedAt == null || now - this.strandedSeen > 400 || this.strandedAt.getWorld() != from.getWorld() || this.strandedAt.distanceSquared(from) >= 64) {
+            this.strandedAt = from;
+            this.stranded = now;
+        }
+        this.strandedSeen = now;
+    }
+
     private void ask(Companion c, Location from, Location end, long now) {
+        int hard = this.lastResort(c, from, end, now) ? FallGuard.lastResort(c) : 0;
+        if (hard > 0) this.hardAsked = now;
         AtlasBody body = c.app.atlas.live(from.getWorld());
         int gx = end.getBlockX(), gz = end.getBlockZ();
         double gy = end.getY();
@@ -357,7 +379,7 @@ final class Trek {
         this.job = c.app.atlas.ask(from.getWorld(), new AtlasSearch.Request(x, z, y, gx, gz, gy, cfg.jump, cfg.trekClimb,
             cfg.trekDive && c.wolf.getHealth() > 6, leapDrop(c), LIMIT, FollowPace.leapDetour(c, this.kind == Kind.HUNT),
             c.app.hazards.advancingLava(from), this.kind == Kind.FOLLOW && now < c.rest.regroupUntil
-                && !c.inCombat() && !c.retreating && !c.called()), now);
+                && !c.inCombat() && !c.retreating && !c.called(), hard), now);
         this.asked = end.clone();
     }
 
@@ -369,6 +391,7 @@ final class Trek {
         this.job = null;
         if (found.end() != AtlasSearch.End.FOUND || found.pads().size() < 2) {
             if (this.pads == null) {
+                if (this.kind == Kind.FOLLOW) this.strand(from, now);
                 this.failures = Math.min(5, this.failures + 1);
                 this.retry = now + (10L << this.failures);
             }
@@ -399,6 +422,7 @@ final class Trek {
             return;
         }
         this.pads = found.pads();
+        if (AtlasSearch.hurtful(this.pads) == 0) this.strandedAt = null;
         this.bankAscent = fromBank;
         this.next = Math.min(nearest, this.pads.size() - 1);
         if (this.next == 0 || this.next + 1 < this.pads.size() && least < .45 * .45) this.next++;
@@ -727,7 +751,8 @@ final class Trek {
         double dx = to.x() - from.getX(), dz = to.z() - from.getZ(), d = Math.hypot(dx, dz);
         Wolf w = c.wolf;
         if (w.isOnGround()) {
-            if (from.getY() - to.y() > AtlasSearch.SOFT && (this.pads.get(this.next).mode() != Mode.WATER
+            // Health, a target or another fall since may have changed the answer.
+            if (from.getY() - to.y() > Math.max(AtlasSearch.SOFT, FallGuard.lastResort(c) + .01) && (this.pads.get(this.next).mode() != Mode.WATER
                     || !c.app.atlas.live(from.getWorld()).free(to.x(), to.z(), to.y() + 1, from.getY() + AtlasBody.TALL))) return false;
             return this.steer(c, to.x(), to.y(), to.z(), from.getY() - to.y() > 1.3 ? Math.min(this.speed(c), 1.05) : this.speed(c));
         }

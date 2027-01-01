@@ -55,11 +55,11 @@ bash tests/paper/raid/run.sh PAPER_DIR releases/TrailFang-3.82.0.jar build/Guard
 ## 직접 해 볼 시나리오 (`SceneProbe`)
 
 ```sh
-JAVA_OPTS="-Drate=200 -Dscenes=push,fire,meal" bash tests/paper/raid/run.sh PAPER_DIR releases/TrailFang-3.97.0.jar build/GuardLab-1.17.0.jar scene.log SceneProbe
+JAVA_OPTS="-Drate=200 -Dscenes=push,fire,meal" bash tests/paper/raid/run.sh PAPER_DIR releases/TrailFang-3.97.0.jar build/GuardLab-1.18.0.jar scene.log SceneProbe
 ```
 
 `/guard try`의 장면을 차례로 시작해 안내대로 대강 움직이고 끝냅니다. 모든 장면에서 늑대가 땅에 서는지, 끝난 뒤 늑대와 습격자, 떨어진 물건, 붙잡은 청크가 남지 않는지, 빌린 물건과 갑옷, 부활 지점, 야성 설정이 되돌아오는지 검사합니다. `result` 줄은 그동안 일어난 일이며 좋고 나쁨을 판정하지 않습니다.
 
-- `-Dscenes`를 생략하면 14가지를 모두 돌립니다. 네 묶음으로 나누어 함께 돌리면 1분쯤 걸립니다. 서버는 5초 넘게 띄워 켜세요.
+- `-Dscenes`를 생략하면 15가지를 모두 돌립니다. 네 묶음으로 나누어 함께 돌리면 1분쯤 걸립니다. 서버는 5초 넘게 띄워 켜세요.
 - `-Dtrace=true`는 늑대의 자리, 피해, 클릭과 순간이동을 적습니다.
 - `KEEP`에 새 폴더를 지정하면 관측 기록과 `notes.tsv`가 남습니다.

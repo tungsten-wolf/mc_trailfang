@@ -70,6 +70,7 @@ public final class TrailFang extends JavaPlugin implements Listener {
     private final Map<UUID, TrailFang.Digging> digging = new HashMap<>();
     private final Map<UUID, TrailFang.VerticalShaft> shafts = new HashMap<>();
     final Column columns = new Column(this);
+    final Burrow burrows = new Burrow(this);
     private final Map<UUID, TrailFang.SitIntent> sitIntents = new HashMap<>();
     private final Map<UUID, Long> lastInteractTick = new HashMap<>();
     private final Map<UUID, Long> lastToggleTick = new HashMap<>();
@@ -383,6 +384,7 @@ public final class TrailFang extends JavaPlugin implements Listener {
             this.existing,
             this.armor,
             this.columns,
+            this.burrows,
             new Looks(this),
             new SingleFile(this)
         )) {

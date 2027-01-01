@@ -64,6 +64,7 @@ public final class AtlasTest {
         steps();
         ladder();
         gaps();
+        lastWayDown();
         risingEdges();
         fire();
         brokenStride();
@@ -133,6 +134,25 @@ public final class AtlasTest {
         check(retired.end() == End.LIMIT && retired.expanded() == 32 && polls[0] == 2,
                 "stop an obsolete search while the worker is still expanding it");
         check(retired.pads().isEmpty(),"do not hand out an incomplete path");
+    }
+
+    /** A fall that hurts is for a wolf with no other way, and only as deep as it was told. */
+    private static void lastWayDown() {
+        Ground cliff = new Ground().fill(-4, 3, -1, -1, -3, 3, STONE).fill(4, 20, -6, -6, -3, 30, STONE);
+        check(down(cliff, 0).end() != End.FOUND, "five blocks are no way for a calm wolf");
+        check(down(cliff, 4).end() != End.FOUND, "and too deep for four");
+        Result fall = down(cliff, 5);
+        check(fall.end() == End.FOUND && AtlasSearch.hurtful(fall.pads()) == 1, "the last way down");
+        check(fall.ticks() < AtlasSearch.HARM / 2, "the worth of a fall is no time of arrival");
+        // A stair a good way off, and nothing to jump from on the way to it.
+        for (int i = 0; i <= 5; i++) cliff.fill(-4, 3, -1 - i, -1 - i, 4 + i * 2, 5 + i * 2, STONE).fill(4, 4, -5, 3, 4 + i * 2, 5 + i * 2, STONE);
+        cliff.fill(4, 4, -5, 3, 16, 17, AtlasCell.AIR);
+        Result walk = down(cliff, 5);
+        check(walk.end() == End.FOUND && AtlasSearch.hurtful(walk.pads()) == 0, "a detour comes first");
+    }
+
+    private static Result down(Ground g, int hard) {
+        return new AtlasSearch(new AtlasBody(g), new Request(0, 0, 0, 12, 0, -5, true, true, true, 2, 24000, 0, false, false, hard)).run();
     }
 
     private static void plain() {
