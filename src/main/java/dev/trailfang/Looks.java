@@ -33,7 +33,7 @@ final class Looks implements Listener {
     /** Long enough for the longest bark to end before the pack may speak again. */
     static final long HUSH_TICKS = 40L;
     /** A bark carries 16 blocks. Wolves a little farther off may walk into earshot meanwhile. */
-    private static final double HUSH_RANGE_SQ = 32.0 * 32.0;
+    static final double HUSH_RANGE_SQ = 32.0 * 32.0;
 
     private final TrailFang app;
     private final Map<UUID, Long> nextChange = new HashMap<>();

@@ -9,6 +9,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
+import org.bukkit.NamespacedKey;
 import org.bukkit.SoundCategory;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
@@ -23,6 +24,11 @@ import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 
 final class WolfCare {
+    /** On a wolf that is silent because of this plugin. */
+    static final NamespacedKey HUSHED = new NamespacedKey("trailfang", "hushed");
+    /** On a wolf whose voice was looked after once. Up to 3.97 a wolf could be saved mute without a mark. */
+    private static final NamespacedKey VOICED = new NamespacedKey("trailfang", "voiced");
+
     private final Companion pet;
     private final Wolf w;
     private boolean warned;
@@ -54,9 +60,20 @@ final class WolfCare {
             this.w.setSilent(false);
             data.remove(this.pet.app.quietKey);
         }
+        this.unmute(data);
 
         Voices.apply(this.w, true);
         ignoreRails(this.w);
+    }
+
+    /** A silence that somebody else gave the wolf later on, with a command or a data pack, stays. */
+    private void unmute(PersistentDataContainer data) {
+        this.pet.restoreStealthSilence();
+        if (data.has(HUSHED, PersistentDataType.BYTE) || !data.has(VOICED, PersistentDataType.BYTE) && this.w.isSilent()) {
+            this.w.setSilent(false);
+        }
+        data.remove(HUSHED);
+        data.set(VOICED, PersistentDataType.BYTE, (byte) 1);
     }
 
     void detach() {
@@ -67,7 +84,7 @@ final class WolfCare {
 
     void tick(long now) {
         if ((now + Math.floorMod(this.pet.ownerId.hashCode(), 10)) % 10L == 0L) {
-            if (this.pet.ownerSneaking()) {
+            if (this.pet.muffled()) {
                 if (this.warned) {
                     this.warned = false;
                     Voices.apply(this.w, true);
