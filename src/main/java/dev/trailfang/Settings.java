@@ -133,6 +133,7 @@ final class Settings {
     final int capacity;
     final int eatTicks;
     final int pickup;
+    final boolean groundFood;
     final int share;
     final double missing;
     final Map<Material, Double> heal = new EnumMap<>(Material.class);
@@ -302,6 +303,7 @@ final class Settings {
         this.missing = read(c, "food.missing-health", 1.0, 0.01, 100.0);
         this.share = (int) read(c, "food.share-radius", 12.0, 1.0, 32.0);
         this.pickup = (int) read(c, "pickup.radius", 7.0, 1.0, 12.0);
+        this.groundFood = flag(c, "pickup.ground-food", true);
 
         for (String kind : FOODS) {
             double hp = read(c, "food.heal." + kind, 0.0, 0.0, 40.0);

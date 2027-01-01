@@ -25,7 +25,7 @@ final class Precision {
 
     static long next(long planned,Companion c,Location from,Location end,boolean escaping,
                      boolean rushing,boolean resting,boolean fighting,boolean stealth,Vector tunnel,boolean routing) {
-        if(c.retreating && c.fetch!=null && !c.goal.followingOwner() && !fighting &&
+        if((c.retreating || c.fetch!=null && Rations.hungry(c)) && c.fetch!=null && !c.goal.followingOwner() && !fighting &&
                 !escaping && !rushing && !resting && !stealth && c.sitHome==null &&
                 c.escape==null && c.intercept==null && c.kite==null) {
             Recovery.approach(c,from,end);

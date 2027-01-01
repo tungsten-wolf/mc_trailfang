@@ -1,15 +1,19 @@
 package dev.trailfang;
 
+import com.destroystokyo.paper.entity.Pathfinder.PathResult;
 import io.papermc.paper.event.player.PlayerPickEntityEvent;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.WeakHashMap;
 import net.kyori.adventure.text.Component;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.Sound;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
@@ -21,11 +25,14 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityPickupItemEvent;
+import org.bukkit.event.entity.ItemSpawnEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerToggleSneakEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.util.BoundingBox;
 
 final class Forage implements Listener {
@@ -35,6 +42,19 @@ final class Forage implements Listener {
     private final Map<UUID, Long> lastPick = new HashMap<>();
     private final Map<UUID, Long> lastSupplyTick = new HashMap<>();
     private final Map<UUID, Long> nextHint = new HashMap<>();
+
+    /** How far from its owner a hungry wolf may be while it goes for food. */
+    static final double ROAM = 16;
+    /** Food this close to another player is theirs. */
+    private static final double THEIRS = 6;
+    /** Ticks for the owner to pick up what fell in front of them. */
+    private static final int FIRST = 40;
+    private static final double MOUTH = 1.5;
+    /** Food without a way to it, until when. */
+    private final Map<Item, Long> beyond = new WeakHashMap<>();
+    private long deathTick = -1L;
+    private final List<Location> deaths = new ArrayList<>();
+    private final NamespacedKey belongings;
 
     private Collection<Item> nearby(Location at) {
         if (this.tick != this.app.time) {
@@ -55,6 +75,7 @@ final class Forage implements Listener {
 
     Forage(TrailFang app) {
         this.app = app;
+        this.belongings = new NamespacedKey(app, "belongings");
         new PackRelations(app);
     }
 
@@ -268,7 +289,7 @@ final class Forage implements Listener {
         if (owner == null || clicked == null || held == null || held.isEmpty() || !this.app.cfg.heal.containsKey(held.getType())) {
             return new PackFeedResult(0, 0);
         }
-        List<Companion> targets = new java.util.ArrayList<>();
+        List<Companion> targets = new ArrayList<>();
         for (Companion c : List.copyOf(this.app.pets.values())) {
             if (supplyEligible(c, owner) && c.wolf.isAdult() && !c.bag.locked() && Team.hears(clicked, c.wolf)) {
                 targets.add(c);
@@ -375,21 +396,81 @@ final class Forage implements Listener {
         }
     }
 
+    // What a player drops when they die is theirs to come back for.
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void died(PlayerDeathEvent event) {
+        if (this.deathTick != this.app.time) this.deaths.clear();
+        this.deathTick = this.app.time;
+        this.deaths.add(event.getEntity().getLocation());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void dropped(ItemSpawnEvent event) {
+        if (this.deathTick != this.app.time) return;
+        Location at = event.getLocation();
+        for (Location death : this.deaths) {
+            if (death.getWorld() == at.getWorld() && death.distanceSquared(at) < 9.0) {
+                event.getEntity().getPersistentDataContainer().set(this.belongings, PersistentDataType.BYTE, (byte) 1);
+                return;
+            }
+        }
+    }
+
+    /** How many pieces of this pile the wolf takes. Rotten flesh is no use to anybody else, so the bag may fill up with it. */
     private int amount(Companion pet, Item item) {
-        if (item.isValid()
+        if (this.app.cfg.groundFood
+            && item.isValid()
             && item.getWorld() == pet.wolf.getWorld()
             && item.getPickupDelay() <= 0
             && item.canMobPickup()
             && (item.getOwner() == null || pet.ownerId.equals(item.getOwner()))) {
             ItemStack stack = item.getItemStack();
-            return autoForage(stack.getType()) && this.app.cfg.heal.containsKey(stack.getType()) ? pet.bag.accepts(stack, true) : 0;
+            if (!this.app.cfg.heal.containsKey(stack.getType())
+                || item.getPersistentDataContainer().has(this.belongings, PersistentDataType.BYTE)) return 0;
+            boolean thrown = pet.ownerId.equals(item.getThrower());
+            if (autoForage(stack.getType()) || thrown && !this.someones(pet, item)) return pet.bag.accepts(stack, true);
+            if (item.getTicksLived() < FIRST && !Rations.hungry(pet) || this.someones(pet, item)) return 0;
+            return Math.min(pet.bag.accepts(stack, false), Math.max(0, Rations.KEEP - pet.bag.count()));
         }
 
         return 0;
     }
 
+    private boolean someones(Companion pet, Item item) {
+        for (Player p : item.getWorld().getNearbyPlayers(item.getLocation(), THEIRS)) {
+            if (!p.getUniqueId().equals(pet.ownerId) && p.getGameMode() != GameMode.SPECTATOR && !p.isDead()) return true;
+        }
+        return false;
+    }
+
+    private double range(Companion pet, boolean hungry) {
+        return hungry ? Math.min(ROAM, 2.0 * this.app.cfg.pickup) : this.app.cfg.pickup;
+    }
+
+    /** A way that ends at the food and is not much longer than the straight line. */
+    static boolean leads(Companion c, PathResult path, Location to) {
+        return Routes.usable(c, path, to, true)
+            && path.getPoints().size() - path.getNextPointIndex() <= 2.0 * c.wolf.getLocation().distance(to) + 6;
+    }
+
+    /** The caller has reserved one search. A way round a wall takes the wide one as well. Null when there is none. */
+    static PathResult wayTo(Companion c, Location to) {
+        PathResult path = c.wolf.getPathfinder().findPath(to);
+        if (!leads(c, path, to) && NavRange.wide(c) && c.app.reserveWidePath()) path = NavRange.findWide(c, to);
+        return leads(c, path, to) ? path : null;
+    }
+
+    /** A hungry wolf that was told to sit eats what lies in front of it, and stays seated. */
+    void atFeet(Companion pet) {
+        if (!this.app.cfg.groundFood || !Rations.hungry(pet)) return;
+        Location here = pet.wolf.getLocation();
+        for (Item item : here.getWorld().getNearbyEntitiesByType(Item.class, here, MOUTH)) {
+            if (pet.wolf.hasLineOfSight(item) && this.take(pet, item)) return;
+        }
+    }
+
     private boolean reachable(Companion pet, Player owner, Item item) {
-        double range = this.app.cfg.pickup;
+        double range = this.range(pet, Rations.hungry(pet));
         return item.getWorld() == owner.getWorld()
                 && item.getLocation().distanceSquared(owner.getLocation()) <= (range + 5.0) * (range + 5.0)
                 && item.getLocation().distanceSquared(pet.wolf.getLocation()) <= range * range
@@ -417,19 +498,36 @@ final class Forage implements Listener {
             }
 
             if (pet.fetch == null && now >= pet.nextPickup) {
-                pet.nextPickup = now + 20L;
+                boolean hungry = Rations.hungry(pet) && !this.app.lookout.enemy(pet, now);
+                pet.nextPickup = now + (hungry ? 8L : 20L);
                 double best = -Double.MAX_VALUE;
                 Location here = wolf.getLocation();
 
-                for (Item item : this.nearby(here)) {
+                for (Item item : hungry ? this.around(here, this.range(pet, true)) : this.nearby(here)) {
+                    if (hungry && now < this.beyond.getOrDefault(item, 0L)) continue;
                     if (!(Math.abs(here.getY() - item.getLocation().getY()) > 3.0) && this.reachable(pet, owner, item) && this.amount(pet, item) != 0) {
                         ItemStack stack = item.getItemStack();
                         double value = pet.bag.heal(stack);
                         value -= wolf.getLocation().distanceSquared(item.getLocation()) * 0.025;
-                        if (value > best && wolf.hasLineOfSight(item)) {
+                        // Hunger finds food around a corner, if there is a way.
+                        if (value > best && (hungry || wolf.hasLineOfSight(item))) {
                             pet.fetch = item;
                             best = value;
-                            pet.fetchUntil = now + 90L;
+                            pet.fetchUntil = now + (hungry ? 200L : 90L);
+                        }
+                    }
+                }
+                if (hungry && pet.fetch != null && pet.fetch.getLocation().distanceSquared(here) > 2.25) {
+                    Location to = pet.fetch.getLocation();
+                    if (!this.app.reservePath()) {
+                        pet.fetch = null;
+                        pet.nextPickup = now + 1L;
+                    } else {
+                        PathResult way = wayTo(pet, to);
+                        pet.fetchWay = way;
+                        if (way == null) {
+                            this.beyond.put(pet.fetch, now + 60L);
+                            pet.fetch = null;
                         }
                     }
                 }
@@ -438,52 +536,61 @@ final class Forage implements Listener {
             Item target = pet.fetch;
             if (target != null && !(wolf.getLocation().distanceSquared(target.getLocation()) > 2.25) && wolf.hasLineOfSight(target)) {
                 pet.fetch = null;
-                int taken = this.amount(pet, target);
-                if (taken > 0) {
-                    ItemStack original = target.getItemStack().clone();
-                    pet.nextPickup = now + 20L;
-                    if (!new EntityPickupItemEvent(wolf, target, original.getAmount() - taken).callEvent()) {
-                        pet.nextPickup = now + 80L;
-                    } else if (pet.free()
-                        && pet.ownedBy(owner)
-                        && target.isValid()
-                        && original.equals(target.getItemStack())
-                        && this.amount(pet, target) == taken
-                        && !(wolf.getLocation().distanceSquared(target.getLocation()) > 2.25)) {
-                        ItemStack swapped = pet.bag.accept(original.asQuantity(taken), true);
-                        boolean fullSwap = swapped != null && taken == original.getAmount();
-
-                        try {
-                            if (!fullSwap) {
-                                wolf.playPickupItemAnimation(target, taken);
-                            }
-                        } finally {
-                            if (fullSwap) {
-                                target.setItemStack(swapped);
-                                target.setOwner(pet.ownerId);
-                                target.setPickupDelay(30);
-                                target.setTicksLived(1);
-                            } else if (taken == original.getAmount()) {
-                                target.remove();
-                            } else {
-                                target.setItemStack(original.asQuantity(original.getAmount() - taken));
-                            }
-
-                            if (!fullSwap && swapped != null) {
-                                wolf.getWorld().dropItem(wolf.getLocation(), swapped, drop -> {
-                                    drop.setPickupDelay(30);
-                                    drop.setOwner(pet.ownerId);
-                                });
-                            }
-                        }
-
-                        wolf.getWorld().playSound(wolf.getLocation(), Sound.ENTITY_ITEM_PICKUP, 0.45F, 1.2F);
-                    }
-                }
+                if (pet.free() && pet.ownedBy(owner)) this.take(pet, target);
             }
         } else {
             pet.fetch = null;
         }
+    }
+
+    private boolean take(Companion pet, Item target) {
+        Wolf wolf = pet.wolf;
+        long now = this.app.time;
+        int taken = this.amount(pet, target);
+        if (taken <= 0) return false;
+        ItemStack original = target.getItemStack().clone();
+        pet.nextPickup = now + 20L;
+        if (!new EntityPickupItemEvent(wolf, target, original.getAmount() - taken).callEvent()) {
+            pet.nextPickup = now + 80L;
+            return false;
+        }
+        if (!wolf.isValid() || !pet.ownerId.equals(wolf.getOwnerUniqueId()) || !target.isValid() || !original.equals(target.getItemStack())
+            || this.amount(pet, target) != taken || wolf.getLocation().distanceSquared(target.getLocation()) > 2.25) {
+            return false;
+        }
+        ItemStack swapped = pet.bag.accept(original.asQuantity(taken), true);
+        boolean fullSwap = swapped != null && taken == original.getAmount();
+
+        try {
+            if (!fullSwap) {
+                wolf.playPickupItemAnimation(target, taken);
+            }
+        } finally {
+            if (fullSwap) {
+                target.setItemStack(swapped);
+                target.setOwner(pet.ownerId);
+                target.setPickupDelay(30);
+                target.setTicksLived(1);
+            } else if (taken == original.getAmount()) {
+                target.remove();
+            } else {
+                target.setItemStack(original.asQuantity(original.getAmount() - taken));
+            }
+
+            if (!fullSwap && swapped != null) {
+                wolf.getWorld().dropItem(wolf.getLocation(), swapped, drop -> {
+                    drop.setPickupDelay(30);
+                    drop.setOwner(pet.ownerId);
+                });
+            }
+        }
+
+        wolf.getWorld().playSound(wolf.getLocation(), Sound.ENTITY_ITEM_PICKUP, 0.45F, 1.2F);
+        return true;
+    }
+
+    private Collection<Item> around(Location at, double range) {
+        return at.getWorld().getNearbyEntitiesByType(Item.class, at, range, 3.5);
     }
 
     private record Cell(UUID world, int x, int y, int z) {

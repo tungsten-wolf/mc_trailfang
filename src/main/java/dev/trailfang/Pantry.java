@@ -77,6 +77,13 @@ final class Pantry {
         return total;
     }
 
+    /** All the health this bag can give back. */
+    double supply() {
+        double total = 0;
+        if (!this.locked) for (ItemStack stack : this.items) total += this.heal(stack) * stack.getAmount();
+        return total;
+    }
+
     private void save() {
         if (!this.locked) {
             PersistentDataContainer data = this.pet.wolf.getPersistentDataContainer();
@@ -310,6 +317,7 @@ final class Pantry {
         to.save();
     }
 
+    /** Wolves share food with their own team, the same collar color. */
     static void balance(List<Companion> pack, int radius) {
         if (pack.size() >= 2) {
             ArrayList<Companion> sharers = new ArrayList<>();
@@ -330,6 +338,7 @@ final class Pantry {
                 for (Companion candidate : sharers) {
                     if (candidate != receiver
                         && candidate.bag.usableCount() > mostFood
+                        && candidate.wolf.getCollarColor() == receiver.wolf.getCollarColor()
                         && candidate.wolf.getWorld() == receiver.wolf.getWorld()
                         && !(receiver.wolf.getLocation().distanceSquared(candidate.wolf.getLocation()) > radius * radius)) {
                         mostFood = candidate.bag.usableCount();
