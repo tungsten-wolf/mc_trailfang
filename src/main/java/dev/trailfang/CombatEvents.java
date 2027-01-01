@@ -428,6 +428,7 @@ final class CombatEvents implements Listener {
                 }
 
                 if (c != null) {
+                    if (e.getCause() == EntityDamageEvent.DamageCause.FALL) c.hurtfulFall = this.app.time;
                     if (this.app.cfg != null
                         && this.app.cfg.initialized
                         && this.app.cfg.hurtSoundInQuietMode

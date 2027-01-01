@@ -353,6 +353,8 @@ final class Roster implements Listener {
                             }
                         } else if (entry.follows && !this.app.failed.contains(id)) {
                             boolean same = entry.region.world.equals(ownerWorld);
+                            // They wait outside. Once the owner is back out, the next look finds them.
+                            if (same && this.app.burrows.holding(p)) continue;
                             if (canLoadFor(same, p.isGliding(), p.isFlying(), p.isInLava())) {
                                 this.request(entry.region, urgent, same ? null : id);
                             }

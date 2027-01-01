@@ -65,6 +65,8 @@ final class Companion {
     long wadeUntil = -1L;
     /** Until when a checked way may lead over an edge that costs a little health. */
     long dropsUntil = -1L;
+    /** When it last took a fall that hurt, see {@link FallGuard#lastResort}. */
+    long hurtfulFall = -FallGuard.PAUSE;
     long recallUntil;
     long nextPickup;
     long fetchUntil;
@@ -791,6 +793,7 @@ final class Companion {
                     || !this.free()
                     || this.motion.fall.active()
                     || WingLanding.waiting(p, now)
+                    || this.app.burrows.waiting(this, p)
                     || this.rest.deepOwner
                     || p.isUnderWater() && !Diving.unlimited(this.wolf) && Diving.deep(p.getEyeLocation())
                     || this.wolf.getLocation().distanceSquared(p.getLocation()) < 25.0) {
@@ -1219,7 +1222,9 @@ final class Companion {
     }
 
     boolean needsFollow(Player p, double sq) {
-        if (this.returning(p)) {
+        if (this.app.burrows.waiting(this, p)) {
+            return false;
+        } else if (this.returning(p)) {
             return true;
         } else if (!FollowPace.needed(this, p, sq)) {
             return false;

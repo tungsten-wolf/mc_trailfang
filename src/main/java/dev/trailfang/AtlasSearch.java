@@ -26,7 +26,11 @@ final class AtlasSearch {
         }
     }
     record Request(int x, int z, double y, int gx, int gz, double gy, boolean jump, boolean climb, boolean dive,
-                   int leapDrop, int limit, int leapDetour, boolean spreading, boolean bankRise) {
+                   int leapDrop, int limit, int leapDetour, boolean spreading, boolean bankRise, int hardDrop) {
+        Request(int x, int z, double y, int gx, int gz, double gy, boolean jump, boolean climb, boolean dive,
+                int leapDrop, int limit, int leapDetour, boolean spreading, boolean bankRise) {
+            this(x,z,y,gx,gz,gy,jump,climb,dive,leapDrop,limit,leapDetour,spreading,bankRise,0);
+        }
         Request(int x, int z, double y, int gx, int gz, double gy, boolean jump, boolean climb, boolean dive,
                 int leapDrop, int limit, int leapDetour, boolean spreading) {
             this(x,z,y,gx,gz,gy,jump,climb,dive,leapDrop,limit,leapDetour,spreading,false);
@@ -46,6 +50,8 @@ final class AtlasSearch {
     static final double WALK = 3.3, SWIM = 9.5, CLIMB = 6.7, RISE = 7.5, LIFT = 3;
     /** Falls that do not hurt. */
     static final int SOFT = 3;
+    /** What one fall that hurts is worth in walking. Counts for the choice only, not for the time of arrival. */
+    static final double HARM = 400;
     /** Water takes the fall out of any height, but nobody looks for one deeper than this. */
     static final int DIVE = 40;
     /** The same speed in the air as every other jump over a gap. */
@@ -140,6 +146,16 @@ final class AtlasSearch {
         return this.body.free(this.ask.gx + .5 + dx * .5, this.ask.gz + .5 + dz * .5, at + .3, at + .8);
     }
 
+    static boolean hurts(double from, Pad to) {
+        return to.way == Way.DROP && to.mode == Mode.GROUND && from - to.y > SOFT + .01;
+    }
+
+    static int hurtful(List<Pad> pads) {
+        int falls = 0;
+        for (int i = 1; i < pads.size(); i++) if (hurts(pads.get(i - 1).y, pads.get(i))) falls++;
+        return falls;
+    }
+
     private List<Pad> route(int n) {
         List<Pad> pads = new ArrayList<>();
         for (int i = n; i >= 0; i = this.from[i]) {
@@ -149,11 +165,12 @@ final class AtlasSearch {
         Collections.reverse(pads);
         // The preference affects path selection only. Keep the same arrival
         // estimate and recall timeout on a route with an unavoidable jump.
-        if (ask.leapDetour != 0) {
+        if (ask.leapDetour != 0 || ask.hardDrop > 0) {
             double preference = 0;
             for (int i = 1; i < pads.size(); i++) {
                 Pad p = pads.get(i);
                 if (p.way == Way.LEAP) preference += ask.leapDetour * WALK;
+                if (hurts(pads.get(i - 1).y, p)) preference += HARM;
                 if (preference != 0) pads.set(i, new Pad(p.x, p.y, p.z, p.mode, p.way, p.ticks - preference, p.edge));
             }
         }
@@ -455,7 +472,8 @@ final class AtlasSearch {
     /** Over the edge, down to the ground or into the water. */
     private void falls(int n, int a, int b, double feet, double base) {
         int y = AtlasBody.floor(feet - 1.0E-4);
-        int deepest = this.ask.dive ? DIVE : SOFT;
+        int soft = Math.max(SOFT, this.ask.hardDrop);
+        int deepest = this.ask.dive ? DIVE : soft;
         for (int k = 0; k <= deepest; k++, y--) {
             AtlasCell c = this.body.at(a, y, b);
             if (c.danger) return;
@@ -468,8 +486,8 @@ final class AtlasSearch {
             }
             if (c.boxes.length > 0) {
                 double t = this.body.stand(a, b, y, y + 1);
-                if (Double.isNaN(t) || feet - t > SOFT + .01 || !this.body.free(a + .5, b + .5, t, feet + AtlasBody.TALL)) return;
-                this.visit(a, b, round(t), Mode.GROUND, Way.DROP, n, base + WALK + 5 * Math.sqrt(feet - t) + this.heat(a, AtlasBody.floor(t), b));
+                if (Double.isNaN(t) || feet - t > soft + .01 || !this.body.free(a + .5, b + .5, t, feet + AtlasBody.TALL)) return;
+                this.visit(a, b, round(t), Mode.GROUND, Way.DROP, n, base + WALK + 5 * Math.sqrt(feet - t) + (feet - t > SOFT + .01 ? HARM : 0) + this.heat(a, AtlasBody.floor(t), b));
                 return;
             }
         }
