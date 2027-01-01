@@ -1,4 +1,4 @@
-**[TrailFang 3.97.1](README.md)**
+**[TrailFang 3.98.0](README.md)**
 
 - [시작하기](시작하기.md)
 - **[기능 목록](기능-목록.md)**
