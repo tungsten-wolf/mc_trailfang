@@ -804,7 +804,8 @@ final class Armor implements Listener {
                                     w.getWorld().playSound(at, Sound.ITEM_WOLF_ARMOR_CRACK, 1.0F, 1.0F);
                                     w.getWorld().spawnParticle(Particle.ITEM, at, 6 + 4 * nextStage, 0.25, 0.2, 0.25, 0.06, updated);
                                 } else {
-                                    w.getWorld().playSound(at, Sound.ITEM_WOLF_ARMOR_DAMAGE, 0.8F, 1.0F);
+                                    // Under the wolf's own cry, which the game plays at full volume. Only vanilla armor keeps the pain away.
+                                    w.getWorld().playSound(at, Sound.ITEM_WOLF_ARMOR_DAMAGE, 0.4F, 1.0F);
                                 }
                             }
                         }

@@ -80,7 +80,7 @@ public final class LooksProbe extends JavaPlugin {
                     this.owner.tick(); this.stranger.tick();
                     Runnable step = this.plan.get(this.tick++);
                     if (step != null) step.run();
-                    if (this.chatter) { bark(this.wolf); bark(this.mate); }
+                    if (this.chatter) { bark(this.wolf); if (this.mate.getNoDamageTicks() < 20) bark(this.mate); } // The game allows no bark right after a cry.
                 } catch (Throwable e) { e.printStackTrace(); check(false, "exception " + e); }
                 if (this.tick > this.end + 5) { getLogger().info("PROBE done"); Bukkit.shutdown(); }
             }, 60, 1);

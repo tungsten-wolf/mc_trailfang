@@ -189,23 +189,43 @@ final class Companion {
         return p != null && p.isSneaking();
     }
 
+    /** An owner who sneaks hushes the wolves around him. A guard far away would not give him away. */
+    boolean muffled() {
+        Player p = this.ownerSneaking() ? this.owner() : null;
+        return p != null && p.getLocation().distanceSquared(this.wolf.getLocation()) <= Looks.HUSH_RANGE_SQ;
+    }
+
     /** Silent for a moment, so that another wolf can be heard. Pain is still voiced, as it is while sneaking. */
     void hush(long until) {
-        this.hushedUntil = until;
+        this.hushedUntil = Math.max(this.hushedUntil, until);
+        this.mute();
+    }
+
+    /**
+     * The game saves the silence with the wolf, and a chunk is saved before its wolves are released.
+     * The mark is saved along with it, so that {@link WolfCare#attach} can lift a silence of ours later.
+     */
+    private void mute() {
         if (!this.stealthSilent && !this.wolf.isSilent()) {
+            this.wolf.getPersistentDataContainer().set(WolfCare.HUSHED, PersistentDataType.BYTE, (byte) 1);
             this.wolf.setSilent(true);
             this.stealthSilent = true;
         }
     }
 
+    /** Also for a wolf that is leaving the world: it may be saved once more. */
     void restoreStealthSilence() {
         if (this.stealthSilent) {
-            if (this.wolf.isValid()) {
-                this.wolf.setSilent(false);
-            }
-
+            this.wolf.setSilent(false);
+            this.wolf.getPersistentDataContainer().remove(WolfCare.HUSHED);
             this.stealthSilent = false;
         }
+    }
+
+    /** Every tick, whatever else the wolf is doing, or a hush outlives its reason. */
+    private void voice(long now) {
+        if (now < this.hushedUntil || this.muffled()) this.mute();
+        else this.restoreStealthSilence();
     }
 
     boolean hazardAt(Location loc) {
@@ -236,7 +256,7 @@ final class Companion {
     }
 
     void cueGrowl(long now) {
-        if (now >= this.nextGrowl && !this.wolf.isSilent() && this.wolf.isValid() && !this.wolf.isDead() && !this.ownerSneaking()) {
+        if (now >= this.nextGrowl && !this.wolf.isSilent() && this.wolf.isValid() && !this.wolf.isDead() && !this.muffled()) {
             this.nextGrowl = now + 70L;
             this.wolf.getWorld().playSound(this.wolf.getLocation(), Voices.growl(this.wolf), SoundCategory.NEUTRAL, 0.75F, this.wolf.getSoundPitch());
         }
@@ -248,7 +268,7 @@ final class Companion {
 
     // Damage events run before the reported health has fallen.
     void cueWhine(long now, double remaining) {
-        if (now >= this.nextWhine && !this.wolf.isSilent() && this.wolf.isValid() && !this.wolf.isDead() && !this.ownerSneaking()) {
+        if (now >= this.nextWhine && !this.wolf.isSilent() && this.wolf.isValid() && !this.wolf.isDead() && !this.muffled()) {
             this.nextWhine = now + 100L;
             if (remaining <= this.app.cfg.lowHealthWhineRatio) {
                 OwnerCall.local(this, this.wolf.getLocation(), Voices.whine(this.wolf), .7F, this.wolf.getSoundPitch());
@@ -738,6 +758,7 @@ final class Companion {
     }
 
     void tick() {
+        this.voice(this.app.time);
         Station.checkStroll(this);
         this.motion.water();
         // Treatment can begin between two target scans. End an existing chase on the next tick.
@@ -804,15 +825,6 @@ final class Companion {
                 this.care.tick(now);
                 this.voices36.tick(this, now);
                 this.syncAngryTexture(now);
-                boolean silent = now < this.hushedUntil || this.ownerSneaking();
-                if (silent && !this.stealthSilent && !this.wolf.isSilent()) {
-                    this.wolf.setSilent(true);
-                    this.stealthSilent = true;
-                } else if (!silent && this.stealthSilent) {
-                    this.wolf.setSilent(false);
-                    this.stealthSilent = false;
-                }
-
                 if (this.wolf.isSitting()) {
                     this.sitIdle();
                     if ((now + this.wolf.getEntityId()) % 2L == 0L

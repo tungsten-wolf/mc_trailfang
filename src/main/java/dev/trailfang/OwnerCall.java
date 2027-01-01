@@ -49,7 +49,7 @@ final class OwnerCall {
     static boolean plea(Companion c, Player owner, long now) {
         Wolf w = c.wolf;
         Location at = w.getLocation();
-        if (now < c.nextWhine || w.isSilent() || c.ownerSneaking() || !hears(owner, w, at)
+        if (now < c.nextWhine || w.isSilent() || c.muffled() || !hears(owner, w, at)
                 || !takeTurn(c, owner)) return false;
         play(owner, at, Voices.whine(w), w.getSoundPitch());
         c.nextWhine = now + 100;

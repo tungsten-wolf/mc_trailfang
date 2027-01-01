@@ -429,6 +429,19 @@ final class PlatformBridge {
         }
     }
 
+    /** Keeps only this part of a wait that {@link #adjustAmbientSoundTime} has made longer. */
+    static void shortenAmbientWait(Wolf wolf, double part) {
+        if (!ambientTimerEnabled || ambientFailed || ambientTimerTestHook != null || ambientTimerField == null) return;
+        try {
+            Object mob = ambientHandle.invoke(wolf);
+            int time = ambientTimerField.getInt(mob);
+            if (time < 0) ambientTimerField.setInt(mob, (int) Math.round(time * Math.clamp(part, 0.0, 1.0)));
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError ex) {
+            ambientFailed = true;
+            mark(Capability.AMBIENT_TIMER, State.FALLBACK, ex.getClass().getSimpleName());
+        }
+    }
+
     // -------------------------------------------------------------------------
     // 6. Wolf Rail Pathfinding Malus Reset (WolfCare)
     // -------------------------------------------------------------------------

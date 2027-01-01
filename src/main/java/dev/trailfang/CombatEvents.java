@@ -7,8 +7,6 @@ import java.util.UUID;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
-import org.bukkit.Sound;
-import org.bukkit.SoundCategory;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Fireball;
@@ -433,11 +431,9 @@ final class CombatEvents implements Listener {
                     if (this.app.cfg != null
                         && this.app.cfg.initialized
                         && this.app.cfg.hurtSoundInQuietMode
-                        && w.isSilent()
-                        && (c.stealthSilent || this.app.cfg.voiceMode == Settings.VoiceMode.QUIET)) {
-                        boolean fatal = e.getFinalDamage() >= w.getHealth();
-                        Sound sound = fatal ? Voices.deathSound(w) : Voices.hurtSound(w);
-                        w.getWorld().playSound(w.getLocation(), sound, SoundCategory.NEUTRAL, 1.0F, w.getSoundPitch());
+                        && c.stealthSilent) {
+                        // The game chooses the sound of the blow right after this. The next tick hushes the wolf again.
+                        c.restoreStealthSilence();
                     }
                     if (!(e instanceof EntityDamageByEntityEvent) && PvpTactics.suspiciousCause(e.getCause()) && CombatRules.pvpAllowed(w.getWorld())) {
                         if (!w.isSitting()) {
