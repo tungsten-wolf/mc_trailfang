@@ -84,6 +84,8 @@ final class Companion {
     final Call gaze = new Call();
     long dimensionCheck;
     Item fetch;
+    /** The way that {@link Forage} found to it. */
+    com.destroystokyo.paper.entity.Pathfinder.PathResult fetchWay;
     UUID focus;
     UUID danger;
     long nextGrowl;
@@ -451,7 +453,7 @@ final class Companion {
             return false;
         }
         double ratio = this.wolf.getHealth() / this.maxHP();
-        return ratio <= this.app.cfg.lowHealthWhineRatio && (!this.bag.hasFood() || this.retreating);
+        return ratio <= this.app.cfg.lowHealthWhineRatio && (!this.bag.hasFood() || this.retreating) || Rations.offered(this, owner);
     }
 
     int appease(UUID player, double heal) {
@@ -1006,7 +1008,8 @@ final class Companion {
                         && !this.diving.active
                         && !this.rest.deepOwner
                         && this.rest.spot == null
-                        && this.wolf.getLocation().distanceSquared(p.getLocation()) < 25.0) {
+                        && (this.wolf.getLocation().distanceSquared(p.getLocation()) < 25.0
+                            || Rations.hungry(this) && this.wolf.getLocation().distanceSquared(p.getLocation()) < Forage.ROAM * Forage.ROAM)) {
                         this.app.forage.tick(this, p);
                     }
 
@@ -1033,6 +1036,7 @@ final class Companion {
                 } else {
                     this.rejoin.reset();
                     this.distress.reset();
+                    if ((now + this.wolf.getEntityId()) % 20L == 0L && this.wolf.isSitting()) this.app.forage.atFeet(this);
                     // A guard, or a wolf whose owner is away, has only its surroundings to go to.
                     RecallClock.Cause cause = roaming ? this.harm() : RecallClock.Cause.NONE;
                     if (cause == RecallClock.Cause.HAZARD && !this.hazardAt(this.wolf.getLocation())) cause = RecallClock.Cause.NONE;
@@ -1173,6 +1177,9 @@ final class Companion {
         } else if (sq <= 56.25) {
             this.returningToOwner = false;
             return false;
+        } else if (this.forages(p)) {
+            this.returningToOwner = false;
+            return false;
         }
 
         LivingEntity target = this.wolf.getTarget();
@@ -1221,8 +1228,18 @@ final class Companion {
         return far;
     }
 
+    /** A hungry wolf finishes the way to food it has found before it catches up. */
+    boolean forages(Player owner) {
+        return this.fetch != null && this.fetch.isValid() && this.fetch.getWorld() == this.wolf.getWorld()
+            && this.app.time >= this.recallUntil && this.app.time < this.fetchUntil && this.wolf.getTarget() == null
+            && this.wolf.getLocation().distanceSquared(owner.getLocation()) < Forage.ROAM * Forage.ROAM
+            && Rations.hungry(this) && !Recovery.blockedGoal(this, owner);
+    }
+
     boolean needsFollow(Player p, double sq) {
         if (this.app.burrows.waiting(this, p)) {
+            return false;
+        } else if (this.forages(p)) {
             return false;
         } else if (this.returning(p)) {
             return true;

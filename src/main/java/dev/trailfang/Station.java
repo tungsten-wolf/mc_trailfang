@@ -82,7 +82,7 @@ final class Station implements Listener {
         for (Companion c : pack) {
             Station s = all.computeIfAbsent(c, k -> new Station(c.app));
             Location here = c.wolf.getLocation();
-            if (off || !Decision.optional(c, now) || here.getWorld() != at.getWorld() || here.distanceSquared(at) > (site == null ? 81 : 225)) {
+            if (off || !WorkSpace.available(c, now) || here.getWorld() != at.getWorld() || here.distanceSquared(at) > (site == null ? 81 : 225)) {
                 s.spot = null;
                 continue;
             }
@@ -286,7 +286,7 @@ final class Station implements Listener {
             || ShoreApproach.water(to) && dryRest(c, owner, w.getLocation())
             || to.getY() + STROLL_DROP < w.getY() && tooLow(c, w.getLocation(), to.getY())
             || Manners.corner(to.toBlockLocation().add(.5,0,.5))
-            || strays(owner, to, this.app.time)
+            || strays(owner, to, this.app.time) || Offer.holds(c, this.app.time)
             || WorkSpace.handsOn(owner, this.app.time) && inView(owner.getEyeLocation(), to, ASIDE)) e.setCancelled(true);
     }
 }

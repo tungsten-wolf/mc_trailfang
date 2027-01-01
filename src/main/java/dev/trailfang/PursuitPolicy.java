@@ -68,7 +68,9 @@ final class PursuitPolicy {
     }
     static int limit(Companion c,LivingEntity e){
         if(c.sitHome!=null && PvpManeuvers.state(c).returning && Objects.equals(PvpManeuvers.state(c).home,c.sitHome))return 0;
-        return full(c,e);
+        int full=full(c,e);
+        // Someone who shoots from farther away would be safe from a wolf that stays.
+        return full>Rations.CHASE && e instanceof Player p && !shots().active(p.getUniqueId(),c.ownerId) && Rations.careful(c)?Rations.CHASE:full;
     }
     /** The limit of a wolf that is not on its way home. */
     private static int full(Companion c,LivingEntity e){
@@ -87,7 +89,7 @@ final class PursuitPolicy {
     }
     static double group(Player p,List<Companion> group){
         int max=0;
-        for(Companion c:group)if(c.sitHome==null)return limit(c,p);else max=Math.max(max,limit(c,p));
+        for(Companion c:group)max=Math.max(max,limit(c,p));
         return max;
     }
     static void collect(Set<LivingEntity> out,List<Companion> pack,Location origin){

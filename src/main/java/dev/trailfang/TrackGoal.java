@@ -146,6 +146,10 @@ final class TrackGoal extends WolfGoal {
                     }
                 }
 
+                if (this.pet.forages(owner)) {
+                    return this.pet.fetch;
+                }
+
                 if (FollowPace.needed(this.pet, owner, distance) || resumeSlope(owner, distance) || upBank(owner, distance)
                         || Passage.crossing(this.pet, this.w.getLocation(), owner.getLocation())) {
                     return owner;

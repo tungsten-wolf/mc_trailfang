@@ -19,7 +19,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 /** Someone without a client starts every /guard try scene, does roughly what it says and stops it again. */
 public final class SceneProbe extends JavaPlugin implements Listener {
-    private static final List<String> ALL = List.of("water", "late", "build", "push", "fire", "meal", "team", "climb", "coats", "horn", "fort", "bow", "forage", "revenge");
+    private static final List<String> ALL = List.of("water", "late", "build", "push", "fire", "meal", "team", "climb", "coats", "dig", "horn", "fort", "bow", "forage", "revenge");
     private final List<String> scenes = Arrays.asList(System.getProperty("scenes", String.join(",", ALL)).split(","));
     private World world;
     private Fake owner;
@@ -66,7 +66,7 @@ public final class SceneProbe extends JavaPlugin implements Listener {
     }
 
     private static int length(String scene) {
-        return switch (scene) { case "revenge" -> 3600; case "forage" -> 1800; case "build" -> 700; case "climb", "coats", "fort", "bow", "water", "late", "horn" -> 900; default -> 400; };
+        return switch (scene) { case "revenge" -> 3600; case "forage" -> 1800; case "build" -> 700; case "climb", "coats", "dig", "fort", "bow", "water", "late", "horn" -> 900; default -> 400; };
     }
 
     private void tick() {
@@ -143,7 +143,7 @@ public final class SceneProbe extends JavaPlugin implements Listener {
         pack = List.copyOf(world.getEntitiesByClass(Wolf.class));
         seats.clear();
         for (var w : pack) seats.add(w.getLocation());
-        int wanted = switch (s) { case "climb" -> 2; case "water", "late", "build", "fire", "meal", "horn" -> 3; default -> 4; };
+        int wanted = switch (s) { case "climb" -> 2; case "water", "late", "build", "fire", "meal", "horn", "dig" -> 3; default -> 4; };
         check(pack.size() == wanted, s + " starts with " + pack.size() + " wolves in " + ms + " ms");
         check(pack.stream().allMatch(w -> w.getLocation().getBlock().isPassable() && !w.isInWater() && !w.getLocation().add(0, -1, 0).getBlock().isPassable()), s + " wolves stand on the ground");
         check(start.getBlock().isPassable() && start.clone().add(0, 1, 0).getBlock().isPassable(), s + " the player has room at " + start.toVector());
@@ -196,6 +196,25 @@ public final class SceneProbe extends JavaPlugin implements Listener {
                 if (t > 420 && t < 700) { if (p.getY() > 70 && x < 19) go(sx(19.5), 72, .5, .25); else if (p.getY() > 63) go(sx(20), 63, .5, .5); else if (x < 28) go(sx(28), 63, .5, .1); }
                 if (t == 700) story += where("water");
             }
+            case "dig" -> {
+                // Fourteen blocks in at the pace of somebody who digs, and out again. Then up the steps, and down the cliff.
+                int n = (t - 41) / 8, x = 2 + n / 2;
+                if (t > 40 && x < 16) {
+                    owner.place(Math.min(sx(x - 1.5), sx(x - 1)), 64, .5, true);
+                    var b = world.getBlockAt(640 + x, 65 - n % 2, 0);
+                    owner.look(b.getLocation().add(.5, .5, .5));
+                    if (t % 8 == 0 && !b.isPassable()) { new org.bukkit.event.block.BlockBreakEvent(b, p).callEvent(); b.setType(Material.AIR, false); }
+                    top = Math.max(top, pack.stream().filter(w -> w.getY() < 65.5 && w.getX() > sx(1.6) && Math.abs(w.getZ() - .5) < 1).count());
+                }
+                if (t == 265) story += where("digging") + " in the tunnel at most " + (int) top;
+                if (t > 265 && t < 380) go(sx(-2), 64, .5, .2);
+                if (t == 440) story += where("out");
+                if (t > 440 && t < 520) go(sx(6), 64, -12.5, .2);
+                if (t > 520 && t < 620) { double z = p.getZ(); go(sx(6), z < -8.6 ? 64 : z < -7.6 ? 65 : z < -6.6 ? 66 : 68, 5.5, .2); if (p.getZ() > -9 && p.getZ() < -5) owner.place(p.getX(), 64 + Math.clamp((int) Math.floor(p.getZ()) + 10, 0, 4), p.getZ(), true); }
+                if (t == 660) story += where("on top");
+                if (t == 661) owner.place(sx(6), 64, 10.5, true);
+                if (t == 860) story += where("below");
+            }
             case "coats" -> {
                 var turtle = pack.stream().filter(w -> w.getCollarColor() == org.bukkit.DyeColor.RED).findFirst().get();
                 if (t == 80) owner.place(turtle.getX() - 1.5, 64, turtle.getZ(), true);
@@ -241,7 +260,7 @@ public final class SceneProbe extends JavaPlugin implements Listener {
         if (e.getEntity() instanceof Wolf w && pack.contains(w)) wolfDeaths++;
         else if (!(e.getEntity() instanceof Player)) story += " " + t + ":" + e.getEntity().getName();
     }
-    @EventHandler public void moved(org.bukkit.event.entity.EntityTeleportEvent e) { if (pack.contains(e.getEntity())) { if (teleports < 4 && Boolean.getBoolean("trace")) getLogger().log(java.util.logging.Level.INFO, "TRACE tp to " + e.getTo() + " " + e.isCancelled(), new Throwable()); teleports++; story += String.format(Locale.ROOT, " teleport at %d from %.1f %.1f %.1f, player %.1f %.1f", t, e.getFrom().getX() - 640.5, e.getFrom().getY() - 64, e.getFrom().getZ() - .5, owner.bukkit.getX() - 640.5, owner.bukkit.getY() - 64); } }
+    @EventHandler(priority = org.bukkit.event.EventPriority.MONITOR, ignoreCancelled = true) public void moved(org.bukkit.event.entity.EntityTeleportEvent e) { if (pack.contains(e.getEntity())) { if (teleports < 4 && Boolean.getBoolean("trace")) getLogger().log(java.util.logging.Level.INFO, "TRACE tp to " + e.getTo() + " " + e.isCancelled(), new Throwable()); teleports++; story += String.format(Locale.ROOT, " teleport at %d from %.1f %.1f %.1f, player %.1f %.1f", t, e.getFrom().getX() - 640.5, e.getFrom().getY() - 64, e.getFrom().getZ() - .5, owner.bukkit.getX() - 640.5, owner.bukkit.getY() - 64); } }
     @EventHandler(ignoreCancelled = true) public void hurt(org.bukkit.event.entity.EntityDamageByEntityEvent e) {
         if (e.getDamager() instanceof Wolf w && pack.contains(w)) bites++;
         if (e.getEntity() instanceof Wolf w && pack.contains(w)) hits++;
