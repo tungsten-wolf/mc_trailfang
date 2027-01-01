@@ -74,6 +74,7 @@ final class Companion {
     Location kite;
     final Tactics.Memory memory = new Tactics.Memory();
     final MeleeSafety melee = new MeleeSafety();
+    final Cranny cranny = new Cranny();
     boolean restricted;
     boolean counter;
     long escortUntil;
@@ -688,6 +689,7 @@ final class Companion {
     boolean wades() { return this.app.time < this.wadeUntil; }
 
     boolean canFight() {
+        if (this.cranny.striking) return this.wolf.isAdult() && this.free() && !Truce.active(this);
         boolean lastStand = this.sitHome != null && !this.bag.hasFood();
         return !this.retreating
             && (lastStand || !this.pressure.fleeing(this.app.time))

@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.bukkit.Location;
-import org.bukkit.block.Block;
+import org.bukkit.World;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Wolf;
@@ -15,10 +15,21 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.util.Vector;
 
+/**
+ * Who pushes whom. Two wolves of one pack push each other apart like any other mobs, on land, in water, in a fight and in
+ * flight. There are three exceptions, and the third one ends by itself:
+ * a push towards a drop or something hot is turned along the edge, and only left out when there is no safe side at all;
+ * a planned jump is not knocked off its line; and a hunted wolf in a tunnel may squeeze past the packmates in its way.
+ */
 final class SingleFile implements Listener {
+    /** Vanilla pushes this hard at most. */
+    private static final double PUSH = .05;
+    /** How far the middle of a pushed wolf may end up. The body is .3 wide to each side. */
+    private static final double[] AHEAD = {.3, .6};
+    static final int SQUEEZE = 30, AGAIN = 60;
+
     private final TrailFang app;
-    private final Map<UUID, Boolean> openFloor = new HashMap<>();
-    private long lastCheck = -1L;
+    private final Map<UUID, Long> squeezing = new HashMap<>();
 
     SingleFile(TrailFang app) {
         this.app = app;
@@ -28,80 +39,91 @@ final class SingleFile implements Listener {
         return a != null && a.equals(b);
     }
 
-    static boolean allowPush(boolean grounded, boolean activeLine, boolean danger, int supportedCells) {
-        return grounded && !activeLine && !danger && supportedCells == 9;
+    /** Somewhere a wolf can be pushed to. */
+    interface Safe { boolean at(double dx, double dz); }
+
+    private static boolean clear(Safe safe, double dx, double dz) {
+        double length = Math.hypot(dx, dz);
+        if (length < 1e-4) return true;
+        for (double d : AHEAD) if (!safe.at(dx / length * d, dz / length * d)) return false;
+        return true;
     }
 
-    static boolean safeNeighbor(boolean wall, boolean flat, boolean stepUp, boolean stepDown, boolean hazard) {
-        return !hazard && (wall || flat || stepUp || stepDown);
+    /** The push itself when it is safe, else the part of it that runs along the edge, else null. */
+    static double[] turned(double dx, double dz, Safe safe) {
+        if (clear(safe, dx, dz)) return new double[]{dx, dz};
+        boolean x = clear(safe, 1, 0) && clear(safe, -1, 0), z = clear(safe, 0, 1) && clear(safe, 0, -1);
+        if (x == z) return null;
+        double length = Math.hypot(dx, dz);
+        // Side by side on a beam. Each one needs a direction along it, and the two must differ.
+        if (x) return new double[]{Math.abs(dx) < .01 ? dz < 0 ? -length : length : Math.copySign(length, dx), 0};
+        return new double[]{0, Math.abs(dz) < .01 ? dx < 0 ? -length : length : Math.copySign(length, dz)};
     }
 
-    private static boolean safeCell(Location cell) {
-        Block at = cell.getBlock();
-        if (!Landing.danger(at.getType()) && !at.isLiquid()) {
-            Block below = cell.clone().subtract(0.0, 1.0, 0.0).getBlock();
-            if (Landing.danger(below.getType())) {
-                return false;
-            } else if (!at.isPassable()) {
-                return true;
-            } else if (Landing.platform(cell)) {
-                return true;
-            }
+    /** A hunted wolf gets this long to squeeze past, then bodies are solid again for a while. */
+    static boolean squeeze(Long since, long now) {
+        return since == null || now - since <= SQUEEZE || now - since > SQUEEZE + AGAIN;
+    }
 
-            return !Landing.platform(cell.clone().add(0.0, 1.0, 0.0)) && !Landing.platform(cell.clone().add(0.0, 2.0, 0.0))
-                ? Landing.platform(cell.clone().subtract(0.0, 1.0, 0.0)) || Landing.platform(cell.clone().subtract(0.0, 2.0, 0.0))
-                : true;
+    private static boolean safe(Location at, double dx, double dz) {
+        World w = at.getWorld();
+        double px = at.getX() + dx, pz = at.getZ() + dz;
+        int x = Location.locToBlock(px), y = Location.locToBlock(at.getY() + .2), z = Location.locToBlock(pz);
+        if (!w.isChunkLoaded(x >> 4, z >> 4)) return false;
+        if (Footing.heat(w, px, at.getY(), pz, .35)) return false;
+        var feet = CollisionPlane.sample(w, x, y, z);
+        if (feet.danger) return false;
+        if (feet.liquid || !feet.passable) return true;
+        for (int d = 1; d <= 3; d++) {
+            var floor = CollisionPlane.sample(w, x, y - d, z);
+            if (floor.danger) return false;
+            if (floor.liquid || !floor.passable) return true;
         }
-
         return false;
     }
 
-    private boolean room(Wolf w) {
-        Companion c = this.app.pet(w);
-        if (c != null && !w.isInsideVehicle() && !w.isLeashed()) {
-            Location at = w.getLocation().toBlockLocation().add(0.5, 0.0, 0.5);
-            boolean steppingUp = w.getVelocity().getY() > 0.0 && w.getFallDistance() < 0.5 && !w.isInWater() && !c.motion.airborne();
-            boolean grounded = (w.isOnGround() || steppingUp) && !w.isInWater() && !c.motion.airborne();
-            if (grounded && c.escape == null && c.kite == null && c.intercept == null) {
-                boolean danger = Hazards.margin(this.app.hazards.scan(at), Hazards.body(at)) < 2.0;
-                int supported = 0;
+    private static void nudge(Wolf w, double[] push) {
+        if (push == null || w.isSitting() || !w.hasAI() || w.isInsideVehicle()) return;
+        w.setVelocity(w.getVelocity().add(new Vector(push[0], 0, push[1])));
+    }
 
-                for (int x = -1; x <= 1; x++) {
-                    for (int z = -1; z <= 1; z++) {
-                        Location cell = at.clone().add(x, 0.0, z);
-                        if (x == 0 && z == 0 ? !Landing.platform(cell) && !steppingUp : !safeCell(cell)) {
-                            return false;
-                        }
-
-                        supported++;
-                    }
-                }
-
-                return allowPush(grounded, false, danger, supported);
-            }
-
-            return false;
+    /** True when the game may push the two apart itself. */
+    private boolean solid(Wolf a, Wolf b) {
+        Companion one = this.app.pet(a), two = this.app.pet(b);
+        if (one == null || two == null) return true;
+        if (one.motion.airborne() || two.motion.airborne()) return false;
+        if (this.squeezes(one, two) || this.squeezes(two, one)) return false;
+        Location at = a.getLocation(), other = b.getLocation();
+        double dx = at.getX() - other.getX(), dz = at.getZ() - other.getZ();
+        double far = Math.max(Math.abs(dx), Math.abs(dz));
+        boolean inside = far < .05;
+        if (inside) {
+            // The game leaves two bodies in one spot alone.
+            dx = a.getEntityId() < b.getEntityId() ? 1 : -1;
+            dz = 0;
+            far = 1;
         }
-
+        double scale = PUSH * Math.min(1, 1 / Math.sqrt(far)) / Math.sqrt(far);
+        dx *= scale;
+        dz *= scale;
+        boolean calm = clear((x, z) -> safe(at, x, z), dx, dz) && clear((x, z) -> safe(other, x, z), -dx, -dz);
+        if (calm && !inside) return true;
+        nudge(a, turned(dx, dz, (x, z) -> safe(at, x, z)));
+        nudge(b, turned(-dx, -dz, (x, z) -> safe(other, x, z)));
         return false;
     }
 
-    private boolean open(Wolf w) {
-        if (this.lastCheck != this.app.time) {
-            this.lastCheck = this.app.time;
-            this.openFloor.clear();
+    /** Only while hunted, only where there is no way around, and only for a moment. */
+    private boolean squeezes(Companion c, Companion other) {
+        long now = this.app.time;
+        if (c.escape == null || other.escape != null || !c.cranny.leaves(now)) return false;
+        Long since = this.squeezing.get(c.wolf.getUniqueId());
+        if (!squeeze(since, now)) return false;
+        if (since == null || now - since > SQUEEZE) {
+            this.squeezing.values().removeIf(t -> now - t > SQUEEZE + AGAIN);
+            this.squeezing.put(c.wolf.getUniqueId(), now);
         }
-
-        return this.openFloor.computeIfAbsent(w.getUniqueId(), id -> this.room(w));
-    }
-
-    private static void separate(Wolf w, double dx) {
-        if (!w.isSitting() && w.hasAI()) {
-            Vector velocity = w.getVelocity();
-            if (Math.hypot(velocity.getX(), velocity.getZ()) < 0.04) {
-                w.setVelocity(velocity.setX(dx));
-            }
-        }
+        return true;
     }
 
     static Vector giveWay(Vector delta, Vector current) {
@@ -149,15 +171,7 @@ final class SingleFile implements Listener {
                     && a.isTamed()
                     && b.isTamed()
                     && samePack(a.getOwnerUniqueId(), b.getOwnerUniqueId())) {
-                    if (this.open(a) && this.open(b)) {
-                        if (a.getLocation().distanceSquared(b.getLocation()) < 0.0025) {
-                            double sign = a.getEntityId() < b.getEntityId() ? 1.0 : -1.0;
-                            separate(a, 0.055 * sign);
-                            separate(b, -0.055 * sign);
-                        }
-                    } else {
-                        event.setCancelled(true);
-                    }
+                    if (!this.solid(a, b)) event.setCancelled(true);
                 }
             } else {
                 event.setCancelled(true);

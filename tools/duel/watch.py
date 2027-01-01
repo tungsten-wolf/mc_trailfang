@@ -54,7 +54,7 @@ def decision(w):
     bites = {"ATTEMPT":"물기 시도","PASS":"공격권 양보","TAKE":"공격권 인수","WAIT":"물기 대기","IMMUNE":"피격 보호 대기"}
     defense = {"SIDE":"옆으로 피하기","PASS_OWNER":"주인 곁으로 빠져나가기","AXIS":"공격 범위 벗어나기",
                "RESTART":"재접근 경계","RETURNING":"이전 상대 경계","HOLD":"추격자 거리 유지",
-               "EXIT":"막다른 길에서 탈출","RESCUE":"추격 중 긴급 구조",
+               "EXIT":"막다른 길에서 탈출","STAND":"구석에서 맞서기","RESCUE":"추격 중 긴급 구조",
                "SPEAR":"창날 옆으로 피하기","INSIDE":"창끝 안쪽 유지","PULL":"창 돌진 유도",
                "FLANK":"창 옆으로 접근","PRESS":"물러나는 피글린에 붙기",
                "RUN_WITH":"창과 나란히 달리기","DROP":"낙하하는 창 피하기",
