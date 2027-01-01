@@ -319,13 +319,15 @@ final class WorkSpace implements Listener {
     }
 
     static boolean available(Companion c, long now) {
-        return Decision.optional(c,now);
+        return Decision.optional(c,now) && !Offer.holds(c,now);
     }
 
     static void check(Player owner, List<Companion> pack, long now) {
         Passage.notice(owner, pack, now);
         for (Companion c : pack)
             if (c.aside != null && !c.aside.walk(c, owner, pack, now)) c.aside = null;
+        // Food in hand ends the work: what the owner aims at now is a wolf.
+        if (Offer.check(owner, pack, now)) jobs.remove(owner);
         Job job = jobs.get(owner);
         if (job == null || now - job.time >= 48 || !job.world.equals(owner.getWorld().getUID())) {
             if (job != null) jobs.remove(owner);

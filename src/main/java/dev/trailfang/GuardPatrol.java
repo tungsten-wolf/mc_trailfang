@@ -135,7 +135,7 @@ final class GuardPatrol {
             && !w.isLeashed() && !w.isInsideVehicle() && w.getPassengers().isEmpty()
             && c.errand == null && c.exile == null && !c.diving.active && !c.rest.deepOwner
             && (w.getTarget() == null || w.getTarget() == p) && c.intercept == null
-            && !w.isInLava() && w.getFireTicks() <= 0 && w.getHealth() >= c.maxHP() * (out ? .55 : .75)
+            && !w.isInLava() && w.getFireTicks() <= 0 && w.getHealth() >= c.maxHP() * (out ? .55 : .75) && !Rations.careful(c)
             && (out || c.escape == null && c.kite == null && !c.motion.airborne() && !w.isInWater()
                     && c.app.time >= c.patrolAfter && (c.sitHome == null || !PvpManeuvers.state(c).returning));
     }

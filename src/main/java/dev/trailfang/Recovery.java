@@ -2,7 +2,6 @@ package dev.trailfang;
 
 import com.destroystokyo.paper.entity.Pathfinder;
 import org.bukkit.Location;
-import org.bukkit.Material;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
 
@@ -18,8 +17,8 @@ final class Recovery {
                 Pack.state(c).vitals.freshHit(t) || owner==null ||
                 owner.getWorld()!=c.wolf.getWorld() || owner.isDead() || !owner.isOnline() ||
                 owner.isFlying() || owner.isInWater() || owner.isGliding() || owner.isInsideVehicle() ||
-                c.wolf.getLocation().distanceSquared(owner.getLocation())>=25 ||
-                !c.wolf.hasLineOfSight(owner) || c.app.activeShaft(owner)!=null ||
+                c.wolf.getLocation().distanceSquared(owner.getLocation())>=(Rations.hungry(c)?Forage.ROAM*Forage.ROAM:25) ||
+                !Rations.hungry(c) && !c.wolf.hasLineOfSight(owner) || c.app.activeShaft(owner)!=null ||
                 WorkSpace.working(owner,t);
     }
 
@@ -34,9 +33,12 @@ final class Recovery {
 
     static boolean reachable(Companion c,Player owner,Item item) {
         if(!c.retreating)return true;
-        if(item.getItemStack().getType()!=Material.ROTTEN_FLESH ||
+        if(c.bag.heal(item.getItemStack())<=0 ||
                 item.getWorld()!=owner.getWorld() || item.getWorld()!=c.wolf.getWorld())return false;
         Location here=c.wolf.getLocation(),at=item.getLocation();
+        // Too hurt to fight and nothing to eat. Forage has found a way there, so it may be a longer one.
+        if(Rations.hungry(c))
+            return Pack.safe(c,at) && Bank.land(here,at) && !c.app.lookout.enemy(c,c.app.time);
         double limit=Math.min(3,c.app.cfg.pickup);
         if(limit<=0 || here.distanceSquared(at)>limit*limit || Math.abs(here.getY()-at.getY())>.6 ||
                 at.distanceSquared(owner.getLocation())>16 || !Traversal.loaded(at) ||
@@ -81,11 +83,20 @@ final class Recovery {
             return;
         }
         if(nav.hasPath()) {
-            if(shortPath(c,nav.getCurrentPath(),from,end))return;
+            if(Rations.hungry(c)?Forage.leads(c,nav.getCurrentPath(),end):shortPath(c,nav.getCurrentPath(),from,end))return;
             nav.stopPathfinding();
         }
-        if(Precision.steer(c.wolf,end,1.0))return;
-        if(!c.app.reservePath())return;
+        boolean hungry=Rations.hungry(c);
+        if(!hungry && Precision.steer(c.wolf,end,1.0))return;
+        if((!hungry || c.fetchWay==null) && !c.app.reservePath())return;
+        if(hungry) {
+            var way=c.fetchWay;
+            c.fetchWay=null;
+            if(!Forage.leads(c,way,end))way=Forage.wayTo(c,end);
+            if(way!=null)nav.moveTo(way,1.0);
+            else {c.fetch=null;c.nextPickup=c.app.time+20;}
+            return;
+        }
         var path=nav.findPath(end);
         if(shortPath(c,path,from,end))nav.moveTo(path,1.0);
         else {c.fetch=null;c.nextPickup=c.app.time+20;}
