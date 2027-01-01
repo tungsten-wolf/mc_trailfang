@@ -74,6 +74,9 @@ final class Vitals {
         fraction = Math.clamp(w.getHealth()/max,0,1);
         buffer = Math.clamp(w.getAbsorptionAmount()/max,0,.4);
         food = c.bag.hasFood();
+        double shortage = food ? Rations.shortage(c) : 1;
+        // A few pieces are not a full bag, and a wound weighs more when nothing will close it.
+        double hunger = -.08+.20*shortage+.10*shortage*(1-fraction);
         EntityEquipment kit = w.getEquipment();
         ItemStack body = kit == null ? null : kit.getItem(EquipmentSlot.BODY);
         boolean dressed = body!=null && body.getType()!=Material.AIR;
@@ -113,7 +116,7 @@ final class Vitals {
         steps=attribute(w,Attribute.STEP_HEIGHT)>=.99999;
         guard=Math.clamp(.54*armor+.66*resistance+buffer,0,1);
         double loss = now-hurt<=32 ? Math.min(.26,burst/max*.52) : 0;
-        exposure=Math.clamp(1-fraction+.13+(food?-.08:.12)+loss+sickness+
+        exposure=Math.clamp(1-fraction+.13+hunger+loss+sickness+
                 Math.max(0,1-speed)*.19+.07*weakness-.36*guard-recovery,0,1);
         // Arrival estimates count the ground bonus. It does not make a wolf healthier.
         speed*=1+c.motion.stride;

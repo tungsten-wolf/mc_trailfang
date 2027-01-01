@@ -703,7 +703,7 @@ public final class TrailFang extends JavaPlugin implements Listener {
     }
 
     private void tickPack(UUID ownerId, List<Companion> pack, boolean changed) {
-        if (this.time % 40L == 0L) {
+        if (this.time % 40L == 0L || this.time % 10L == 0L && pack.size() > 1 && pack.stream().anyMatch(Rations::hungry)) {
             Pantry.balance(pack, this.cfg.share);
         }
 

@@ -65,6 +65,7 @@ final class Burrow {
     /** During a bite out of a corner. A wolf in retreat may not fight otherwise. */
     boolean striking;
     private boolean tight, narrow;
+    private Way last;
     private long looked = -100;
 
     /** The next cell to one side: up one, level, or down as far as a harmless fall. Null when there is none. */
@@ -272,11 +273,14 @@ final class Burrow {
 
     /** Where to run, or null on open ground and when the usual flight has to decide. */
     Way flee(Companion c, LivingEntity worst, Urgency.Hunt hunt, Player owner, Location at) {
-        if (!applies(c, worst) || !CollisionPlane.reserveLocalScan(c.app)) return null;
+        if (!applies(c, worst)) return null;
+        // With many wolves on the run the scans of this tick may be used up. The last way is still good for a while.
+        if (!CollisionPlane.reserveLocalScan(c.app)) return this.tight && c.app.time - this.planned <= 12 ? this.last : null;
         World world = at.getWorld();
         Ground g = ground(world);
         Spot start = spot(g, at);
         this.planned = c.app.time;
+        this.last = null;
         this.tight = start != null && tight(g, start);
         if (!this.tight) return null;
         List<Hunter> hunters = new ArrayList<>();
@@ -304,6 +308,7 @@ final class Burrow {
             return value;
         });
         if (way.cornered()) this.stood = c.app.time;
+        this.last = way;
         if (archers || way.steps().size() < 2) return way;
         double nearest = 100, pace = .1;
         for (Hunter h : hunters) {

@@ -821,7 +821,7 @@ final class TargetAssignment {
             private final double homeSq;
             private final double power;
             private final Vector travel;
-            private final boolean hunted;
+            private final boolean hunted, careful;
             private final Tactics.Picker<Integer> pick = new Tactics.Picker<>();
 
             Choice(Companion pet) {
@@ -834,6 +834,7 @@ final class TargetAssignment {
                 this.power = CombatRules.estimatedHit(pet);
                 this.travel = pet.wolf.getVelocity();
                 this.hunted = hunts.containsKey(pet);
+                this.careful = Rations.careful(pet);
             }
 
             Integer best() {
@@ -855,7 +856,9 @@ final class TargetAssignment {
                     || t.entity instanceof Player
                     || pursuedTrials.contains(id)
                     || ctx.remoteMark(id, now);
-                if (!worthLeaving || pet.restricted && !current) {
+                // Hurt and short of food: only what threatens the owner or the pack, or what the owner ordered.
+                boolean picksFight = careful && !marked && !t.engaged && !t.urgent && t.tier < 2 && !(t.entity instanceof Player);
+                if (!worthLeaving || picksFight || pet.restricted && !current) {
                     return false;
                 }
                 if (finishOnly.contains(id) && !ThreatCheck.lethal(power, t.entity)) {
@@ -926,6 +929,7 @@ final class TargetAssignment {
                     }
                 } else {
                     int limit = PursuitPolicy.allowed(app.cfg.chaseLimit, t.entity, pet);
+                    if (careful && !(now < ctx.markUntil && t.entity.getUniqueId().equals(ctx.mark))) limit = Math.min(limit, Rations.LEASH);
                     if ((!t.urgent || CombatRules.trial(t.entity)) && Math.max(homeSq, ownerSq) > limit * limit
                         || pet.wolf.isAlliedTo(t.entity)
                         || pet.pursuit.avoid(pet, t.entity, here, t.loc)) return false;

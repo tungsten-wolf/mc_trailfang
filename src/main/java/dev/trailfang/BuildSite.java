@@ -53,7 +53,7 @@ final class BuildSite {
     /** Null unless this player is building. */
     static BuildSite of(Player p, long now) {
         BuildSite s = sites.get(p);
-        if (s == null || s.blocks.size() < FEW || now - s.blocks.getLast().at > PAUSE || now < s.blocks.getLast().at
+        if (s == null || Offer.held(p, now) || s.blocks.size() < FEW || now - s.blocks.getLast().at > PAUSE || now < s.blocks.getLast().at
             || !p.getWorld().getUID().equals(s.world)) return null;
         Location at = p.getLocation();
         // Gone somewhere else. A long bridge or road stretches along behind them.

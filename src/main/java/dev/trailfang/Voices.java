@@ -99,12 +99,4 @@ final class Voices {
     static Sound whine(Wolf wolf) {
         return sound(wolf, "whine");
     }
-
-    static Sound hurtSound(Wolf wolf) {
-        return sound(wolf, "hurt");
-    }
-
-    static Sound deathSound(Wolf wolf) {
-        return sound(wolf, "death");
-    }
 }

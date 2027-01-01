@@ -117,7 +117,7 @@ final class Terrain {
     }
 
     static Vector tunnelDir(TrailFang app, Player owner) {
-        if (owner != null && !owner.isInWater() && !owner.isFlying() && !owner.isGliding()) {
+        if (owner != null && !owner.isInWater() && !owner.isFlying() && !owner.isGliding() && !Offer.held(owner, app.time)) {
             Location loc = owner.getLocation();
             Vector look = loc.getDirection().setY(0);
             if (look.lengthSquared() < 1.0E-6) {

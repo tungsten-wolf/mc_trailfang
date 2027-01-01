@@ -2634,6 +2634,8 @@ public final class RefactoredSuiteTest {
             case "isValid", "isTamed", "hasAI", "isAware", "isOnGround" -> true;
             case "isDead", "isSitting", "isLeashed", "isInsideVehicle", "isInLava", "collidesAt" -> false;
             case "isSilent" -> isSilent[0];
+            case "setSilent" -> { isSilent[0] = (Boolean) a[0]; yield null; }
+            case "getPersistentDataContainer" -> proxy(org.bukkit.persistence.PersistentDataContainer.class, (dm, da) -> "has".equals(dm) ? false : null);
             case "isAdult" -> isAdult[0];
             case "isInWater" -> inWater[0];
             case "isUnderWater" -> underWater[0];
@@ -2707,30 +2709,22 @@ public final class RefactoredSuiteTest {
             CombatEvents combatEvents = new CombatEvents(app, combat);
             org.bukkit.damage.DamageSource dmgSrc = proxy(org.bukkit.damage.DamageSource.class, (m, a) -> null);
 
+            for (boolean allowed : new boolean[]{true, false}) {
+                app.cfg = allowed ? defCfg : new Settings(loadYaml("behavior:\n  hurt-sound-in-quiet-mode: false\n"));
+                isSilent[0] = true;
+                comp.stealthSilent = true;
+                playedSounds.clear();
+                combatEvents.hurt(new org.bukkit.event.entity.EntityDamageEvent(wolf, org.bukkit.event.entity.EntityDamageEvent.DamageCause.ENTITY_ATTACK, dmgSrc, 4.0));
+                check(isSilent[0] != allowed && comp.stealthSilent != allowed && playedSounds.isEmpty(),
+                        "A hushed wolf gets its voice back for the game's own hurt sound only if allowed: " + allowed);
+            }
+
             isSilent[0] = true;
-            isAdult[0] = true;
-            comp.stealthSilent = true;
-            playedSounds.clear();
+            comp.stealthSilent = false;
+            app.cfg = defCfg;
             combatEvents.hurt(new org.bukkit.event.entity.EntityDamageEvent(wolf, org.bukkit.event.entity.EntityDamageEvent.DamageCause.ENTITY_ATTACK, dmgSrc, 4.0));
-            check(playedSounds.equals(List.of(Sound.ENTITY_WOLF_HURT)),
-                    "Silent wolf in quiet/stealth mode plays ENTITY_WOLF_HURT on non-lethal damage");
-
-            isAdult[0] = false;
-            playedSounds.clear();
-            combatEvents.hurt(new org.bukkit.event.entity.EntityDamageEvent(wolf, org.bukkit.event.entity.EntityDamageEvent.DamageCause.ENTITY_ATTACK, dmgSrc, 4.0));
-            check(playedSounds.equals(List.of(Sound.ENTITY_BABY_WOLF_HURT)),
-                    "Silent baby wolf plays ENTITY_BABY_WOLF_HURT on damage");
-
-            isAdult[0] = true;
-            playedSounds.clear();
-            combatEvents.hurt(new org.bukkit.event.entity.EntityDamageEvent(wolf, org.bukkit.event.entity.EntityDamageEvent.DamageCause.ENTITY_ATTACK, dmgSrc, 40.0));
-            check(playedSounds.equals(List.of(Sound.ENTITY_WOLF_DEATH)),
-                    "Silent wolf plays ENTITY_WOLF_DEATH on fatal damage");
-
+            check(isSilent[0], "A wolf that somebody else silenced stays silent when hurt");
             isSilent[0] = false;
-            playedSounds.clear();
-            combatEvents.hurt(new org.bukkit.event.entity.EntityDamageEvent(wolf, org.bukkit.event.entity.EntityDamageEvent.DamageCause.ENTITY_ATTACK, dmgSrc, 4.0));
-            check(playedSounds.isEmpty(), "Non-silent wolf relies on vanilla hurt sound (zero double-sound echo)");
 
             // 4. Enhanced follow pathfinding modules
             app.cfg = defCfg;

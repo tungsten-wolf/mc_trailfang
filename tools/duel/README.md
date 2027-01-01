@@ -1,8 +1,8 @@
-# TrailFang 3.97.0 경비 대련 서버와 GuardLab 1.17.0
+# TrailFang 3.99.0 경비 대련 서버와 GuardLab 1.17.0
 
 혼자 연습할 수 있는 Paper 26.4 서버에 경비 대련장과 야생집을 만듭니다. 서버가 기록한 시선, 늑대의 몸 크기와 지형을 바탕으로 실시간 관측실과 다시 보기를 제공합니다. 화면 녹화나 클라이언트 모드는 필요 없습니다.
 
-이 묶음은 TrailFang 3.97.0와 GuardLab 1.17.0을 포함합니다. 같은 버전으로 비교할 때는 연습 서버의 플러그인 버전을 유지하세요.
+이 묶음은 TrailFang 3.99.0와 GuardLab 1.17.0을 포함합니다. 같은 버전으로 비교할 때는 연습 서버의 플러그인 버전을 유지하세요.
 
 ## 시작하기
 
@@ -191,7 +191,7 @@ python check_kit.py
 
 `ground_study.py`는 일반 대련 시작점이 확인된 경기의 측면 이동 공간과 점프 전후를 추출합니다. `mesh_probe.py`는 마른 대련장 바닥에서 같은 높이의 충돌면을 합쳐 경로를 찾는 실험입니다. 기록된 위치 가까이에서 목적지 X, Z를 골라야 합니다. 실제 늑대의 목적지를 바꾸지 않습니다. `mesh_shapes.py`는 격리 검사 `--shapes`의 `paper.log` 또는 추출한 도형 자료를 읽습니다.
 
-`check_kit.py`는 내려받기나 약관 동의 없이 합성 기록, 접속 제한, 설치 파일, 피해 집계와 충돌면을 검사합니다. GuardLab 소스는 `guardlab/`에 있습니다. 같은 버전의 전체 저장소에서 컴파일 의존성을 받은 후 `python tools/duel/compile_lab.py`로 재빌드합니다. 습격자의 행동은 실제 Paper에서 `tests/paper/raid/run.sh`로 확인합니다. 배포용 묶음은 저장소 루트에서 `python scripts/package_duel.py TrailFang-3.97.0-duel.zip`으로 생성합니다.
+`check_kit.py`는 내려받기나 약관 동의 없이 합성 기록, 접속 제한, 설치 파일, 피해 집계와 충돌면을 검사합니다. GuardLab 소스는 `guardlab/`에 있습니다. 같은 버전의 전체 저장소에서 컴파일 의존성을 받은 후 `python tools/duel/compile_lab.py`로 재빌드합니다. 습격자의 행동은 실제 Paper에서 `tests/paper/raid/run.sh`로 확인합니다. 배포용 묶음은 저장소 루트에서 `python scripts/package_duel.py TrailFang-3.99.0-duel.zip`으로 생성합니다.
 
 ## 데이터 보관
 
